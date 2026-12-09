@@ -7,19 +7,12 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
 
 ## Where things stand
 
-- Design decisions #2–#25: closed.
-- Import and multi-disc: research #52 and #53 running, then decisions #56 (what a public repo
-  can safely carry), #54 (`import`) and #55 (multi-disc). Their build tickets are added after.
-- Build tickets #26–#50: drafts.
+- Design decisions #2–#25 and #52–#56: all closed, so map #1's frontier is empty.
+- Build tickets #26–#50 and #58–#64: drafts.
 
-## Phase 0: finish the import design
+## Phase 0: import design (done)
 
-- [ ] #52 research: how each system's game, update and DLC is installed
-- [ ] #53 research: multi-disc handling per system and frontend
-- [ ] #56 which import features a public repo can carry safely (scope call for the author)
-- [ ] #54 how `emukeep import` works
-- [ ] #55 how multi-disc merging works
-- [ ] add the import build tickets to phase 7
+- [x] #52, #53 research · #56 tools are detected only, never shipped · #54 `import` · #55 `merge-discs`
 
 ## Phase 1: foundation
 
@@ -27,6 +20,7 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
 - [ ] #28 config codecs that round-trip byte-identically
 - [ ] #27 load and validate the intent dir
 - [ ] #29 adapter trait, version data tables, generic file adapter
+- [ ] #64 `emukeep doctor`: what each feature needs, checked before it is used
 
 **Done when** an intent dir loads, and every codec round-trips the fixture configs unchanged.
 
@@ -69,7 +63,9 @@ scripts and padquit can be deleted.
 
 ## Phase 7: import and multi-disc
 
-- [ ] build tickets from phase 0
+- [ ] #58 `emukeep merge-discs`
+- [ ] #59 `emukeep import` core: watch folders, archives, Trash, notifications
+- [ ] #60 Switch · #61 PS3 · #62 PS4 · #63 Wii U (any order, each after its emulator's adapter)
 
 **Done when** emu_import.py, m3u_merge.py and ps3_install_pkgs.sh can be deleted.
 

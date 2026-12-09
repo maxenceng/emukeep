@@ -11,7 +11,8 @@ emulator's config. emukeep writes them into each emulator's own format (`apply`)
 controller bindings pointing at the pad actually connected (`pads`), picks resolution and
 controller layouts per display and pad at launch (`launch`), tests a new emulator build against a
 copy of the config before updating (`check-update`, `update`), cleans redundant per-game
-overrides (`prune`), and imports games and merges multi-disc sets for ES-DE (`import`).
+overrides (`prune`), imports games and merges multi-disc sets for ES-DE (`import`,
+`merge-discs`), and reports what each feature needs before it is used (`doctor`).
 
 *Who uses it*: people running standalone emulators under EmuDeck / ES-DE on Linux or a Steam
 Deck, starting with the author.
@@ -53,7 +54,11 @@ Read the decision's issue before changing anything it settled. The gist:
 - **Layouts** (#21): per emulated system in SDL3 positional names, overridable per family and
   per game; EmuDeck-convention hotkeys; controller-only by default.
 - **Launch** (#23), **check-update** (#10), **update** (#25): see their issues.
-- **Import and multi-disc**: being decided in #52–#56.
+- **Import** (#54, #56): watch folders and `emukeep import`; external tools (7z, nsz, PS3Dec,
+  ps4-pkg-tool) are detected only, never bundled, downloaded or linked; steps the installed
+  emulator no longer needs are skipped.
+- **Multi-disc** (#55): `merge-discs` only where ES-DE and the active emulator read `.m3u`.
+- **Doctor** (#64): every command checks what it needs first; `emukeep doctor` reports it all.
 
 ## Defaults
 
