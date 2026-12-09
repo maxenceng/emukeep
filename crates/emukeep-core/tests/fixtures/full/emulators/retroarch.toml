@@ -1,0 +1,3 @@
+["retroarch.cfg"]
+video_driver = "vulkan"
+menu_show_load_content_animation = { unset = true }

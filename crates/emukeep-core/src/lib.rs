@@ -2,3 +2,5 @@
 
 /// The version of emukeep, taken from Cargo.toml.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+pub mod intent;

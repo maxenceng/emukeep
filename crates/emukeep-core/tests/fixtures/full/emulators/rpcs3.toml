@@ -1,0 +1,5 @@
+[paths]
+"config.yml" = { path = "~/.config/rpcs3/config.yml", format = "yaml" }
+
+["config.yml".Video]
+"Frame limit" = "Auto"

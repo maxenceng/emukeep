@@ -1,0 +1,20 @@
+//! The intent context: finding the intent dir and loading it into an [`Intent`].
+//!
+//! The loader reads `emukeep.toml`, `emulators/*.toml` and `files/`, and either returns the whole
+//! intent or every problem found, each with its file and line. Nothing is written either way.
+
+mod catalog;
+mod load;
+mod locate;
+mod model;
+mod problem;
+
+pub use catalog::{SemanticEntry, TargetCatalog};
+pub use load::load;
+pub use locate::{IntentDir, IntentDirSource, LocateError, locate};
+pub use model::{
+    Aspect, ContentFile, ContentRef, Device, DisplayProfile, Element, FileFormat, GenericFile,
+    GpuClass, Intent, Layout, NativeEntry, NativeKey, NintendoButtons, ProfileMatch, RenderTarget,
+    Scope, Setting, Target, TargetKind, Value,
+};
+pub use problem::{Place, Problem};

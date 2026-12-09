@@ -13,6 +13,9 @@ repository = "https://github.com/maxenceng/emukeep"
 [workspace.dependencies]
 clap = { version = "4", features = ["derive"] }
 emukeep-core = { path = "crates/emukeep-core" }
+# Spanned parsing (DeTable) for file:line problems; preserve_order keeps profiles in file order.
+toml = { version = "1.2", default-features = false, features = ["std", "parse", "preserve_order"] }
+tempfile = "3"
 
 # `deny`, not `forbid`: the SDL3 FFI ticket adds a scoped #[allow(unsafe_code)].
 [workspace.lints.rust]
