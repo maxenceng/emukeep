@@ -1,0 +1,29 @@
+[workspace]
+resolver = "2"
+members = ["crates/emukeep", "crates/emukeep-core"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# Same version as rust-toolchain.toml; scripts/check-toolchain-pin.sh fails the build if they differ.
+rust-version = "1.99.1"
+license = "MIT"
+repository = "https://github.com/maxenceng/emukeep"
+
+[workspace.dependencies]
+clap = { version = "4", features = ["derive"] }
+emukeep-core = { path = "crates/emukeep-core" }
+
+# `deny`, not `forbid`: the SDL3 FFI ticket adds a scoped #[allow(unsafe_code)].
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+unwrap_used = "warn"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

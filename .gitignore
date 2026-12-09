@@ -1,2 +1,5 @@
 ### Docs site ###
 site/
+
+### Rust ###
+target/

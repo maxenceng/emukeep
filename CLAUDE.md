@@ -30,8 +30,14 @@ adapters); RPCS3, PPSSPP, shadPS4, PrimeHack (generic file adapter); EmuDeck and
 
 - `make docs`: build the docs site strictly (a broken link or anchor fails)
 - `make docs-serve`: serve the docs locally with reload
-
-The Rust targets (`build`, `test`, `fmt`, `lint`, `verify`) arrive with the project setup ticket.
+- `make build`: build every crate (debug)
+- `make test`: run every test
+- `make fmt`: format the code (rewrites files)
+- `make lint`: fail on a format diff or a clippy warning
+- `make release`: build the glibc 2.31 binary with cargo-zigbuild (needs zig and cargo-zigbuild)
+- `make smoke`: run that binary on `debian:bullseye` (needs docker)
+- `make verify`: toolchain pins, lint, build and test; needs only the pinned Rust
+- `make ci`: `verify`, then `release` and `smoke`: exactly what CI runs
 
 ## Decided design
 
