@@ -1,6 +1,6 @@
 # Use case: emulator settings that survive emulator updates
 
-Converged from the idea map `ideas/personal-hobby-project` (UC1) on 2026-12-09. Node ids (n16, n28…) refer to that map.
+Converged from the idea map `ideas/personal-hobby-project` (UC1) on 2026-12-09. Node ids (n16, n28…) refer to that map, which lives outside this repo.
 
 ## The problem and who hits it
 
@@ -11,22 +11,22 @@ graphics. Three things undo that work, and nothing tells them before they sit do
 1. **Frontend resets.** EmuDeck's reset copies its template over the whole file (a `.bak` is
    kept); its update skips existing files, so new defaults never arrive either. RetroDECK's
    reset overwrites custom changes. No tool keeps the user's tweaks as a delta and re-applies
-   them over a reset ([n16](../../ideas/personal-hobby-project/research/n16-user-config-layer-over-frontend-defaults.md)).
+   them over a reset (n16).
 2. **Emulator self-migration.** A new emulator build loads an old config and renames, drops
    or resets keys. Ryujinx-family emulators migrate `Config.json` on load; Dolphin and Qt
-   yuzu forks write on clean exit ([n28](../../ideas/personal-hobby-project/ideas/n28-test-a-new-emulator-version-against-your.md)).
+   yuzu forks write on clean exit (n28).
 3. **Controller identity drift.** Bindings are stored against a device id (SDL GUID, a
    Dolphin device string, a Ryubing device Id). When an emulator's bundled SDL or its stored
    GUID form changes, saved bindings stop matching the pad. Upstream this is documented for
    Cemu, which stores the full GUID while most emulators zero its name-CRC bytes
    ([Cemu #1524](https://github.com/cemu-project/Cemu/issues/1524), a Windows/SDL report);
    locally, Eden 0.2.x changed its GUID form and broke the user's binding (commit `62e5996`).
-   EmuDeck 2.7's AutoMap also rewrites Device lines ([n3](../../ideas/personal-hobby-project/map.md)), though the user has it
+   EmuDeck 2.7's AutoMap also rewrites Device lines (n3), though the user has it
    turned off (`optimise.sh`).
 
 **The user hits problems 2 and 3 today, and avoids problem 1 only by discipline.** Their
 private repo `maxenceng/emuscripts` (`~/.local/share/emucfg`, 12 commits) is a home-made
-answer ([n116](../../ideas/personal-hobby-project/research/n116-where-do-the-user-s-per-game-bindings-ac.md)). Its README says
+answer (n116). Its README says
 never to use EmuDeck's update or "Reset configuration", and `install.sh --configure`
 re-applies everything from scratch, which is how a reset is survived today:
 
@@ -48,13 +48,13 @@ mid-session.
 
 | Node | What it establishes | Source |
 |---|---|---|
-| n16 (resolved) | No tool keeps emulator tweaks as a delta with a 3-way merge over a frontend reset; RetroDECK's INI patch engine was used once, for one migration | [report](../../ideas/personal-hobby-project/research/n16-user-config-layer-over-frontend-defaults.md) |
-| n28 (holds, 4) | No tool runs a new emulator build against a copy of the user's config and reports changed keys | [page](../../ideas/personal-hobby-project/ideas/n28-test-a-new-emulator-version-against-your.md) |
-| n47 (holds, 4) | Device-id drift breaks saved profiles; each emulator stores device identity differently | [page](../../ideas/personal-hobby-project/ideas/n47-controller-guid-drift-linter-for-emulato.md) |
-| n48 (holds, 4) | RetroArch overrides, Dolphin GameINIs and Cemu gameProfiles are deltas over global | [page](../../ideas/personal-hobby-project/ideas/n48-prune-per-game-overrides-that-duplicate.md) |
-| n110 (resolved) | `.rmp` remaps write only changed binds, but always restate device/port/turbo keys, and remaps are first-match (game > dir > core) | [report](../../ideas/personal-hobby-project/research/n110-do-retroarch-remap-files-store-only-chan.md) |
-| n116 (resolved) | The user's bindings are per emulator, not per game; EmuDeck's shipped Dolphin GameINIs pointed 11 Wii games at profiles that don't exist | [report](../../ideas/personal-hobby-project/research/n116-where-do-the-user-s-per-game-bindings-ac.md) |
-| n17 (resolved) | Eden per-game INIs share a schema between Android and desktop, but bindings carry `engine:android` GUIDs | [report](../../ideas/personal-hobby-project/research/n17-eden-per-game-export-portability.md) |
+| n16 (resolved) | No tool keeps emulator tweaks as a delta with a 3-way merge over a frontend reset; RetroDECK's INI patch engine was used once, for one migration | report |
+| n28 (holds, 4) | No tool runs a new emulator build against a copy of the user's config and reports changed keys | page |
+| n47 (holds, 4) | Device-id drift breaks saved profiles; each emulator stores device identity differently | page |
+| n48 (holds, 4) | RetroArch overrides, Dolphin GameINIs and Cemu gameProfiles are deltas over global | page |
+| n110 (resolved) | `.rmp` remaps write only changed binds, but always restate device/port/turbo keys, and remaps are first-match (game > dir > core) | report |
+| n116 (resolved) | The user's bindings are per emulator, not per game; EmuDeck's shipped Dolphin GameINIs pointed 11 Wii games at profiles that don't exist | report |
+| n17 (resolved) | Eden per-game INIs share a schema between Android and desktop, but bindings carry `engine:android` GUIDs | report |
 
 ## The solution
 

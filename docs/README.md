@@ -1,0 +1,9 @@
+# emukeep
+
+Keep your own emulator settings across frontend resets, emulator updates and controller
+changes, on Linux desktop and Steam Deck. Planned; nothing is built yet.
+
+- [Use case](use-case.md): the problem, the evidence, acceptance criteria and the attacks it survived
+- [Glossary](glossary.md): the words the code and the docs use
+- [Tickets](tickets.md): where the design decisions and build tickets live
+- [Research](research/2-flatpak-candidate-scratch-config.md): what was read before each decision, one page per research ticket; the sidebar lists the rest
