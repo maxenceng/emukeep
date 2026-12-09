@@ -80,6 +80,9 @@ Settled. Act on these rather than asking.
 - A decision someone could reverse later without knowing why is recorded on its issue (or an
   ADR once `docs/adr/` exists), in the same change.
 - No personal paths (`/home/...`) in the repo: the repo is public.
+- Generic Rust guidance (such as the `rust-best-practices` skill) yields to this project where
+  they differ. No `TODO(#n)` markers: code names no issue, and `clippy::todo` is denied; an
+  unfinished piece goes on its ticket. Lint policy lives in `Cargo.toml` and `clippy.toml`.
 
 ## Where to look
 
