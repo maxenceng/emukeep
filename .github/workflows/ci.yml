@@ -19,3 +19,20 @@ jobs:
 
       - name: Docs build with no broken link
         run: make docs
+
+  # One job runs `make ci`: `make verify` (pins, fmt, clippy, build, test),
+  # then the glibc 2.31 release build and its bullseye smoke test. Rust is installed by rustup
+  # from rust-toolchain.toml on first use. No build output is cached, so a failure here
+  # reproduces locally; the dependency download is small enough not to need a cache yet.
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: ./.github/actions/release-tools
+
+      - name: Verify, then build and smoke-test the release binary
+        run: make ci

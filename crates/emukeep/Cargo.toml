@@ -1,0 +1,15 @@
+[package]
+name = "emukeep"
+description = "Keeps your emulator settings across frontend resets, updates and controller changes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+clap.workspace = true
+emukeep-core.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,4 @@
+//! Library behind the `emukeep` CLI. The domain arrives with the tickets after the project setup.
+
+/// The version of emukeep, taken from Cargo.toml.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
