@@ -3,6 +3,7 @@
 Keep your own emulator settings across frontend resets, emulator updates and controller
 changes, on Linux desktop and Steam Deck. Planned; nothing is built yet.
 
+- [Roadmap](roadmap.md): the phases from design to v1, and which ticket to pick next
 - [Use case](use-case.md): the problem, the evidence, acceptance criteria and the attacks it survived
 - [Glossary](glossary.md): the words the code and the docs use
 - [Tickets](tickets.md): where the design decisions and build tickets live
