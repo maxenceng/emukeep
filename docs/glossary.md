@@ -2,7 +2,21 @@
 
 | Term | Meaning |
 |---|---|
-| **Intent file** | The user's own emulator settings, kept separate from every emulator's config files. emukeep writes it into each config; keys it does not set are left as the emulator or frontend wrote them. |
-| **Adapter** | The per-emulator piece that knows one emulator's config format, file locations and controller-id rules, tied to the emulator versions it was tested against. |
-| **Stale binding** | A saved controller binding whose stored device id (SDL GUID, Dolphin device string, Ryubing device Id) matches no connected controller in the form that emulator expects. |
-| **Pinned key** | A key in the intent file that `prune` must never remove, even when it equals the global value. |
+| **Intent** | The user's own emulator and frontend settings, kept separate from every config file. emukeep writes it into each config; keys it does not set are left as the emulator or frontend wrote them. |
+| **Intent dir** | Where the intent lives: `~/.config/emukeep/` unless overridden. `emukeep.toml` (shared: frontends, display profiles, controller layouts), `emulators/<name>.toml` (one emulator each) and `files/` (content files). #8. |
+| **Native entry** | An intent entry naming a logical file, section and key in an emulator's or frontend's own format, with the value to hold or `unset`. #8. |
+| **Semantic entry** | An intent entry for a cross-emulator concept (display profile #18, controller layout #21) that adapters translate into native keys. A native and a semantic entry may not target the same key. #8. |
+| **Logical file** | A config file named as the emulator knows it (`GFX.ini`, `qt-config.ini`); the adapter resolves its real path for the detected install. #8. |
+| **Content file** | A non key/value file the intent places or enables: PCSX2 `.pnach` patches, Dolphin Gecko/AR codes, Cemu graphic packs. Kept under `files/`. #8. |
+| **Adapter** | The per-target piece (emulator or frontend such as EmuDeck, ES-DE) that knows its config formats, file locations, enum tables and controller-id rules, tied to the versions it was tested against. #9. |
+| **Generic file adapter** | The adapter for any other config file, given as path + format: native entries only, no enums, ids, per-game or probing. Covers RPCS3, PPSSPP, shadPS4, PrimeHack. #9. |
+| **Physical pad** | A controller identified by vendor + product (+ serial when SDL reports one). Bus, driver and CRC bytes of its id are connection details. The Deck's built-in pad and Steam's virtual pad are the same physical pad on a Deck. #17. |
+| **Drifted binding** | A binding whose id names the same physical pad as a connected one, but on another connection or index. Rewritten silently at launch. #17. |
+| **Stale binding** | A binding whose id names no connected physical pad. Reported; `pads --fix --yes` re-points it to the current pad of the same family. #17. |
+| **Pinned key** | A key `prune` must never remove: every key in the intent is pinned. #8. |
+| **Display profile** | A named set of values matched at launch on device, output size and GPU class: a render target, an aspect, the Switch docked flag and profile-scoped native entries. First match wins; `default` is required. #18. |
+| **Render target** | A profile's wanted output (`1440p`, `display`), translated by each adapter into a pinned multiplier or preset. #18. |
+| **Layout** | Emulated controls of one system mapped to SDL3 positional elements, shared by every emulator of that system, overridable per controller family and per game. #21. |
+| **Hotkey set** | Controller combos for quit, menu, save/load state, slots and fast-forward, written where emulators support them. #21. |
+| **Launch wrapper** | `emukeep launch`: applies the display profile, layouts, drift fixes and per-game launch entries, then starts the emulator. #23. |
+| **Probe** | One run of a candidate build on a scratch copy of the config, by `check-update`. Its result is intact, affected or inconclusive. #10. |
