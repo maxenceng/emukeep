@@ -21,6 +21,10 @@ jobs:
       - name: Tag matches the Cargo.toml version
         run: scripts/check-release-version.sh "$GITHUB_REF_NAME"
 
+      # The release stands on its own rather than trusting that the tagged commit passed CI.
+      - name: Verify
+        run: make verify
+
       - uses: ./.github/actions/release-tools
 
       - name: Build the glibc 2.31 binary

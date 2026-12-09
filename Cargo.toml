@@ -7,7 +7,6 @@ version = "0.1.0"
 edition = "2024"
 # Same version as rust-toolchain.toml; scripts/check-toolchain-pin.sh fails the build if they differ.
 rust-version = "1.99.1"
-license = "MIT OR Apache-2.0"
 repository = "https://github.com/maxenceng/emukeep"
 
 [workspace.dependencies]
