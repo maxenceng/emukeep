@@ -1,0 +1,8 @@
+Core:
+    Preferred SPU Threads: 0
+    Nested:
+        Deep: true
+        Other: 1.5
+Video:
+    Renderer:    Vulkan
+    Resolution: 1280x720

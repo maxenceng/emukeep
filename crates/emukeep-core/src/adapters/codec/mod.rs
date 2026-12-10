@@ -1,0 +1,107 @@
+//! Codecs: one per config format, each reading values and editing them in place.
+//!
+//! A codec scans a file into an index of its entries, each tied to the byte span it occupies.
+//! An edit splices the spans it touches and nothing else is written again, so a file with no
+//! edits renders byte-identical by construction, whatever its line endings, comments, spacing or
+//! quirks. A refused file or edit renders nothing.
+//!
+//! Entries are addressed by the intent's [`NativeKey`]. In the flat formats (Qt-INI, INI,
+//! RetroArch cfg) the section is a section header. In the nested ones (JSON, YAML, TOML, XML)
+//! it is a `/`-separated path of names, where a numeric segment picks an array item (an
+//! element among same-named siblings in XML), `~1` stands for `/` and `~0` for `~`; `None` is
+//! the top level.
+//!
+//! Codecs work on text in memory. Reading and writing the file and choosing the codec for a
+//! logical file belong to the adapter; the logical file name is only used in error messages.
+//!
+//! Dependencies: `toml_edit` for TOML, whose parser reports a span for every entry. The other
+//! formats use small scanners of their own, because the real files hold a narrow subset of each
+//! format and a general parser that re-serialises would not keep their bytes. Constructs a
+//! scanner does not handle (YAML flow collections and anchors, for one) are refused with the
+//! line, never edited by guesswork.
+
+mod error;
+mod json;
+mod keyvalue;
+mod path;
+mod qt;
+mod scalar;
+mod text;
+mod toml;
+mod xml;
+mod yaml;
+
+pub use error::CodecError;
+
+use crate::intent::{FileFormat, NativeKey, Value};
+
+/// A config format a codec exists for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    /// Qt's `QSettings` INI: `\` groups keys, `key\default` marks a default, `@Variant(...)`
+    /// holds numbers.
+    QtIni,
+    /// Plain `[section]` and `key = value` INI, such as Dolphin, PCSX2 and DuckStation write.
+    Ini,
+    /// RetroArch's `key = "value"` files, core option files included. No sections.
+    RetroArchCfg,
+    Xml,
+    Json,
+    Yaml,
+    Toml,
+}
+
+impl From<FileFormat> for Format {
+    fn from(format: FileFormat) -> Self {
+        match format {
+            FileFormat::Ini => Self::Ini,
+            FileFormat::Yaml => Self::Yaml,
+            FileFormat::Json => Self::Json,
+            FileFormat::Toml => Self::Toml,
+        }
+    }
+}
+
+/// One config file held in memory, ready to read and edit.
+///
+/// Every method addresses an entry by [`NativeKey`]; the key's `file` is not consulted, the file
+/// is the one the codec was opened on.
+pub trait Codec {
+    /// The value an entry holds, or `None` when it is absent (or a null).
+    fn get(&self, key: &NativeKey) -> Result<Option<Value>, CodecError>;
+
+    /// Makes the entry hold `value`. A value it already holds changes no bytes; a missing entry
+    /// is added at the end of its section, styled like the entries beside it.
+    fn set(&mut self, key: &NativeKey, value: &Value) -> Result<(), CodecError>;
+
+    /// Removes the entry. An absent one changes nothing.
+    fn unset(&mut self, key: &NativeKey) -> Result<(), CodecError>;
+
+    /// The file as it now stands.
+    fn render(&self) -> &str;
+}
+
+/// Parses `text` as `format`. `file` is the logical file name, for error messages.
+pub fn open(format: Format, file: &str, text: &str) -> Result<Box<dyn Codec>, CodecError> {
+    Ok(match format {
+        Format::QtIni => Box::new(keyvalue::KeyValueFile::open(
+            keyvalue::Dialect::Qt,
+            file,
+            text,
+        )?),
+        Format::Ini => Box::new(keyvalue::KeyValueFile::open(
+            keyvalue::Dialect::Ini,
+            file,
+            text,
+        )?),
+        Format::RetroArchCfg => Box::new(keyvalue::KeyValueFile::open(
+            keyvalue::Dialect::RetroArch,
+            file,
+            text,
+        )?),
+        Format::Json => Box::new(json::JsonFile::open(file, text)?),
+        Format::Toml => Box::new(toml::TomlFile::open(file, text)?),
+        Format::Xml => Box::new(xml::XmlFile::open(file, text)?),
+        Format::Yaml => Box::new(yaml::YamlFile::open(file, text)?),
+    })
+}

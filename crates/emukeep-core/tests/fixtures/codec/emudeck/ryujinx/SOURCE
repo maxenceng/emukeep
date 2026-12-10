@@ -1,0 +1,7 @@
+Copied verbatim, unedited, from EmuDeck (GPL-3.0).
+Repository: https://github.com/dragoonDorise/EmuDeck
+Commit: d181675eb9ab43b270daf8b459d178b829258c5c (2026-11-26)
+
+File -> original path in the repository
+Config.json -> configs/Ryujinx/Config.json
+Deck.json -> configs/Ryujinx/profiles/controller/Deck.json

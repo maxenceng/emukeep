@@ -1,0 +1,21 @@
+{
+	"version": 70,
+	"name": "caf\u00e9 \"quoted\" \\ slash \/",
+	"emoji": "café ☃",
+	"graphics": {
+		"scale": 1.5,
+		"flags": [true, false, null],
+		"matrix": [
+			[1, 2],
+			[3, 4]
+		],
+		"empty_object": {},
+		"empty_array": []
+	},
+	"entries": [
+		{ "id": 1, "tag": "a" },
+		{ "id": 2, "tag": "b" }
+	],
+	"big": 12345678901234567890,
+	"exp": 1.5e-3
+}

@@ -1,0 +1,3 @@
+reicast_alpha_sorting = "per-triangle (normal)"
+reicast_texupscale = "1"
+reicast_texupscale_max_filtered_texture_size = "256"
