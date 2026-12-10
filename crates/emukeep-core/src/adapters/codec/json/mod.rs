@@ -136,8 +136,9 @@ impl JsonFile {
         match (&node.kind, value) {
             (Kind::String(s), Value::String(v)) => s == v,
             (Kind::Bool(b), Value::Boolean(v)) => b == v,
-            (Kind::Number(n), Value::Integer(v)) => n.parse::<i64>() == Ok(*v),
-            (Kind::Number(n), Value::Float(v)) => n.parse::<f64>() == Ok(*v),
+            (Kind::Number(n), Value::Integer(_) | Value::Float(_)) => {
+                super::scalar::same_as_text(value, n)
+            }
             _ => false,
         }
     }

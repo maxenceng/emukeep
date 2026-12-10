@@ -164,7 +164,8 @@ fn scan_lines(file: &str, text: &str) -> Result<Vec<L>, CodecError> {
         }
         seen_content |= !skip;
         lines.push(L {
-            start: at,
+            // After the byte order mark, so removing the first line keeps it.
+            start: begin,
             next,
             indent: spaces,
             cstart: begin + spaces,
@@ -447,9 +448,34 @@ fn unescape_double(s: &str) -> String {
         }
         match chars.next() {
             Some('n') => out.push('\n'),
-            Some('t') => out.push('\t'),
+            Some('t' | '\t') => out.push('\t'),
             Some('r') => out.push('\r'),
             Some('0') => out.push('\0'),
+            Some('a') => out.push('\u{7}'),
+            Some('b') => out.push('\u{8}'),
+            Some('v') => out.push('\u{b}'),
+            Some('f') => out.push('\u{c}'),
+            Some('e') => out.push('\u{1b}'),
+            Some('_') => out.push('\u{a0}'),
+            Some('N') => out.push('\u{85}'),
+            Some('L') => out.push('\u{2028}'),
+            Some('P') => out.push('\u{2029}'),
+            Some(width @ ('x' | 'u' | 'U')) => {
+                let digits = match width {
+                    'x' => 2,
+                    'u' => 4,
+                    _ => 8,
+                };
+                let hex: String = chars.by_ref().take(digits).collect();
+                match u32::from_str_radix(&hex, 16).ok().and_then(char::from_u32) {
+                    Some(c) if hex.len() == digits => out.push(c),
+                    _ => {
+                        out.push('\\');
+                        out.push(width);
+                        out.push_str(&hex);
+                    }
+                }
+            }
             Some(other) => out.push(other),
             None => out.push('\\'),
         }

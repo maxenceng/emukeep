@@ -385,7 +385,7 @@ impl KeyValueFile {
                 let body = style.body(&default_key, "false");
                 let key_line = &self.lines[key_ix];
                 if self.default_comes_first(section) {
-                    let pos = key_line.start;
+                    let pos = key_line.start + bom_at(&self.text, key_line.start);
                     let eol = eol_of(&self.text);
                     splice(&mut self.text, pos..pos, &format!("{body}{eol}"));
                     self.rescan()
@@ -557,7 +557,8 @@ impl Codec for KeyValueFile {
         }
         doomed.sort_unstable_by(|a, b| b.cmp(a));
         for line in doomed {
-            let range = self.lines[line].start..self.lines[line].next;
+            let start = self.lines[line].start;
+            let range = start + bom_at(&self.text, start)..self.lines[line].next;
             splice(&mut self.text, range, "");
             // Later lines moved; the indexes are only valid for lines before this one.
             self.lines.truncate(line);

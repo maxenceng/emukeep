@@ -33,7 +33,7 @@ mod yaml;
 
 pub use error::CodecError;
 
-use crate::intent::{FileFormat, NativeKey, Value};
+use crate::intent::{NativeKey, Value};
 
 /// A config format a codec exists for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,27 +51,20 @@ pub enum Format {
     Toml,
 }
 
-impl From<FileFormat> for Format {
-    fn from(format: FileFormat) -> Self {
-        match format {
-            FileFormat::Ini => Self::Ini,
-            FileFormat::Yaml => Self::Yaml,
-            FileFormat::Json => Self::Json,
-            FileFormat::Toml => Self::Toml,
-        }
-    }
-}
-
 /// One config file held in memory, ready to read and edit.
 ///
 /// Every method addresses an entry by [`NativeKey`]; the key's `file` is not consulted, the file
-/// is the one the codec was opened on.
+/// is the one the codec was opened on. The adapter resolves a logical file to the file it opens
+/// (a per-game file, for one, is not named by the key alone), so checking that the key belongs
+/// to this file is the adapter's job.
 pub trait Codec {
     /// The value an entry holds, or `None` when it is absent (or a null).
     fn get(&self, key: &NativeKey) -> Result<Option<Value>, CodecError>;
 
-    /// Makes the entry hold `value`. A value it already holds changes no bytes; a missing entry
-    /// is added at the end of its section, styled like the entries beside it.
+    /// Makes the entry hold `value`. A value it already holds, and that the format already
+    /// honours, changes no bytes: in Qt-INI a held value whose `key\default` is `true` still gets
+    /// `key\default=false` written, because Qt ignores the value until then. A missing entry is
+    /// added at the end of its section, styled like the entries beside it.
     fn set(&mut self, key: &NativeKey, value: &Value) -> Result<(), CodecError>;
 
     /// Removes the entry. An absent one changes nothing.

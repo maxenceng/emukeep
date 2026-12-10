@@ -40,7 +40,7 @@ pub(super) fn same_as_text(value: &Value, text: &str) -> bool {
     match value {
         Value::String(s) => s == text,
         Value::Boolean(b) => text == if *b { "true" } else { "false" },
-        Value::Integer(i) => text.parse::<i64>() == Ok(*i),
+        Value::Integer(i) => text.parse::<i64>() == Ok(*i) || text.parse::<f64>() == Ok(*i as f64),
         Value::Float(f) => text.parse::<f64>() == Ok(*f),
     }
 }
@@ -81,6 +81,8 @@ mod tests {
     fn whole_floats_and_integers_are_the_same_number() {
         assert!(same_as_text(&Value::Integer(1), "1"));
         assert!(same_as_text(&Value::Float(1.0), "1"));
+        assert!(same_as_text(&Value::Integer(1), "1.0"));
+        assert!(!same_as_text(&Value::Integer(1), "1.5"));
         assert!(!same_as_text(&Value::Boolean(true), "1"));
     }
 }

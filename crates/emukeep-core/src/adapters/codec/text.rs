@@ -25,9 +25,12 @@ pub(super) fn line_of(text: &str, offset: usize) -> usize {
         + 1
 }
 
-/// Where the line holding `offset` starts.
+/// Where the line holding `offset` starts: after the byte order mark on the first line, so that
+/// removing or inserting a whole line never touches it.
 pub(super) fn line_start(text: &str, offset: usize) -> usize {
-    text[..offset].rfind('\n').map_or(0, |at| at + 1)
+    text[..offset]
+        .rfind('\n')
+        .map_or_else(|| bom_len(text), |at| at + 1)
 }
 
 /// Where the line holding `offset` ends, after its terminator.

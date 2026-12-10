@@ -3,7 +3,8 @@
 
 mod support;
 
-use emukeep_core::intent::Value;
+use emukeep_core::adapters::codec::{Format, open};
+use emukeep_core::intent::{NativeKey, Value};
 use support::edits::{run, set, text, unset};
 
 #[test]
@@ -283,4 +284,69 @@ fn quirky_files_keep_their_quirks_through_an_edit() {
     for case in &cases {
         run(case);
     }
+}
+
+/// The byte order mark sits on the first line, so removing or adding a line there must step
+/// over it rather than take it along.
+#[test]
+fn a_bom_survives_edits_to_the_first_line() {
+    let key = |k: &str| NativeKey::new("f", None, k);
+    let unsets = [
+        (Format::Ini, "\u{feff}a = 1\nb = 2\n", "\u{feff}b = 2\n"),
+        (Format::QtIni, "\u{feff}a=1\nb=2\n", "\u{feff}b=2\n"),
+        (
+            Format::RetroArchCfg,
+            "\u{feff}a = \"1\"\nb = \"2\"\n",
+            "\u{feff}b = \"2\"\n",
+        ),
+        (Format::Yaml, "\u{feff}a: 1\nb: 2\n", "\u{feff}b: 2\n"),
+        (Format::Toml, "\u{feff}a = 1\nb = 2\n", "\u{feff}b = 2\n"),
+    ];
+    for (format, before, after) in unsets {
+        let mut codec = open(format, "f", before).unwrap();
+        codec.unset(&key("a")).unwrap();
+        assert_eq!(codec.render(), after, "{format:?}");
+    }
+
+    let xml = "\u{feff}<a>1</a>\n<b>2</b>\n";
+    let mut codec = open(Format::Xml, "f", &format!("<r>{xml}</r>\n")).unwrap();
+    let in_r = NativeKey::new("f", Some("r"), "a");
+    codec.unset(&in_r).unwrap();
+    assert!(!codec.render().contains("<a>"), "{:?}", codec.render());
+
+    // Qt writes `key\default` before its key in this section, so the pin lands on line 1.
+    let mut codec = open(Format::QtIni, "f", "\u{feff}k=1\nb\\default=false\nb=2\n").unwrap();
+    codec.set(&key("k"), &Value::Integer(2)).unwrap();
+    assert!(
+        codec.render().starts_with('\u{feff}'),
+        "{:?}",
+        codec.render()
+    );
+}
+
+#[test]
+fn a_whole_float_already_holds_the_integer_it_equals() {
+    let cases = [
+        (Format::Ini, "[S]\nx = 1.0\n", Some("S")),
+        (Format::Json, "{\"x\": 1.0}\n", None),
+        (Format::Yaml, "x: 1.0\n", None),
+    ];
+    for (format, text, section) in cases {
+        let mut codec = open(format, "f", text).unwrap();
+        codec
+            .set(&NativeKey::new("f", section, "x"), &Value::Integer(1))
+            .unwrap();
+        assert_eq!(codec.render(), text, "{format:?}");
+    }
+}
+
+#[test]
+fn yaml_double_quoted_escapes_read_as_the_characters_they_stand_for() {
+    let text = "name: \"caf\\u00e9 \\x41 \\U0001F600\"\n";
+    let mut codec = open(Format::Yaml, "f", text).unwrap();
+    let key = NativeKey::new("f", None, "name");
+    let held = Value::String("café A \u{1F600}".into());
+    assert_eq!(codec.get(&key).unwrap(), Some(held.clone()));
+    codec.set(&key, &held).unwrap();
+    assert_eq!(codec.render(), text);
 }
