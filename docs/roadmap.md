@@ -8,7 +8,8 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
 ## Where things stand
 
 - Design decisions #2–#25 and #52–#56: all closed, so map #1's frontier is empty.
-- Build tickets #26–#50 and #58–#64: drafts.
+- Done: #26 project setup, #27 intent loading.
+- Build tickets #28–#50, #58–#64 and #70: drafts.
 
 ## Phase 0: import design (done)
 
@@ -16,9 +17,9 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
 
 ## Phase 1: foundation
 
-- [ ] #26 Rust project, CI and release build
+- [x] #26 Rust project, CI and release build
 - [ ] #28 config codecs that round-trip byte-identically
-- [ ] #27 load and validate the intent dir
+- [x] #27 load and validate the intent dir
 - [ ] #29 adapter trait, version data tables, generic file adapter
 - [ ] #64 `emukeep doctor`: what each feature needs, checked before it is used
 
