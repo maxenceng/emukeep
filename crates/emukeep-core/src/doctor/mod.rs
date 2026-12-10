@@ -89,6 +89,8 @@ pub enum Status {
 pub struct Check {
     /// What is checked, such as `install of rpcs3`.
     pub name: String,
+    /// The target the check is about; `None` for a check of the whole machine or intent.
+    pub target: Option<String>,
     pub status: Status,
     /// What was found, or what is missing.
     pub detail: String,
@@ -102,6 +104,7 @@ impl Check {
     fn new(name: impl Into<String>, status: Status, detail: impl Into<String>) -> Self {
         Self {
             name: name.into(),
+            target: None,
             status,
             detail: detail.into(),
             messages: Vec::new(),
@@ -111,6 +114,11 @@ impl Check {
 
     fn fix(mut self, fix: impl Into<String>) -> Self {
         self.fix = Some(fix.into());
+        self
+    }
+
+    fn of(mut self, target: &str) -> Self {
+        self.target = Some(target.to_owned());
         self
     }
 }
@@ -189,7 +197,7 @@ impl Report {
 
     /// Whether every feature the intent uses can run: the intent loads and no check of a used
     /// feature is missing. Warnings do not count.
-    pub fn passes(&self) -> bool {
+    pub fn is_ready(&self) -> bool {
         self.intent_check.status != Status::Missing
             && self.features.iter().all(|(_, usage)| match usage {
                 Usage::Used(checks) => checks.iter().all(|c| c.status != Status::Missing),

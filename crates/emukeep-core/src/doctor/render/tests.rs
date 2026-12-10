@@ -10,7 +10,9 @@ fn report(features: Vec<(Feature, Usage)>) -> Report {
 }
 
 fn eden_missing() -> Check {
-    Check::new("install of eden", Status::Missing, "no install was found").fix("install eden")
+    Check::new("install of eden", Status::Missing, "no install was found")
+        .fix("install eden")
+        .of("eden")
 }
 
 #[test]
@@ -27,7 +29,7 @@ fn a_check_is_its_status_name_detail_messages_and_fix() {
 }
 
 #[test]
-fn the_text_report_groups_checks_per_feature_with_the_intent_under_apply() {
+fn the_text_report_heads_with_the_intent_then_groups_checks_per_feature() {
     let report = report(vec![
         (
             Feature::Apply,
@@ -42,8 +44,9 @@ fn the_text_report_groups_checks_per_feature_with_the_intent_under_apply() {
 
     assert_eq!(
         text(&report),
-        "apply / launch / pads\n\
+        "intent\n\
          \x20 ready    intent dir: /intent\n\
+         apply / launch / pads\n\
          \x20 warning  rpcs3 not running: rpcs3 is running\n\
          \x20 missing  install of eden: no install was found\n\
          \x20          fix: install eden\n\
@@ -66,10 +69,11 @@ fn json_carries_a_schema_version_and_the_same_checks() {
     assert_eq!(
         json(&report),
         concat!(
-            r#"{"schema_version":1,"ready":false,"features":["#,
+            r#"{"schema_version":1,"ready":false,"#,
+            r#""intent":{"name":"intent dir","target":null,"status":"ready","detail":"/intent","messages":[],"fix":null},"#,
+            r#""features":["#,
             r#"{"feature":"apply","label":"apply / launch / pads","usage":"used","checks":["#,
-            r#"{"name":"intent dir","status":"ready","detail":"/intent","messages":[],"fix":null},"#,
-            r#"{"name":"install of eden","status":"missing","detail":"no install was found","messages":[],"fix":"install eden"}]},"#,
+            r#"{"name":"install of eden","target":"eden","status":"missing","detail":"no install was found","messages":[],"fix":"install eden"}]},"#,
             r#"{"feature":"update","label":"check-update / update","usage":"not-used","checks":[]}]}"#,
             "\n"
         )

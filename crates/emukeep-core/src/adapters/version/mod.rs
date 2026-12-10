@@ -6,7 +6,9 @@ mod tables;
 mod tests;
 
 pub use shipped::{SHIPPED, ShippedTable, eden};
-pub use tables::{EnumTable, IdForm, KeyRename, Lookup, TableError, VersionTables};
+pub use tables::{
+    EnumTable, IdForm, KeyRename, Lookup, TableError, Translation, TranslationGap, VersionTables,
+};
 
 /// A target's version, comparable with others parsed by the same [`VersionScheme`].
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]

@@ -1,8 +1,9 @@
 //! Whether each entry that needs a translation (an enum name, a renamed key) has one at the
-//! version of each install.
+//! version of each install. What needs one is the version tables' call, made by
+//! [`VersionTables::translate`]; this only reports its gaps.
 
 use super::{Check, Status};
-use crate::adapters::version::{Lookup, Version, VersionScheme, VersionTables};
+use crate::adapters::version::{TranslationGap, Version, VersionTables};
 use crate::adapters::{Adapter, Install};
 use crate::intent::{Intent, NativeEntry, Setting, Value};
 
@@ -14,9 +15,7 @@ pub(super) fn check(
     installs: &[Install],
     intent: &Intent,
 ) -> Option<Check> {
-    let (Some(scheme), Some(tables)) = (adapter.version_scheme(), adapter.version_tables()) else {
-        return None;
-    };
+    let tables = adapter.version_tables()?;
     let entries: Vec<&NativeEntry> = intent
         .entries()
         .iter()
@@ -30,10 +29,16 @@ pub(super) fn check(
             "no entry needs a translation",
         ));
     }
-    let mut gaps = Vec::new();
+    let mut gaps: Vec<String> = Vec::new();
+    let mut push = |gap: String| {
+        // Two installs at one version would otherwise name each gap twice.
+        if !gaps.contains(&gap) {
+            gaps.push(gap);
+        }
+    };
     for install in installs {
         let Some(version) = &install.version else {
-            gaps.push(format!(
+            push(format!(
                 "the version of an install of {name} could not be read, so {} translated \
                  entries cannot be checked",
                 entries.len()
@@ -41,10 +46,11 @@ pub(super) fn check(
             continue;
         };
         for entry in &entries {
-            gaps.extend(gap(tables, scheme, version, entry));
+            if let Some(gap) = gap(tables, version, entry) {
+                push(gap);
+            }
         }
     }
-    gaps.dedup();
     Some(if gaps.is_empty() {
         Check::new(
             check,
@@ -62,30 +68,26 @@ pub(super) fn check(
 }
 
 /// What `entry` lacks at `version`, if anything.
-fn gap(
-    tables: &VersionTables,
-    scheme: VersionScheme,
-    version: &Version,
-    entry: &NativeEntry,
-) -> Option<String> {
-    let at = scheme.format(version);
-    if let Lookup::Unknown = tables.rename(&entry.key, version) {
-        return Some(format!("{} has no known name at version {at}", entry.key));
-    }
-    // A name is a string; a number is the native value, written as it is.
-    let Setting::Set(Value::String(value)) = &entry.setting else {
-        return None;
+fn gap(tables: &VersionTables, version: &Version, entry: &NativeEntry) -> Option<String> {
+    let value = match &entry.setting {
+        Setting::Set(value) => Some(value),
+        Setting::Unset => None,
     };
-    match tables.enum_table(&entry.key, version) {
-        Lookup::Found(table) if table.values.contains_key(value) => None,
-        Lookup::Found(_) => Some(format!(
-            "{} = \"{value}\": `{value}` is not a value at version {at}",
-            entry.key
+    let at = tables.scheme().format(version);
+    let key = &entry.key;
+    // Only a string reaches a name gap: any other value is written as it is.
+    let name = match value {
+        Some(Value::String(name)) => name.as_str(),
+        _ => "",
+    };
+    match tables.translate(key, value, version) {
+        Ok(_) => None,
+        Err(TranslationGap::KeyUnknown) => Some(format!("{key} has no known name at version {at}")),
+        Err(TranslationGap::NotAValue) => Some(format!(
+            "{key} = \"{name}\": `{name}` is not a value at version {at}"
         )),
-        Lookup::Unknown => Some(format!(
-            "{} = \"{value}\" has no translation at version {at}",
-            entry.key
+        Err(TranslationGap::NameUnknown) => Some(format!(
+            "{key} = \"{name}\" has no translation at version {at}"
         )),
-        Lookup::NotTabled => None,
     }
 }

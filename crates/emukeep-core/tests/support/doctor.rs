@@ -6,7 +6,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use emukeep_core::adapters::version::{self, VersionScheme, VersionTables};
+use emukeep_core::adapters::version::{self, VersionTables};
 use emukeep_core::adapters::{
     Adapter, AdapterError, AdapterRegistry, IdRules, Install, InstallKind, OpenFile, ProbeRecipe,
     ProcessList, RunState, Unsupported,
@@ -86,15 +86,23 @@ pub fn snapshot(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
         .collect()
 }
 
-/// Knows `eden` as an emulator with the shipped Eden tables and the given installs; every other
-/// target goes to the registry, as generic.
+/// Knows `eden` as an emulator with the shipped Eden tables and the given installs, each with a
+/// `qt-config.ini` in the home; every other target goes to the registry, as generic.
 pub struct WithEden {
     pub registry: AdapterRegistry,
     pub installs: Vec<Install>,
 }
 
 impl WithEden {
-    pub fn new(home: &Path, installs: Vec<Install>) -> Self {
+    pub fn new(home: &Path, mut installs: Vec<Install>) -> Self {
+        let config = home.join(".config/eden/qt-config.ini");
+        fs::create_dir_all(config.parent().expect("a parent")).expect("create the Eden dir");
+        fs::write(&config, "[Renderer]\n").expect("write the Eden config");
+        for install in &mut installs {
+            install
+                .files
+                .insert("qt-config.ini".to_owned(), config.clone());
+        }
         Self {
             registry: AdapterRegistry::new(home),
             installs,
@@ -141,10 +149,6 @@ struct FakeEden {
 impl Adapter for FakeEden {
     fn target(&self) -> &str {
         "eden"
-    }
-
-    fn version_scheme(&self) -> Option<VersionScheme> {
-        Some(version::eden().scheme())
     }
 
     fn version_tables(&self) -> Option<&VersionTables> {

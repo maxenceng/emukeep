@@ -27,4 +27,5 @@
 | **Launch wrapper** | `emukeep launch`: applies the display profile, layouts, drift fixes and per-game launch entries, then starts the emulator. #23. |
 | **Check** | One requirement of one feature, checked before the feature is used; it is ready, a warning (reported, the feature still runs) or missing (the feature refuses to run). A feature the intent does not use is not checked. #64. |
 | **Doctor** | `emukeep doctor`, which reports every check per feature without changing anything (exit 1 when a used feature has a missing check), and the gate each command runs its own checks through first. #64. |
+| **Feature** | A group of commands by what they need from the machine, as `doctor` reports them: `apply / launch / pads`, `check-update / update`, `import`, `merge-discs`. Not the `apply` context: the apply feature also covers `launch` and `pads`. The intent dir check belongs to no feature, since every one needs it. #64. |
 | **Probe** | One run of a candidate build on a scratch copy of the config, by `check-update`. Its result is intact, affected or inconclusive. #10. |

@@ -1,11 +1,10 @@
 //! The report as a person reads it, and as `--json` writes it.
 //!
-//! The intent dir check is printed first under `apply / launch / pads`, the feature that reads
-//! the intent most, so every check sits under one feature.
+//! The intent dir check comes first, on its own: every feature needs it, so it sits under none.
 
 use std::fmt::Write as _;
 
-use super::{Check, Feature, Report, Status, Usage};
+use super::{Check, Report, Status, Usage};
 
 /// The version of the `--json` layout. Raised when a field changes meaning or goes away.
 pub const SCHEMA_VERSION: u32 = 1;
@@ -31,13 +30,21 @@ pub fn check_text(check: &Check) -> String {
 /// The whole report, per feature, then whether every used feature is ready.
 pub fn text(report: &Report) -> String {
     let mut out = String::new();
-    for (feature, checks, usage) in groups(report) {
-        let _ = writeln!(out, "{}", feature.label());
+    let section = |out: &mut String, heading: &str, checks: &[Check]| {
+        let _ = writeln!(out, "{heading}");
         for check in checks {
             for line in check_text(check).lines() {
                 let _ = writeln!(out, "  {line}");
             }
         }
+    };
+    section(&mut out, "intent", std::slice::from_ref(report.intent()));
+    for (feature, usage) in report.features() {
+        let checks = match usage {
+            Usage::Used(checks) => checks.as_slice(),
+            Usage::NotUsed | Usage::NotKnown => &[],
+        };
+        section(&mut out, feature.label(), checks);
         match usage {
             Usage::Used(_) => {}
             Usage::NotUsed => out.push_str("  not used\n"),
@@ -72,15 +79,16 @@ pub fn text(report: &Report) -> String {
 
 /// The whole report as one line of JSON.
 pub fn json(report: &Report) -> String {
-    let features: Vec<String> = groups(report)
-        .into_iter()
-        .map(|(feature, checks, usage)| {
-            let usage = match usage {
-                Usage::Used(_) => "used",
-                Usage::NotUsed => "not-used",
-                Usage::NotKnown => "not-known",
+    let features: Vec<String> = report
+        .features()
+        .iter()
+        .map(|(feature, usage)| {
+            let (usage, checks) = match usage {
+                Usage::Used(checks) => ("used", checks.as_slice()),
+                Usage::NotUsed => ("not-used", &[][..]),
+                Usage::NotKnown => ("not-known", &[][..]),
             };
-            let checks: Vec<String> = checks.into_iter().map(check_json).collect();
+            let checks: Vec<String> = checks.iter().map(check_json).collect();
             format!(
                 r#"{{"feature":{},"label":{},"usage":{},"checks":[{}]}}"#,
                 string(feature.id()),
@@ -91,28 +99,11 @@ pub fn json(report: &Report) -> String {
         })
         .collect();
     format!(
-        "{{\"schema_version\":{SCHEMA_VERSION},\"ready\":{},\"features\":[{}]}}\n",
-        report.passes(),
+        "{{\"schema_version\":{SCHEMA_VERSION},\"ready\":{},\"intent\":{},\"features\":[{}]}}\n",
+        report.is_ready(),
+        check_json(report.intent()),
         features.join(",")
     )
-}
-
-/// Each feature with the checks printed under it.
-fn groups(report: &Report) -> Vec<(Feature, Vec<&Check>, &Usage)> {
-    report
-        .features()
-        .iter()
-        .map(|(feature, usage)| {
-            let mut checks = Vec::new();
-            if *feature == Feature::Apply {
-                checks.push(report.intent());
-            }
-            if let Usage::Used(own) = usage {
-                checks.extend(own);
-            }
-            (*feature, checks, usage)
-        })
-        .collect()
 }
 
 /// Missing checks and warnings, of the intent and of the features the intent uses.
@@ -137,16 +128,19 @@ fn status_name(status: Status) -> &'static str {
 fn check_json(check: &Check) -> String {
     let messages: Vec<String> = check.messages.iter().map(|m| string(m)).collect();
     format!(
-        r#"{{"name":{},"status":{},"detail":{},"messages":[{}],"fix":{}}}"#,
+        r#"{{"name":{},"target":{},"status":{},"detail":{},"messages":[{}],"fix":{}}}"#,
         string(&check.name),
+        optional(check.target.as_deref()),
         string(status_name(check.status)),
         string(&check.detail),
         messages.join(","),
-        check
-            .fix
-            .as_deref()
-            .map_or_else(|| "null".to_owned(), string)
+        optional(check.fix.as_deref())
     )
+}
+
+/// `text` as a JSON string, or `null`.
+fn optional(text: Option<&str>) -> String {
+    text.map_or_else(|| "null".to_owned(), string)
 }
 
 /// `text` as a JSON string.

@@ -47,7 +47,8 @@ fn a_ready_machine_prints_the_report_and_exits_zero() {
 
     assert_eq!(output.status.code(), Some(0), "{}", stdout(&output));
     let text = stdout(&output);
-    assert!(text.starts_with("apply / launch / pads\n"), "{text}");
+    assert!(text.starts_with("intent\n"), "{text}");
+    assert!(text.contains("\napply / launch / pads\n"), "{text}");
     assert!(
         text.contains("  ready    install of demo: declared, version unknown\n"),
         "{text}"
@@ -75,7 +76,7 @@ fn json_prints_the_same_report_with_the_same_exit_codes() {
     let failed = doctor(empty.path(), &["--json"]);
 
     assert_eq!(ok.status.code(), Some(0));
-    assert!(stdout(&ok).starts_with(r#"{"schema_version":1,"ready":true,"features":["#));
+    assert!(stdout(&ok).starts_with(r#"{"schema_version":1,"ready":true,"intent":{"#));
     assert_eq!(failed.status.code(), Some(1));
     assert!(stdout(&failed).starts_with(r#"{"schema_version":1,"ready":false,"#));
 }

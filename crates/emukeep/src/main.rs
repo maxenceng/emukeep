@@ -45,7 +45,7 @@ fn main() -> ExitCode {
             };
             // A closed stdout (`emukeep doctor | head`) still exits with the report's code.
             let _ = std::io::stdout().write_all(out.as_bytes());
-            if report.passes() {
+            if report.is_ready() {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE
@@ -56,7 +56,7 @@ fn main() -> ExitCode {
 
 /// Every check, on this machine.
 fn examine(intent_flag: Option<&Path>) -> Report {
-    // Without HOME a `~` in a generic target's paths means nothing; the intent check says why.
+    // Without HOME a `~` path expands to a relative one, which the files check refuses.
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_default();

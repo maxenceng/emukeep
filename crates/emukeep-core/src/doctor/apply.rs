@@ -1,5 +1,8 @@
-//! The checks of `apply`, `launch` and `pads`: each target's installs, the translations its
-//! entries need, and whether it runs.
+//! The checks of `apply`, `launch` and `pads`: each target's installs, the files its entries
+//! write, the translations they need, and whether it runs.
+
+use std::collections::BTreeSet;
+use std::path::Path;
 
 use super::{Check, Machine, Status, Usage, translations};
 use crate::adapters::{Adapter, Install, InstallKind, RunState};
@@ -20,21 +23,63 @@ pub(super) fn usage(machine: &Machine<'_>, intent: &Intent) -> Usage {
                 )
                 .fix(format!(
                     "remove emulators/{name}.toml, or declare its files in [paths]"
-                )),
+                ))
+                .of(name),
             );
             continue;
         };
         let installs = adapter.installs();
-        checks.push(installs_check(name, adapter.as_ref(), &installs));
-        checks.extend(translations::check(
-            name,
-            adapter.as_ref(),
-            &installs,
-            intent,
-        ));
-        checks.push(run_state_check(name, adapter.as_ref(), machine));
+        let target_checks = [
+            Some(installs_check(name, adapter.as_ref(), &installs)),
+            files_check(name, &installs, intent),
+            translations::check(name, adapter.as_ref(), &installs, intent),
+            Some(run_state_check(name, adapter.as_ref(), machine)),
+        ];
+        checks.extend(target_checks.into_iter().flatten().map(|c| c.of(name)));
     }
     Usage::Used(checks)
+}
+
+/// Every file the target's entries write, in every install, is where `apply` will open it; `None`
+/// when no entry writes to the target. A declared install is found from the intent alone, so
+/// this is what tells it is really there.
+fn files_check(name: &str, installs: &[Install], intent: &Intent) -> Option<Check> {
+    let files: BTreeSet<&str> = intent
+        .entries()
+        .iter()
+        .filter(|entry| entry.target == name)
+        .map(|entry| entry.key.file.as_str())
+        .collect();
+    if files.is_empty() || installs.is_empty() {
+        return None;
+    }
+    let check = format!("files of {name}");
+    let mut gaps = Vec::new();
+    for install in installs {
+        for file in &files {
+            let gap = match install.files.get(*file) {
+                None => format!("emukeep does not know where {file} is"),
+                Some(path) if !path.is_absolute() => format!(
+                    "{file} is at {}, which is relative: a `~` path needs HOME",
+                    path.display()
+                ),
+                Some(path) if !Path::new(path).is_file() => {
+                    format!("{file} is not at {}", path.display())
+                }
+                Some(_) => continue,
+            };
+            if !gaps.contains(&gap) {
+                gaps.push(gap);
+            }
+        }
+    }
+    Some(if gaps.is_empty() {
+        Check::new(check, Status::Ready, format!("{} found", files.len()))
+    } else {
+        Check::new(check, Status::Missing, gaps.join("; ")).fix(format!(
+            "start {name} once so it writes its config, or correct the path in emulators/{name}.toml"
+        ))
+    })
 }
 
 fn installs_check(name: &str, adapter: &dyn Adapter, installs: &[Install]) -> Check {

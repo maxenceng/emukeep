@@ -45,7 +45,16 @@ fn intent_does_not_depend_on_adapters() {
 
 #[test]
 fn no_context_depends_on_doctor() {
-    for context in ["intent", "adapters"] {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let contexts: Vec<String> = fs::read_dir(&src)
+        .expect("read src")
+        .map(|entry| entry.expect("read a src entry").path())
+        .filter(|path| path.is_dir())
+        .filter_map(|path| Some(path.file_name()?.to_str()?.to_owned()))
+        .filter(|name| name != "doctor")
+        .collect();
+    assert!(!contexts.is_empty(), "src has contexts");
+    for context in &contexts {
         let offenders = naming(context, "doctor");
         assert!(
             offenders.is_empty(),

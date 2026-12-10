@@ -13,7 +13,7 @@ fn no_intent_dir_is_missing_with_the_locate_message() {
 
     let report = fixture.examine();
 
-    assert!(!report.passes());
+    assert!(!report.is_ready());
     let intent = report.intent();
     assert_eq!(intent.status, Status::Missing);
     assert_eq!(
@@ -36,7 +36,7 @@ fn an_intent_that_does_not_load_is_missing_with_the_loader_messages() {
 
     let report = fixture.examine();
 
-    assert!(!report.passes());
+    assert!(!report.is_ready());
     assert_eq!(report.intent().status, Status::Missing);
     assert_eq!(
         report.intent().messages,
@@ -57,7 +57,7 @@ fn each_target_reports_its_install_kind_and_version() {
     let install = check(&report, "install of rpcs3");
     assert_eq!(install.status, Status::Ready);
     assert_eq!(install.detail, "declared, version unknown");
-    assert!(report.passes());
+    assert!(report.is_ready());
 }
 
 const EDEN: &str = "[\"qt-config.ini\".Renderer]\nresolution_setup = \"2x\"\n";
@@ -72,7 +72,7 @@ fn a_target_with_no_install_is_missing() {
     let install = check(&report, "install of eden");
     assert_eq!(install.status, Status::Missing);
     assert_eq!(install.detail, "no install was found");
-    assert!(!report.passes());
+    assert!(!report.is_ready());
 }
 
 #[test]
@@ -103,7 +103,7 @@ fn an_entry_with_no_translation_at_the_install_version_is_missing() {
         translations.detail,
         "qt-config.ini › Renderer › resolution_setup = \"2x\" has no translation at version 0.3.0"
     );
-    assert!(!report.passes());
+    assert!(!report.is_ready());
 }
 
 #[test]
@@ -116,7 +116,7 @@ fn entries_translated_at_the_install_version_are_ready() {
 
     let translations = check(&report, "translations of eden");
     assert_eq!(translations.status, Status::Ready);
-    assert!(report.passes());
+    assert!(report.is_ready());
 }
 
 #[test]
@@ -155,7 +155,7 @@ fn a_target_with_no_version_scheme_has_no_translation_check() {
 }
 
 #[test]
-fn a_running_target_is_a_warning_and_the_report_still_passes() {
+fn a_running_target_is_a_warning_and_the_report_is_still_ready() {
     let mut fixture = Fixture::new();
     fixture.intent_file("emulators/rpcs3.toml", RPCS3);
     fixture.processes = Box::new(FakeProcesses {
@@ -168,7 +168,7 @@ fn a_running_target_is_a_warning_and_the_report_still_passes() {
     let running = check(&report, "rpcs3 not running");
     assert_eq!(running.status, Status::Warning);
     assert_eq!(running.detail, "rpcs3 is running");
-    assert!(report.passes());
+    assert!(report.is_ready());
 }
 
 #[test]
@@ -195,8 +195,82 @@ fn a_run_state_that_cannot_be_known_is_a_warning() {
     for fixture in [undeclared, unlistable] {
         let report = fixture.examine();
         assert_eq!(check(&report, "rpcs3 not running").status, Status::Warning);
-        assert!(report.passes());
+        assert!(report.is_ready());
     }
+}
+
+const RPCS3_WRITES: &str = "[paths]\n\"config.yml\" = { path = \"~/.config/rpcs3/config.yml\", format = \"yaml\" }\n\
+                            [process]\nname = \"rpcs3\"\n[\"config.yml\".Video]\nRenderer = \"Vulkan\"\n";
+
+#[test]
+fn a_file_an_entry_writes_that_is_not_there_is_missing() {
+    let fixture = Fixture::new();
+    fixture.intent_file(
+        "emulators/rpcs3.toml",
+        &RPCS3_WRITES.replace("~/.config/rpcs3/", "~/.config/rpcs3-moved/"),
+    );
+
+    let report = fixture.examine();
+
+    let install = check(&report, "install of rpcs3");
+    assert_eq!(install.status, Status::Ready, "a declared install is found");
+    let files = check(&report, "files of rpcs3");
+    assert_eq!(files.status, Status::Missing);
+    let moved = fixture.home.path().join(".config/rpcs3-moved/config.yml");
+    assert_eq!(
+        files.detail,
+        format!("config.yml is not at {}", moved.display())
+    );
+    assert_eq!(files.target.as_deref(), Some("rpcs3"));
+    assert!(!report.is_ready());
+}
+
+#[test]
+fn a_file_an_entry_writes_that_is_there_is_ready() {
+    let fixture = Fixture::new();
+    // The rpcs3 fixture home has its config.yml.
+    fixture.intent_file("emulators/rpcs3.toml", RPCS3_WRITES);
+
+    let report = fixture.examine();
+
+    assert_eq!(check(&report, "files of rpcs3").status, Status::Ready);
+    assert!(report.is_ready());
+}
+
+#[test]
+fn a_relative_file_path_is_missing_rather_than_read_from_the_working_dir() {
+    let fixture = Fixture::new();
+    fixture.intent_file(
+        "emulators/rpcs3.toml",
+        &RPCS3_WRITES.replace("~/.config/rpcs3/config.yml", "config.yml"),
+    );
+
+    let report = fixture.examine();
+
+    let files = check(&report, "files of rpcs3");
+    assert_eq!(files.status, Status::Missing);
+    assert!(
+        files.detail.contains("which is relative"),
+        "{}",
+        files.detail
+    );
+}
+
+#[test]
+fn two_installs_at_one_version_name_each_gap_once() {
+    let fixture = Fixture::new();
+    fixture.intent_file("emulators/eden.toml", EDEN);
+    let installs = vec![
+        eden_install(InstallKind::Flatpak, "0.3.0"),
+        eden_install(InstallKind::AppImage, "0.3.0"),
+    ];
+
+    let report = fixture.examine_with(&WithEden::new(fixture.home.path(), installs));
+
+    assert_eq!(
+        check(&report, "translations of eden").detail,
+        "qt-config.ini › Renderer › resolution_setup = \"2x\" has no translation at version 0.3.0"
+    );
 }
 
 #[test]
@@ -204,13 +278,14 @@ fn doctor_changes_nothing_in_the_home() {
     let fixture = Fixture::new();
     fixture.intent_file("emulators/rpcs3.toml", RPCS3);
     fixture.intent_file("emulators/eden.toml", EDEN);
+    let eden = WithEden::new(
+        fixture.home.path(),
+        vec![eden_install(InstallKind::Flatpak, "0.3.0")],
+    );
     let before = snapshot(fixture.home.path());
 
     fixture.examine();
-    fixture.examine_with(&WithEden::new(
-        fixture.home.path(),
-        vec![eden_install(InstallKind::Flatpak, "0.3.0")],
-    ));
+    fixture.examine_with(&eden);
 
     assert_eq!(snapshot(fixture.home.path()), before);
 }
@@ -230,7 +305,7 @@ fn features_the_intent_does_not_use_are_not_used_and_do_not_fail_it() {
             feature.label()
         );
     }
-    assert!(report.passes());
+    assert!(report.is_ready());
 }
 
 #[test]
