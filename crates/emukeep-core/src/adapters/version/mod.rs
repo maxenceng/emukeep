@@ -6,7 +6,9 @@ mod tables;
 mod tests;
 
 pub use shipped::{SHIPPED, ShippedTable, eden};
-pub use tables::{EnumTable, IdForm, KeyRename, Lookup, TableError, VersionTables};
+pub use tables::{
+    EnumTable, IdForm, KeyRename, Lookup, TableError, Translation, TranslationGap, VersionTables,
+};
 
 /// A target's version, comparable with others parsed by the same [`VersionScheme`].
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -47,6 +49,24 @@ impl VersionScheme {
                 }
                 Some(Version(parts))
             }
+        }
+    }
+
+    /// `version` written as this scheme writes it, without a leading `v`. A dotted version keeps
+    /// at least its major number.
+    pub fn format(self, version: &Version) -> String {
+        let dotted = |parts: &[u64]| {
+            let parts: Vec<String> = parts.iter().map(u64::to_string).collect();
+            if parts.is_empty() {
+                "0".to_owned()
+            } else {
+                parts.join(".")
+            }
+        };
+        match (self, version.0.as_slice()) {
+            (Self::DottedRc, [release @ .., 0, n]) => format!("{}-rc{n}", dotted(release)),
+            (Self::DottedRc, [release @ .., _, _]) => dotted(release),
+            (_, parts) => dotted(parts),
         }
     }
 }

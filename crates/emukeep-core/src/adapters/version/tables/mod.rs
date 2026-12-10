@@ -19,6 +19,27 @@ pub enum Lookup<T> {
     NotTabled,
 }
 
+/// What a value written on a tabled key becomes at one version.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Translation<'a> {
+    /// The value is native (a number, or a string the enum stores as it is): written as it is.
+    AsWritten,
+    /// The value is an enum name, stored as this native value.
+    Named(&'a Value),
+}
+
+/// Why a value on a tabled key cannot be written at a version.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TranslationGap {
+    /// The key is renamed in some versions, and no rename range holds this one.
+    KeyUnknown,
+    /// The value is a name, and no enum range holds this version.
+    NameUnknown,
+    /// An enum table holds this version, and the value is neither one of its names nor one of
+    /// its native values.
+    NotAValue,
+}
+
 /// The names an enum's values go by in one range of versions, with the value each is stored as.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EnumTable {
@@ -88,6 +109,42 @@ impl VersionTables {
     /// `text` read as a version of this target; `None` when it is not one.
     pub fn version(&self, text: &str) -> Option<Version> {
         self.scheme.parse(text)
+    }
+
+    /// Whether an enum or a rename is about `key` in any version: an entry on it may need
+    /// translating, which only its install's version can tell.
+    pub fn is_tabled(&self, key: &NativeKey) -> bool {
+        self.enums.iter().any(|table| &table.key == key)
+            || self.renames.iter().any(|rename| &rename.key == key)
+    }
+
+    /// What `value`, written on `key`, becomes at `version`; `None` is the key unset, which still
+    /// needs the key's name. `apply` writes what this returns and `doctor` reports its gaps, so
+    /// the two never disagree on what needs a translation.
+    pub fn translate(
+        &self,
+        key: &NativeKey,
+        value: Option<&Value>,
+        version: &Version,
+    ) -> Result<Translation<'_>, TranslationGap> {
+        if let Lookup::Unknown = self.rename(key, version) {
+            return Err(TranslationGap::KeyUnknown);
+        }
+        // A number is the native value; only a string can be a name.
+        let Some(value @ Value::String(name)) = value else {
+            return Ok(Translation::AsWritten);
+        };
+        match self.enum_table(key, version) {
+            Lookup::NotTabled => Ok(Translation::AsWritten),
+            Lookup::Unknown => Err(TranslationGap::NameUnknown),
+            Lookup::Found(table) => match table.values.get(name) {
+                Some(native) => Ok(Translation::Named(native)),
+                None if table.values.values().any(|native| native == value) => {
+                    Ok(Translation::AsWritten)
+                }
+                None => Err(TranslationGap::NotAValue),
+            },
+        }
     }
 
     /// The enum table for `key` that holds `version`.

@@ -12,7 +12,7 @@ use super::adapter::{
 };
 use super::codec::{self, Format};
 use super::process::ProcessList;
-use super::version::VersionScheme;
+use super::version::VersionTables;
 use crate::intent::{FileFormat, Target};
 
 /// The adapter of one generic target.
@@ -59,7 +59,7 @@ impl Adapter for GenericFileAdapter {
         &self.name
     }
 
-    fn version_scheme(&self) -> Option<VersionScheme> {
+    fn version_tables(&self) -> Option<&VersionTables> {
         None
     }
 

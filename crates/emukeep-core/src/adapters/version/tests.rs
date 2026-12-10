@@ -85,3 +85,15 @@ fn ranges_overlap_when_they_share_a_version_and_not_when_they_only_touch() {
     assert!(a.overlaps(&range(None, None)));
     assert!(range(None, Some("2")).overlaps(&range(None, Some("1"))));
 }
+
+#[test]
+fn a_version_is_written_back_as_its_scheme_reads_it() {
+    let round =
+        |scheme: VersionScheme, text: &str| scheme.format(&scheme.parse(text).expect("a version"));
+    assert_eq!(round(VersionScheme::Dotted, "2.6.1"), "2.6.1");
+    assert_eq!(round(VersionScheme::Dotted, "2.6.0"), "2.6");
+    assert_eq!(round(VersionScheme::Dotted, "0.0"), "0");
+    assert_eq!(round(VersionScheme::DottedRc, "v0.2.1"), "0.2.1");
+    assert_eq!(round(VersionScheme::DottedRc, "0.0.4-rc3"), "0.0.4-rc3");
+    assert_eq!(round(VersionScheme::DottedRc, "0.0.0"), "0.0.0");
+}

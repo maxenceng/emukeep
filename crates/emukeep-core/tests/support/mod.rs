@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub mod contract;
+pub mod doctor;
 pub mod edits;
 pub mod homes;
 

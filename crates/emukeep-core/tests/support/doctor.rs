@@ -1,0 +1,194 @@
+//! A machine for `doctor` to examine: a fixture home with an intent dir in it, a fake process
+//! list and the adapter registry. Nothing here reads a real user config.
+
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use emukeep_core::adapters::version::{self, VersionTables};
+use emukeep_core::adapters::{
+    Adapter, AdapterError, AdapterRegistry, IdRules, Install, InstallKind, OpenFile, ProbeRecipe,
+    ProcessList, RunState, Unsupported,
+};
+use emukeep_core::doctor::{self, AdapterSource, Machine, Report};
+use emukeep_core::intent::{AdapterKind, NativeKey, SemanticEntry, Target, TargetCatalog};
+
+use super::contract::FakeProcesses;
+use super::homes::Home;
+
+/// A fixture home and the intent dir under it, at `~/.config/emukeep`.
+pub struct Fixture {
+    pub home: Home,
+    pub processes: Box<dyn ProcessList>,
+}
+
+impl Fixture {
+    /// The `rpcs3` fixture home, with no intent dir yet.
+    pub fn new() -> Self {
+        Self {
+            home: Home::from_fixture("rpcs3"),
+            processes: Box::new(FakeProcesses::default()),
+        }
+    }
+
+    pub fn intent_dir(&self) -> PathBuf {
+        self.home.path().join(".config/emukeep")
+    }
+
+    /// Writes `text` to `relative` in the intent dir, creating the dir.
+    pub fn intent_file(&self, relative: &str, text: &str) -> &Self {
+        let path = self.intent_dir().join(relative);
+        fs::create_dir_all(path.parent().expect("a parent")).expect("create the intent dir");
+        fs::write(path, text).expect("write an intent file");
+        self
+    }
+
+    /// `doctor` on this machine, with the adapter registry.
+    pub fn examine(&self) -> Report {
+        self.examine_with(&AdapterRegistry::new(self.home.path()))
+    }
+
+    /// `doctor` on this machine, with `adapters` in place of the registry.
+    pub fn examine_with(&self, adapters: &dyn AdapterSource) -> Report {
+        let home = self.home.path().to_owned();
+        let env = move |name: &str| (name == "HOME").then(|| OsString::from(&home));
+        doctor::examine(&Machine {
+            intent_flag: None,
+            env: &env,
+            adapters,
+            processes: self.processes.as_ref(),
+        })
+    }
+}
+
+/// A system that will not list its processes.
+pub struct Unlistable;
+
+impl ProcessList for Unlistable {
+    fn process_names(&self) -> std::io::Result<Vec<String>> {
+        Err(std::io::Error::other("permission denied"))
+    }
+
+    fn flatpak_apps(&self) -> std::io::Result<Vec<String>> {
+        Err(std::io::Error::other("permission denied"))
+    }
+}
+
+/// Every file under `dir` with its bytes, to tell whether anything changed.
+pub fn snapshot(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    super::files_under(dir)
+        .into_iter()
+        .map(|path| {
+            let bytes = fs::read(&path).expect("read a home file");
+            (path, bytes)
+        })
+        .collect()
+}
+
+/// Knows `eden` as an emulator with the shipped Eden tables and the given installs, each with a
+/// `qt-config.ini` in the home; every other target goes to the registry, as generic.
+pub struct WithEden {
+    pub registry: AdapterRegistry,
+    pub installs: Vec<Install>,
+}
+
+impl WithEden {
+    pub fn new(home: &Path, mut installs: Vec<Install>) -> Self {
+        let config = home.join(".config/eden/qt-config.ini");
+        fs::create_dir_all(config.parent().expect("a parent")).expect("create the Eden dir");
+        fs::write(&config, "[Renderer]\n").expect("write the Eden config");
+        for install in &mut installs {
+            install
+                .files
+                .insert("qt-config.ini".to_owned(), config.clone());
+        }
+        Self {
+            registry: AdapterRegistry::new(home),
+            installs,
+        }
+    }
+}
+
+impl TargetCatalog for WithEden {
+    fn kind(&self, target: &str) -> Option<AdapterKind> {
+        (target == "eden").then_some(AdapterKind::Emulator)
+    }
+
+    fn semantic_keys(&self, _: &str, _: SemanticEntry<'_>) -> Vec<NativeKey> {
+        Vec::new()
+    }
+}
+
+impl AdapterSource for WithEden {
+    fn adapter(&self, name: &str, target: &Target) -> Option<Box<dyn Adapter>> {
+        if name == "eden" {
+            Some(Box::new(FakeEden {
+                installs: self.installs.clone(),
+            }))
+        } else {
+            self.registry.adapter(name, target)
+        }
+    }
+}
+
+/// An Eden install of `kind` at `version`.
+pub fn eden_install(kind: InstallKind, version: &str) -> Install {
+    Install {
+        kind,
+        version: Some(version::eden().version(version).expect("an Eden version")),
+        files: BTreeMap::new(),
+    }
+}
+
+/// Eden as far as `doctor` asks: its tables, its installs, and a process called `eden`.
+struct FakeEden {
+    installs: Vec<Install>,
+}
+
+impl Adapter for FakeEden {
+    fn target(&self) -> &str {
+        "eden"
+    }
+
+    fn version_tables(&self) -> Option<&VersionTables> {
+        Some(version::eden())
+    }
+
+    fn installs(&self) -> Vec<Install> {
+        self.installs.clone()
+    }
+
+    fn open(&self, _: &Install, _: &str) -> Result<OpenFile, AdapterError> {
+        Err(Unsupported {
+            what: "opening files",
+        }
+        .into())
+    }
+
+    fn game_file(&self, _: &Install, _: &str, _: &str) -> Result<PathBuf, Unsupported> {
+        Err(Unsupported {
+            what: "per-game files",
+        })
+    }
+
+    fn is_running(&self, processes: &dyn ProcessList) -> RunState {
+        match processes.process_names() {
+            Ok(names) if names.iter().any(|n| n == "eden") => RunState::Running,
+            Ok(_) => RunState::NotRunning,
+            Err(_) => RunState::CannotList,
+        }
+    }
+
+    fn probe_recipe(&self) -> Result<ProbeRecipe, Unsupported> {
+        Err(Unsupported { what: "probing" })
+    }
+
+    fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {
+        Err(Unsupported { what: "id rules" })
+    }
+
+    fn place_content(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {
+        Err(Unsupported { what: "content" }.into())
+    }
+}

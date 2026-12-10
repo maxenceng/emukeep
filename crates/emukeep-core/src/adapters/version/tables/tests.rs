@@ -200,3 +200,66 @@ fn the_kinds_of_table_do_not_share_subjects() {
     let text = format!("{SCALE}{RENAMES}");
     VersionTables::parse(SCHEME, &text).expect("an enum and a rename of one key may coexist");
 }
+
+#[test]
+fn a_key_is_tabled_when_any_enum_or_rename_is_about_it() {
+    let tables = scale();
+    assert!(tables.is_tabled(&key()));
+    assert!(!tables.is_tabled(&NativeKey::new("other.ini", None, "scale")));
+}
+
+const NAMED: &str = r#"
+[[enum]]
+file = "qt-config.ini"
+section = "Renderer"
+key = "scale"
+until = "2.0"
+values = { low = "Low", high = "High" }
+"#;
+
+#[test]
+fn a_value_translates_by_name_and_a_native_value_is_written_as_it_is() {
+    let tables = scale();
+    let text = |s: &str| Value::String(s.to_owned());
+    assert_eq!(
+        tables.translate(&key(), Some(&text("mid")), &v("2.1")),
+        Ok(Translation::Named(&Value::Integer(1)))
+    );
+    assert_eq!(
+        tables.translate(&key(), Some(&Value::Integer(7)), &v("9.0")),
+        Ok(Translation::AsWritten)
+    );
+    assert_eq!(
+        tables.translate(&key(), Some(&text("mid")), &v("1.0")),
+        Err(TranslationGap::NotAValue)
+    );
+    assert_eq!(
+        tables.translate(&key(), Some(&text("mid")), &v("9.0")),
+        Err(TranslationGap::NameUnknown)
+    );
+}
+
+#[test]
+fn a_string_the_enum_stores_as_it_is_is_not_a_name() {
+    let tables = VersionTables::parse(SCHEME, NAMED).expect("valid tables");
+    let high = Value::String("High".to_owned());
+    assert_eq!(
+        tables.translate(&key(), Some(&high), &v("1.0")),
+        Ok(Translation::AsWritten)
+    );
+}
+
+#[test]
+fn a_renamed_key_in_a_version_no_rename_holds_is_a_gap_whatever_its_value() {
+    let text = RENAMES.replace("from = \"2.0\"", "from = \"3.0\"");
+    let tables = VersionTables::parse(SCHEME, &text).expect("valid tables");
+    assert_eq!(
+        tables.translate(&key(), Some(&Value::Integer(1)), &v("2.5")),
+        Err(TranslationGap::KeyUnknown)
+    );
+    assert_eq!(
+        tables.translate(&key(), None, &v("2.5")),
+        Err(TranslationGap::KeyUnknown),
+        "unsetting the key still needs its name"
+    );
+}
