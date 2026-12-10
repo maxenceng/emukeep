@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use emukeep_core::adapters::{Adapter, AdapterRegistry};
+use emukeep_core::adapters::{Adapter, AdapterError, AdapterRegistry, stage_entries};
 use emukeep_core::intent::{self, NativeEntry, NativeKey, Place, Scope, Setting, Value};
 
 /// A copy of a fixture home that is deleted when it is dropped.
@@ -61,6 +61,16 @@ pub fn adapter_for(name: &str, emulator_toml: &str, home: &Path) -> Box<dyn Adap
     registry
         .adapter(name, &loaded.targets()[name])
         .expect("the registry has an adapter for the target")
+}
+
+/// Stages `entries` in the adapter's first install and saves every file that changed, as `apply`
+/// will once it has checked the target does not run. Returns the paths written.
+pub fn apply(adapter: &dyn Adapter, entries: &[NativeEntry]) -> Result<Vec<PathBuf>, AdapterError> {
+    let staged = stage_entries(adapter, &adapter.installs()[0], entries)?;
+    for file in &staged {
+        file.save()?;
+    }
+    Ok(staged.into_iter().map(|file| file.path).collect())
 }
 
 /// A native entry of `target`, global, that sets `key` to `value`.

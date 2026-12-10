@@ -46,8 +46,14 @@ pub struct IdForm {
 }
 
 /// All the tables of one target.
-#[derive(Debug, Clone, Default)]
+///
+/// The tables keep the [`VersionScheme`] they were parsed with, and that scheme is the target's:
+/// an adapter with tables answers [`Adapter::version_scheme`](crate::adapters::Adapter::version_scheme)
+/// with [`VersionTables::scheme`] rather than naming a scheme again, so the versions it looks up
+/// are always read the way the ranges were.
+#[derive(Debug, Clone)]
 pub struct VersionTables {
+    scheme: VersionScheme,
     enums: Vec<EnumTable>,
     renames: Vec<KeyRename>,
     id_forms: Vec<IdForm>,
@@ -72,6 +78,16 @@ impl VersionTables {
     /// Parses a table file, reading its versions with `scheme`.
     pub fn parse(scheme: VersionScheme, text: &str) -> Result<Self, TableError> {
         parse::parse(scheme, text)
+    }
+
+    /// How these tables, and the target's versions, are read.
+    pub fn scheme(&self) -> VersionScheme {
+        self.scheme
+    }
+
+    /// `text` read as a version of this target; `None` when it is not one.
+    pub fn version(&self, text: &str) -> Option<Version> {
+        self.scheme.parse(text)
     }
 
     /// The enum table for `key` that holds `version`.

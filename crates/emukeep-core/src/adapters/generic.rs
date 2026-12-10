@@ -159,7 +159,7 @@ impl Adapter for GenericFileAdapter {
         })
     }
 
-    fn id_rules(&self) -> Result<IdRules, Unsupported> {
+    fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {
         Err(Unsupported { what: "id rules" })
     }
 

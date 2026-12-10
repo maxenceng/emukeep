@@ -3,9 +3,7 @@ use crate::adapters::version::{Lookup, Version};
 use crate::intent::{NativeKey, Value};
 
 fn eden_version(text: &str) -> Version {
-    VersionScheme::DottedRc
-        .parse(text)
-        .expect("an Eden version")
+    eden().version(text).expect("an Eden version")
 }
 
 fn eden_value(key: &str, version: &str, name: &str) -> Value {
@@ -133,6 +131,13 @@ fn eden_versions_newer_than_the_ones_checked_are_unknown_not_guessed() {
     assert_eq!(eden_lookup("gpu_accuracy", "0.2.2-rc1"), Lookup::Unknown);
     assert_eq!(eden_lookup("gpu_accuracy", "0.2.1"), Lookup::Found(()));
     assert_eq!(eden_lookup("gpu_accuracy", "0.3.0"), Lookup::Unknown);
+}
+
+#[test]
+fn eden_versions_are_read_the_way_its_tables_were() {
+    assert_eq!(eden().scheme(), VersionScheme::DottedRc);
+    // Read as plain dotted numbers, 0.0.4 would sort before 0.0.4-rc1 and get the old table.
+    assert!(eden_version("0.0.4-rc1") < eden_version("0.0.4"));
 }
 
 #[test]

@@ -17,7 +17,12 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
             format!("not TOML: {}", e.message().trim()),
         )
     })?;
-    let mut tables = VersionTables::default();
+    let mut tables = VersionTables {
+        scheme,
+        enums: Vec::new(),
+        renames: Vec::new(),
+        id_forms: Vec::new(),
+    };
     // Each kind of table with the line its entries start on, to name them in an overlap.
     let mut enums = Vec::new();
     let mut renames = Vec::new();

@@ -7,10 +7,10 @@
 use std::fs;
 use std::io;
 
-use emukeep_core::adapters::{Adapter, AdapterError, ProcessList, RunState, apply_entries};
+use emukeep_core::adapters::{Adapter, AdapterError, ProcessList, RunState};
 use emukeep_core::intent::{NativeKey, Value};
 
-use super::homes::{Home, changed_lines, set, unset};
+use super::homes::{Home, apply, changed_lines, set, unset};
 
 /// What a process list holds. A fake: no test depends on a real running process.
 #[derive(Default)]
@@ -76,24 +76,15 @@ fn value_of(adapter: &dyn Adapter, case: &Case, key: &NativeKey) -> Option<Value
 
 fn no_entries_leave_the_file_untouched(case: &Case, (home, adapter): Fresh) {
     let before = home.read(case.relative_path);
-    let applied = apply_entries(adapter.as_ref(), &adapter.installs()[0], &[]).expect("applied");
-    assert!(
-        applied.written.is_empty(),
-        "{}: wrote with no entries",
-        case.target
-    );
+    let applied = apply(adapter.as_ref(), &[]).expect("applied");
+    assert!(applied.is_empty(), "{}: wrote with no entries", case.target);
     assert_eq!(home.read(case.relative_path), before, "{}", case.target);
 }
 
 fn a_set_changes_only_its_key(case: &Case, (home, adapter): Fresh) {
     let before = home.read(case.relative_path);
     let (key, value) = &case.change;
-    apply_entries(
-        adapter.as_ref(),
-        &adapter.installs()[0],
-        &[set(case.target, key, value.clone())],
-    )
-    .expect("applied");
+    apply(adapter.as_ref(), &[set(case.target, key, value.clone())]).expect("applied");
 
     let (removed, added) = changed_lines(&before, &home.read(case.relative_path));
     assert_eq!(
@@ -109,17 +100,8 @@ fn a_set_of_the_held_value_changes_nothing(case: &Case, (home, adapter): Fresh) 
     let before = home.read(case.relative_path);
     let (key, _) = &case.change;
     let held = value_of(adapter.as_ref(), case, key).expect("the file holds the key");
-    let applied = apply_entries(
-        adapter.as_ref(),
-        &adapter.installs()[0],
-        &[set(case.target, key, held)],
-    )
-    .expect("applied");
-    assert!(
-        applied.written.is_empty(),
-        "{}: rewrote a held value",
-        case.target
-    );
+    let applied = apply(adapter.as_ref(), &[set(case.target, key, held)]).expect("applied");
+    assert!(applied.is_empty(), "{}: rewrote a held value", case.target);
     assert_eq!(home.read(case.relative_path), before, "{}", case.target);
 }
 
@@ -132,12 +114,7 @@ fn a_new_key_is_added_and_nothing_else_changes(case: &Case, (home, adapter): Fre
         "{}: the key is there",
         case.target
     );
-    apply_entries(
-        adapter.as_ref(),
-        &adapter.installs()[0],
-        &[set(case.target, key, value.clone())],
-    )
-    .expect("applied");
+    apply(adapter.as_ref(), &[set(case.target, key, value.clone())]).expect("applied");
 
     let (removed, added) = changed_lines(&before, &home.read(case.relative_path));
     // JSON needs a comma after the line the new key follows; that is the only line that may change.
@@ -158,12 +135,7 @@ fn an_unset_removes_only_its_key(case: &Case, (home, adapter): Fresh) {
         "{}",
         case.target
     );
-    apply_entries(
-        adapter.as_ref(),
-        &adapter.installs()[0],
-        &[unset(case.target, &case.remove)],
-    )
-    .expect("applied");
+    apply(adapter.as_ref(), &[unset(case.target, &case.remove)]).expect("applied");
 
     let (removed, added) = changed_lines(&before, &home.read(case.relative_path));
     assert_eq!(
@@ -177,13 +149,8 @@ fn an_unset_removes_only_its_key(case: &Case, (home, adapter): Fresh) {
 
 fn an_unset_of_an_absent_key_changes_nothing(case: &Case, (home, adapter): Fresh) {
     let before = home.read(case.relative_path);
-    let applied = apply_entries(
-        adapter.as_ref(),
-        &adapter.installs()[0],
-        &[unset(case.target, &case.absent)],
-    )
-    .expect("applied");
-    assert!(applied.written.is_empty(), "{}", case.target);
+    let applied = apply(adapter.as_ref(), &[unset(case.target, &case.absent)]).expect("applied");
+    assert!(applied.is_empty(), "{}", case.target);
     assert_eq!(home.read(case.relative_path), before, "{}", case.target);
 }
 
@@ -192,12 +159,8 @@ fn a_missing_file_is_not_found_and_nothing_is_written(case: &Case, (home, adapte
     fs::remove_file(&path).expect("remove the file");
     let (key, value) = &case.change;
 
-    let err = apply_entries(
-        adapter.as_ref(),
-        &adapter.installs()[0],
-        &[set(case.target, key, value.clone())],
-    )
-    .expect_err("the file is missing");
+    let err = apply(adapter.as_ref(), &[set(case.target, key, value.clone())])
+        .expect_err("the file is missing");
 
     assert!(
         matches!(&err, AdapterError::NotFound { path: found, .. } if *found == path),

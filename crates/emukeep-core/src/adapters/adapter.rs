@@ -63,8 +63,9 @@ impl std::error::Error for Unsupported {}
 #[non_exhaustive]
 pub struct ProbeRecipe {}
 
-/// How a target writes controller and game ids. Its fields arrive with the adapters that have
-/// them.
+/// How one install of a target writes controller and game ids. Where that changes with the
+/// version, the adapter builds it from the [`IdForm`](super::version::IdForm)s of its version
+/// tables that hold the install's version. Its fields arrive with the adapters that have them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct IdRules {}
@@ -154,6 +155,7 @@ pub trait Adapter {
     fn target(&self) -> &str;
 
     /// How this adapter's version strings parse and compare; `None` for a target with no version.
+    /// A target with version tables answers with their [`scheme`](super::version::VersionTables::scheme).
     fn version_scheme(&self) -> Option<VersionScheme>;
 
     /// The installs found on this machine.
@@ -171,8 +173,8 @@ pub trait Adapter {
     /// How `check-update` probes the target.
     fn probe_recipe(&self) -> Result<ProbeRecipe, Unsupported>;
 
-    /// How the target writes controller and game ids.
-    fn id_rules(&self) -> Result<IdRules, Unsupported>;
+    /// How `install` writes controller and game ids.
+    fn id_rules(&self, install: &Install) -> Result<IdRules, Unsupported>;
 
     /// Copies `relative`, a path under `files` (the intent's `files/`), to where the target
     /// reads content from, keeping `relative` as the path under it. Returns the copy's path.

@@ -9,11 +9,11 @@ use std::io;
 use std::path::Path;
 
 use emukeep_core::adapters::{
-    Adapter, AdapterError, GenericFileAdapter, InstallKind, ProcessList, RunState, apply_entries,
+    Adapter, AdapterError, GenericFileAdapter, InstallKind, ProcessList, RunState, stage_entries,
 };
 use emukeep_core::intent::{NativeKey, ProcessSpec, Target, TargetKind, Value};
 use support::contract::FakeProcesses;
-use support::homes::{Home, adapter_for, set};
+use support::homes::{Home, adapter_for, apply, set};
 
 const RPCS3: &str =
     "[paths]\n\"config.yml\" = { path = \"~/.config/rpcs3/config.yml\", format = \"yaml\" }\n";
@@ -71,11 +71,11 @@ fn a_target_with_a_missing_file_does_not_stop_another_target() {
         set("rpcs3", &frame_limit, Value::Integer(150)),
     ];
 
-    let lost_result = apply_entries(lost.as_ref(), &lost.installs()[0], &entries);
-    let rpcs3_result = apply_entries(rpcs3.as_ref(), &rpcs3.installs()[0], &entries);
+    let lost_result = apply(lost.as_ref(), &entries);
+    let rpcs3_result = apply(rpcs3.as_ref(), &entries);
 
     assert!(matches!(lost_result, Err(AdapterError::NotFound { .. })));
-    assert_eq!(rpcs3_result.expect("applied").written.len(), 1);
+    assert_eq!(rpcs3_result.expect("applied").len(), 1);
     assert!(
         !home.path().join("nowhere").exists(),
         "no file or dir is created"
@@ -100,8 +100,7 @@ fn a_file_the_target_does_not_declare_is_refused_before_anything_is_written() {
         ),
     ];
 
-    let err =
-        apply_entries(adapter.as_ref(), &adapter.installs()[0], &entries).expect_err("refused");
+    let err = apply(adapter.as_ref(), &entries).expect_err("refused");
 
     assert!(matches!(err, AdapterError::UnknownFile { .. }), "{err:?}");
     assert_eq!(home.read(".config/rpcs3/config.yml"), before);
@@ -128,8 +127,7 @@ fn a_file_its_codec_refuses_stops_the_target_with_nothing_written() {
         ),
     ];
 
-    let err =
-        apply_entries(adapter.as_ref(), &adapter.installs()[0], &entries).expect_err("refused");
+    let err = apply(adapter.as_ref(), &entries).expect_err("refused");
 
     assert!(matches!(err, AdapterError::Codec(_)), "{err:?}");
     assert_eq!(
@@ -226,7 +224,7 @@ fn what_a_generic_target_has_no_knowledge_of_is_unsupported() {
             .is_err()
     );
     assert!(adapter.probe_recipe().is_err());
-    assert!(adapter.id_rules().is_err());
+    assert!(adapter.id_rules(install).is_err());
     let err = adapter
         .game_file(install, "BLES00001", "config.yml")
         .expect_err("unsupported");
@@ -370,7 +368,7 @@ fn a_symlinked_config_is_written_through_and_stays_a_link() {
         Value::Integer(150),
     )];
 
-    apply_entries(adapter.as_ref(), &adapter.installs()[0], &entries).expect("applied");
+    apply(adapter.as_ref(), &entries).expect("applied");
 
     assert!(
         fs::symlink_metadata(&config)
@@ -381,4 +379,26 @@ fn a_symlinked_config_is_written_through_and_stays_a_link() {
     );
     let written = fs::read_to_string(&elsewhere).expect("read the linked file");
     assert!(written.contains("Resolution Scale: 150"), "{written}");
+}
+
+#[test]
+fn staging_edits_in_memory_and_writes_nothing() {
+    let home = Home::from_fixture("rpcs3");
+    let before = home.read(".config/rpcs3/config.yml");
+    let adapter = adapter_for("rpcs3", RPCS3, home.path());
+    let entries = [set(
+        "rpcs3",
+        &NativeKey::new("config.yml", Some("Video"), "Resolution Scale"),
+        Value::Integer(150),
+    )];
+
+    let staged = stage_entries(adapter.as_ref(), &adapter.installs()[0], &entries).expect("staged");
+
+    assert_eq!(staged.len(), 1);
+    assert!(staged[0].codec.render().contains("Resolution Scale: 150"));
+    assert_eq!(
+        home.read(".config/rpcs3/config.yml"),
+        before,
+        "nothing is written"
+    );
 }
