@@ -46,7 +46,7 @@ fn the_text_report_heads_with_the_intent_then_groups_checks_per_feature() {
         text(&report),
         "intent\n\
          \x20 ready    intent dir: /intent\n\
-         apply / launch / pads\n\
+         apply / prune\n\
          \x20 warning  rpcs3 not running: rpcs3 is running\n\
          \x20 missing  install of eden: no install was found\n\
          \x20          fix: install eden\n\
@@ -72,7 +72,7 @@ fn json_carries_a_schema_version_and_the_same_checks() {
             r#"{"schema_version":1,"ready":false,"#,
             r#""intent":{"name":"intent dir","target":null,"status":"ready","detail":"/intent","messages":[],"fix":null},"#,
             r#""features":["#,
-            r#"{"feature":"apply","label":"apply / launch / pads","usage":"used","checks":["#,
+            r#"{"feature":"apply","label":"apply / prune","usage":"used","checks":["#,
             r#"{"name":"install of eden","target":"eden","status":"missing","detail":"no install was found","messages":[],"fix":"install eden"}]},"#,
             r#"{"feature":"update","label":"check-update / update","usage":"not-used","checks":[]}]}"#,
             "\n"
@@ -83,4 +83,18 @@ fn json_carries_a_schema_version_and_the_same_checks() {
 #[test]
 fn json_strings_are_escaped() {
     assert_eq!(string("a\"b\\c\nd\u{1}"), r#""a\"b\\c\nd\u0001""#);
+}
+
+#[test]
+fn a_check_listed_under_several_features_counts_once() {
+    let report = report(vec![
+        (Feature::Apply, Usage::Used(vec![eden_missing()])),
+        (Feature::Launch, Usage::Used(vec![eden_missing()])),
+    ]);
+
+    assert!(
+        text(&report).ends_with("\nnot ready: 1 check missing\n"),
+        "{}",
+        text(&report)
+    );
 }

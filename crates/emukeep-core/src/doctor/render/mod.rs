@@ -106,13 +106,19 @@ pub fn json(report: &Report) -> String {
     )
 }
 
-/// Missing checks and warnings, of the intent and of the features the intent uses.
+/// Missing checks and warnings, of the intent and of the features the intent uses. A check
+/// listed under several features counts once.
 fn counts(report: &Report) -> (usize, usize) {
     let used = report.features().iter().flat_map(|(_, usage)| match usage {
         Usage::Used(checks) => checks.as_slice(),
         Usage::NotUsed | Usage::NotKnown => &[],
     });
-    let all: Vec<&Check> = std::iter::once(report.intent()).chain(used).collect();
+    let mut all: Vec<&Check> = Vec::new();
+    for check in std::iter::once(report.intent()).chain(used) {
+        if !all.contains(&check) {
+            all.push(check);
+        }
+    }
     let count = |status| all.iter().filter(|c| c.status == status).count();
     (count(Status::Missing), count(Status::Warning))
 }

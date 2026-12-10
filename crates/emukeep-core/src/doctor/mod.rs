@@ -13,8 +13,8 @@ use crate::intent::{self, Intent, Target, TargetCatalog};
 
 pub use render::{check_text, json, text};
 
-mod apply;
 mod render;
+mod targets;
 mod translations;
 
 /// What `doctor` examines: where the intent dir is, the adapters and what runs.
@@ -41,9 +41,16 @@ impl AdapterSource for AdapterRegistry {
 
 /// A part of emukeep, by what it needs from the machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+///
+/// Each command gates on its own feature, so a check one command needs never stops another: a
+/// check several features need (a target's install) is listed under each of them.
 pub enum Feature {
-    /// `apply`, `launch` and `pads`: they write the intent into the targets' configs.
+    /// `apply` and `prune`: they write the intent into the targets' configs.
     Apply,
+    /// `launch`: applies the display profile and layouts, then starts one game.
+    Launch,
+    /// `pads`: points controller bindings at the pads connected.
+    Pads,
     /// `check-update` and `update`.
     Update,
     Import,
@@ -51,12 +58,21 @@ pub enum Feature {
 }
 
 impl Feature {
-    pub const ALL: [Self; 4] = [Self::Apply, Self::Update, Self::Import, Self::MergeDiscs];
+    pub const ALL: [Self; 6] = [
+        Self::Apply,
+        Self::Launch,
+        Self::Pads,
+        Self::Update,
+        Self::Import,
+        Self::MergeDiscs,
+    ];
 
     /// The commands of the feature, as the report heads them.
     pub fn label(self) -> &'static str {
         match self {
-            Self::Apply => "apply / launch / pads",
+            Self::Apply => "apply / prune",
+            Self::Launch => "launch",
+            Self::Pads => "pads",
             Self::Update => "check-update / update",
             Self::Import => "import",
             Self::MergeDiscs => "merge-discs",
@@ -67,6 +83,8 @@ impl Feature {
     pub fn id(self) -> &'static str {
         match self {
             Self::Apply => "apply",
+            Self::Launch => "launch",
+            Self::Pads => "pads",
             Self::Update => "update",
             Self::Import => "import",
             Self::MergeDiscs => "merge-discs",
@@ -132,6 +150,25 @@ pub enum Usage {
     NotKnown,
 }
 
+/// The targets a command acts on, which [`Report::gate`] checks it against.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Targets<'a> {
+    /// Every target the intent names, as `apply` writes them all.
+    All,
+    /// One target, as `launch` starts one game: another target's missing check does not stop it.
+    One(&'a str),
+}
+
+impl Targets<'_> {
+    /// Whether `check` is about these targets; a check about no target is about every command.
+    fn cover(self, check: &Check) -> bool {
+        match (self, check.target.as_deref()) {
+            (_, None) | (Self::All, Some(_)) => true,
+            (Self::One(name), Some(target)) => name == target,
+        }
+    }
+}
+
 /// Whether a command of a feature may run, as [`Report::gate`] decides.
 #[derive(Debug)]
 pub enum Gate<'a> {
@@ -171,9 +208,10 @@ impl Report {
         &self.features
     }
 
-    /// Whether a command of `feature` may run: not without the intent, nor with a check of its
-    /// feature missing. A feature the intent does not use has no check to stop it.
-    pub fn gate(&self, feature: Feature) -> Gate<'_> {
+    /// Whether a command of `feature` acting on `targets` may run: not without the intent, nor
+    /// with a check of its feature about those targets missing. A feature the intent does not use
+    /// has no check to stop it.
+    pub fn gate(&self, feature: Feature, targets: Targets<'_>) -> Gate<'_> {
         let Some(intent) = &self.intent else {
             return Gate::Stop {
                 missing: vec![&self.intent_check],
@@ -183,7 +221,11 @@ impl Report {
             Usage::Used(checks) => checks.as_slice(),
             Usage::NotUsed | Usage::NotKnown => &[],
         };
-        let with = |status| checks.iter().filter(move |c: &&Check| c.status == status);
+        let with = |status| {
+            checks
+                .iter()
+                .filter(move |c: &&Check| c.status == status && targets.cover(c))
+        };
         let missing: Vec<&Check> = with(Status::Missing).collect();
         if missing.is_empty() {
             Gate::Go {
@@ -209,16 +251,22 @@ impl Report {
 /// Runs every check. Nothing is written.
 pub fn examine(machine: &Machine<'_>) -> Report {
     let (intent_check, intent) = check_intent(machine);
+    // Run once, listed under every feature that writes the targets' configs.
+    let target_checks = intent
+        .as_ref()
+        .and_then(|intent| targets::checks(machine, intent));
     let features = Feature::ALL
         .into_iter()
         .map(|feature| {
-            let usage = match &intent {
-                None => Usage::NotKnown,
-                Some(intent) => match feature {
-                    Feature::Apply => apply::usage(machine, intent),
-                    // Their checks arrive with the features; until then nothing uses them.
-                    Feature::Update | Feature::Import | Feature::MergeDiscs => Usage::NotUsed,
-                },
+            let usage = match (&intent, feature) {
+                (None, _) => Usage::NotKnown,
+                (Some(_), Feature::Apply | Feature::Launch | Feature::Pads) => {
+                    target_checks.clone().map_or(Usage::NotUsed, Usage::Used)
+                }
+                // Their checks arrive with the features; until then nothing uses them.
+                (Some(_), Feature::Update | Feature::Import | Feature::MergeDiscs) => {
+                    Usage::NotUsed
+                }
             };
             (feature, usage)
         })

@@ -2,10 +2,11 @@
 
 use std::io::Write;
 
-use emukeep_core::doctor::{self, Feature, Gate, Report};
+use emukeep_core::doctor::{self, Feature, Gate, Report, Targets};
 use emukeep_core::intent::Intent;
 
-/// Runs `command` on the intent if `feature` may run, printing each warning to `err` first.
+/// Runs `command` on the intent if `feature` may run on `targets`, printing each warning to `err`
+/// first.
 /// Otherwise prints each missing check to `err`, as `doctor` prints it, and returns `None`.
 #[cfg_attr(
     not(test),
@@ -17,6 +18,7 @@ use emukeep_core::intent::Intent;
 pub fn gated<T>(
     report: &Report,
     feature: Feature,
+    targets: Targets<'_>,
     err: &mut dyn Write,
     command: impl FnOnce(&Intent) -> T,
 ) -> Option<T> {
@@ -26,7 +28,7 @@ pub fn gated<T>(
             let _ = err.write_all(doctor::check_text(check).as_bytes());
         }
     };
-    match report.gate(feature) {
+    match report.gate(feature, targets) {
         Gate::Go { warnings, intent } => {
             print(err, &warnings);
             Some(command(intent))
@@ -45,7 +47,7 @@ mod tests {
     use std::path::Path;
 
     use emukeep_core::adapters::{AdapterRegistry, ProcessList};
-    use emukeep_core::doctor::{Feature, Machine, Report, examine};
+    use emukeep_core::doctor::{Feature, Machine, Report, Targets, examine};
 
     use super::gated;
 
@@ -75,7 +77,7 @@ mod tests {
     /// The test-only command: it records that it ran.
     fn run(report: &Report) -> (Option<&'static str>, String) {
         let mut err = Vec::new();
-        let ran = gated(report, Feature::Apply, &mut err, |_| "ran");
+        let ran = gated(report, Feature::Apply, Targets::All, &mut err, |_| "ran");
         (ran, String::from_utf8(err).expect("UTF-8"))
     }
 

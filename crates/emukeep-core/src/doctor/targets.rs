@@ -1,16 +1,18 @@
-//! The checks of `apply`, `launch` and `pads`: each target's installs, the files its entries
-//! write, the translations they need, and whether it runs.
+//! The checks of each target the intent names: its installs, the files its entries write, the
+//! translations they need, and whether it runs. `apply`, `launch` and `pads` all write the
+//! targets' configs, so each of them lists these.
 
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use super::{Check, Machine, Status, Usage, translations};
+use super::{Check, Machine, Status, translations};
 use crate::adapters::{Adapter, Install, InstallKind, RunState};
 use crate::intent::Intent;
 
-pub(super) fn usage(machine: &Machine<'_>, intent: &Intent) -> Usage {
+/// The checks of every target; `None` when the intent names no target.
+pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check>> {
     if intent.targets().is_empty() {
-        return Usage::NotUsed;
+        return None;
     }
     let mut checks = Vec::new();
     for (name, target) in intent.targets() {
@@ -37,7 +39,7 @@ pub(super) fn usage(machine: &Machine<'_>, intent: &Intent) -> Usage {
         ];
         checks.extend(target_checks.into_iter().flatten().map(|c| c.of(name)));
     }
-    Usage::Used(checks)
+    Some(checks)
 }
 
 /// Every file the target's entries write, in every install, is where `apply` will open it; `None`

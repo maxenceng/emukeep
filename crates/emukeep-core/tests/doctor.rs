@@ -3,7 +3,7 @@
 mod support;
 
 use emukeep_core::adapters::InstallKind;
-use emukeep_core::doctor::{Feature, Gate, Status, Usage};
+use emukeep_core::doctor::{Feature, Gate, Status, Targets, Usage};
 use support::contract::FakeProcesses;
 use support::doctor::{Fixture, Unlistable, WithEden, eden_install, snapshot};
 
@@ -315,7 +315,7 @@ fn the_gate_stops_a_feature_on_its_missing_checks() {
 
     let report = fixture.examine_with(&WithEden::new(fixture.home.path(), vec![]));
 
-    let Gate::Stop { missing } = report.gate(Feature::Apply) else {
+    let Gate::Stop { missing } = report.gate(Feature::Apply, Targets::All) else {
         panic!("apply goes on with no install of eden");
     };
     let names: Vec<_> = missing.iter().map(|c| c.name.as_str()).collect();
@@ -333,12 +333,47 @@ fn the_gate_lets_a_feature_go_on_with_its_warnings() {
 
     let report = fixture.examine();
 
-    let Gate::Go { warnings, intent } = report.gate(Feature::Apply) else {
+    let Gate::Go { warnings, intent } = report.gate(Feature::Apply, Targets::All) else {
         panic!("apply stops on a warning");
     };
     assert_eq!(warnings.len(), 1);
     assert_eq!(warnings[0].name, "rpcs3 not running");
     assert!(intent.targets().contains_key("rpcs3"));
+}
+
+#[test]
+fn the_gate_of_one_target_is_not_stopped_by_another_target() {
+    let fixture = Fixture::new();
+    fixture.intent_file("emulators/eden.toml", EDEN);
+    fixture.intent_file("emulators/rpcs3.toml", RPCS3);
+
+    let report = fixture.examine_with(&WithEden::new(fixture.home.path(), vec![]));
+
+    assert!(matches!(
+        report.gate(Feature::Launch, Targets::One("rpcs3")),
+        Gate::Go { .. }
+    ));
+    for targets in [Targets::One("eden"), Targets::All] {
+        let Gate::Stop { missing } = report.gate(Feature::Launch, targets) else {
+            panic!("{targets:?} goes on with no install of eden");
+        };
+        let names: Vec<_> = missing.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, ["install of eden"]);
+    }
+}
+
+#[test]
+fn the_checks_of_the_targets_are_listed_under_each_feature_that_writes_them() {
+    let fixture = Fixture::new();
+    fixture.intent_file("emulators/rpcs3.toml", RPCS3);
+
+    let report = fixture.examine();
+
+    let apply = report.usage(Feature::Apply);
+    assert!(matches!(apply, Usage::Used(_)), "{apply:?}");
+    assert_eq!(report.usage(Feature::Launch), apply);
+    assert_eq!(report.usage(Feature::Pads), apply);
+    assert_eq!(report.usage(Feature::Update), &Usage::NotUsed);
 }
 
 #[test]
@@ -348,7 +383,7 @@ fn the_gate_stops_every_feature_when_the_intent_does_not_load() {
     let report = fixture.examine();
 
     for feature in Feature::ALL {
-        let Gate::Stop { missing } = report.gate(feature) else {
+        let Gate::Stop { missing } = report.gate(feature, Targets::All) else {
             panic!("{} goes on without an intent", feature.label());
         };
         assert_eq!(missing, [report.intent()]);

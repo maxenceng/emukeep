@@ -48,7 +48,9 @@ fn a_ready_machine_prints_the_report_and_exits_zero() {
     assert_eq!(output.status.code(), Some(0), "{}", stdout(&output));
     let text = stdout(&output);
     assert!(text.starts_with("intent\n"), "{text}");
-    assert!(text.contains("\napply / launch / pads\n"), "{text}");
+    assert!(text.contains("\napply / prune\n"), "{text}");
+    assert!(text.contains("\nlaunch\n"), "{text}");
+    assert!(text.contains("\npads\n"), "{text}");
     assert!(
         text.contains("  ready    install of demo: declared, version unknown\n"),
         "{text}"
