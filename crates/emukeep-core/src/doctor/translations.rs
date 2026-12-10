@@ -82,6 +82,14 @@ fn gap(tables: &VersionTables, version: &Version, entry: &NativeEntry) -> Option
     };
     match tables.translate(key, value, version) {
         Ok(_) => None,
+        Err(TranslationGap::KeyDropped) => {
+            let release = tables
+                .dropped(key, version)
+                .map_or_else(String::new, |dropped| tables.scheme().format(&dropped.from));
+            Some(format!(
+                "{key} was dropped in {release}: version {at} no longer reads it"
+            ))
+        }
         Err(TranslationGap::KeyUnknown) => Some(format!("{key} has no known name at version {at}")),
         Err(TranslationGap::NotAValue) => Some(format!(
             "{key} = \"{name}\": `{name}` is not a value at version {at}"

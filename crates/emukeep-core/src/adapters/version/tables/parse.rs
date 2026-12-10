@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
-use super::{EnumTable, IdForm, KeyRename, TableError, VersionTables};
+use super::{DroppedKey, EnumTable, IdForm, KeyRename, TableError, VersionTables};
 use crate::adapters::version::{Version, VersionRange, VersionScheme};
 use crate::intent::{NativeKey, Value};
 
@@ -21,6 +21,7 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
         scheme,
         enums: Vec::new(),
         renames: Vec::new(),
+        dropped: Vec::new(),
         id_forms: Vec::new(),
     };
     // Each kind of table with the line its entries start on, to name them in an overlap.
@@ -43,6 +44,18 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
                     tables.renames.push(rename);
                 }
             }
+            "dropped" => {
+                for entry in reader.entries(value)? {
+                    let dropped = reader.dropped(&entry)?;
+                    if tables.dropped.iter().any(|d| d.key == dropped.key) {
+                        return Err(TableError {
+                            line: entry.line,
+                            message: format!("`{}` is dropped twice", dropped.key),
+                        });
+                    }
+                    tables.dropped.push(dropped);
+                }
+            }
             "id_form" => {
                 for entry in reader.entries(value)? {
                     let form = reader.id_form(&entry)?;
@@ -53,7 +66,7 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
             other => {
                 return Err(reader.error(
                     name.span().start,
-                    format!("unknown table `{other}`: expected enum, rename or id_form"),
+                    format!("unknown table `{other}`: expected enum, rename, dropped or id_form"),
                 ));
             }
         }
@@ -223,6 +236,17 @@ impl Reader<'_> {
             key: NativeKey::new(&file, fields.section.as_deref(), &key),
             range,
             written_as: self.need(kind, "written_as", fields.written_as, entry)?,
+        })
+    }
+
+    fn dropped(&self, entry: &Entry<'_>) -> Result<DroppedKey, TableError> {
+        let kind = "a dropped";
+        let fields = self.fields(kind, &["file", "section", "key", "from"], entry)?;
+        let file = self.need(kind, "file", fields.file, entry)?;
+        let key = self.need(kind, "key", fields.key, entry)?;
+        Ok(DroppedKey {
+            key: NativeKey::new(&file, fields.section.as_deref(), &key),
+            from: self.need(kind, "from", fields.from, entry)?,
         })
     }
 

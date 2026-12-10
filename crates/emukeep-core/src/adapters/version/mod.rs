@@ -7,7 +7,8 @@ mod tests;
 
 pub use shipped::{SHIPPED, ShippedTable, eden};
 pub use tables::{
-    EnumTable, IdForm, KeyRename, Lookup, TableError, Translation, TranslationGap, VersionTables,
+    DroppedKey, EnumTable, IdForm, KeyRename, Lookup, TableError, Translation, TranslationGap,
+    VersionTables,
 };
 
 /// A target's version, comparable with others parsed by the same [`VersionScheme`].
@@ -22,6 +23,11 @@ pub enum VersionScheme {
     /// `major.minor.patch`, optionally followed by `-rcN`, as Eden's release tags are written,
     /// with or without the tag's leading `v`. A release candidate comes before its release.
     DottedRc,
+    /// Dolphin's `YYMM` releases (`2509`), the hotfix letter of a release (`2503a`) and a dev
+    /// build's count of commits since the release (`2509-123`). A hotfix follows its release, and
+    /// a dev build follows every release of its month, hotfixes included: it is built from master,
+    /// which a hotfix branch does not hold.
+    YearMonth,
 }
 
 impl VersionScheme {
@@ -41,6 +47,27 @@ impl VersionScheme {
                     None => parts.extend([1, 0]),
                 }
                 Some(Version(parts))
+            }
+            Self::YearMonth => {
+                let (release, commits) = match text.split_once('-') {
+                    Some((release, n)) => (release, Some(plain_number(n)?)),
+                    None => (text, None),
+                };
+                let year_month = plain_number(release.get(..4)?)?;
+                if !(1..=12).contains(&(year_month % 100)) {
+                    return None;
+                }
+                let hotfix = match release.get(4..)?.as_bytes() {
+                    [] => 0,
+                    [b @ b'a'..=b'z'] => u64::from(b - b'a') + 1,
+                    _ => return None,
+                };
+                Some(Version(vec![
+                    year_month,
+                    u64::from(commits.is_some()),
+                    hotfix,
+                    commits.unwrap_or(0),
+                ]))
             }
             Self::Dotted => {
                 let mut parts = numbers(text)?;
@@ -66,6 +93,21 @@ impl VersionScheme {
         match (self, version.0.as_slice()) {
             (Self::DottedRc, [release @ .., 0, n]) => format!("{}-rc{n}", dotted(release)),
             (Self::DottedRc, [release @ .., _, _]) => dotted(release),
+            (Self::YearMonth, [year_month, _, hotfix, commits]) => {
+                let letter = u8::try_from(*hotfix)
+                    .ok()
+                    .filter(|h| (1..=26).contains(h))
+                    .map(|h| char::from(b'a' + h - 1));
+                let dev = if *commits > 0 {
+                    format!("-{commits}")
+                } else {
+                    String::new()
+                };
+                format!(
+                    "{year_month:04}{}{dev}",
+                    letter.map(String::from).unwrap_or_default()
+                )
+            }
             (_, parts) => dotted(parts),
         }
     }
@@ -93,6 +135,15 @@ impl VersionRange {
     pub fn contains(&self, version: &Version) -> bool {
         self.from.as_ref().is_none_or(|from| from <= version)
             && self.until.as_ref().is_none_or(|until| version < until)
+    }
+}
+
+/// A number of decimal digits and nothing else.
+fn plain_number(text: &str) -> Option<u64> {
+    if !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit()) {
+        text.parse().ok()
+    } else {
+        None
     }
 }
 
