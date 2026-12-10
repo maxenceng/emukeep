@@ -120,8 +120,13 @@ impl Adapter for GenericFileAdapter {
     }
 
     fn is_running(&self, processes: &dyn ProcessList) -> RunState {
-        let Some(spec) = &self.target.process else {
-            return RunState::CannotCheck;
+        let Some(spec) = self
+            .target
+            .process
+            .as_ref()
+            .filter(|spec| spec.name.is_some() || spec.flatpak.is_some())
+        else {
+            return RunState::Undeclared;
         };
         // Not running is only said when every way the target declares was listed and none found it.
         let mut every_listing_worked = true;
@@ -144,7 +149,7 @@ impl Adapter for GenericFileAdapter {
         if every_listing_worked {
             RunState::NotRunning
         } else {
-            RunState::CannotCheck
+            RunState::CannotList
         }
     }
 
@@ -165,7 +170,12 @@ impl Adapter for GenericFileAdapter {
             }
             .into());
         };
-        let source = files.join(relative);
+        // `./` is allowed in a `place` entry; it names the same file without it.
+        let relative: PathBuf = relative
+            .components()
+            .filter(|c| !matches!(c, Component::CurDir))
+            .collect();
+        let source = files.join(&relative);
         let stays_under_files = relative
             .components()
             .all(|c| matches!(c, Component::Normal(_)));
@@ -175,7 +185,7 @@ impl Adapter for GenericFileAdapter {
                 message: "a content file is a path inside files/".to_owned(),
             });
         }
-        let destination = self.expand(dir).join(relative);
+        let destination = self.expand(dir).join(&relative);
         let io_error = |path: &Path, err: std::io::Error| AdapterError::Io {
             path: path.to_owned(),
             message: err.to_string(),

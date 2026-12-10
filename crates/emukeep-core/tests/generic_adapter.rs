@@ -3,12 +3,15 @@
 
 mod support;
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::Path;
 
-use emukeep_core::adapters::{AdapterError, InstallKind, ProcessList, RunState, apply_entries};
-use emukeep_core::intent::{NativeKey, Value};
+use emukeep_core::adapters::{
+    Adapter, AdapterError, GenericFileAdapter, InstallKind, ProcessList, RunState, apply_entries,
+};
+use emukeep_core::intent::{NativeKey, ProcessSpec, Target, TargetKind, Value};
 use support::contract::FakeProcesses;
 use support::homes::{Home, adapter_for, set};
 
@@ -144,7 +147,26 @@ fn without_a_declared_process_the_adapter_cannot_check_whether_it_runs() {
         names: vec!["rpcs3"],
         flatpak: vec!["net.rpcs3.RPCS3"],
     };
-    assert_eq!(adapter.is_running(&everything), RunState::CannotCheck);
+    assert_eq!(adapter.is_running(&everything), RunState::Undeclared);
+}
+
+#[test]
+fn a_process_declared_with_neither_name_nor_app_id_is_not_a_not_running() {
+    let target = Target {
+        kind: TargetKind::Generic,
+        paths: BTreeMap::new(),
+        process: Some(ProcessSpec {
+            name: None,
+            flatpak: None,
+        }),
+        content_dir: None,
+    };
+    let adapter = GenericFileAdapter::new("odd", &target, Path::new("/path/to/home"));
+    let nothing = FakeProcesses {
+        names: vec![],
+        flatpak: vec![],
+    };
+    assert_eq!(adapter.is_running(&nothing), RunState::Undeclared);
 }
 
 /// A process list that cannot be read.
@@ -166,7 +188,7 @@ fn a_process_list_that_cannot_be_read_is_not_a_not_running() {
     let both = format!("{RPCS3}[process]\nname = \"rpcs3\"\nflatpak = \"net.rpcs3.RPCS3\"\n");
     let adapter = adapter_for("rpcs3", &both, home.path());
 
-    assert_eq!(adapter.is_running(&Unlistable), RunState::CannotCheck);
+    assert_eq!(adapter.is_running(&Unlistable), RunState::CannotList);
     // What could be listed and found still counts: it is running whatever the other list says.
     let found = FakeProcesses {
         names: vec!["rpcs3"],
@@ -316,4 +338,47 @@ fn place_without_a_content_dir_or_a_file_or_out_of_files_is_refused() {
         );
     }
     assert!(!home.path().join("patches").exists(), "nothing was placed");
+}
+
+#[test]
+fn a_place_written_with_a_leading_dot_slash_is_placed_like_one_without() {
+    let home = Home::from_fixture("rpcs3");
+    let toml = format!("content_dir = \"~/patches\"\n{RPCS3}");
+    let adapter = adapter_for("rpcs3", &toml, home.path());
+    let files = files_dir(&[("sub/p.yml", "x\n")]);
+
+    let placed = adapter
+        .place_content(files.path(), Path::new("./sub/./p.yml"))
+        .expect("placed");
+
+    assert_eq!(placed, home.path().join("patches/sub/p.yml"));
+    assert_eq!(fs::read_to_string(placed).expect("read"), "x\n");
+}
+
+#[test]
+fn a_symlinked_config_is_written_through_and_stays_a_link() {
+    let home = Home::from_fixture("rpcs3");
+    let config = home.path().join(".config/rpcs3/config.yml");
+    let elsewhere = home.path().join("sdcard/config.yml");
+    fs::create_dir_all(elsewhere.parent().expect("a parent")).expect("create a dir");
+    fs::rename(&config, &elsewhere).expect("move the config");
+    std::os::unix::fs::symlink(&elsewhere, &config).expect("link the config");
+    let adapter = adapter_for("rpcs3", RPCS3, home.path());
+    let entries = [set(
+        "rpcs3",
+        &NativeKey::new("config.yml", Some("Video"), "Resolution Scale"),
+        Value::Integer(150),
+    )];
+
+    apply_entries(adapter.as_ref(), &adapter.installs()[0], &entries).expect("applied");
+
+    assert!(
+        fs::symlink_metadata(&config)
+            .expect("stat the link")
+            .file_type()
+            .is_symlink(),
+        "the link is kept"
+    );
+    let written = fs::read_to_string(&elsewhere).expect("read the linked file");
+    assert!(written.contains("Resolution Scale: 150"), "{written}");
 }

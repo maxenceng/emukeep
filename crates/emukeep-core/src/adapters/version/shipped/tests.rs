@@ -126,6 +126,11 @@ fn eden_gpu_accuracy_names_do_not_cross_the_boundary() {
 fn eden_versions_newer_than_the_ones_checked_are_unknown_not_guessed() {
     assert_eq!(eden_lookup("resolution_setup", "0.2.1"), Lookup::Found(()));
     assert_eq!(eden_lookup("resolution_setup", "0.2.2"), Lookup::Unknown);
+    assert_eq!(
+        eden_lookup("resolution_setup", "0.2.2-rc1"),
+        Lookup::Unknown
+    );
+    assert_eq!(eden_lookup("gpu_accuracy", "0.2.2-rc1"), Lookup::Unknown);
     assert_eq!(eden_lookup("gpu_accuracy", "0.2.1"), Lookup::Found(()));
     assert_eq!(eden_lookup("gpu_accuracy", "0.3.0"), Lookup::Unknown);
 }

@@ -32,7 +32,16 @@ impl Loader<'_> {
             return;
         }
         if name == "content_dir" {
-            let dir = self.string(source, "content_dir", value);
+            let dir = self.string(source, "content_dir", value).filter(|dir| {
+                let rooted = dir.starts_with('/') || dir == "~" || dir.starts_with("~/");
+                if !rooted {
+                    self.problem(
+                        source.place(value.span()),
+                        format!("content_dir `{dir}` is relative: start it with `/` or `~/`"),
+                    );
+                }
+                rooted
+            });
             if let (Some(dir), Some(t)) = (dir, self.targets.get_mut(target)) {
                 t.content_dir = Some(dir);
             }

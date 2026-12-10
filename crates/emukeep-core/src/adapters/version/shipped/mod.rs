@@ -22,7 +22,11 @@ pub const SHIPPED: &[ShippedTable] = &[ShippedTable {
 pub fn eden() -> &'static VersionTables {
     static EDEN: OnceLock<VersionTables> = OnceLock::new();
     EDEN.get_or_init(|| {
-        VersionTables::parse(SHIPPED[0].scheme, SHIPPED[0].text)
+        let table = SHIPPED
+            .iter()
+            .find(|table| table.name == "eden")
+            .expect("Eden's tables are shipped");
+        VersionTables::parse(table.scheme, table.text)
             .expect("the shipped Eden tables parse; a test checks it")
     })
 }

@@ -5,8 +5,9 @@
 # `Settings::TranslateCategory` writes under `Renderer`.
 #
 # A range runs from `from` up to, not including, `until`. The newest range of each key ends at
-# 0.2.2, the first release not checked: a newer Eden is unknown until its source is read and the
-# range extended. Versions below 0.0.3-rc1 (the pre-alpha tags) are not vouched for.
+# 0.2.2-rc0, before the first 0.2.2 release candidate, as nothing from 0.2.2 on is checked: a newer
+# Eden is unknown until its source is read and the range extended. Versions below 0.0.3-rc1 (the
+# pre-alpha tags) are not vouched for.
 #
 # Names are the enum's, lower-cased, without the `Res` prefix and with `_` for `/`: `3_2x` is 3/2x.
 
@@ -27,7 +28,7 @@ file = "qt-config.ini"
 section = "Renderer"
 key = "resolution_setup"
 from = "0.0.4-rc1"
-until = "0.2.2"
+until = "0.2.2-rc0"
 values = { 1_4x = 0, 1_2x = 1, 3_4x = 2, 1x = 3, 5_4x = 4, 3_2x = 5, 2x = 6, 3x = 7, 4x = 8, 5x = 9, 6x = 10, 7x = 11, 8x = 12 }
 
 # gpu_accuracy: GpuAccuracy was Normal, High, Extreme through v0.0.4-rc3 (and every earlier tag
@@ -46,5 +47,5 @@ file = "qt-config.ini"
 section = "Renderer"
 key = "gpu_accuracy"
 from = "0.0.4"
-until = "0.2.2"
+until = "0.2.2-rc0"
 values = { low = 0, medium = 1, high = 2 }

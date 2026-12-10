@@ -17,8 +17,11 @@ pub struct Applied {
 /// Makes `install`'s files hold what `entries` say.
 ///
 /// Entries of other targets are ignored, and so is their scope: the caller passes the entries
-/// that apply. Either every file is edited or none is written: a file that is missing, refused
-/// by its codec or refused by an edit stops the whole target before anything is written.
+/// that apply. A file that is missing, refused by its codec or refused by an edit stops the whole
+/// target before anything is written. Each file is then replaced on its own, so a write that
+/// fails after another succeeded leaves the earlier file written; the error names the one that
+/// failed. This does not check whether the target runs: the caller does, with
+/// [`Adapter::is_running`].
 pub fn apply_entries(
     adapter: &dyn Adapter,
     install: &Install,
@@ -56,8 +59,10 @@ pub fn apply_entries(
 }
 
 /// Replaces `path` with `text` through a sibling file renamed over it, so a crash leaves the old
-/// file or the new one and the file keeps its permissions.
+/// file or the new one and the file keeps its permissions. A symlinked config (one kept on an SD
+/// card, say) is written through: the file it points at is replaced and the link stays.
 fn write(path: &Path, text: &str) -> io::Result<()> {
+    let path = &fs::canonicalize(path)?;
     let name = path
         .file_name()
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "not a file"))?;

@@ -36,9 +36,11 @@ pub struct Install {
 pub enum RunState {
     Running,
     NotRunning,
-    /// The adapter has no way to tell (no process declared, or the system would not list
-    /// them). `apply` warns and goes on.
-    CannotCheck,
+    /// The target declares no process to look for. `apply` warns and goes on.
+    Undeclared,
+    /// A process is declared but the system would not list what runs, so whether it runs is
+    /// not known. What `apply` does then is its own call.
+    CannotList,
 }
 
 /// A thing an adapter does not do, such as per-game files for a generic target.

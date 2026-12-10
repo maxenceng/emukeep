@@ -141,3 +141,19 @@ fn a_target_with_no_paths_and_no_named_adapter_is_refused() {
         ]
     );
 }
+
+#[test]
+fn a_content_dir_that_is_not_rooted_at_slash_or_home_is_refused() {
+    for dir in ["rpcs3/patches", "~user/patches", "./patches"] {
+        let found = load_rpcs3(&format!("content_dir = \"{dir}\"\n"), "").expect_err(dir);
+        assert_eq!(
+            found,
+            [format!(
+                "emulators/rpcs3.toml:1: content_dir `{dir}` is relative: start it with `/` or `~/`"
+            )]
+        );
+    }
+    for dir in ["/srv/patches", "~/patches", "~"] {
+        load_rpcs3(&format!("content_dir = \"{dir}\"\n"), "").expect(dir);
+    }
+}
