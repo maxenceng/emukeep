@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 toml.workspace = true
+toml_edit.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

@@ -10,6 +10,7 @@
 | **Logical file** | A config file named as the emulator knows it (`GFX.ini`, `qt-config.ini`); the adapter resolves its real path for the detected install. #8. |
 | **Content file** | A non key/value file the intent places or enables: PCSX2 `.pnach` patches, Dolphin Gecko/AR codes, Cemu graphic packs. Kept under `files/`. #8. |
 | **Adapter** | The per-target piece (emulator or frontend such as EmuDeck, ES-DE) that knows its config formats, file locations, enum tables and controller-id rules, tied to the versions it was tested against. #9. |
+| **Codec** | Reads one config format and edits values in place, rewriting only the bytes of the entries it changes, so a file with no edits renders byte-identical. Its entries are config entries, not the intent's native or semantic entries. #9. |
 | **Generic file adapter** | The adapter for any other config file, given as path + format: native entries only, no enums, ids, per-game or probing. Covers RPCS3, PPSSPP, shadPS4, PrimeHack. #9. |
 | **Target** | An emulator or frontend the intent names. A target is generic when no named adapter knows it, so the generic file adapter handles the files its `[paths]` declares. #8, #9. |
 | **Physical pad** | A controller identified by vendor + product (+ serial when SDL reports one). Bus, driver and CRC bytes of its id are connection details. The Deck's built-in pad and Steam's virtual pad are the same physical pad on a Deck. #17. |

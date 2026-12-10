@@ -1,0 +1,24 @@
+﻿# shadPS4 style
+title = "x"
+a.b.c = 1
+point = { x = 1, y = 2 }
+list = [
+  "one",
+  "two",
+]
+text = '''
+multi
+line'''
+
+[table]
+key = "value"   # trailing
+other_key=2
+
+[table.sub]
+flag = true
+
+[[items]]
+n = 1
+
+[[items]]
+n = 2

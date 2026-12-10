@@ -1,0 +1,4 @@
+Config files written by the emulators themselves on a developer's machine, then scrubbed:
+home and library paths, account names and passwords, ids, serials and addresses were replaced with
+neutral placeholders (for example /path/to/Emulation, username, password, all-zero ids). Structure,
+line endings, ordering and quirks are as the emulator wrote them.

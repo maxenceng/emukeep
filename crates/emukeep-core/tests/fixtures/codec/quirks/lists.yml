@@ -1,0 +1,23 @@
+---
+# lists and quoting
+games:
+  - name: "Game A"
+    id: 1
+    tags:
+      - one
+      - two
+  - name: 'Game B'
+    id: 2
+empty_list: []
+empty_map: {}
+nothing:
+text: |
+  block scalar line 1
+
+  block scalar line 2
+quoted key: "value with # hash"
+'single key': 'it''s'
+url: http://example.com:8080/path # comment
+indentless:
+- x
+- y
