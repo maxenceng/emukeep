@@ -1,0 +1,34 @@
+[frontend.emudeck."settings.sh"]
+doSetupDolphin = false
+
+[frontend.esde."es_settings.xml"]
+Theme = "epic-noir"
+
+[profile.desktop]
+match = { device = "desktop", min_height = 1440, aspect = "21:9", gpu = "discrete" }
+target = "1440p"
+aspect = "display"
+
+[profile.desktop.dolphin."GFX.ini".Settings]
+MSAA = "0x00000004"
+
+[profile.deck]
+match = { device = "deck-handheld" }
+target = "display"
+docked = false
+
+[profile.default]
+target = "display"
+
+[layout.gamecube]
+nintendo = "positions"
+A = "south"
+B = "west"
+Z = "r1"
+Stick = "left_stick"
+
+[layout.gamecube.family.deck]
+Z = "paddle1"
+
+[layout.gamecube.game.GALE01]
+Z = "l1"

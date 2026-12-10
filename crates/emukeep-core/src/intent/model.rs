@@ -1,0 +1,285 @@
+//! The `Intent` aggregate and its value objects.
+
+use std::collections::BTreeMap;
+use std::fmt;
+use std::path::PathBuf;
+
+use super::problem::Place;
+
+/// The user's settings, loaded from an intent dir and checked as a whole.
+/// Only [`super::load`] builds one, so an `Intent` never holds a refused conflict.
+#[derive(Debug, Clone)]
+pub struct Intent {
+    pub(super) targets: BTreeMap<String, Target>,
+    pub(super) entries: Vec<NativeEntry>,
+    pub(super) profiles: Vec<DisplayProfile>,
+    pub(super) layouts: Vec<Layout>,
+    pub(super) content: Vec<ContentRef>,
+}
+
+impl Intent {
+    /// Every target the intent names, by name.
+    pub fn targets(&self) -> &BTreeMap<String, Target> {
+        &self.targets
+    }
+
+    /// Every native entry, in every scope.
+    pub fn entries(&self) -> &[NativeEntry] {
+        &self.entries
+    }
+
+    /// Display profiles in file order, which is the order they are matched in.
+    pub fn profiles(&self) -> &[DisplayProfile] {
+        &self.profiles
+    }
+
+    /// Controller layouts, one per emulated system.
+    pub fn layouts(&self) -> &[Layout] {
+        &self.layouts
+    }
+
+    /// Content files placed or enabled.
+    pub fn content(&self) -> &[ContentRef] {
+        &self.content
+    }
+}
+
+/// What kind of thing a target is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TargetKind {
+    Emulator,
+    Frontend,
+    /// No named adapter knows it: the generic file adapter handles the files its `[paths]` gives.
+    Generic,
+}
+
+/// A target the intent names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Target {
+    pub kind: TargetKind,
+    /// Logical file name → where it is and its format. Only a generic target has any: a named
+    /// adapter knows its own files.
+    pub paths: BTreeMap<String, GenericFile>,
+}
+
+/// A generic target's file, as declared in its `[paths]`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GenericFile {
+    /// As written; `~` is expanded when the file is read, not at load.
+    pub path: String,
+    pub format: FileFormat,
+}
+
+/// The formats a generic target's file may be in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileFormat {
+    Ini,
+    Yaml,
+    Json,
+    Toml,
+}
+
+/// A key in a target's own format: logical file, optional section, key.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct NativeKey {
+    pub file: String,
+    pub section: Option<String>,
+    pub key: String,
+}
+
+impl NativeKey {
+    pub fn new(file: &str, section: Option<&str>, key: &str) -> Self {
+        Self {
+            file: file.to_owned(),
+            section: section.map(str::to_owned),
+            key: key.to_owned(),
+        }
+    }
+}
+
+impl fmt::Display for NativeKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.section {
+            Some(section) => write!(f, "{} › {} › {}", self.file, section, self.key),
+            None => write!(f, "{} › {}", self.file, self.key),
+        }
+    }
+}
+
+/// Where an intent entry applies. Per game beats profile and global.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Scope {
+    Global,
+    /// A display profile, by name.
+    Profile(String),
+    /// A game, by the emulator's native id, with the label the user gave it.
+    Game {
+        id: String,
+        label: Option<String>,
+    },
+}
+
+impl fmt::Display for Scope {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Global => write!(f, "globally"),
+            Self::Profile(name) => write!(f, "in profile `{name}`"),
+            Self::Game { id, .. } => write!(f, "for game `{id}`"),
+        }
+    }
+}
+
+/// A native value as TOML can write it. Datetimes, arrays and tables are not values.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Value {
+    String(String),
+    Integer(i64),
+    Float(f64),
+    Boolean(bool),
+}
+
+/// What a native entry asks of its key.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Setting {
+    Set(Value),
+    /// `{ unset = true }`: the key must be absent.
+    Unset,
+}
+
+/// One native entry of one target.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NativeEntry {
+    pub target: String,
+    pub scope: Scope,
+    pub key: NativeKey,
+    pub setting: Setting,
+    pub at: Place,
+}
+
+/// A named display profile, matched at launch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DisplayProfile {
+    pub name: String,
+    pub matcher: ProfileMatch,
+    pub target: Option<RenderTarget>,
+    pub aspect: Option<Aspect>,
+    pub docked: Option<bool>,
+    pub at: Place,
+}
+
+/// What a display profile matches on. An empty match matches everything.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ProfileMatch {
+    pub device: Option<Device>,
+    pub min_height: Option<u32>,
+    pub max_height: Option<u32>,
+    /// Width and height of the aspect class, such as 21:9.
+    pub aspect: Option<(u32, u32)>,
+    pub gpu: Option<GpuClass>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Device {
+    DeckHandheld,
+    DeckDocked,
+    Desktop,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GpuClass {
+    DeckLcd,
+    DeckOled,
+    Discrete,
+    Integrated,
+}
+
+/// The output a profile wants: the display's own height, or a fixed one such as 1440p.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RenderTarget {
+    Display,
+    Height(u32),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Aspect {
+    Display,
+    Native,
+}
+
+/// One emulated system's controls mapped to SDL3 positional elements.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Layout {
+    pub system: String,
+    pub nintendo: Option<NintendoButtons>,
+    pub keep_keyboard: Option<bool>,
+    /// Emulated control → element.
+    pub controls: BTreeMap<String, Element>,
+    /// Controller family → the controls it maps differently.
+    pub families: BTreeMap<String, BTreeMap<String, Element>>,
+    /// Native game id → the controls it maps differently.
+    pub games: BTreeMap<String, BTreeMap<String, Element>>,
+    pub at: Place,
+}
+
+/// Whether Nintendo pads follow button positions or the labels printed on them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NintendoButtons {
+    Positions,
+    Labels,
+}
+
+/// SDL3 positional gamepad elements, by the names the intent uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Element {
+    South,
+    East,
+    West,
+    North,
+    DpadUp,
+    DpadDown,
+    DpadLeft,
+    DpadRight,
+    L1,
+    R1,
+    L2,
+    R2,
+    L3,
+    R3,
+    Back,
+    Start,
+    Guide,
+    Misc1,
+    Paddle1,
+    Paddle2,
+    Paddle3,
+    Paddle4,
+    Touchpad,
+    LeftStick,
+    RightStick,
+    LeftStickUp,
+    LeftStickDown,
+    LeftStickLeft,
+    LeftStickRight,
+    RightStickUp,
+    RightStickDown,
+    RightStickLeft,
+    RightStickRight,
+}
+
+/// A content file placed, or a code, patch or graphic pack enabled, by one target.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContentRef {
+    pub target: String,
+    pub scope: Scope,
+    pub content: Content,
+    pub at: Place,
+}
+
+/// What a content reference does: place a file, or enable something by name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Content {
+    /// A path under `files/`, copied where the target reads it.
+    Place(PathBuf),
+    /// The name of a code, patch or graphic pack to turn on.
+    Enable(String),
+}

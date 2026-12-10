@@ -1,0 +1,16 @@
+place = ["dolphin/GALE01.ini"]
+
+["GFX.ini".Settings]
+ShaderCompilationMode = 2
+EFBScale = { unset = true }
+
+["Dolphin.ini".Core]
+CPUThread = true
+EmulationSpeed = 1.5
+
+[game.GALE01]
+label = "Melee"
+enable = ["60 fps"]
+
+[game.GALE01."GFX.ini".Settings]
+InternalResolution = 4
