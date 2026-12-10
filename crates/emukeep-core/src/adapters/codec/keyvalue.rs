@@ -364,6 +364,22 @@ impl KeyValueFile {
         self.rescan()
     }
 
+    /// Qt: whether `key\default` is `true`, so Qt ignores the value written and the emulator uses
+    /// its own default. A `key\default` entry is itself never ignored.
+    fn ignores_value(&self, section: Option<&str>, key: &str) -> Result<bool, CodecError> {
+        if self.dialect != Dialect::Qt || key.ends_with("\\default") {
+            return Ok(false);
+        }
+        let Some(ix) = self.find(section, &format!("{key}\\default"))? else {
+            return Ok(false);
+        };
+        Ok(self.entry(ix).is_some_and(|e| {
+            self.dialect
+                .decode(self.raw(e))
+                .eq_ignore_ascii_case("true")
+        }))
+    }
+
     /// Qt: makes sure `key\default=false` sits beside the key, so the value is not ignored.
     fn pin(&mut self, section: Option<&str>, key: &str) -> Result<(), CodecError> {
         let default_key = format!("{key}\\default");
@@ -510,9 +526,13 @@ fn scan(dialect: Dialect, file: &str, text: &str) -> Result<Vec<Line>, CodecErro
 impl Codec for KeyValueFile {
     fn get(&self, key: &NativeKey) -> Result<Option<Value>, CodecError> {
         self.check_section(key)?;
-        let Some(ix) = self.find(key.section.as_deref(), &key.key)? else {
+        let section = key.section.as_deref();
+        let Some(ix) = self.find(section, &key.key)? else {
             return Ok(None);
         };
+        if self.ignores_value(section, &key.key)? {
+            return Ok(None);
+        }
         Ok(self
             .entry(ix)
             .map(|e| scalar::infer(&self.dialect.decode(self.raw(e)))))

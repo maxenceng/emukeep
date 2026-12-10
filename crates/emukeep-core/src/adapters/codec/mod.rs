@@ -58,7 +58,9 @@ pub enum Format {
 /// (a per-game file, for one, is not named by the key alone), so checking that the key belongs
 /// to this file is the adapter's job.
 pub trait Codec {
-    /// The value an entry holds, or `None` when it is absent (or a null).
+    /// The value an entry holds, or `None` when it is absent (or a null). In Qt-INI a key whose
+    /// `key\default` is `true` is `None` as well: Qt ignores the value written and the emulator
+    /// uses its own default, which is also why `set` does not count it as held.
     fn get(&self, key: &NativeKey) -> Result<Option<Value>, CodecError>;
 
     /// Makes the entry hold `value`. A value it already holds, and that the format already

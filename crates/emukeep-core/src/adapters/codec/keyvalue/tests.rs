@@ -308,6 +308,29 @@ fn backslash_keys_are_plain_keys_and_quoted_values_stay_quoted() {
 }
 
 #[test]
+fn a_qt_value_its_default_line_overrides_reads_as_absent() {
+    let mut f = qt("[A]\nx=1\nx\\default=true\ny=2\ny\\default=false\nz=3\n");
+    assert_eq!(f.get(&key(Some("A"), "x")).unwrap(), None);
+    assert_eq!(
+        f.get(&key(Some("A"), "y")).unwrap(),
+        Some(Value::Integer(2))
+    );
+    assert_eq!(
+        f.get(&key(Some("A"), "z")).unwrap(),
+        Some(Value::Integer(3))
+    );
+    assert_eq!(
+        f.get(&key(Some("A"), "x\\default")).unwrap(),
+        Some(Value::Boolean(true))
+    );
+    f.set(&key(Some("A"), "x"), &Value::Integer(1)).unwrap();
+    assert_eq!(
+        f.get(&key(Some("A"), "x")).unwrap(),
+        Some(Value::Integer(1))
+    );
+}
+
+#[test]
 fn a_default_line_is_edited_as_itself() {
     let mut f = qt("[A]\nx\\default=true\n");
     f.set(&key(Some("A"), "x\\default"), &Value::Boolean(false))
