@@ -4,3 +4,4 @@
 //! files on disk and choosing a codec for each logical file come with the adapters themselves.
 
 pub mod codec;
+pub mod version;

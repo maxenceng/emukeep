@@ -1,0 +1,50 @@
+# Eden (https://git.eden-emu.dev/eden-emu/eden), checked against the source of every release tag
+# from v0.0.3-rc1 to v0.2.1 (`src/common/settings_enums.h`, `src/common/settings.h`). The
+# settings are stored as the enum's index in qt-config.ini, under `[Renderer]`: both
+# `resolution_setup` and `gpu_accuracy` have category Renderer or RendererAdvanced, which
+# `Settings::TranslateCategory` writes under `Renderer`.
+#
+# A range runs from `from` up to, not including, `until`. The newest range of each key ends at
+# 0.2.2, the first release not checked: a newer Eden is unknown until its source is read and the
+# range extended. Versions below 0.0.3-rc1 (the pre-alpha tags) are not vouched for.
+#
+# Names are the enum's, lower-cased, without the `Res` prefix and with `_` for `/`: `3_2x` is 3/2x.
+
+# resolution_setup: Res1_4X was added before v0.0.3-rc1 (the v0.0.2-pre-alpha tag has no 1/4x and
+# its indexes differ), and Res5_4X was inserted before Res3_2X by commit bc1d093fe "[frontend] add
+# 1.25x resolution option (#2566)", 2025-10-06. v0.0.3 does not contain that commit and the first tag
+# that does is v0.0.4-rc1. From that tag index 5 is 3/2x where it was 2x, and every larger index moves up one.
+[[enum]]
+file = "qt-config.ini"
+section = "Renderer"
+key = "resolution_setup"
+from = "0.0.3-rc1"
+until = "0.0.4-rc1"
+values = { 1_4x = 0, 1_2x = 1, 3_4x = 2, 1x = 3, 3_2x = 4, 2x = 5, 3x = 6, 4x = 7, 5x = 8, 6x = 9, 7x = 10, 8x = 11 }
+
+[[enum]]
+file = "qt-config.ini"
+section = "Renderer"
+key = "resolution_setup"
+from = "0.0.4-rc1"
+until = "0.2.2"
+values = { 1_4x = 0, 1_2x = 1, 3_4x = 2, 1x = 3, 5_4x = 4, 3_2x = 5, 2x = 6, 3x = 7, 4x = 8, 5x = 9, 6x = 10, 7x = 11, 8x = 12 }
+
+# gpu_accuracy: GpuAccuracy was Normal, High, Extreme through v0.0.4-rc3 (and every earlier tag
+# down to v0.0.1-pre-alpha). Commit 9da38715f "[video_core] Rework GPU Accuracy levels and remove
+# Early Release Fences toggle (#3129)", 2025-12-09, renamed the levels Low, Medium, High keeping
+# the indexes. v0.0.4-rc3 does not contain it and the first tag that does is v0.0.4.
+[[enum]]
+file = "qt-config.ini"
+section = "Renderer"
+key = "gpu_accuracy"
+until = "0.0.4"
+values = { normal = 0, high = 1, extreme = 2 }
+
+[[enum]]
+file = "qt-config.ini"
+section = "Renderer"
+key = "gpu_accuracy"
+from = "0.0.4"
+until = "0.2.2"
+values = { low = 0, medium = 1, high = 2 }

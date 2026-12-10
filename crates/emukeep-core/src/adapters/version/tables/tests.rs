@@ -1,0 +1,202 @@
+use super::*;
+
+const SCHEME: VersionScheme = VersionScheme::Dotted;
+
+fn v(text: &str) -> Version {
+    SCHEME.parse(text).expect("a version")
+}
+
+fn key() -> NativeKey {
+    NativeKey::new("qt-config.ini", Some("Renderer"), "scale")
+}
+
+const SCALE: &str = r#"
+[[enum]]
+file = "qt-config.ini"
+section = "Renderer"
+key = "scale"
+until = "2.0"
+values = { low = 0, high = 1 }
+
+[[enum]]
+file = "qt-config.ini"
+section = "Renderer"
+key = "scale"
+from = "2.0"
+until = "3.0"
+values = { low = 0, mid = 1, high = 2 }
+"#;
+
+fn scale() -> VersionTables {
+    VersionTables::parse(SCHEME, SCALE).expect("valid tables")
+}
+
+fn found<'a>(tables: &'a VersionTables, version: &str) -> &'a EnumTable {
+    match tables.enum_table(&key(), &v(version)) {
+        Lookup::Found(table) => table,
+        other => panic!("{version}: {other:?}"),
+    }
+}
+
+#[test]
+fn the_table_whose_range_holds_the_version_is_found_on_both_sides_of_a_boundary() {
+    let tables = scale();
+    assert_eq!(found(&tables, "1.9.9").values.len(), 2);
+    assert_eq!(
+        found(&tables, "2.0").values.len(),
+        3,
+        "the boundary is the new range's"
+    );
+    assert_eq!(found(&tables, "2.0").values["mid"], Value::Integer(1));
+    assert_eq!(found(&tables, "0.1").values["high"], Value::Integer(1));
+}
+
+#[test]
+fn a_version_newer_than_every_range_is_unknown() {
+    let tables = scale();
+    assert_eq!(
+        tables.enum_table(&key(), &v("3.0")),
+        Lookup::Unknown,
+        "the last range ends before it"
+    );
+    assert_eq!(tables.enum_table(&key(), &v("9")), Lookup::Unknown);
+}
+
+#[test]
+fn a_key_no_table_is_about_is_not_tabled_whatever_the_version() {
+    let other = NativeKey::new("qt-config.ini", Some("Renderer"), "other");
+    assert_eq!(scale().enum_table(&other, &v("2.0")), Lookup::NotTabled);
+}
+
+fn refused(text: &str) -> String {
+    VersionTables::parse(SCHEME, text)
+        .expect_err("the tables are refused")
+        .to_string()
+}
+
+#[test]
+fn two_ranges_of_one_key_may_not_overlap() {
+    let text = SCALE.replace("until = \"2.0\"", "until = \"2.5\"");
+    assert_eq!(
+        refused(&text),
+        "line 9: the ranges of `qt-config.ini › Renderer › scale` overlap: the one at line 2 and this one"
+    );
+}
+
+#[test]
+fn ranges_that_only_touch_do_not_overlap() {
+    // SCALE's first range ends where its second begins.
+    scale();
+}
+
+#[test]
+fn ranges_of_different_keys_may_cover_the_same_versions() {
+    let text = format!("{SCALE}\n{}", SCALE.replace("\"scale\"", "\"zoom\""));
+    VersionTables::parse(SCHEME, &text).expect("two keys, each with its own ranges");
+}
+
+#[test]
+fn a_range_must_hold_some_version() {
+    let text = "[[enum]]\nfile = \"f\"\nkey = \"k\"\nfrom = \"2.0\"\nuntil = \"2.0\"\nvalues = { a = 0 }\n";
+    assert_eq!(
+        refused(text),
+        "line 1: the range holds no version: `from` must be before `until`"
+    );
+}
+
+#[test]
+fn a_bad_version_or_field_is_refused_with_its_line() {
+    let bad_version = SCALE.replace("from = \"2.0\"", "from = \"two\"");
+    assert!(
+        refused(&bad_version).starts_with("line 13: `two` is not a version"),
+        "{}",
+        refused(&bad_version)
+    );
+    assert_eq!(
+        refused("[[enum]]\nfile = \"f\"\nkey = \"k\"\nvalues = { a = 0 }\nbogus = 1\n"),
+        "line 5: unknown field `bogus` in an enum table"
+    );
+    assert_eq!(
+        refused("[[enum]]\nfile = \"f\"\nvalues = { a = 0 }\n"),
+        "line 1: an enum table needs `key`"
+    );
+    assert_eq!(
+        refused("[[nope]]\n"),
+        "line 1: unknown table `nope`: expected enum, rename or id_form"
+    );
+    assert!(refused("[[enum\n").starts_with("line 1: not TOML"));
+}
+
+const RENAMES: &str = r#"
+[[rename]]
+file = "qt-config.ini"
+section = "Renderer"
+key = "scale"
+written_as = "scaling"
+until = "2.0"
+
+[[rename]]
+file = "qt-config.ini"
+section = "Renderer"
+key = "scale"
+written_as = "scale"
+from = "2.0"
+"#;
+
+#[test]
+fn a_key_is_written_under_the_name_its_range_gives() {
+    let tables = VersionTables::parse(SCHEME, RENAMES).expect("valid tables");
+    let written = |version: &str| match tables.rename(&key(), &v(version)) {
+        Lookup::Found(rename) => rename.written_as.clone(),
+        other => panic!("{version}: {other:?}"),
+    };
+    assert_eq!(written("1.9"), "scaling");
+    assert_eq!(written("2.0"), "scale");
+    assert_eq!(written("40"), "scale", "the last range is open");
+}
+
+#[test]
+fn renames_of_one_key_may_not_overlap() {
+    let text = RENAMES.replace("until = \"2.0\"", "until = \"2.1\"");
+    assert!(refused(&text).contains("overlap"), "{}", refused(&text));
+}
+
+const ID_FORMS: &str = r#"
+[[id_form]]
+id = "controller"
+form = "guid-with-crc"
+until = "5.0"
+
+[[id_form]]
+id = "controller"
+form = "guid-crc-zeroed"
+from = "5.0"
+"#;
+
+#[test]
+fn an_id_has_the_form_its_range_gives() {
+    let tables = VersionTables::parse(SCHEME, ID_FORMS).expect("valid tables");
+    let form = |version: &str| match tables.id_form("controller", &v(version)) {
+        Lookup::Found(form) => form.form.clone(),
+        other => panic!("{version}: {other:?}"),
+    };
+    assert_eq!(form("4.9"), "guid-with-crc");
+    assert_eq!(form("5.0"), "guid-crc-zeroed");
+    assert_eq!(tables.id_form("game", &v("5.0")), Lookup::NotTabled);
+}
+
+#[test]
+fn id_forms_of_one_id_may_not_overlap() {
+    let text = ID_FORMS.replace("until = \"5.0\"", "until = \"6.0\"");
+    assert!(
+        refused(&text).contains("the ranges of `controller` overlap"),
+        "{}",
+        refused(&text)
+    );
+}
+
+#[test]
+fn the_kinds_of_table_do_not_share_subjects() {
+    let text = format!("{SCALE}{RENAMES}");
+    VersionTables::parse(SCHEME, &text).expect("an enum and a rename of one key may coexist");
+}
