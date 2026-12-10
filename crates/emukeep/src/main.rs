@@ -64,7 +64,7 @@ fn examine(intent_flag: Option<&Path>) -> Report {
     doctor::examine(&Machine {
         intent_flag,
         env: &env,
-        adapters: &AdapterRegistry::on(Host::from_env(&home, &env)),
+        adapters: &AdapterRegistry::on(Host::from_env(&home, std::env::vars_os())),
         processes: &SystemProcesses::new(),
     })
 }

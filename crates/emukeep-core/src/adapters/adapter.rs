@@ -244,6 +244,10 @@ pub trait Adapter {
     /// Puts `content` into `game`'s open file `file`, in memory: places a code the game's file
     /// lacks, or turns one on by name. Nothing is written; saving `file` is the caller's. `files`
     /// is the intent's `files/`.
+    ///
+    /// Content scoped to a game comes here and is saved with the game's file; global content goes
+    /// to [`Adapter::place_content`]. The scope routes it, so a caller never tries one and falls
+    /// back to the other.
     fn stage_content(
         &self,
         _: &Install,
@@ -269,5 +273,6 @@ pub trait Adapter {
 
     /// Copies `relative`, a path under `files` (the intent's `files/`), to where the target
     /// reads content from, keeping `relative` as the path under it. Returns the copy's path.
+    /// This is global content; content scoped to a game goes to [`Adapter::stage_content`].
     fn place_content(&self, files: &Path, relative: &Path) -> Result<PathBuf, AdapterError>;
 }

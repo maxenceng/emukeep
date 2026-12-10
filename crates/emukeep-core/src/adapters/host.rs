@@ -4,15 +4,13 @@ use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-/// The environment variables an adapter may read.
-const READ: [&str; 3] = ["DOLPHIN_EMU_USERPATH", "XDG_CONFIG_HOME", "XDG_DATA_HOME"];
-
 /// Where the user's home is, which variables are set, what is on `PATH` and where the system's
 /// Flatpak installation is. [`Host::at`] is a machine with nothing set and no system installs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Host {
     pub home: PathBuf,
-    /// The variables of [`READ`] that are set.
+    /// The environment variables that are set, whichever an adapter reads. A variable whose name
+    /// is not UTF-8 is left out: no adapter reads one.
     pub env: BTreeMap<String, OsString>,
     /// The directories of `PATH`, in order.
     pub path: Vec<PathBuf>,
@@ -32,16 +30,19 @@ impl Host {
         }
     }
 
-    /// The machine `env` describes, with Flatpak's usual system installation.
-    pub fn from_env(home: &Path, env: &dyn Fn(&str) -> Option<OsString>) -> Self {
+    /// The machine whose environment is `vars` (`std::env::vars_os()` for the real one), with
+    /// Flatpak's usual system installation.
+    pub fn from_env(home: &Path, vars: impl IntoIterator<Item = (OsString, OsString)>) -> Self {
+        let env: BTreeMap<String, OsString> = vars
+            .into_iter()
+            .filter_map(|(name, value)| Some((name.into_string().ok()?, value)))
+            .collect();
         Self {
-            env: READ
-                .iter()
-                .filter_map(|name| Some(((*name).to_owned(), env(name)?)))
-                .collect(),
-            path: env("PATH")
-                .map(|path| std::env::split_paths(&path).collect())
+            path: env
+                .get("PATH")
+                .map(|path| std::env::split_paths(path).collect())
                 .unwrap_or_default(),
+            env,
             flatpak_system: Some(PathBuf::from("/var/lib/flatpak")),
             ..Self::at(home)
         }
@@ -59,5 +60,32 @@ impl Host {
             .get(name)
             .filter(|value| !value.is_empty())
             .map(PathBuf::from)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_variable_is_kept_and_path_is_split_in_order() {
+        let vars = [
+            ("DOLPHIN_EMU_USERPATH", "/u"),
+            ("SOME_EMULATOR_HOME", "/e"),
+            ("PATH", "/a:/b"),
+        ]
+        .map(|(name, value)| (OsString::from(name), OsString::from(value)));
+
+        let host = Host::from_env(Path::new("/home/user"), vars);
+
+        assert_eq!(
+            host.path_env("SOME_EMULATOR_HOME"),
+            Some(PathBuf::from("/e"))
+        );
+        assert_eq!(
+            host.path_env("DOLPHIN_EMU_USERPATH"),
+            Some(PathBuf::from("/u"))
+        );
+        assert_eq!(host.path, [PathBuf::from("/a"), PathBuf::from("/b")]);
     }
 }
