@@ -5,7 +5,7 @@ mod tables;
 #[cfg(test)]
 mod tests;
 
-pub use shipped::{SHIPPED, ShippedTable, eden};
+pub use shipped::{SHIPPED, ShippedTable, dolphin, eden};
 pub use tables::{
     DroppedKey, EnumTable, IdForm, KeyRename, Lookup, TableError, Translation, TranslationGap,
     VersionTables,
