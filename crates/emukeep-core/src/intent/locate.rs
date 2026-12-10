@@ -154,10 +154,14 @@ mod tests {
     }
 
     #[test]
-    fn the_env_var_comes_after_the_flag() {
+    fn the_env_var_wins_over_xdg_config_home() {
         let dir = tempfile::tempdir().unwrap();
-        let other = tempfile::tempdir().unwrap();
-        let env = env_of(&[("EMUKEEP_INTENT", dir.path()), ("HOME", other.path())]);
+        let xdg = tempfile::tempdir().unwrap();
+        std::fs::create_dir(xdg.path().join("emukeep")).unwrap();
+        let env = env_of(&[
+            ("EMUKEEP_INTENT", dir.path()),
+            ("XDG_CONFIG_HOME", xdg.path()),
+        ]);
 
         let found = locate(None, env).unwrap();
 
@@ -166,10 +170,12 @@ mod tests {
     }
 
     #[test]
-    fn xdg_config_home_comes_after_the_env_var() {
+    fn xdg_config_home_wins_over_home() {
         let xdg = tempfile::tempdir().unwrap();
         std::fs::create_dir(xdg.path().join("emukeep")).unwrap();
-        let env = env_of(&[("XDG_CONFIG_HOME", xdg.path())]);
+        let home = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(home.path().join(".config/emukeep")).unwrap();
+        let env = env_of(&[("XDG_CONFIG_HOME", xdg.path()), ("HOME", home.path())]);
 
         let found = locate(None, env).unwrap();
 

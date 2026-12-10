@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use emukeep_core::intent::{
-    Aspect, ContentFile, Device, Element, GpuClass, Intent, NativeKey, NintendoButtons, Problem,
-    RenderTarget, Scope, SemanticEntry, Setting, TargetCatalog, TargetKind, Value, load,
+    AdapterKind, Aspect, Content, Device, Element, GpuClass, Intent, NativeKey, NintendoButtons,
+    Problem, RenderTarget, Scope, SemanticEntry, Setting, TargetCatalog, TargetKind, Value, load,
 };
 
 /// Knows dolphin, retroarch and cemu as emulators, emudeck and esde as frontends.
@@ -14,10 +14,10 @@ use emukeep_core::intent::{
 struct FakeCatalog;
 
 impl TargetCatalog for FakeCatalog {
-    fn kind(&self, target: &str) -> Option<TargetKind> {
+    fn kind(&self, target: &str) -> Option<AdapterKind> {
         match target {
-            "dolphin" | "retroarch" | "cemu" => Some(TargetKind::Emulator),
-            "emudeck" | "esde" => Some(TargetKind::Frontend),
+            "dolphin" | "retroarch" | "cemu" => Some(AdapterKind::Emulator),
+            "emudeck" | "esde" => Some(AdapterKind::Frontend),
             _ => None,
         }
     }
@@ -195,21 +195,21 @@ fn a_fixture_with_every_entry_kind_loads_into_the_model() {
     );
 
     // content files
-    let content: Vec<(&str, &Scope, &ContentFile)> = intent
+    let content: Vec<(&str, &Scope, &Content)> = intent
         .content()
         .iter()
-        .map(|c| (c.target.as_str(), &c.scope, &c.file))
+        .map(|c| (c.target.as_str(), &c.scope, &c.content))
         .collect();
     assert!(content.contains(&(
         "dolphin",
         &Scope::Global,
-        &ContentFile::Place("dolphin/GALE01.ini".into())
+        &Content::Place("dolphin/GALE01.ini".into())
     )));
-    assert!(content.contains(&("dolphin", &melee, &ContentFile::Enable("60 fps".into()))));
+    assert!(content.contains(&("dolphin", &melee, &Content::Enable("60 fps".into()))));
     assert!(content.contains(&(
         "cemu",
         &Scope::Global,
-        &ContentFile::Place("cemu/graphicPacks/BotW_60fps".into())
+        &Content::Place("cemu/graphicPacks/BotW_60fps".into())
     )));
 
     // a generic target with [paths]
@@ -252,7 +252,7 @@ fn every_problem_is_reported_in_one_go_with_its_file_and_line() {
         found[2]
             .starts_with("emulators/retroarch.toml:2: `retroarch.cfg › last_run` is a datetime")
     );
-    assert!(found[3].starts_with("emulators/rpcs4.toml:1: no adapter is named `rpcs4`"));
+    assert!(found[3].starts_with("emulators/rpcs4.toml:1: no named adapter is `rpcs4`"));
 }
 
 #[test]
@@ -338,11 +338,11 @@ fn profiles_without_a_default_are_refused() {
 }
 
 #[test]
-fn place_and_enable_outside_files_are_refused() {
+fn a_place_outside_files_or_missing_is_refused() {
     let found = problems(&[
         (
             "emulators/dolphin.toml",
-            "place = [\"dolphin/missing.ini\", \"../secret\", \"/etc/passwd\", \"dolphin/../../x\"]\n",
+            "place = [\"dolphin/missing.ini\", \"../secret\", \"/etc/passwd\", \"dolphin/../../x\", \".\"]\n",
         ),
         (
             "emulators/cemu.toml",
@@ -358,6 +358,7 @@ fn place_and_enable_outside_files_are_refused() {
             "emulators/dolphin.toml:1: `../secret` escapes files/: give a relative path inside it",
             "emulators/dolphin.toml:1: `/etc/passwd` escapes files/: give a relative path inside it",
             "emulators/dolphin.toml:1: `dolphin/../../x` escapes files/: give a relative path inside it",
+            "emulators/dolphin.toml:1: `.` escapes files/: give a relative path inside it",
         ]
     );
 }
@@ -382,6 +383,121 @@ fn an_unknown_element_in_a_layout_is_refused() {
         found,
         [
             "emukeep.toml:2: `A` is `cross`: expected an SDL3 positional element such as south, l1 or left_stick"
+        ]
+    );
+}
+
+#[test]
+fn a_symlink_under_files_pointing_outside_is_refused() {
+    let outside = tempfile::tempdir().expect("temp dir");
+    std::fs::write(outside.path().join("secret"), "").expect("write outside file");
+    let dir = tempfile::tempdir().expect("temp dir");
+    std::fs::create_dir_all(dir.path().join("files")).expect("files dir");
+    std::os::unix::fs::symlink(outside.path().join("secret"), dir.path().join("files/link"))
+        .expect("symlink");
+    std::fs::create_dir_all(dir.path().join("emulators")).expect("emulators dir");
+    std::fs::write(
+        dir.path().join("emulators/dolphin.toml"),
+        "place = [\"link\"]\n",
+    )
+    .expect("write emulator file");
+
+    let found: Vec<String> = load(dir.path(), &FakeCatalog)
+        .expect_err("refused")
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+
+    assert_eq!(
+        found,
+        [
+            "emulators/dolphin.toml:1: `link` escapes files/ through a symlink: place the file itself"
+        ]
+    );
+}
+
+#[test]
+fn an_empty_place_or_enable_is_refused() {
+    let found = problems(&[(
+        "emulators/dolphin.toml",
+        "place = [\"\"]\nenable = [\"\"]\n",
+    )]);
+    assert_eq!(
+        found,
+        [
+            "emulators/dolphin.toml:1: `place` entries must not be empty",
+            "emulators/dolphin.toml:2: `enable` entries must not be empty",
+        ]
+    );
+}
+
+#[test]
+fn an_unreadable_emulators_dir_is_refused_not_skipped() {
+    let found = problems(&[("emulators", "not a dir")]);
+    assert_eq!(found.len(), 1);
+    assert!(
+        found[0].starts_with("emulators:1: cannot be read: "),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn a_bad_paths_format_is_one_problem_not_three() {
+    let found = problems(&[(
+        "emulators/rpcs3.toml",
+        "[paths]\n\"config.yml\" = { path = \"~/.config/rpcs3/config.yml\", format = \"yml\" }\n\
+         [\"config.yml\"]\nx = 1\n",
+    )]);
+    assert_eq!(
+        found,
+        ["emulators/rpcs3.toml:2: unknown format `yml`: expected ini, yaml, json or toml"]
+    );
+}
+
+#[test]
+fn target_shape_refusals() {
+    let found = problems(&[
+        (
+            "emulators/dolphin.toml",
+            "[paths]\n\"GFX.ini\" = { path = \"x\", format = \"ini\" }\n",
+        ),
+        (
+            "emulators/emudeck.toml",
+            "[\"settings.sh\"]\ndoSetupDolphin = false\n",
+        ),
+        (
+            "emulators/rpcs3.toml",
+            "[paths]\n\"config.yml\" = { path = \"x\", format = \"yaml\" }\n[game.BLES00001]\nlabel = \"x\"\n",
+        ),
+        (
+            "emulators/retroarch.toml",
+            "[\"retroarch.cfg\".a.b]\nc = 1\n",
+        ),
+    ]);
+    assert_eq!(
+        found,
+        [
+            "emulators/dolphin.toml:1: `dolphin` has a named adapter, which knows its files: [paths] is only for targets the generic file adapter handles",
+            "emulators/emudeck.toml:1: `emudeck` is a frontend: its entries go under [frontend.emudeck] in emukeep.toml",
+            "emulators/retroarch.toml:1: `retroarch.cfg › a › b` is a table: sections nest one level, and only `{ unset = true }` is a table value",
+            "emulators/rpcs3.toml:3: `rpcs3` is a generic target, which has no per-game entries",
+        ]
+    );
+}
+
+#[test]
+fn profile_match_refusals() {
+    let found = problems(&[(
+        "emukeep.toml",
+        "[profile.default]\nmatch = { device = \"laptop\", screen = 1 }\n\
+         [profile.big]\nmatch = { min_height = 2160, max_height = 1080 }\n",
+    )]);
+    assert_eq!(
+        found,
+        [
+            "emukeep.toml:2: `device` is `laptop`: expected deck-handheld, deck-docked or desktop",
+            "emukeep.toml:2: unknown key `screen` in match: expected device, min_height, max_height, aspect or gpu",
+            "emukeep.toml:4: min_height 2160 is above max_height 1080: the profile can never match",
         ]
     );
 }

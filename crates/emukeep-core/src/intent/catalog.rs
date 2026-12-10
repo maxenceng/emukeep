@@ -2,6 +2,22 @@
 
 use super::model::{DisplayProfile, Layout, NativeKey, TargetKind};
 
+/// What a named adapter adapts. A generic target has no named adapter, so it is not one of these.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AdapterKind {
+    Emulator,
+    Frontend,
+}
+
+impl From<AdapterKind> for TargetKind {
+    fn from(kind: AdapterKind) -> Self {
+        match kind {
+            AdapterKind::Emulator => Self::Emulator,
+            AdapterKind::Frontend => Self::Frontend,
+        }
+    }
+}
+
 /// A semantic entry, as handed to the catalog to learn which native keys it writes.
 #[derive(Debug, Clone, Copy)]
 pub enum SemanticEntry<'a> {
@@ -11,9 +27,9 @@ pub enum SemanticEntry<'a> {
 
 /// What the adapters know about targets, asked by the loader.
 pub trait TargetCatalog {
-    /// Whether an adapter exists by this name, and for an emulator or a frontend.
-    /// Never [`TargetKind::Generic`]: a generic target is one no adapter knows.
-    fn kind(&self, target: &str) -> Option<TargetKind>;
+    /// Whether a named adapter exists for this target, and for an emulator or a frontend.
+    /// `None` for a target only the generic file adapter can handle, through `[paths]`.
+    fn kind(&self, target: &str) -> Option<AdapterKind>;
 
     /// The native keys `entry` writes in `target`'s configs.
     fn semantic_keys(&self, target: &str, entry: SemanticEntry<'_>) -> Vec<NativeKey>;

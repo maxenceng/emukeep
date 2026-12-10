@@ -49,7 +49,7 @@ impl Intent {
 pub enum TargetKind {
     Emulator,
     Frontend,
-    /// No adapter knows it; its files are given by `[paths]`.
+    /// No named adapter knows it: the generic file adapter handles the files its `[paths]` gives.
     Generic,
 }
 
@@ -57,7 +57,8 @@ pub enum TargetKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
     pub kind: TargetKind,
-    /// Logical file name → where it is and its format. Only a generic target has any.
+    /// Logical file name → where it is and its format. Only a generic target has any: a named
+    /// adapter knows its own files.
     pub paths: BTreeMap<String, GenericFile>,
 }
 
@@ -270,12 +271,13 @@ pub enum Element {
 pub struct ContentRef {
     pub target: String,
     pub scope: Scope,
-    pub file: ContentFile,
+    pub content: Content,
     pub at: Place,
 }
 
+/// What a content reference does: place a file, or enable something by name.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ContentFile {
+pub enum Content {
     /// A path under `files/`, copied where the target reads it.
     Place(PathBuf),
     /// The name of a code, patch or graphic pack to turn on.

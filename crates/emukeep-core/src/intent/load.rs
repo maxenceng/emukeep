@@ -10,9 +10,9 @@ use std::path::{Component, Path, PathBuf};
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
-use super::catalog::{SemanticEntry, TargetCatalog};
+use super::catalog::{AdapterKind, SemanticEntry, TargetCatalog};
 use super::model::{
-    Aspect, ContentFile, ContentRef, Device, DisplayProfile, Element, FileFormat, GenericFile,
+    Aspect, Content, ContentRef, Device, DisplayProfile, Element, FileFormat, GenericFile,
     GpuClass, Intent, Layout, NativeEntry, NativeKey, NintendoButtons, ProfileMatch, RenderTarget,
     Scope, Setting, Target, TargetKind, Value,
 };
@@ -30,6 +30,7 @@ pub fn load(dir: &Path, catalog: &dyn TargetCatalog) -> Result<Intent, Vec<Probl
         problems: Vec::new(),
         targets: BTreeMap::new(),
         broken_targets: BTreeSet::new(),
+        broken_paths: BTreeSet::new(),
         entries: Vec::new(),
         profiles: Vec::new(),
         layouts: Vec::new(),
@@ -97,6 +98,8 @@ struct Loader<'a> {
     targets: BTreeMap<String, Target>,
     /// Emulator files that did not parse: other files naming them are not refused for it.
     broken_targets: BTreeSet<String>,
+    /// Generic files declared in a refused [paths] entry: entries naming them are not refused for it.
+    broken_paths: BTreeSet<(String, String)>,
     entries: Vec<NativeEntry>,
     profiles: Vec<DisplayProfile>,
     layouts: Vec<Layout>,
@@ -139,13 +142,31 @@ impl Loader<'_> {
 
     fn load_emulators(&mut self) {
         let dir = self.dir.join(EMULATORS_DIR);
-        let Ok(listing) = std::fs::read_dir(&dir) else {
-            return;
+        let listing = match std::fs::read_dir(&dir) {
+            Ok(listing) => listing,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return,
+            Err(err) => {
+                let at = Place {
+                    file: PathBuf::from(EMULATORS_DIR),
+                    line: 1,
+                };
+                self.problem(at, format!("cannot be read: {err}"));
+                return;
+            }
         };
-        let mut names: Vec<_> = listing
-            .filter_map(Result::ok)
-            .map(|entry| entry.file_name())
-            .collect();
+        let mut names = Vec::new();
+        for entry in listing {
+            match entry {
+                Ok(entry) => names.push(entry.file_name()),
+                Err(err) => {
+                    let at = Place {
+                        file: PathBuf::from(EMULATORS_DIR),
+                        line: 1,
+                    };
+                    self.problem(at, format!("an entry cannot be read: {err}"));
+                }
+            }
+        }
         names.sort();
         for name in names {
             let file = Path::new(EMULATORS_DIR).join(&name);
@@ -179,7 +200,7 @@ impl Loader<'_> {
         let table = table.get_ref();
         let paths = table.iter().find(|(k, _)| k.get_ref() == "paths");
         let kind = match (self.catalog.kind(target), paths) {
-            (Some(TargetKind::Frontend), _) => {
+            (Some(AdapterKind::Frontend), _) => {
                 self.problem(
                     source.top(),
                     format!(
@@ -192,17 +213,17 @@ impl Loader<'_> {
                 self.problem(
                     source.place(key.span()),
                     format!(
-                        "`{target}` has an adapter, which knows its files: [paths] is only for targets without one"
+                        "`{target}` has a named adapter, which knows its files: [paths] is only for targets the generic file adapter handles"
                     ),
                 );
                 return;
             }
-            (Some(kind), None) => kind,
+            (Some(kind), None) => kind.into(),
             (None, None) => {
                 self.problem(
                     source.top(),
                     format!(
-                        "no adapter is named `{target}`: rename the file to a known emulator, or declare its files in [paths]"
+                        "no named adapter is `{target}`: rename the file to a known emulator, or declare its files in [paths] for the generic file adapter"
                     ),
                 );
                 return;
@@ -211,7 +232,7 @@ impl Loader<'_> {
         };
         let mut paths_out = BTreeMap::new();
         if let Some(item) = paths {
-            paths_out = self.paths(source, item.1);
+            paths_out = self.paths(source, target, item.1);
         }
         self.targets.insert(
             target.to_owned(),
@@ -240,6 +261,7 @@ impl Loader<'_> {
     fn paths(
         &mut self,
         source: &Source,
+        target: &str,
         value: &Spanned<DeValue<'_>>,
     ) -> BTreeMap<String, GenericFile> {
         let mut out = BTreeMap::new();
@@ -248,17 +270,25 @@ impl Loader<'_> {
         };
         for (name, spec) in table.iter() {
             let at = source.place(name.span());
+            let declared = (target.to_owned(), name.get_ref().to_string());
             let Some(spec_table) =
                 self.table(source, &format!("paths.\"{}\"", name.get_ref()), spec)
             else {
+                self.broken_paths.insert(declared);
                 continue;
             };
             let mut path = None;
             let mut format = None;
+            let mut has_path = false;
+            let mut has_format = false;
             for (field, value) in spec_table.iter() {
                 match field.get_ref().as_ref() {
-                    "path" => path = self.string(source, "path", value),
+                    "path" => {
+                        has_path = true;
+                        path = self.string(source, "path", value);
+                    }
                     "format" => {
+                        has_format = true;
                         format = self.string(source, "format", value).and_then(|f| {
                             let parsed = match f.as_str() {
                                 "ini" => Some(FileFormat::Ini),
@@ -290,8 +320,15 @@ impl Loader<'_> {
                 (Some(path), Some(format)) => {
                     out.insert(name.get_ref().to_string(), GenericFile { path, format });
                 }
-                (None, _) => self.problem(at.clone(), "a [paths] entry needs a `path`"),
-                (_, None) => self.problem(at, "a [paths] entry needs a `format`"),
+                _ => {
+                    self.broken_paths.insert(declared);
+                    if !has_path {
+                        self.problem(at.clone(), "a [paths] entry needs a `path`");
+                    }
+                    if !has_format {
+                        self.problem(at, "a [paths] entry needs a `format`");
+                    }
+                }
             }
         }
         out
@@ -422,42 +459,74 @@ impl Loader<'_> {
             return;
         };
         for item in items.iter() {
-            let Some(text) = self.string(source, &kind, item).filter(|t| !t.is_empty()) else {
+            let Some(text) = self.string(source, &kind, item) else {
                 continue;
             };
             let at = source.place(item.span());
-            let file = if kind == "place" {
+            if text.is_empty() {
+                self.problem(at, format!("`{kind}` entries must not be empty"));
+                continue;
+            }
+            let content = if kind == "place" {
                 let path = PathBuf::from(&text);
                 let escapes = path
                     .components()
                     .any(|c| !matches!(c, Component::Normal(_) | Component::CurDir));
-                if escapes {
+                let names_a_file = path.components().any(|c| matches!(c, Component::Normal(_)));
+                if escapes || !names_a_file {
                     self.problem(
                         at,
                         format!("`{text}` escapes {FILES_DIR}/: give a relative path inside it"),
                     );
                     continue;
                 }
-                if !self.dir.join(FILES_DIR).join(&path).exists() {
-                    self.problem(at, format!("{FILES_DIR}/{text} does not exist"));
-                    continue;
+                // Resolved, so a symlink under files/ cannot reach outside it.
+                let files = self.dir.join(FILES_DIR);
+                let resolved = files.canonicalize().and_then(|files| {
+                    files
+                        .join(&path)
+                        .canonicalize()
+                        .map(|placed| (files, placed))
+                });
+                match resolved {
+                    Err(_) => {
+                        self.problem(at, format!("{FILES_DIR}/{text} does not exist"));
+                        continue;
+                    }
+                    Ok((files, placed)) if !placed.starts_with(&files) => {
+                        self.problem(
+                            at,
+                            format!("`{text}` escapes {FILES_DIR}/ through a symlink: place the file itself"),
+                        );
+                        continue;
+                    }
+                    Ok(_) => {}
                 }
-                ContentFile::Place(path)
+                Content::Place(path)
             } else {
-                ContentFile::Enable(text)
+                Content::Enable(text)
             };
             self.content.push(ContentRef {
                 target: target.to_owned(),
                 scope: scope.clone(),
-                file,
+                content,
                 at,
             });
         }
     }
 
     fn load_shared(&mut self) {
-        if !self.dir.join(SHARED_FILE).exists() {
-            return;
+        match self.dir.join(SHARED_FILE).try_exists() {
+            Ok(true) => {}
+            Ok(false) => return,
+            Err(err) => {
+                let at = Place {
+                    file: PathBuf::from(SHARED_FILE),
+                    line: 1,
+                };
+                self.problem(at, format!("cannot be read: {err}"));
+                return;
+            }
         }
         let Some(source) = self.read(PathBuf::from(SHARED_FILE)) else {
             return;
@@ -484,7 +553,7 @@ impl Loader<'_> {
         };
         for (name, files) in frontends.iter() {
             let target = name.get_ref().to_string();
-            if self.catalog.kind(&target) != Some(TargetKind::Frontend) {
+            if self.catalog.kind(&target) != Some(AdapterKind::Frontend) {
                 self.problem(
                     source.place(name.span()),
                     format!("no frontend adapter is named `{target}`"),
@@ -567,7 +636,7 @@ impl Loader<'_> {
                             continue;
                         }
                         if let Some(kind) = self.catalog.kind(target) {
-                            self.register(target, kind);
+                            self.register(target, kind.into());
                         }
                         let Some(files) = self.table(source, target, value) else {
                             continue;
@@ -620,6 +689,14 @@ impl Loader<'_> {
                     format!("unknown key `{other}` in match: expected device, min_height, max_height, aspect or gpu"),
                 ),
             }
+        }
+        if let (Some(min), Some(max)) = (matcher.min_height, matcher.max_height)
+            && min > max
+        {
+            self.problem(
+                source.place(value.span()),
+                format!("min_height {min} is above max_height {max}: the profile can never match"),
+            );
         }
         matcher
     }
@@ -824,6 +901,9 @@ impl Loader<'_> {
             if let Some(target) = self.targets.get(&entry.target)
                 && target.kind == TargetKind::Generic
                 && !target.paths.contains_key(&entry.key.file)
+                && !self
+                    .broken_paths
+                    .contains(&(entry.target.clone(), entry.key.file.clone()))
             {
                 found.push((
                     entry.at.clone(),

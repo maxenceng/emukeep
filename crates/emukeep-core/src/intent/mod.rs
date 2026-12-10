@@ -9,11 +9,11 @@ mod locate;
 mod model;
 mod problem;
 
-pub use catalog::{SemanticEntry, TargetCatalog};
+pub use catalog::{AdapterKind, SemanticEntry, TargetCatalog};
 pub use load::load;
 pub use locate::{IntentDir, IntentDirSource, LocateError, locate};
 pub use model::{
-    Aspect, ContentFile, ContentRef, Device, DisplayProfile, Element, FileFormat, GenericFile,
+    Aspect, Content, ContentRef, Device, DisplayProfile, Element, FileFormat, GenericFile,
     GpuClass, Intent, Layout, NativeEntry, NativeKey, NintendoButtons, ProfileMatch, RenderTarget,
     Scope, Setting, Target, TargetKind, Value,
 };
