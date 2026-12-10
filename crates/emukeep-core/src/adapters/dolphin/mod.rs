@@ -10,10 +10,9 @@ use super::codec::{self, Format};
 use super::host::Host;
 use super::process::{ProcessList, run_state};
 use super::version::{self, VersionTables};
-use crate::intent::Content;
+use crate::intent::{Content, NativeKey, SemanticEntry};
 
-/// The logical file of a game's own settings, `GameSettings/<Game ID>.ini`.
-const GAME_FILE: &str = "GameSettings.ini";
+use keys::GAME_FILE;
 
 /// What the Qt and no-GUI builds are called in the process list.
 const PROCESSES: [&str; 2] = ["dolphin-emu", "dolphin-emu-nogui"];
@@ -32,7 +31,13 @@ mod codes;
 mod content;
 mod game;
 mod installs;
+mod keys;
 mod release;
+
+/// The native keys a semantic entry of Dolphin writes.
+pub(super) fn owned_keys(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
+    keys::owned(entry)
+}
 
 /// Why `id` is not a Dolphin Game ID, when it is not.
 pub(super) fn check_game_id(id: &str) -> Result<(), String> {

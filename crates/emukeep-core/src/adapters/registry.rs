@@ -47,9 +47,10 @@ impl TargetCatalog for AdapterRegistry {
         named(target).map(|_| AdapterKind::Emulator)
     }
 
-    fn semantic_keys(&self, target: &str, _entry: SemanticEntry<'_>) -> Vec<NativeKey> {
+    fn semantic_keys(&self, target: &str, entry: SemanticEntry<'_>) -> Vec<NativeKey> {
         match named(target) {
-            Some(Named::Dolphin) | None => Vec::new(),
+            Some(Named::Dolphin) => dolphin::owned_keys(entry),
+            None => Vec::new(),
         }
     }
 
