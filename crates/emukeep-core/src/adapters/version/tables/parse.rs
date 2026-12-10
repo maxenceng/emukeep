@@ -1,0 +1,288 @@
+//! Reading a table file into [`VersionTables`].
+
+use std::collections::BTreeMap;
+
+use toml::Spanned;
+use toml::de::{DeTable, DeValue};
+
+use super::{EnumTable, IdForm, KeyRename, TableError, VersionTables};
+use crate::adapters::version::{Version, VersionRange, VersionScheme};
+use crate::intent::{NativeKey, Value};
+
+pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, TableError> {
+    let reader = Reader { scheme, text };
+    let root = DeTable::parse(text).map_err(|e| {
+        reader.error(
+            e.span().map_or(0, |s| s.start),
+            format!("not TOML: {}", e.message().trim()),
+        )
+    })?;
+    let mut tables = VersionTables {
+        scheme,
+        enums: Vec::new(),
+        renames: Vec::new(),
+        id_forms: Vec::new(),
+    };
+    // Each kind of table with the line its entries start on, to name them in an overlap.
+    let mut enums = Vec::new();
+    let mut renames = Vec::new();
+    let mut id_forms = Vec::new();
+    for (name, value) in root.get_ref().iter() {
+        match name.get_ref().as_ref() {
+            "enum" => {
+                for entry in reader.entries(value)? {
+                    let table = reader.enum_table(&entry)?;
+                    enums.push((table.key.to_string(), table.range.clone(), entry.line));
+                    tables.enums.push(table);
+                }
+            }
+            "rename" => {
+                for entry in reader.entries(value)? {
+                    let rename = reader.rename(&entry)?;
+                    renames.push((rename.key.to_string(), rename.range.clone(), entry.line));
+                    tables.renames.push(rename);
+                }
+            }
+            "id_form" => {
+                for entry in reader.entries(value)? {
+                    let form = reader.id_form(&entry)?;
+                    id_forms.push((form.id.clone(), form.range.clone(), entry.line));
+                    tables.id_forms.push(form);
+                }
+            }
+            other => {
+                return Err(reader.error(
+                    name.span().start,
+                    format!("unknown table `{other}`: expected enum, rename or id_form"),
+                ));
+            }
+        }
+    }
+    for ranges in [enums, renames, id_forms] {
+        check_overlaps(&ranges)?;
+    }
+    Ok(tables)
+}
+
+/// Two ranges about the same subject may not hold the same version.
+fn check_overlaps(ranges: &[(String, VersionRange, usize)]) -> Result<(), TableError> {
+    for (i, (subject, range, line)) in ranges.iter().enumerate() {
+        for (other_subject, other, other_line) in &ranges[..i] {
+            if subject == other_subject && range.overlaps(other) {
+                return Err(TableError {
+                    line: *line,
+                    message: format!(
+                        "the ranges of `{subject}` overlap: the one at line {other_line} and this one"
+                    ),
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
+/// One `[[...]]` entry: its fields, and the line it starts on.
+struct Entry<'a> {
+    fields: &'a DeTable<'a>,
+    line: usize,
+}
+
+/// The fields every kind of entry may have, read once; a kind checks the ones it needs.
+#[derive(Default)]
+struct Fields {
+    file: Option<String>,
+    section: Option<String>,
+    key: Option<String>,
+    id: Option<String>,
+    written_as: Option<String>,
+    form: Option<String>,
+    values: Option<BTreeMap<String, Value>>,
+    from: Option<Version>,
+    until: Option<Version>,
+}
+
+struct Reader<'a> {
+    scheme: VersionScheme,
+    text: &'a str,
+}
+
+impl Reader<'_> {
+    fn error(&self, offset: usize, message: impl Into<String>) -> TableError {
+        TableError {
+            line: self.line(offset),
+            message: message.into(),
+        }
+    }
+
+    fn line(&self, offset: usize) -> usize {
+        let end = offset.min(self.text.len());
+        self.text.as_bytes()[..end]
+            .iter()
+            .filter(|&&b| b == b'\n')
+            .count()
+            + 1
+    }
+
+    fn entries<'t>(&self, value: &'t Spanned<DeValue<'t>>) -> Result<Vec<Entry<'t>>, TableError> {
+        let DeValue::Array(items) = value.get_ref() else {
+            return Err(self.error(value.span().start, "expected a list of [[...]] tables"));
+        };
+        items
+            .iter()
+            .map(|item| match item.get_ref() {
+                DeValue::Table(fields) => Ok(Entry {
+                    fields,
+                    line: self.line(item.span().start),
+                }),
+                _ => Err(self.error(item.span().start, "expected a table")),
+            })
+            .collect()
+    }
+
+    /// Reads the fields of one entry of `kind`, refusing any that is not in `allowed`.
+    fn fields(
+        &self,
+        kind: &str,
+        allowed: &[&str],
+        entry: &Entry<'_>,
+    ) -> Result<Fields, TableError> {
+        let mut out = Fields::default();
+        for (name, value) in entry.fields.iter() {
+            let name_text = name.get_ref().as_ref();
+            if !allowed.contains(&name_text) {
+                return Err(self.error(
+                    name.span().start,
+                    format!("unknown field `{name_text}` in {kind} table"),
+                ));
+            }
+            match name_text {
+                "file" => out.file = Some(self.string(name_text, value)?),
+                "section" => out.section = Some(self.string(name_text, value)?),
+                "key" => out.key = Some(self.string(name_text, value)?),
+                "id" => out.id = Some(self.string(name_text, value)?),
+                "written_as" => out.written_as = Some(self.string(name_text, value)?),
+                "form" => out.form = Some(self.string(name_text, value)?),
+                "values" => out.values = Some(self.values(value)?),
+                "from" => out.from = Some(self.version(name_text, value)?),
+                _ => out.until = Some(self.version(name_text, value)?),
+            }
+        }
+        Ok(out)
+    }
+
+    fn range(&self, fields: &Fields, entry: &Entry<'_>) -> Result<VersionRange, TableError> {
+        if let (Some(from), Some(until)) = (&fields.from, &fields.until)
+            && from >= until
+        {
+            return Err(TableError {
+                line: entry.line,
+                message: "the range holds no version: `from` must be before `until`".into(),
+            });
+        }
+        Ok(VersionRange {
+            from: fields.from.clone(),
+            until: fields.until.clone(),
+        })
+    }
+
+    fn need<T>(
+        &self,
+        kind: &str,
+        field: &str,
+        value: Option<T>,
+        entry: &Entry<'_>,
+    ) -> Result<T, TableError> {
+        value.ok_or_else(|| TableError {
+            line: entry.line,
+            message: format!("{kind} table needs `{field}`"),
+        })
+    }
+
+    fn enum_table(&self, entry: &Entry<'_>) -> Result<EnumTable, TableError> {
+        let kind = "an enum";
+        let allowed = ["file", "section", "key", "values", "from", "until"];
+        let fields = self.fields(kind, &allowed, entry)?;
+        let range = self.range(&fields, entry)?;
+        let file = self.need(kind, "file", fields.file, entry)?;
+        let key = self.need(kind, "key", fields.key, entry)?;
+        Ok(EnumTable {
+            key: NativeKey::new(&file, fields.section.as_deref(), &key),
+            range,
+            values: self.need(kind, "values", fields.values, entry)?,
+        })
+    }
+
+    fn rename(&self, entry: &Entry<'_>) -> Result<KeyRename, TableError> {
+        let kind = "a rename";
+        let allowed = ["file", "section", "key", "written_as", "from", "until"];
+        let fields = self.fields(kind, &allowed, entry)?;
+        let range = self.range(&fields, entry)?;
+        let file = self.need(kind, "file", fields.file, entry)?;
+        let key = self.need(kind, "key", fields.key, entry)?;
+        Ok(KeyRename {
+            key: NativeKey::new(&file, fields.section.as_deref(), &key),
+            range,
+            written_as: self.need(kind, "written_as", fields.written_as, entry)?,
+        })
+    }
+
+    fn id_form(&self, entry: &Entry<'_>) -> Result<IdForm, TableError> {
+        let kind = "an id_form";
+        let fields = self.fields(kind, &["id", "form", "from", "until"], entry)?;
+        let range = self.range(&fields, entry)?;
+        Ok(IdForm {
+            id: self.need(kind, "id", fields.id, entry)?,
+            range,
+            form: self.need(kind, "form", fields.form, entry)?,
+        })
+    }
+
+    fn string(&self, name: &str, value: &Spanned<DeValue<'_>>) -> Result<String, TableError> {
+        match value.get_ref() {
+            DeValue::String(text) => Ok(text.to_string()),
+            _ => Err(self.error(value.span().start, format!("`{name}` must be a string"))),
+        }
+    }
+
+    fn version(&self, name: &str, value: &Spanned<DeValue<'_>>) -> Result<Version, TableError> {
+        let text = self.string(name, value)?;
+        self.scheme.parse(&text).ok_or_else(|| {
+            self.error(
+                value.span().start,
+                format!(
+                    "`{text}` is not a version in this adapter's scheme ({:?})",
+                    self.scheme
+                ),
+            )
+        })
+    }
+
+    fn values(&self, value: &Spanned<DeValue<'_>>) -> Result<BTreeMap<String, Value>, TableError> {
+        let DeValue::Table(table) = value.get_ref() else {
+            return Err(self.error(
+                value.span().start,
+                "`values` must be a table of name = value",
+            ));
+        };
+        table
+            .iter()
+            .map(|(name, value)| {
+                let value = match value.get_ref() {
+                    DeValue::Integer(n) => n
+                        .to_string()
+                        .parse()
+                        .map(Value::Integer)
+                        .map_err(|_| self.error(value.span().start, "number out of range"))?,
+                    DeValue::String(text) => Value::String(text.to_string()),
+                    _ => {
+                        return Err(self.error(
+                            value.span().start,
+                            "an enum value is an integer or a string",
+                        ));
+                    }
+                };
+                Ok((name.get_ref().to_string(), value))
+            })
+            .collect()
+    }
+}

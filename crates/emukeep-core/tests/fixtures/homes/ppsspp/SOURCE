@@ -1,0 +1,6 @@
+Fixture home for the generic file adapter: the target's own config under a fake $HOME.
+
+home/.config/ppsspp/PSP/SYSTEM/ppsspp.ini
+  Written by PPSSPP on a developer's machine, then scrubbed (home and library paths replaced
+  with /path/to/..., ids neutral); structure, ordering, BOM and quirks as PPSSPP wrote them.
+  The same file as ../../codec/machine/ppsspp/ppsspp.ini.

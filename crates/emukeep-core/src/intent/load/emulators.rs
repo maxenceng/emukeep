@@ -110,17 +110,14 @@ impl Loader<'_> {
         if let Some(item) = paths {
             paths_out = self.paths(source, target, item.1);
         }
-        self.targets.insert(
-            target.to_owned(),
-            Target {
-                kind,
-                paths: paths_out,
-            },
-        );
+        let mut declared = Target::new(kind);
+        declared.paths = paths_out;
+        self.targets.insert(target.to_owned(), declared);
 
         for (key, value) in table.iter() {
             match key.get_ref().as_ref() {
                 "paths" => {}
+                "process" | "content_dir" => self.generic_setting(source, target, (key, value)),
                 "place" | "enable" => {
                     self.content_item(source, target, &Scope::Global, (key, value))
                 }
@@ -341,6 +338,19 @@ impl Loader<'_> {
             let at = source.place(item.span());
             if text.is_empty() {
                 self.problem(at, format!("`{kind}` entries must not be empty"));
+                continue;
+            }
+            let generic = self
+                .targets
+                .get(target)
+                .is_some_and(|t| t.kind == TargetKind::Generic);
+            if kind == "enable" && generic {
+                self.problem(
+                    at,
+                    format!(
+                        "`enable` of `{text}` needs a named adapter: a generic target has no format knowledge to turn it on; `place` the file instead"
+                    ),
+                );
                 continue;
             }
             let content = if kind == "place" {

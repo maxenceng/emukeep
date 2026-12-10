@@ -14,7 +14,7 @@ pub use load::load;
 pub use locate::{IntentDir, IntentDirSource, LocateError, locate};
 pub use model::{
     Aspect, Content, ContentRef, Device, DisplayProfile, Element, FileFormat, GenericFile,
-    GpuClass, Intent, Layout, NativeEntry, NativeKey, NintendoButtons, ProfileMatch, RenderTarget,
-    Scope, Setting, Target, TargetKind, Value,
+    GpuClass, Intent, Layout, NativeEntry, NativeKey, NintendoButtons, ProcessSpec, ProfileMatch,
+    RenderTarget, Scope, Setting, Target, TargetKind, Value,
 };
 pub use problem::{Place, Problem};

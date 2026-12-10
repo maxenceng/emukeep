@@ -60,6 +60,29 @@ pub struct Target {
     /// Logical file name → where it is and its format. Only a generic target has any: a named
     /// adapter knows its own files.
     pub paths: BTreeMap<String, GenericFile>,
+    /// The process to look for to know the target runs, as a generic target declares it.
+    pub process: Option<ProcessSpec>,
+    /// Where a generic target reads content files from, as written (`~` is expanded when used).
+    pub content_dir: Option<String>,
+}
+
+impl Target {
+    pub(super) fn new(kind: TargetKind) -> Self {
+        Self {
+            kind,
+            paths: BTreeMap::new(),
+            process: None,
+            content_dir: None,
+        }
+    }
+}
+
+/// How to tell a generic target runs: by process name, by Flatpak app id, or either.
+/// At least one is set.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProcessSpec {
+    pub name: Option<String>,
+    pub flatpak: Option<String>,
 }
 
 /// A generic target's file, as declared in its `[paths]`.

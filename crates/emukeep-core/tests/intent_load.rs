@@ -501,3 +501,18 @@ fn profile_match_refusals() {
         ]
     );
 }
+
+#[test]
+fn a_named_adapter_does_not_take_a_process_or_content_dir() {
+    let found = problems(&[(
+        "emulators/dolphin.toml",
+        "content_dir = \"~/x\"\n[process]\nname = \"dolphin-emu\"\n",
+    )]);
+    assert_eq!(
+        found,
+        [
+            "emulators/dolphin.toml:1: `content_dir` is only for targets the generic file adapter handles: `dolphin` has a named adapter, which knows its own",
+            "emulators/dolphin.toml:2: `process` is only for targets the generic file adapter handles: `dolphin` has a named adapter, which knows its own",
+        ]
+    );
+}

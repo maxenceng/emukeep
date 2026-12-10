@@ -5,7 +5,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+pub mod contract;
 pub mod edits;
+pub mod homes;
 
 use emukeep_core::adapters::codec::Format;
 

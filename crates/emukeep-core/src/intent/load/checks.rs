@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::super::catalog::SemanticEntry;
-use super::super::model::{NativeKey, Scope, TargetKind};
+use super::super::model::{Content, NativeKey, Scope, TargetKind};
 use super::super::problem::{Place, Problem};
 use super::Loader;
 
@@ -23,6 +23,30 @@ impl Loader<'_> {
                     format!(
                         "`{}` is not a file of `{}`: declare it in its [paths]",
                         entry.key.file, entry.target
+                    ),
+                ));
+            }
+        }
+        for (at, message) in found {
+            self.problem(at, message);
+        }
+    }
+
+    /// A generic target places files only into a folder it declares.
+    pub(super) fn check_generic_content_dirs(&mut self) {
+        let mut found = Vec::new();
+        for item in &self.content {
+            if let Content::Place(path) = &item.content
+                && let Some(target) = self.targets.get(&item.target)
+                && target.kind == TargetKind::Generic
+                && target.content_dir.is_none()
+            {
+                found.push((
+                    item.at.clone(),
+                    format!(
+                        "`place` of `{}` needs a `content_dir`: declare the folder `{}` reads content from",
+                        path.display(),
+                        item.target
                     ),
                 ));
             }

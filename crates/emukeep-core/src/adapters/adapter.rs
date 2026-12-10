@@ -1,0 +1,182 @@
+//! The [`Adapter`] trait: what is known about one target and how to reach its files.
+
+use std::collections::BTreeMap;
+use std::fmt;
+use std::path::{Path, PathBuf};
+
+use super::codec::{Codec, CodecError};
+use super::process::ProcessList;
+use super::version::{Version, VersionScheme};
+
+/// How a target is installed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum InstallKind {
+    /// Wherever the intent's `[paths]` says: a generic target has no install type of its own.
+    Declared,
+    AppImage,
+    Flatpak,
+    Native,
+    Portable,
+}
+
+/// One install of a target found on this machine.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Install {
+    pub kind: InstallKind,
+    /// `None` when the target has no version the adapter can read.
+    pub version: Option<Version>,
+    /// Logical file → the path it has in this install.
+    pub files: BTreeMap<String, PathBuf>,
+}
+
+/// Whether a target is running, which `apply` must know because most emulators rewrite their
+/// config on exit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunState {
+    Running,
+    NotRunning,
+    /// The target declares no process to look for. `apply` warns and goes on.
+    Undeclared,
+    /// A process is declared but the system would not list what runs, so whether it runs is
+    /// not known. What `apply` does then is its own call.
+    CannotList,
+}
+
+/// A thing an adapter does not do, such as per-game files for a generic target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Unsupported {
+    pub what: &'static str,
+}
+
+impl fmt::Display for Unsupported {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} is not supported for this target", self.what)
+    }
+}
+
+impl std::error::Error for Unsupported {}
+
+/// How `check-update` starts, closes and pre-seeds a target. Its fields arrive with the adapters
+/// that have one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ProbeRecipe {}
+
+/// How one install of a target writes controller and game ids. Where that changes with the
+/// version, the adapter builds it from the [`IdForm`](super::version::IdForm)s of its version
+/// tables that hold the install's version. Its fields arrive with the adapters that have them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct IdRules {}
+
+/// Why an adapter could not reach or edit a file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AdapterError {
+    /// The target has no logical file of this name.
+    UnknownFile {
+        target: String,
+        file: String,
+    },
+    /// The file is declared but is not there. Nothing is created in its place.
+    NotFound {
+        target: String,
+        file: String,
+        path: PathBuf,
+    },
+    /// The file is there but could not be read or written.
+    Io {
+        path: PathBuf,
+        message: String,
+    },
+    /// The file's codec refused it or an edit.
+    Codec(CodecError),
+    /// The target has no install to edit.
+    NoInstall {
+        target: String,
+    },
+    Unsupported(Unsupported),
+}
+
+impl fmt::Display for AdapterError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnknownFile { target, file } => {
+                write!(f, "`{file}` is not a file of `{target}`")
+            }
+            Self::NotFound { target, file, path } => write!(
+                f,
+                "`{file}` of `{target}` was not found at {}",
+                path.display()
+            ),
+            Self::Io { path, message } => write!(f, "{}: {message}", path.display()),
+            Self::Codec(err) => err.fmt(f),
+            Self::NoInstall { target } => write!(f, "no install of `{target}` was found"),
+            Self::Unsupported(err) => err.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for AdapterError {}
+
+impl From<CodecError> for AdapterError {
+    fn from(err: CodecError) -> Self {
+        Self::Codec(err)
+    }
+}
+
+impl From<Unsupported> for AdapterError {
+    fn from(err: Unsupported) -> Self {
+        Self::Unsupported(err)
+    }
+}
+
+/// A logical file read from disk and opened with its codec.
+pub struct OpenFile {
+    pub path: PathBuf,
+    /// The file as it was read, to tell whether an edit changed anything.
+    pub original: String,
+    pub codec: Box<dyn Codec>,
+}
+
+impl OpenFile {
+    /// Whether the codec's file differs from the one that was read.
+    pub fn changed(&self) -> bool {
+        self.codec.render() != self.original
+    }
+}
+
+/// Everything known about one target.
+///
+/// There is one implementation per target. An adapter that cannot do something says so with
+/// [`Unsupported`], so a caller learns what is missing instead of getting a quiet default.
+pub trait Adapter {
+    /// The target's name, as the intent names it.
+    fn target(&self) -> &str;
+
+    /// How this adapter's version strings parse and compare; `None` for a target with no version.
+    /// A target with version tables answers with their [`scheme`](super::version::VersionTables::scheme).
+    fn version_scheme(&self) -> Option<VersionScheme>;
+
+    /// The installs found on this machine.
+    fn installs(&self) -> Vec<Install>;
+
+    /// Reads logical file `file` of `install` and opens it with its codec.
+    fn open(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError>;
+
+    /// Where `file` lives for one game, by the emulator's native game id.
+    fn game_file(&self, install: &Install, game: &str, file: &str) -> Result<PathBuf, Unsupported>;
+
+    /// Whether the target runs now.
+    fn is_running(&self, processes: &dyn ProcessList) -> RunState;
+
+    /// How `check-update` probes the target.
+    fn probe_recipe(&self) -> Result<ProbeRecipe, Unsupported>;
+
+    /// How `install` writes controller and game ids.
+    fn id_rules(&self, install: &Install) -> Result<IdRules, Unsupported>;
+
+    /// Copies `relative`, a path under `files` (the intent's `files/`), to where the target
+    /// reads content from, keeping `relative` as the path under it. Returns the copy's path.
+    fn place_content(&self, files: &Path, relative: &Path) -> Result<PathBuf, AdapterError>;
+}

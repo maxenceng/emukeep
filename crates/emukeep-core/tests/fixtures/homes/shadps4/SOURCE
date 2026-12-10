@@ -1,0 +1,16 @@
+Fixture home for the generic file adapter: the target's own config under a fake $HOME.
+
+home/.local/share/shadPS4/config.json
+  Built from the source of shadPS4, not copied from a machine: newer shadPS4 writes
+  config.json where older ones wrote config.toml (the EmuDeck config.toml under
+  ../../codec/emudeck/shadps4 is the old format), and no real config.json was at hand.
+  Repository: https://github.com/shadps4-emu/shadPS4
+  Commit: 547a7f5494832680ed740ac4f77ca16f0c7d0ba7 (2026-12-09)
+  Read: src/core/emulator_settings.h (the sections General, Network, Log, Debug, Input,
+  Audio, GPU and Vulkan, every key of each, and its default) and
+  src/core/emulator_settings.cpp (EmulatorSettingsImpl::Save, which writes
+  ~/.local/share/shadPS4/config.json with nlohmann::json and std::setw(2)).
+  As Save writes it: two-space indent, sections and keys in byte order (so GPU comes before
+  General), no newline after the final brace. Every value is the default in the header,
+  except GPU full_screen and full_screen_mode and one General install_dirs entry, which
+  stand for a user who changed them. The paths are placeholders.
