@@ -979,6 +979,8 @@ impl Loader<'_> {
             if matches!(entry.scope, Scope::Game { .. }) {
                 continue;
             }
+            // Every profile's semantic keys count, not only the entry's own profile's:
+            // one owner per key, even across profiles that never apply together.
             let keys = written.entry(entry.target.as_str()).or_insert_with(|| {
                 semantic
                     .iter()
