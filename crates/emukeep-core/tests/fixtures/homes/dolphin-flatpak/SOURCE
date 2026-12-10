@@ -1,0 +1,18 @@
+Fixture home for the Dolphin adapter: A user Flatpak of Dolphin: the app's own XDG dirs under .var/app, and the installation under
+.local/share/flatpak.
+
+Configs are copies of the scrubbed machine fixtures under ../../codec/machine/dolphin and
+../../codec/emudeck/dolphin (GameSettings), WiimoteNew.ini and the two profiles are a developer's own,
+scrubbed. Metainfo files are cut down to their release list; Sys GameSettings are the head of Dolphin's
+shipped GAL.ini (GPL-2.0+).
+
+Files:
+  .local/share/flatpak/app/org.DolphinEmu.dolphin-emu/current/active/files/share/dolphin-emu/Sys/GameSettings/GAL.ini
+  .local/share/flatpak/app/org.DolphinEmu.dolphin-emu/current/active/files/share/metainfo/org.DolphinEmu.dolphin-emu.metainfo.xml
+  .var/app/org.DolphinEmu.dolphin-emu/config/dolphin-emu/Dolphin.ini
+  .var/app/org.DolphinEmu.dolphin-emu/config/dolphin-emu/GCPadNew.ini
+  .var/app/org.DolphinEmu.dolphin-emu/config/dolphin-emu/GFX.ini
+  .var/app/org.DolphinEmu.dolphin-emu/config/dolphin-emu/Profiles/GCPad/GC_xbox_layout.ini
+  .var/app/org.DolphinEmu.dolphin-emu/config/dolphin-emu/Profiles/Wiimote/Wii_classic_controller.ini
+  .var/app/org.DolphinEmu.dolphin-emu/config/dolphin-emu/WiimoteNew.ini
+  .var/app/org.DolphinEmu.dolphin-emu/data/dolphin-emu/GameSettings/GALE01.ini

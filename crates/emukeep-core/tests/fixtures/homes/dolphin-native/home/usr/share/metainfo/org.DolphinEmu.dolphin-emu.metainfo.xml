@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.DolphinEmu.dolphin-emu</id>
+  <name>Dolphin Emulator</name>
+  <releases>
+    <release version="2603a" date="2026-01-01">
+      <description/>
+    </release>
+    <release version="2603" date="2026-01-01">
+      <description/>
+    </release>
+    <release version="2512" date="2026-01-01">
+      <description/>
+    </release>
+  </releases>
+</component>

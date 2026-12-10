@@ -9,7 +9,9 @@
 
 mod adapter;
 pub mod codec;
+mod dolphin;
 mod generic;
+mod host;
 mod process;
 mod registry;
 mod stage;
@@ -19,7 +21,9 @@ pub use adapter::{
     Adapter, AdapterError, IdRules, Install, InstallKind, OpenFile, ProbeRecipe, RunState,
     Unsupported,
 };
+pub use dolphin::DolphinAdapter;
 pub use generic::GenericFileAdapter;
+pub use host::Host;
 pub use process::{ProcessList, SystemProcesses};
 pub use registry::AdapterRegistry;
 pub use stage::stage_entries;
