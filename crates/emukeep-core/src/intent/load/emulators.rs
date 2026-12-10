@@ -216,6 +216,13 @@ impl Loader<'_> {
             return;
         };
         for (id, game) in games.iter() {
+            if let Some(reason) = self.catalog.game_id_problem(target, id.get_ref()) {
+                self.problem(
+                    source.place(id.span()),
+                    format!("game `{}` of `{target}`: {reason}", id.get_ref()),
+                );
+                continue;
+            }
             let DeValue::Table(fields) = game.get_ref() else {
                 self.problem(
                     source.place(id.span()),

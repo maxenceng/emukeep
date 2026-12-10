@@ -10,6 +10,10 @@ use super::codec::{self, Format};
 use super::host::Host;
 use super::process::{ProcessList, run_state};
 use super::version::{self, VersionTables};
+use crate::intent::Content;
+
+/// The logical file of a game's own settings, `GameSettings/<Game ID>.ini`.
+const GAME_FILE: &str = "GameSettings.ini";
 
 /// What the Qt and no-GUI builds are called in the process list.
 const PROCESSES: [&str; 2] = ["dolphin-emu", "dolphin-emu-nogui"];
@@ -24,8 +28,16 @@ fn worse(a: RunState, b: RunState) -> RunState {
     if rank(b) > rank(a) { b } else { a }
 }
 
+mod codes;
+mod content;
+mod game;
 mod installs;
 mod release;
+
+/// Why `id` is not a Dolphin Game ID, when it is not.
+pub(super) fn check_game_id(id: &str) -> Result<(), String> {
+    game::check(id)
+}
 
 /// The adapter of the target called `name` in the intent.
 #[derive(Debug, Clone)]
@@ -35,6 +47,13 @@ pub struct DolphinAdapter {
 }
 
 impl DolphinAdapter {
+    /// What the install `install` is, with Dolphin's own dirs.
+    fn found(&self, install: &Install) -> Option<installs::Found> {
+        installs::detect(&self.host)
+            .into_iter()
+            .find(|found| found.install == *install)
+    }
+
     pub fn new(name: &str, host: Host) -> Self {
         Self {
             name: name.to_owned(),
@@ -76,10 +95,56 @@ impl Adapter for DolphinAdapter {
         })
     }
 
-    fn game_file(&self, _: &Install, _: &str, _: &str) -> Result<PathBuf, Unsupported> {
-        Err(Unsupported {
-            what: "per-game files",
+    fn open_game(
+        &self,
+        install: &Install,
+        game: &str,
+        file: &str,
+    ) -> Result<OpenFile, AdapterError> {
+        let path = self.game_file(install, game, file)?;
+        let original = match read_file(&self.name, file, &path) {
+            Ok(text) => text,
+            Err(AdapterError::NotFound { .. }) => String::new(),
+            Err(err) => return Err(err),
+        };
+        let codec = codec::open(Format::Ini, file, &original)?;
+        Ok(OpenFile {
+            path,
+            original,
+            codec,
         })
+    }
+
+    fn stage_content(
+        &self,
+        install: &Install,
+        game: &str,
+        file: &mut OpenFile,
+        files: &Path,
+        content: &Content,
+    ) -> Result<(), AdapterError> {
+        game::check(game).map_err(|_| Unsupported {
+            what: "a game id other than the 6-character Game ID",
+        })?;
+        let found = self.found(install).ok_or(Unsupported {
+            what: "per-game content of an install that is gone",
+        })?;
+        content::stage(&self.name, &found, game, file, files, content)
+    }
+
+    fn game_file(&self, install: &Install, game: &str, file: &str) -> Result<PathBuf, Unsupported> {
+        if file != GAME_FILE {
+            return Err(Unsupported {
+                what: "a per-game file other than GameSettings.ini",
+            });
+        }
+        game::check(game).map_err(|_| Unsupported {
+            what: "a game id other than the 6-character Game ID",
+        })?;
+        let found = self.found(install).ok_or(Unsupported {
+            what: "per-game files of an install that is gone",
+        })?;
+        Ok(found.game_settings.join(format!("{game}.ini")))
     }
 
     fn is_running(&self, processes: &dyn ProcessList) -> RunState {

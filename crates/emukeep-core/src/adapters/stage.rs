@@ -47,7 +47,7 @@ impl OpenFile {
     /// Replaces the file on disk with the codec's file, through a sibling file renamed over it,
     /// so a crash leaves the old file or the new one and the file keeps its permissions. A
     /// symlinked config (one kept on an SD card, say) is written through: the file it points at
-    /// is replaced and the link stays. Whether the target runs is not checked here.
+    /// is replaced and the link stays. A file that is not there is created, with its folders. Whether the target runs is not checked here.
     pub fn save(&self) -> Result<(), AdapterError> {
         write(&self.path, self.codec.render()).map_err(|err| AdapterError::Io {
             path: self.path.clone(),
@@ -57,6 +57,13 @@ impl OpenFile {
 }
 
 fn write(path: &Path, text: &str) -> io::Result<()> {
+    // A file that is not there yet, such as a game's own settings, is created.
+    if !path.exists() {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        return fs::write(path, text);
+    }
     let path = &fs::canonicalize(path)?;
     let name = path
         .file_name()

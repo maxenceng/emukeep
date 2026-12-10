@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use super::codec::{Codec, CodecError};
 use super::process::ProcessList;
 use super::version::{Version, VersionScheme, VersionTables};
+use crate::intent::Content;
 
 /// How a target is installed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,6 +96,12 @@ pub enum AdapterError {
     NoInstall {
         target: String,
     },
+    /// A code, patch or graphic pack to enable is not among those the target knows for the game.
+    ContentNotFound {
+        target: String,
+        game: String,
+        name: String,
+    },
     Unsupported(Unsupported),
 }
 
@@ -112,6 +119,10 @@ impl fmt::Display for AdapterError {
             Self::Io { path, message } => write!(f, "{}: {message}", path.display()),
             Self::Codec(err) => err.fmt(f),
             Self::NoInstall { target } => write!(f, "no install of `{target}` was found"),
+            Self::ContentNotFound { target, game, name } => write!(
+                f,
+                "`{name}` is not a code of `{target}` for game `{game}`: place it from files/ or name one the game has"
+            ),
             Self::Unsupported(err) => err.fmt(f),
         }
     }
@@ -192,6 +203,32 @@ pub trait Adapter {
 
     /// Where `file` lives for one game, by the emulator's native game id.
     fn game_file(&self, install: &Install, game: &str, file: &str) -> Result<PathBuf, Unsupported>;
+
+    /// Opens `file` of one game, by the target's native game id, with its codec. A game's file
+    /// that does not exist yet opens empty and is created when saved, holding only what was set.
+    fn open_game(&self, _: &Install, _: &str, _: &str) -> Result<OpenFile, AdapterError> {
+        Err(Unsupported {
+            what: "per-game files",
+        }
+        .into())
+    }
+
+    /// Puts `content` into `game`'s open file `file`, in memory: places a code the game's file
+    /// lacks, or turns one on by name. Nothing is written; saving `file` is the caller's. `files`
+    /// is the intent's `files/`.
+    fn stage_content(
+        &self,
+        _: &Install,
+        _: &str,
+        _: &mut OpenFile,
+        _: &Path,
+        _: &Content,
+    ) -> Result<(), AdapterError> {
+        Err(Unsupported {
+            what: "per-game content",
+        }
+        .into())
+    }
 
     /// Whether the target runs now.
     fn is_running(&self, processes: &dyn ProcessList) -> RunState;

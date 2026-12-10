@@ -25,12 +25,18 @@ const CONFIGS: [&str; 4] = ["Dolphin.ini", "GFX.ini", "GCPadNew.ini", "WiimoteNe
 #[derive(Debug, Clone)]
 pub(super) struct Found {
     pub install: Install,
+    /// The user's `GameSettings` dir, where their per-game files are.
+    pub game_settings: PathBuf,
+    /// The `GameSettings` Dolphin ships, when the install has them.
+    pub sys_game_settings: Option<PathBuf>,
 }
 
 /// Where Dolphin keeps what the user changed. Both may not exist yet, when Dolphin never ran.
 struct UserDirs {
     /// `Dolphin.ini`, `GFX.ini`, the pad configs and `Profiles/`.
     config: PathBuf,
+    /// The user's `GameSettings`.
+    games: PathBuf,
 }
 
 pub(super) fn detect(host: &Host) -> Vec<Found> {
@@ -42,18 +48,31 @@ pub(super) fn detect(host: &Host) -> Vec<Found> {
             let user = host.home.join(".var/app").join(FLATPAK_ID);
             let dirs = UserDirs {
                 config: user.join("config/dolphin-emu"),
+                games: user.join("data/dolphin-emu/GameSettings"),
             };
-            found.push(found_at(InstallKind::Flatpak, version, &dirs));
+            let shipped = shipped_games(&active.join("files"));
+            found.push(found_at(InstallKind::Flatpak, version, &dirs, shipped));
         }
     }
     if let Some(prefix) = native_prefix(host) {
         let version = read_version(&prefix.join(METAINFO));
-        found.push(found_at(InstallKind::Native, version, &native_dirs(host)));
+        let shipped = shipped_games(&prefix);
+        found.push(found_at(
+            InstallKind::Native,
+            version,
+            &native_dirs(host),
+            shipped,
+        ));
     }
     found
 }
 
-fn found_at(kind: InstallKind, version: Option<Version>, dirs: &UserDirs) -> Found {
+fn found_at(
+    kind: InstallKind,
+    version: Option<Version>,
+    dirs: &UserDirs,
+    sys_game_settings: Option<PathBuf>,
+) -> Found {
     let mut files: BTreeMap<String, PathBuf> = CONFIGS
         .iter()
         .map(|name| ((*name).to_owned(), dirs.config.join(name)))
@@ -67,7 +86,23 @@ fn found_at(kind: InstallKind, version: Option<Version>, dirs: &UserDirs) -> Fou
             version,
             files,
         },
+        game_settings: dirs.games.clone(),
+        sys_game_settings,
     }
+}
+
+/// Dolphin's shipped `GameSettings` under `prefix` (`share/dolphin-emu/Sys` in the Flatpak,
+/// `share/dolphin-emu/sys` in a distribution's package).
+fn shipped_games(prefix: &Path) -> Option<PathBuf> {
+    ["Sys", "sys"]
+        .iter()
+        .map(|sys| {
+            prefix
+                .join("share/dolphin-emu")
+                .join(sys)
+                .join("GameSettings")
+        })
+        .find(|dir| dir.is_dir())
 }
 
 /// Where Flatpak keeps installations: the user's, then the system's.
@@ -95,11 +130,13 @@ fn native_dirs(host: &Host) -> UserDirs {
     if let Some(user) = host.path_env("DOLPHIN_EMU_USERPATH") {
         return UserDirs {
             config: user.join("Config"),
+            games: user.join("GameSettings"),
         };
     }
     if legacy.exists() {
         return UserDirs {
             config: legacy.join("Config"),
+            games: legacy.join("GameSettings"),
         };
     }
     let xdg = |name: &str, fallback: &str| {
@@ -109,6 +146,7 @@ fn native_dirs(host: &Host) -> UserDirs {
     };
     UserDirs {
         config: xdg("XDG_CONFIG_HOME", ".config"),
+        games: xdg("XDG_DATA_HOME", ".local/share").join("GameSettings"),
     }
 }
 

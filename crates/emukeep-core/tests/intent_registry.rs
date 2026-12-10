@@ -1,5 +1,5 @@
-//! Loading an intent dir with the adapter registry as the catalog: with no named adapter yet,
-//! every target is generic, and what only a generic target declares is checked here.
+//! Loading an intent dir with the adapter registry as the catalog: a target with no named adapter
+//! is generic, and what only a generic target declares is checked here.
 
 use std::path::Path;
 
@@ -119,25 +119,24 @@ fn a_process_that_names_nothing_or_is_misspelt_is_refused() {
 }
 
 #[test]
-fn with_no_named_adapter_every_target_with_paths_is_generic() {
+fn with_no_named_adapter_for_it_every_target_with_paths_is_generic() {
     let (_dir, loaded) = load_files(&[(
-        "emulators/dolphin.toml",
-        "[paths]\n\"GFX.ini\" = { path = \"~/.config/dolphin-emu/GFX.ini\", format = \"ini\" }\n",
+        "emulators/cemu.toml",
+        "[paths]\n\"GFX.ini\" = { path = \"~/.config/Cemu/GFX.ini\", format = \"ini\" }\n",
     )]);
     assert_eq!(
-        loaded.expect("loads").targets()["dolphin"].kind,
+        loaded.expect("loads").targets()["cemu"].kind,
         TargetKind::Generic
     );
 }
 
 #[test]
 fn a_target_with_no_paths_and_no_named_adapter_is_refused() {
-    let (_dir, loaded) =
-        load_files(&[("emulators/dolphin.toml", "[\"GFX.ini\".Settings]\nx = 1\n")]);
+    let (_dir, loaded) = load_files(&[("emulators/cemu.toml", "[\"GFX.ini\".Settings]\nx = 1\n")]);
     assert_eq!(
         loaded.expect_err("refused"),
         [
-            "emulators/dolphin.toml:1: no named adapter is `dolphin`: rename the file to a known emulator, or declare its files in [paths] for the generic file adapter"
+            "emulators/cemu.toml:1: no named adapter is `cemu`: rename the file to a known emulator, or declare its files in [paths] for the generic file adapter"
         ]
     );
 }
