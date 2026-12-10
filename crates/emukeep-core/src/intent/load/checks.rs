@@ -1,0 +1,123 @@
+//! Checks across files, run once every file has been read.
+
+use std::collections::BTreeMap;
+
+use super::super::catalog::SemanticEntry;
+use super::super::model::{NativeKey, Scope, TargetKind};
+use super::super::problem::{Place, Problem};
+use super::Loader;
+
+impl Loader<'_> {
+    pub(super) fn check_generic_files(&mut self) {
+        let mut found = Vec::new();
+        for entry in &self.entries {
+            if let Some(target) = self.targets.get(&entry.target)
+                && target.kind == TargetKind::Generic
+                && !target.paths.contains_key(&entry.key.file)
+                && !self
+                    .broken_paths
+                    .contains(&(entry.target.clone(), entry.key.file.clone()))
+            {
+                found.push((
+                    entry.at.clone(),
+                    format!(
+                        "`{}` is not a file of `{}`: declare it in its [paths]",
+                        entry.key.file, entry.target
+                    ),
+                ));
+            }
+        }
+        for (at, message) in found {
+            self.problem(at, message);
+        }
+    }
+
+    pub(super) fn check_default_profile(&mut self) {
+        if let Some(first) = self.profiles.first()
+            && !self.profiles.iter().any(|p| p.name == "default")
+        {
+            let at = first.at.clone();
+            self.problem(at, "display profiles are defined but none is named `default`, which is used when none matches");
+        }
+    }
+
+    pub(super) fn check_global_vs_profile(&mut self) {
+        let globals: BTreeMap<(&str, &NativeKey), &Place> = self
+            .entries
+            .iter()
+            .filter(|e| e.scope == Scope::Global)
+            .map(|e| ((e.target.as_str(), &e.key), &e.at))
+            .collect();
+        let mut found = Vec::new();
+        for entry in &self.entries {
+            if let Scope::Profile(_) = entry.scope
+                && let Some(global) = globals.get(&(entry.target.as_str(), &entry.key))
+            {
+                found.push(Problem {
+                    at: entry.at.clone(),
+                    message: format!(
+                        "`{}` of `{}` is set {} and globally: a key set in a profile may not also be set globally",
+                        entry.key, entry.target, entry.scope
+                    ),
+                    also: Some((*global).clone()),
+                });
+            }
+        }
+        self.problems.extend(found);
+    }
+
+    pub(super) fn check_native_vs_semantic(&mut self) {
+        let semantic: Vec<(SemanticEntry<'_>, String, &Place)> = self
+            .profiles
+            .iter()
+            .map(|p| {
+                (
+                    SemanticEntry::Profile(p),
+                    format!("display profile `{}`", p.name),
+                    &p.at,
+                )
+            })
+            .chain(self.layouts.iter().map(|l| {
+                (
+                    SemanticEntry::Layout(l),
+                    format!("layout `{}`", l.system),
+                    &l.at,
+                )
+            }))
+            .collect();
+        let mut written: BTreeMap<&str, Vec<(NativeKey, &str, &Place)>> = BTreeMap::new();
+        let mut found = Vec::new();
+        for entry in &self.entries {
+            // Per-game entries override semantic ones, as they override global ones.
+            if matches!(entry.scope, Scope::Game { .. }) {
+                continue;
+            }
+            // Every profile's semantic keys count, not only the entry's own profile's:
+            // one owner per key, even across profiles that never apply together.
+            let keys = written.entry(entry.target.as_str()).or_insert_with(|| {
+                semantic
+                    .iter()
+                    .flat_map(|(sem, name, at)| {
+                        self.catalog
+                            .semantic_keys(&entry.target, *sem)
+                            .into_iter()
+                            .map(move |key| (key, name.as_str(), *at))
+                    })
+                    .collect()
+            });
+            for (key, name, at) in keys.iter() {
+                if *key == entry.key {
+                    found.push(Problem {
+                        at: entry.at.clone(),
+                        message: format!(
+                            "`{}` of `{}` is set {} and also written by {name}: keep one of the two",
+                            entry.key, entry.target, entry.scope
+                        ),
+                        also: Some((*at).clone()),
+                    });
+                }
+            }
+        }
+        self.problems.extend(found);
+    }
+}
