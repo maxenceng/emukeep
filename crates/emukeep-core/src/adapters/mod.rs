@@ -2,8 +2,10 @@
 //!
 //! An [`Adapter`] finds a target's installs, opens each logical file with its [`codec`], says
 //! whether the target runs and declines what it does not know. [`GenericFileAdapter`] handles
-//! any target the intent declares with `[paths]`; the [`AdapterRegistry`] hands out the adapter
-//! of each target and is the intent loader's catalog. [`stage_entries`] edits a target's files in
+//! any target the intent declares with `[paths]`; [`DolphinAdapter`] knows Dolphin's installs,
+//! files, per-game files and codes. The [`AdapterRegistry`] hands out the adapter
+//! of each target and is the intent loader's catalog; the [`Host`] it is built on is the machine
+//! the adapters read, injected so no test reads the real one. [`stage_entries`] edits a target's files in
 //! memory and [`OpenFile::save`] writes one; when to write is `apply`'s call. What is true of a version range lives in the [`version`] tables,
 //! compiled in as data.
 
@@ -18,8 +20,8 @@ mod stage;
 pub mod version;
 
 pub use adapter::{
-    Adapter, AdapterError, IdRules, Install, InstallKind, OpenFile, ProbeRecipe, RunState,
-    Unsupported,
+    Adapter, AdapterError, CloseMethod, IdRules, Install, InstallKind, OpenFile, ProbeRecipe,
+    RunState, StartMode, Unsupported,
 };
 pub use dolphin::DolphinAdapter;
 pub use generic::GenericFileAdapter;

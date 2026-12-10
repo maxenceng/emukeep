@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use super::codec::{Codec, CodecError};
 use super::process::ProcessList;
 use super::version::{Version, VersionScheme, VersionTables};
-use crate::intent::Content;
+use crate::intent::{Content, NativeKey, Value};
 
 /// How a target is installed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,11 +58,39 @@ impl fmt::Display for Unsupported {
 
 impl std::error::Error for Unsupported {}
 
-/// How `check-update` starts, closes and pre-seeds a target. Its fields arrive with the adapters
-/// that have one.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// How `check-update` gets a candidate build running on a scratch copy of the config.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct ProbeRecipe {}
+pub enum StartMode {
+    /// The build needs a window: it runs in a nested, headless display.
+    NestedDisplay,
+}
+
+/// How `check-update` makes a probed build save its config and exit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum CloseMethod {
+    /// SIGTERM to the emulator's own process, which closes it as the user would.
+    Sigterm,
+}
+
+/// How `check-update` starts, closes and pre-seeds a target. The other adapters fill it in with
+/// their own.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct ProbeRecipe {
+    pub start: StartMode,
+    pub close: CloseMethod,
+    /// Keys to write in the scratch config before the start, so a first-run prompt does not wait
+    /// for an answer.
+    pub seed: Vec<(NativeKey, Value)>,
+}
+
+impl ProbeRecipe {
+    pub fn new(start: StartMode, close: CloseMethod, seed: Vec<(NativeKey, Value)>) -> Self {
+        Self { start, close, seed }
+    }
+}
 
 /// How one install of a target writes controller and game ids. Where that changes with the
 /// version, the adapter builds it from the [`IdForm`](super::version::IdForm)s of its version

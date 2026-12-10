@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use emukeep_core::adapters::{AdapterRegistry, SystemProcesses};
+use emukeep_core::adapters::{AdapterRegistry, Host, SystemProcesses};
 use emukeep_core::doctor::{self, Machine, Report};
 
 mod gate;
@@ -64,7 +64,7 @@ fn examine(intent_flag: Option<&Path>) -> Report {
     doctor::examine(&Machine {
         intent_flag,
         env: &env,
-        adapters: &AdapterRegistry::new(&home),
+        adapters: &AdapterRegistry::on(Host::from_env(&home, &env)),
         processes: &SystemProcesses::new(),
     })
 }

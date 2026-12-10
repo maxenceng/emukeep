@@ -3,14 +3,14 @@
 use std::path::{Path, PathBuf};
 
 use super::adapter::{
-    Adapter, AdapterError, IdRules, Install, OpenFile, ProbeRecipe, RunState, Unsupported,
-    read_file,
+    Adapter, AdapterError, CloseMethod, IdRules, Install, OpenFile, ProbeRecipe, RunState,
+    StartMode, Unsupported, read_file,
 };
 use super::codec::{self, Format};
 use super::host::Host;
 use super::process::{ProcessList, run_state};
 use super::version::{self, VersionTables};
-use crate::intent::{Content, NativeKey, SemanticEntry};
+use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 
 use keys::GAME_FILE;
 
@@ -162,9 +162,18 @@ impl Adapter for DolphinAdapter {
     }
 
     fn probe_recipe(&self) -> Result<ProbeRecipe, Unsupported> {
-        Err(Unsupported {
-            what: "probing a new build",
-        })
+        // Observed on the Flatpak, which has no `dolphin-emu-nogui`: the Qt build starts in a
+        // nested display, writes its configs, and SIGTERM makes it save and exit. Without the
+        // seed it asks about analytics and waits.
+        let analytics = |key| NativeKey::new("Dolphin.ini", Some("Analytics"), key);
+        Ok(ProbeRecipe::new(
+            StartMode::NestedDisplay,
+            CloseMethod::Sigterm,
+            vec![
+                (analytics("PermissionAsked"), Value::Boolean(true)),
+                (analytics("Enabled"), Value::Boolean(false)),
+            ],
+        ))
     }
 
     fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {

@@ -121,3 +121,29 @@ fn the_no_gui_build_and_the_flatpak_app_each_mean_dolphin_runs() {
         RunState::CannotList
     );
 }
+
+#[test]
+fn the_probe_recipe_is_what_the_probe_observed() {
+    use emukeep_core::adapters::{CloseMethod, StartMode};
+    let home = Home::from_fixture("dolphin-flatpak");
+
+    let recipe = flatpak_adapter(&home).probe_recipe().expect("a recipe");
+
+    // The Flatpak has no `dolphin-emu-nogui`: the Qt build runs in a nested display and
+    // SIGTERM makes it save its config and exit.
+    assert_eq!(recipe.start, StartMode::NestedDisplay);
+    assert_eq!(recipe.close, CloseMethod::Sigterm);
+    assert_eq!(
+        recipe.seed,
+        [
+            (
+                key("Dolphin.ini", "Analytics", "PermissionAsked"),
+                Value::Boolean(true)
+            ),
+            (
+                key("Dolphin.ini", "Analytics", "Enabled"),
+                Value::Boolean(false)
+            ),
+        ]
+    );
+}
