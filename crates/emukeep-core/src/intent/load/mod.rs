@@ -17,6 +17,7 @@ use super::problem::{Place, Problem};
 mod checks;
 mod emulators;
 mod fields;
+mod generic;
 mod shared;
 
 const SHARED_FILE: &str = "emukeep.toml";
@@ -41,6 +42,7 @@ pub fn load(dir: &Path, catalog: &dyn TargetCatalog) -> Result<Intent, Vec<Probl
     loader.load_emulators();
     loader.load_shared();
     loader.check_generic_files();
+    loader.check_generic_content_dirs();
     loader.check_default_profile();
     loader.check_global_vs_profile();
     loader.check_native_vs_semantic();
@@ -142,9 +144,8 @@ impl Loader<'_> {
     }
 
     fn register(&mut self, target: &str, kind: TargetKind) {
-        self.targets.entry(target.to_owned()).or_insert(Target {
-            kind,
-            paths: BTreeMap::new(),
-        });
+        self.targets
+            .entry(target.to_owned())
+            .or_insert(Target::new(kind));
     }
 }
