@@ -11,7 +11,7 @@ use emukeep_core::intent::Content;
 use support::homes::Home;
 
 const FILE: &str = "GameSettings.ini";
-const FRAGMENT: &str =
+const CONTENT: &str =
     "[Gecko]\n$60 fps\n04000000 00000001\n[ActionReplay]\n$Infinite health\n0A000000 00000001\n";
 
 fn adapter(home: &Home) -> DolphinAdapter {
@@ -26,7 +26,7 @@ fn adapter(home: &Home) -> DolphinAdapter {
 fn files() -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("temp dir");
     fs::create_dir(dir.path().join("dolphin")).expect("create dolphin/");
-    fs::write(dir.path().join("dolphin/codes.ini"), FRAGMENT).expect("write the fragment");
+    fs::write(dir.path().join("dolphin/codes.ini"), CONTENT).expect("write the content file");
     dir
 }
 
@@ -56,7 +56,7 @@ fn placing_a_code_adds_it_to_the_games_gecko_and_action_replay_sections() {
     open.save().expect("saved");
 
     let written = fs::read_to_string(&open.path).expect("created");
-    assert_eq!(written, FRAGMENT);
+    assert_eq!(written, CONTENT);
 }
 
 fn enable(name: &str) -> Content {
@@ -173,4 +173,26 @@ fn a_code_found_nowhere_is_refused_naming_the_code_and_the_game() {
         text.contains("`No such code`") && text.contains("`GALE01`"),
         "{text}"
     );
+}
+
+#[test]
+fn a_code_only_a_revision_file_ships_is_refused() {
+    let home = Home::from_fixture("dolphin-native");
+    let sys = home.path().join("usr/share/dolphin-emu/sys/GameSettings");
+    fs::write(
+        sys.join("GALE01r2.ini"),
+        "[Gecko]\n$Revision only\n04000000 00000001\n",
+    )
+    .expect("write a revision file");
+
+    let err = stage(
+        &adapter(&home),
+        "GALE01",
+        Path::new("/nonexistent"),
+        &enable("Revision only"),
+    )
+    .err()
+    .expect("refused");
+
+    assert!(matches!(err, AdapterError::ContentNotFound { .. }), "{err}");
 }

@@ -149,7 +149,7 @@ impl fmt::Display for AdapterError {
             Self::NoInstall { target } => write!(f, "no install of `{target}` was found"),
             Self::ContentNotFound { target, game, name } => write!(
                 f,
-                "`{name}` is not a code of `{target}` for game `{game}`: place it from files/ or name one the game has"
+                "`{name}` is not content `{target}` knows for game `{game}`: place it from files/ or name one the game has"
             ),
             Self::Unsupported(err) => err.fmt(f),
         }
@@ -229,10 +229,10 @@ pub trait Adapter {
     /// Reads logical file `file` of `install` and opens it with its codec.
     fn open(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError>;
 
-    /// Where `file` lives for one game, by the emulator's native game id.
+    /// Where `file` lives for one game, by its native id.
     fn game_file(&self, install: &Install, game: &str, file: &str) -> Result<PathBuf, Unsupported>;
 
-    /// Opens `file` of one game, by the target's native game id, with its codec. A game's file
+    /// Opens `file` of one game, by its native id, with its codec. A game's file
     /// that does not exist yet opens empty and is created when saved, holding only what was set.
     fn open_game(&self, _: &Install, _: &str, _: &str) -> Result<OpenFile, AdapterError> {
         Err(Unsupported {

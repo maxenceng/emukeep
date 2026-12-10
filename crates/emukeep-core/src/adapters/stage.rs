@@ -47,7 +47,8 @@ impl OpenFile {
     /// Replaces the file on disk with the codec's file, through a sibling file renamed over it,
     /// so a crash leaves the old file or the new one and the file keeps its permissions. A
     /// symlinked config (one kept on an SD card, say) is written through: the file it points at
-    /// is replaced and the link stays. A file that is not there is created, with its folders. Whether the target runs is not checked here.
+    /// is replaced and the link stays. A file that is not there is created the same way, with
+    /// its folders. Whether the target runs is not checked here.
     pub fn save(&self) -> Result<(), AdapterError> {
         write(&self.path, self.codec.render()).map_err(|err| AdapterError::Io {
             path: self.path.clone(),
@@ -57,14 +58,16 @@ impl OpenFile {
 }
 
 fn write(path: &Path, text: &str) -> io::Result<()> {
-    // A file that is not there yet, such as a game's own settings, is created.
-    if !path.exists() {
+    let existing = path.exists();
+    let path = &if existing {
+        fs::canonicalize(path)?
+    } else {
+        // A file that is not there yet, such as a game's own settings, is created.
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)?;
         }
-        return fs::write(path, text);
-    }
-    let path = &fs::canonicalize(path)?;
+        path.to_path_buf()
+    };
     let name = path
         .file_name()
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "not a file"))?;
@@ -73,7 +76,13 @@ fn write(path: &Path, text: &str) -> io::Result<()> {
     temp_name.push(".emukeep-tmp");
     let temp = path.with_file_name(temp_name);
     let result = fs::write(&temp, text)
-        .and_then(|()| fs::set_permissions(&temp, fs::metadata(path)?.permissions()))
+        .and_then(|()| {
+            if existing {
+                fs::set_permissions(&temp, fs::metadata(path)?.permissions())
+            } else {
+                Ok(())
+            }
+        })
         .and_then(|()| fs::rename(&temp, path));
     if result.is_err() {
         // Best effort: the error that matters is the one being returned.

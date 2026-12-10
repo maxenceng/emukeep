@@ -2,13 +2,32 @@
 //!
 //! A code is a `$Name` line and the lines under it, in the section `[Gecko]` or
 //! `[ActionReplay]`; turning it on is the same `$Name` under `[Gecko_Enabled]` or
-//! `[ActionReplay_Enabled]`. These lines are not `key = value`, so they are edited as text, and
-//! the file is opened again with the INI codec after.
+//! `[ActionReplay_Enabled]`, and `$Name` under `[Gecko_Disabled]` or `[ActionReplay_Disabled]`
+//! turns it off whatever the enabled section says. A Gecko code's name is the text after `$` up
+//! to a `[` that credits its author (`$60 fps [Ralf]` is the code `60 fps`), as Dolphin reads it.
+//! These lines are not `key = value`, so they are edited as text, and the file is opened again
+//! with the INI codec after.
 
-/// The sections codes are defined in, and the section that turns each on.
-pub(super) const SECTIONS: [(&str, &str); 2] = [
-    ("Gecko", "Gecko_Enabled"),
-    ("ActionReplay", "ActionReplay_Enabled"),
+/// A kind of code: the section codes are defined in, the one that turns a code on and the one
+/// that turns it off.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Sections {
+    pub defined: &'static str,
+    enabled: &'static str,
+    disabled: &'static str,
+}
+
+const SECTIONS: [Sections; 2] = [
+    Sections {
+        defined: "Gecko",
+        enabled: "Gecko_Enabled",
+        disabled: "Gecko_Disabled",
+    },
+    Sections {
+        defined: "ActionReplay",
+        enabled: "ActionReplay_Enabled",
+        disabled: "ActionReplay_Disabled",
+    },
 ];
 
 /// One line of the file, with its section.
@@ -37,21 +56,31 @@ fn is_header(line: &str) -> bool {
     line.trim().starts_with('[') && line.trim().ends_with(']')
 }
 
+/// The name of the code a `$` line of `section` starts or lists, as Dolphin reads it.
+fn name<'a>(section: &str, line: &'a str) -> Option<&'a str> {
+    let rest = line.strip_prefix('$')?;
+    let rest = if section == "Gecko" {
+        rest.split('[').next().unwrap_or(rest)
+    } else {
+        rest
+    };
+    Some(rest.trim())
+}
+
 /// The names of the codes in `section`.
 fn names<'a>(text: &'a str, section: &str) -> Vec<&'a str> {
     lines(text)
         .into_iter()
         .filter(|l| l.section == Some(section) && !is_header(l.text))
-        .filter_map(|l| l.text.strip_prefix('$'))
+        .filter_map(|l| name(section, l.text))
         .collect()
 }
 
-/// The section of `SECTIONS` that defines a code called `name`, if any.
-pub(super) fn code_section(text: &str, name: &str) -> Option<&'static str> {
+/// The kind of the code called `name` that `text` defines, if any.
+pub(super) fn code_section(text: &str, name: &str) -> Option<&'static Sections> {
     SECTIONS
         .iter()
-        .map(|(defined, _)| *defined)
-        .find(|section| names(text, section).contains(&name))
+        .find(|kind| names(text, kind.defined).contains(&name))
 }
 
 /// `text` with `new` lines at the end of `section`, after its last line that is not blank. The
@@ -95,20 +124,24 @@ fn append(text: &str, section: &str, new: &[String]) -> String {
     out.concat()
 }
 
-/// The codes of a fragment, as (section, name, lines of the code including its `$Name` line).
-fn codes(fragment: &str) -> Vec<(&'static str, String, Vec<String>)> {
+/// The codes of a content file's text, as (section, name, lines of the code including its `$Name` line).
+fn codes(content: &str) -> Vec<(&'static str, String, Vec<String>)> {
     let mut found: Vec<(&'static str, String, Vec<String>)> = Vec::new();
-    for line in lines(fragment) {
+    for line in lines(content) {
         if is_header(line.text) {
             continue;
         }
-        let Some((section, _)) = SECTIONS.iter().find(|(s, _)| Some(*s) == line.section) else {
+        let Some(section) = SECTIONS
+            .iter()
+            .map(|kind| kind.defined)
+            .find(|s| Some(*s) == line.section)
+        else {
             continue;
         };
-        if let Some(name) = line.text.strip_prefix('$') {
+        if let Some(name) = name(section, line.text) {
             found.push((section, name.to_owned(), vec![line.text.to_owned()]));
         } else if let Some((s, _, body)) = found.last_mut()
-            && s == section
+            && *s == section
             && !line.text.trim().is_empty()
         {
             body.push(line.text.to_owned());
@@ -117,10 +150,10 @@ fn codes(fragment: &str) -> Vec<(&'static str, String, Vec<String>)> {
     found
 }
 
-/// `text` with every code of `fragment` it does not have by name.
-pub(super) fn place(text: &str, fragment: &str) -> String {
+/// `text` with every code of `content` (a content file's text) it does not have by name.
+pub(super) fn place(text: &str, content: &str) -> String {
     let mut text = text.to_owned();
-    for (section, name, body) in codes(fragment) {
+    for (section, name, body) in codes(content) {
         if !names(&text, section).contains(&name.as_str()) {
             text = append(&text, section, &body);
         }
@@ -128,12 +161,29 @@ pub(super) fn place(text: &str, fragment: &str) -> String {
     text
 }
 
-/// `text` with `$name` under `enabled`, unless it is there.
-pub(super) fn enable(text: &str, enabled: &str, name: &str) -> String {
-    if names(text, enabled).contains(&name) {
-        return text.to_owned();
+/// `text` with `$name` in the section that turns a code of `kind` on, unless it is there, and no
+/// longer in the one that turns it off, which Dolphin reads after it.
+pub(super) fn enable(text: &str, kind: &Sections, name: &str) -> String {
+    let text = remove(text, kind.disabled, name);
+    if names(&text, kind.enabled).contains(&name) {
+        return text;
     }
-    append(text, enabled, &[format!("${name}")])
+    append(&text, kind.enabled, &[format!("${name}")])
+}
+
+/// `text` without the `$name` lines of `section`; the section's header stays.
+fn remove(text: &str, section: &str, code: &str) -> String {
+    let mut current = None;
+    text.split_inclusive('\n')
+        .filter(|line| {
+            let body = line.trim_end_matches(['\r', '\n']);
+            if is_header(body) {
+                current = Some(body.trim().to_owned());
+                return true;
+            }
+            current.as_deref() != Some(&format!("[{section}]")) || name(section, body) != Some(code)
+        })
+        .collect()
 }
 
 #[cfg(test)]

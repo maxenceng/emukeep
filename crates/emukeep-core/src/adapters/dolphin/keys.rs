@@ -1,6 +1,9 @@
 //! The native keys Dolphin's semantic entries own: what display profiles write, and what
-//! controller layouts write. A native entry on one of them next to a semantic entry is refused at
-//! load. Turning a profile or a layout into values for these keys is not done here.
+//! controller layouts write. A global or profile-scoped native entry on one of them next to a
+//! semantic entry is refused at load. A per-game entry is not: it overrides semantic entries as it
+//! overrides global ones, so the game-file keys listed here say what a semantic entry writes for a
+//! game, not what is refused. Turning a profile or a layout into values for these keys is not done
+//! here.
 
 use crate::intent::{NativeKey, SemanticEntry};
 

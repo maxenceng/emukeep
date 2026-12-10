@@ -1,4 +1,4 @@
-//! Dolphin's native game id: the 6-character Game ID, which names the user's
+//! Dolphin's native id: the 6-character Game ID, which names the user's
 //! `GameSettings/<ID>.ini`.
 
 /// Whether `id` is a Game ID. A prefix (`GAL`), a revision (`GALE01r2`) and anything else are

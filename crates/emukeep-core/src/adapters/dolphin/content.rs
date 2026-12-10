@@ -19,29 +19,27 @@ pub(super) fn stage(
     content: &Content,
 ) -> Result<(), AdapterError> {
     let text = match content {
-        Content::Place(relative) => codes::place(file.codec.render(), &fragment(files, relative)?),
+        Content::Place(relative) => {
+            codes::place(file.codec.render(), &content_file(files, relative)?)
+        }
         Content::Enable(name) => {
             let own = file.codec.render().to_owned();
-            let defined_in = codes::code_section(&own, name)
+            let kind = codes::code_section(&own, name)
                 .or_else(|| shipped_section(found, game, name))
                 .ok_or_else(|| AdapterError::ContentNotFound {
                     target: target.to_owned(),
                     game: game.to_owned(),
                     name: name.clone(),
                 })?;
-            let enabled = codes::SECTIONS
-                .iter()
-                .find(|(defined, _)| *defined == defined_in)
-                .map_or(defined_in, |(_, enabled)| enabled);
-            codes::enable(&own, enabled, name)
+            codes::enable(&own, kind, name)
         }
     };
     file.codec = codec::open(Format::Ini, &file.path.display().to_string(), &text)?;
     Ok(())
 }
 
-/// The fragment `relative` names under `files/`.
-fn fragment(files: &Path, relative: &Path) -> Result<String, AdapterError> {
+/// The text of the content file `relative` names under `files/`.
+fn content_file(files: &Path, relative: &Path) -> Result<String, AdapterError> {
     let path = files.join(relative);
     let inside = relative
         .components()
@@ -56,27 +54,16 @@ fn fragment(files: &Path, relative: &Path) -> Result<String, AdapterError> {
     fs::read_to_string(&path).map_err(|err| io(err.to_string()))
 }
 
-/// The section that defines `name` among the `GameSettings` Dolphin ships for `game`: its own
-/// file, its 3-character prefix and its revisions.
-fn shipped_section(found: &Found, game: &str, name: &str) -> Option<&'static str> {
+/// The kind of the code `name` among the `GameSettings` Dolphin ships for `game`: its own file,
+/// then its 3-character prefix's. Revision files (`<ID>r<rev>.ini`) are not read: a code only
+/// one revision ships would stay off on every other.
+fn shipped_section(found: &Found, game: &str, name: &str) -> Option<&'static codes::Sections> {
     let dir = found.sys_game_settings.as_ref()?;
     let prefix = game.get(..3)?;
-    let mut candidates: Vec<_> = fs::read_dir(dir)
-        .ok()?
-        .filter_map(Result::ok)
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .filter(|file| {
-            let stem = file.strip_suffix(".ini").unwrap_or("");
-            stem == game
-                || stem == prefix
-                || stem
-                    .strip_prefix(game)
-                    .and_then(|rest| rest.strip_prefix('r'))
-                    .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
-        })
-        .collect();
-    candidates.sort();
-    candidates
-        .iter()
-        .find_map(|file| codes::code_section(&fs::read_to_string(dir.join(file)).ok()?, name))
+    [game, prefix].iter().find_map(|stem| {
+        codes::code_section(
+            &fs::read_to_string(dir.join(format!("{stem}.ini"))).ok()?,
+            name,
+        )
+    })
 }
