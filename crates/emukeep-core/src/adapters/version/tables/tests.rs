@@ -200,3 +200,10 @@ fn the_kinds_of_table_do_not_share_subjects() {
     let text = format!("{SCALE}{RENAMES}");
     VersionTables::parse(SCHEME, &text).expect("an enum and a rename of one key may coexist");
 }
+
+#[test]
+fn a_key_is_tabled_when_any_enum_or_rename_is_about_it() {
+    let tables = scale();
+    assert!(tables.is_tabled(&key()));
+    assert!(!tables.is_tabled(&NativeKey::new("other.ini", None, "scale")));
+}

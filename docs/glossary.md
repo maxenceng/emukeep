@@ -25,4 +25,6 @@
 | **Layout** | Emulated controls of one system mapped to SDL3 positional elements, shared by every emulator of that system, overridable per controller family and per game. #21. |
 | **Hotkey set** | Controller combos for quit, menu, save/load state, slots and fast-forward, written where emulators support them. #21. |
 | **Launch wrapper** | `emukeep launch`: applies the display profile, layouts, drift fixes and per-game launch entries, then starts the emulator. #23. |
+| **Check** | One requirement of one feature, checked before the feature is used; it is ready, a warning (reported, the feature still runs) or missing (the feature refuses to run). A feature the intent does not use is not checked. #64. |
+| **Doctor** | `emukeep doctor`, which reports every check per feature without changing anything (exit 1 when a used feature has a missing check), and the gate each command runs its own checks through first. #64. |
 | **Probe** | One run of a candidate build on a scratch copy of the config, by `check-update`. Its result is intact, affected or inconclusive. #10. |

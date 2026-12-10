@@ -1,5 +1,5 @@
 //! `intent` reaches the adapters only through the `TargetCatalog` port it declares: no file under
-//! `src/intent/` names the `adapters` module.
+//! `src/intent/` names the `adapters` module. `doctor` reads every context and none reads it.
 
 use std::fs;
 use std::path::Path;
@@ -15,22 +15,41 @@ fn rust_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
     }
 }
 
-#[test]
-fn intent_does_not_depend_on_adapters() {
-    let intent = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/intent");
+/// The files under `src/<context>` that name `module::`.
+fn naming(context: &str, module: &str) -> Vec<std::path::PathBuf> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src")
+        .join(context);
     let mut files = Vec::new();
-    rust_files(&intent, &mut files);
-    assert!(!files.is_empty(), "src/intent has sources");
-    let offenders: Vec<_> = files
-        .iter()
+    rust_files(&dir, &mut files);
+    assert!(!files.is_empty(), "src/{context} has sources");
+    let needle = format!("{module}::");
+    files
+        .into_iter()
         .filter(|file| {
             fs::read_to_string(file)
                 .expect("read a source file")
-                .contains("adapters::")
+                .contains(&needle)
         })
-        .collect();
+        .collect()
+}
+
+#[test]
+fn intent_does_not_depend_on_adapters() {
+    let offenders = naming("intent", "adapters");
     assert!(
         offenders.is_empty(),
         "intent names adapters in {offenders:?}"
     );
+}
+
+#[test]
+fn no_context_depends_on_doctor() {
+    for context in ["intent", "adapters"] {
+        let offenders = naming(context, "doctor");
+        assert!(
+            offenders.is_empty(),
+            "{context} names doctor in {offenders:?}"
+        );
+    }
 }

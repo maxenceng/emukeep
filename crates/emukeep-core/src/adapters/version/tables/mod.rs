@@ -90,6 +90,13 @@ impl VersionTables {
         self.scheme.parse(text)
     }
 
+    /// Whether an enum or a rename is about `key` in any version: an entry on it may need
+    /// translating, which only its install's version can tell.
+    pub fn is_tabled(&self, key: &NativeKey) -> bool {
+        self.enums.iter().any(|table| &table.key == key)
+            || self.renames.iter().any(|rename| &rename.key == key)
+    }
+
     /// The enum table for `key` that holds `version`.
     pub fn enum_table(&self, key: &NativeKey, version: &Version) -> Lookup<&EnumTable> {
         lookup(

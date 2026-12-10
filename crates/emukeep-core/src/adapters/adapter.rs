@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use super::codec::{Codec, CodecError};
 use super::process::ProcessList;
-use super::version::{Version, VersionScheme};
+use super::version::{Version, VersionScheme, VersionTables};
 
 /// How a target is installed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -157,6 +157,10 @@ pub trait Adapter {
     /// How this adapter's version strings parse and compare; `None` for a target with no version.
     /// A target with version tables answers with their [`scheme`](super::version::VersionTables::scheme).
     fn version_scheme(&self) -> Option<VersionScheme>;
+
+    /// What is known of the target's enums, key renames and id forms per version; `None` for a
+    /// target with none, whose entries are written as they are.
+    fn version_tables(&self) -> Option<&VersionTables>;
 
     /// The installs found on this machine.
     fn installs(&self) -> Vec<Install>;
