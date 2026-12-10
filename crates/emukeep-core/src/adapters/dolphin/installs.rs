@@ -12,7 +12,7 @@ use super::release;
 use crate::adapters::version::Version;
 use crate::adapters::{Host, Install, InstallKind};
 
-const FLATPAK_ID: &str = "org.DolphinEmu.dolphin-emu";
+pub(super) const FLATPAK_ID: &str = "org.DolphinEmu.dolphin-emu";
 const METAINFO: &str = "share/metainfo/org.DolphinEmu.dolphin-emu.metainfo.xml";
 
 /// The binaries that mean Dolphin is installed natively.
@@ -54,10 +54,13 @@ pub(super) fn detect(host: &Host) -> Vec<Found> {
 }
 
 fn found_at(kind: InstallKind, version: Option<Version>, dirs: &UserDirs) -> Found {
-    let files: BTreeMap<String, PathBuf> = CONFIGS
+    let mut files: BTreeMap<String, PathBuf> = CONFIGS
         .iter()
         .map(|name| ((*name).to_owned(), dirs.config.join(name)))
         .collect();
+    for kind in ["GCPad", "Wiimote"] {
+        files.extend(profiles(&dirs.config, kind));
+    }
     Found {
         install: Install {
             kind,
@@ -111,4 +114,21 @@ fn native_dirs(host: &Host) -> UserDirs {
 
 fn read_version(metainfo: &Path) -> Option<Version> {
     release::newest(&fs::read_to_string(metainfo).ok()?)
+}
+
+/// The controller profiles of `kind` (`GCPad` or `Wiimote`) that exist, as logical files
+/// `Config/Profiles/<kind>/<name>.ini`. Dolphin keeps them under `Profiles/` of its config dir.
+fn profiles(config: &Path, kind: &str) -> Vec<(String, PathBuf)> {
+    let Ok(entries) = fs::read_dir(config.join("Profiles").join(kind)) else {
+        return Vec::new();
+    };
+    entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.is_file() && path.extension().is_some_and(|e| e == "ini"))
+        .filter_map(|path| {
+            let name = path.file_name()?.to_str()?.to_owned();
+            Some((format!("Config/Profiles/{kind}/{name}"), path))
+        })
+        .collect()
 }

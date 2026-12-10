@@ -146,6 +146,25 @@ impl OpenFile {
     }
 }
 
+/// Reads logical file `file` of `target` from `path`; a file that is not there is
+/// [`AdapterError::NotFound`].
+pub(super) fn read_file(target: &str, file: &str, path: &Path) -> Result<String, AdapterError> {
+    std::fs::read_to_string(path).map_err(|err| {
+        if err.kind() == std::io::ErrorKind::NotFound {
+            AdapterError::NotFound {
+                target: target.to_owned(),
+                file: file.to_owned(),
+                path: path.to_owned(),
+            }
+        } else {
+            AdapterError::Io {
+                path: path.to_owned(),
+                message: err.to_string(),
+            }
+        }
+    })
+}
+
 /// Everything known about one target.
 ///
 /// There is one implementation per target. An adapter that cannot do something says so with

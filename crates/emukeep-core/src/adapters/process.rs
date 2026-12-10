@@ -5,6 +5,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use super::adapter::RunState;
+
 /// What is running right now. A seam, so no test depends on a real process.
 pub trait ProcessList {
     /// The names every running process goes by: its command name and the name its first argument
@@ -99,6 +101,44 @@ fn parse_flatpak_ps(output: &str) -> Vec<String> {
         .filter(|line| !line.is_empty())
         .map(str::to_owned)
         .collect()
+}
+
+/// Whether a listed process name `listed` is the process called `declared`. Linux cuts a
+/// command name at 15 bytes, so a longer declared name matches its first 15 bytes too.
+fn names_process(listed: &str, declared: &str) -> bool {
+    const COMM_LEN: usize = 15;
+    listed == declared
+        || (declared.len() > COMM_LEN
+            && declared.as_bytes().get(..COMM_LEN) == Some(listed.as_bytes()))
+}
+
+/// Whether a target runs, by the process name it goes by and the Flatpak app id it has. Not
+/// running is only said when every way given was listed and none found it.
+pub(super) fn run_state(
+    processes: &dyn ProcessList,
+    name: Option<&str>,
+    flatpak: Option<&str>,
+) -> RunState {
+    let mut every_listing_worked = true;
+    if let Some(name) = name {
+        match processes.process_names() {
+            Ok(names) if names.iter().any(|n| names_process(n, name)) => return RunState::Running,
+            Ok(_) => {}
+            Err(_) => every_listing_worked = false,
+        }
+    }
+    if let Some(app) = flatpak {
+        match processes.flatpak_apps() {
+            Ok(apps) if apps.iter().any(|a| a == app) => return RunState::Running,
+            Ok(_) => {}
+            Err(_) => every_listing_worked = false,
+        }
+    }
+    if every_listing_worked {
+        RunState::NotRunning
+    } else {
+        RunState::CannotList
+    }
 }
 
 #[cfg(test)]

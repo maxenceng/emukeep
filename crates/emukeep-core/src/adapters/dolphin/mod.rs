@@ -4,10 +4,25 @@ use std::path::{Path, PathBuf};
 
 use super::adapter::{
     Adapter, AdapterError, IdRules, Install, OpenFile, ProbeRecipe, RunState, Unsupported,
+    read_file,
 };
+use super::codec::{self, Format};
 use super::host::Host;
-use super::process::ProcessList;
+use super::process::{ProcessList, run_state};
 use super::version::{self, VersionTables};
+
+/// What the Qt and no-GUI builds are called in the process list.
+const PROCESSES: [&str; 2] = ["dolphin-emu", "dolphin-emu-nogui"];
+
+/// The state that says more: running over not known over not running.
+fn worse(a: RunState, b: RunState) -> RunState {
+    let rank = |s| match s {
+        RunState::Running => 2,
+        RunState::CannotList => 1,
+        _ => 0,
+    };
+    if rank(b) > rank(a) { b } else { a }
+}
 
 mod installs;
 mod release;
@@ -44,10 +59,20 @@ impl Adapter for DolphinAdapter {
             .collect()
     }
 
-    fn open(&self, _: &Install, file: &str) -> Result<OpenFile, AdapterError> {
-        Err(AdapterError::UnknownFile {
-            target: self.name.clone(),
-            file: file.to_owned(),
+    fn open(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError> {
+        let path = install
+            .files
+            .get(file)
+            .ok_or_else(|| AdapterError::UnknownFile {
+                target: self.name.clone(),
+                file: file.to_owned(),
+            })?;
+        let original = read_file(&self.name, file, path)?;
+        let codec = codec::open(Format::Ini, file, &original)?;
+        Ok(OpenFile {
+            path: path.clone(),
+            original,
+            codec,
         })
     }
 
@@ -57,8 +82,13 @@ impl Adapter for DolphinAdapter {
         })
     }
 
-    fn is_running(&self, _: &dyn ProcessList) -> RunState {
-        RunState::Undeclared
+    fn is_running(&self, processes: &dyn ProcessList) -> RunState {
+        // The Qt build, the no-GUI build and the Flatpak app.
+        PROCESSES
+            .iter()
+            .map(|name| run_state(processes, Some(name), None))
+            .chain([run_state(processes, None, Some(installs::FLATPAK_ID))])
+            .fold(RunState::NotRunning, worse)
     }
 
     fn probe_recipe(&self) -> Result<ProbeRecipe, Unsupported> {
