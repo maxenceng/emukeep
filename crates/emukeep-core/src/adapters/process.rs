@@ -1,0 +1,105 @@
+//! The port through which an adapter learns what is running, and the system's own adapter of it.
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// What is running right now. A seam, so no test depends on a real process.
+pub trait ProcessList {
+    /// The names every running process goes by: its command name and the name its first argument
+    /// gives. A process may be listed under more than one.
+    fn process_names(&self) -> io::Result<Vec<String>>;
+
+    /// The app ids of the running Flatpak apps. Empty when Flatpak is not installed.
+    fn flatpak_apps(&self) -> io::Result<Vec<String>>;
+}
+
+/// The processes of this machine: `/proc` for processes and `flatpak ps` for Flatpak apps.
+#[derive(Debug, Clone)]
+pub struct SystemProcesses {
+    proc_root: PathBuf,
+}
+
+impl SystemProcesses {
+    pub fn new() -> Self {
+        Self::at("/proc")
+    }
+
+    /// Reads processes from `proc_root` laid out like `/proc`, for a fixture.
+    pub fn at(proc_root: impl Into<PathBuf>) -> Self {
+        Self {
+            proc_root: proc_root.into(),
+        }
+    }
+}
+
+impl Default for SystemProcesses {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl ProcessList for SystemProcesses {
+    fn process_names(&self) -> io::Result<Vec<String>> {
+        let mut names = Vec::new();
+        for entry in fs::read_dir(&self.proc_root)? {
+            let path = entry?.path();
+            let is_pid = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+            if is_pid {
+                // A process may exit between listing and reading: it is simply not running.
+                names.extend(names_of(&path));
+            }
+        }
+        Ok(names)
+    }
+
+    fn flatpak_apps(&self) -> io::Result<Vec<String>> {
+        match Command::new("flatpak")
+            .args(["ps", "--columns=application"])
+            .output()
+        {
+            Ok(output) if output.status.success() => {
+                Ok(parse_flatpak_ps(&String::from_utf8_lossy(&output.stdout)))
+            }
+            Ok(output) => Err(io::Error::other(format!(
+                "flatpak ps failed: {}",
+                output.status
+            ))),
+            Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+            Err(err) => Err(err),
+        }
+    }
+}
+
+/// The names of the process whose `/proc/<pid>` dir is `dir`: `comm`, and the file name of the
+/// first argument in `cmdline`.
+fn names_of(dir: &Path) -> Vec<String> {
+    let mut names = Vec::new();
+    if let Ok(comm) = fs::read_to_string(dir.join("comm")) {
+        names.push(comm.trim_end().to_owned());
+    }
+    if let Ok(cmdline) = fs::read(dir.join("cmdline"))
+        && let Some(first) = cmdline.split(|&b| b == 0).next()
+        && let Some(name) = Path::new(&*String::from_utf8_lossy(first)).file_name()
+    {
+        names.push(name.to_string_lossy().into_owned());
+    }
+    names
+}
+
+/// The app ids `flatpak ps --columns=application` prints, one per line.
+fn parse_flatpak_ps(output: &str) -> Vec<String> {
+    output
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+#[cfg(test)]
+mod tests;

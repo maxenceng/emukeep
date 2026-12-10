@@ -12,7 +12,7 @@
 
 # resolution_setup: Res1_4X was added before v0.0.3-rc1 (the v0.0.2-pre-alpha tag has no 1/4x and
 # its indexes differ), and Res5_4X was inserted before Res3_2X by commit bc1d093fe "[frontend] add
-# 1.25x resolution option (#2566)", 2025-10-06. v0.0.3 does not contain that commit and the first tag
+# 1.25x resolution option (Eden pull request 2566)", 2025-10-06. v0.0.3 does not contain that commit and the first tag
 # that does is v0.0.4-rc1. From that tag index 5 is 3/2x where it was 2x, and every larger index moves up one.
 [[enum]]
 file = "qt-config.ini"
@@ -32,7 +32,7 @@ values = { 1_4x = 0, 1_2x = 1, 3_4x = 2, 1x = 3, 5_4x = 4, 3_2x = 5, 2x = 6, 3x 
 
 # gpu_accuracy: GpuAccuracy was Normal, High, Extreme through v0.0.4-rc3 (and every earlier tag
 # down to v0.0.1-pre-alpha). Commit 9da38715f "[video_core] Rework GPU Accuracy levels and remove
-# Early Release Fences toggle (#3129)", 2025-12-09, renamed the levels Low, Medium, High keeping
+# Early Release Fences toggle (Eden pull request 3129)", 2025-12-09, renamed the levels Low, Medium, High keeping
 # the indexes. v0.0.4-rc3 does not contain it and the first tag that does is v0.0.4.
 [[enum]]
 file = "qt-config.ini"

@@ -1,0 +1,9 @@
+Fixture home for the generic file adapter: the target's own config under a fake $HOME.
+
+home/.var/app/io.github.shiiion.primehack/config/dolphin-emu/Dolphin.ini
+  Copied verbatim, unedited, from EmuDeck (GPL-3.0).
+  Repository: https://github.com/dragoonDorise/EmuDeck
+  Commit: d181675eb9ab43b270daf8b459d178b829258c5c (2026-11-26)
+  Original path: configs/io.github.shiiion.primehack/config/dolphin-emu/Dolphin.ini
+  The same file as ../../codec/emudeck/primehack/Dolphin.ini, placed where the PrimeHack
+  Flatpak keeps it.

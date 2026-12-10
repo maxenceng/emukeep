@@ -1,0 +1,6 @@
+Fixture home for the generic file adapter: the target's own config under a fake $HOME.
+
+home/.config/rpcs3/config.yml
+  Written by RPCS3 on a developer's machine, then scrubbed (home and library paths replaced
+  with /path/to/..., ids and serials neutral); structure, ordering and quirks as RPCS3 wrote
+  them. The same file as ../../codec/machine/rpcs3/config.yml.
