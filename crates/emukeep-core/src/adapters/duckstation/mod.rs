@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::adapter::{
-    Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, OpenFile, ProbeRecipe,
-    RunState, StartMode, Unsupported, read_file,
+    Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, OpenFile, OtherConfig,
+    ProbeRecipe, RunState, StartMode, Unsupported, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::codec::{self, Format};
@@ -124,6 +124,15 @@ impl Adapter for DuckstationAdapter {
             .iter()
             .map(|location| location.install(self.runtime.as_ref()))
             .collect()
+    }
+
+    fn other_config(&self, install: &Install) -> Option<OtherConfig> {
+        let location = self.location(install)?;
+        let other = location.other_config().filter(|path| path.is_file())?;
+        Some(OtherConfig {
+            used: location.config(),
+            other,
+        })
     }
 
     fn open(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError> {

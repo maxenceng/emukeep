@@ -44,6 +44,14 @@ pub enum RunState {
     CannotList,
 }
 
+/// A config that is there twice, in two data roots: the one emukeep writes and another that the
+/// emulator reads when the environment differs from emukeep's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OtherConfig {
+    pub used: PathBuf,
+    pub other: PathBuf,
+}
+
 /// A thing an adapter does not do, such as per-game files for a generic target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Unsupported {
@@ -327,6 +335,12 @@ pub trait Adapter {
 
     /// The installs found on this machine.
     fn installs(&self) -> Vec<Install>;
+
+    /// A second config the emulator may read instead of the one `install` has, when one exists:
+    /// a tool that does not look at `XDG_CONFIG_HOME` writes to it.
+    fn other_config(&self, _install: &Install) -> Option<OtherConfig> {
+        None
+    }
 
     /// Reads logical file `file` of `install` and opens it with its codec.
     fn open(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError>;

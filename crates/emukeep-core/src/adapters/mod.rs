@@ -30,7 +30,7 @@ mod zip;
 
 pub use adapter::{
     Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, InstallKind, OpenFile,
-    ProbeRecipe, RunState, StartMode, Unsupported,
+    OtherConfig, ProbeRecipe, RunState, StartMode, Unsupported,
 };
 pub use appimage::{AppImageRuntime, Extracted, RunsImage, extract as extract_appimage};
 pub use dolphin::DolphinAdapter;
