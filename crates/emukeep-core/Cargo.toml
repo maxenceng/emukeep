@@ -10,8 +10,7 @@ repository.workspace = true
 [dependencies]
 toml.workspace = true
 toml_edit.workspace = true
-
-[dev-dependencies]
+# A scratch folder for what an AppImage is asked to extract, removed when dropped.
 tempfile.workspace = true
 
 [lints]

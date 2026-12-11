@@ -10,6 +10,7 @@
 //! compiled in as data.
 
 mod adapter;
+mod appimage;
 pub mod codec;
 mod dolphin;
 mod flatpak;
@@ -25,6 +26,7 @@ pub use adapter::{
     Adapter, AdapterError, CloseMethod, IdRules, Install, InstallKind, OpenFile, ProbeRecipe,
     RunState, StartMode, Unsupported,
 };
+pub use appimage::{AppImageRuntime, Extracted, RunsImage, extract as extract_appimage};
 pub use dolphin::DolphinAdapter;
 pub use generic::GenericFileAdapter;
 pub use host::Host;

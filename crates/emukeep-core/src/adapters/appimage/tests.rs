@@ -1,0 +1,117 @@
+use std::os::unix::fs::PermissionsExt;
+
+use super::*;
+
+/// A runtime that unpacks a table of members, where the real one would unpack the AppImage's own.
+struct Members(Vec<(&'static str, &'static str)>);
+
+impl AppImageRuntime for Members {
+    fn extract(&self, _image: &Path, pattern: &str, into: &Path) -> io::Result<()> {
+        for (path, text) in self.0.iter().filter(|(path, _)| matches(pattern, path)) {
+            let file = into.join(EXTRACTED).join(path);
+            fs::create_dir_all(file.parent().expect("a parent"))?;
+            fs::write(file, text)?;
+        }
+        Ok(())
+    }
+}
+
+/// The patterns these tests use: a path, or a path whose last part is `*.xml`.
+fn matches(pattern: &str, path: &str) -> bool {
+    match pattern.split_once('*') {
+        Some((head, tail)) => path.starts_with(head) && path.ends_with(tail),
+        None => pattern == path,
+    }
+}
+
+#[test]
+fn what_matches_is_extracted_under_a_folder_that_goes_away_with_it() {
+    let runtime = Members(vec![
+        ("usr/share/metainfo/app.xml", "<releases/>"),
+        ("usr/bin/app", "binary"),
+    ]);
+
+    let extracted = extract(
+        &runtime,
+        Path::new("/apps/a.AppImage"),
+        "usr/share/metainfo/*.xml",
+    )
+    .expect("extracted");
+
+    let root = extracted.root().to_owned();
+    assert_eq!(
+        fs::read_to_string(root.join("usr/share/metainfo/app.xml")).expect("read"),
+        "<releases/>"
+    );
+    assert!(!root.join("usr/bin/app").exists(), "only the pattern");
+    let scratch = root.parent().expect("the scratch folder").to_owned();
+    drop(extracted);
+    assert!(!scratch.exists(), "the scratch folder is removed");
+}
+
+#[test]
+fn nothing_matching_is_an_empty_extraction_not_an_error() {
+    let extracted =
+        extract(&Members(vec![]), Path::new("/apps/a.AppImage"), "usr/x").expect("extracted");
+    assert!(!extracted.root().join("usr/x").exists());
+}
+
+#[test]
+fn a_failing_runtime_leaves_no_scratch_folder_behind() {
+    struct Fails(std::sync::Mutex<Option<PathBuf>>);
+    impl AppImageRuntime for Fails {
+        fn extract(&self, _: &Path, _: &str, into: &Path) -> io::Result<()> {
+            *self.0.lock().expect("lock") = Some(into.to_owned());
+            Err(io::Error::other("no"))
+        }
+    }
+    let runtime = Fails(std::sync::Mutex::new(None));
+
+    assert!(extract(&runtime, Path::new("/apps/a.AppImage"), "*").is_err());
+
+    let scratch = runtime.0.lock().expect("lock").clone().expect("it ran");
+    assert!(!scratch.exists());
+}
+
+/// A shell script standing for an AppImage: its runtime answers `--appimage-extract`.
+fn script(dir: &Path, body: &str, mode: u32) -> PathBuf {
+    let path = dir.join("stand-in.AppImage");
+    fs::write(&path, format!("#!/bin/sh\n{body}\n")).expect("write the script");
+    fs::set_permissions(&path, fs::Permissions::from_mode(mode)).expect("chmod");
+    path
+}
+
+#[test]
+fn the_images_own_runtime_is_asked_to_extract_the_pattern_into_the_scratch_folder() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    // Extracts into the current folder, as the AppImage runtime does, and records what it was asked.
+    let image = script(
+        dir.path(),
+        r#"[ "$1" = "--appimage-extract" ] || exit 2
+mkdir -p squashfs-root/usr/share/metainfo
+printf '%s' "$2" > squashfs-root/usr/share/metainfo/asked"#,
+        0o755,
+    );
+
+    let extracted = extract(&RunsImage, &image, "usr/share/metainfo/*.xml").expect("extracted");
+
+    assert_eq!(
+        fs::read_to_string(extracted.root().join("usr/share/metainfo/asked")).expect("read"),
+        "usr/share/metainfo/*.xml"
+    );
+}
+
+#[test]
+fn an_image_that_is_not_executable_is_an_error() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let image = script(dir.path(), "exit 0", 0o644);
+    assert!(extract(&RunsImage, &image, "*").is_err());
+}
+
+#[test]
+fn an_image_whose_runtime_fails_is_an_error() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let image = script(dir.path(), "exit 3", 0o755);
+    let err = extract(&RunsImage, &image, "*").expect_err("refused");
+    assert!(err.to_string().contains("exited"), "{err}");
+}

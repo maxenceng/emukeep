@@ -20,6 +20,9 @@ pub struct Version(Vec<u64>);
 pub enum VersionScheme {
     /// Dotted numbers such as `2.6` or `2.6.1`; `2.6` and `2.6.0` are the same version.
     Dotted,
+    /// Dotted numbers as a release tag writes them, with or without the tag's leading `v`
+    /// (PCSX2's `v2.9.219`): `Dotted`, once the `v` is off.
+    DottedTag,
     /// `major.minor.patch`, optionally followed by `-rcN`, as Eden's release tags are written,
     /// with or without the tag's leading `v`. A release candidate comes before its release.
     DottedRc,
@@ -69,7 +72,11 @@ impl VersionScheme {
                     commits.unwrap_or(0),
                 ]))
             }
-            Self::Dotted => {
+            Self::Dotted | Self::DottedTag => {
+                let text = match self {
+                    Self::DottedTag => text.strip_prefix('v').unwrap_or(text),
+                    _ => text,
+                };
                 let mut parts = numbers(text)?;
                 while parts.last() == Some(&0) {
                     parts.pop();
