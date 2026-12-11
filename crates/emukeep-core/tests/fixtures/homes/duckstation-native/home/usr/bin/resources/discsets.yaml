@@ -1,0 +1,11 @@
+- name: "Final Fantasy VII"
+  saveName: "Final Fantasy VII (USA)"
+  serials:
+    - SCUS-94163 # Disc 1
+    - SCUS-94164 # Disc 2
+    - SCUS-94165 # Disc 3
+- name: "Example Two Discs"
+  saveName: "Example Two Discs (USA)"
+  serials:
+    - SLUS-00001
+    - SLUS-00002

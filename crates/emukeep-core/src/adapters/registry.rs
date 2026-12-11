@@ -6,6 +6,7 @@ use std::sync::Arc;
 use super::adapter::Adapter;
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::dolphin::{self, DolphinAdapter};
+use super::duckstation::{self, DuckstationAdapter};
 use super::generic::GenericFileAdapter;
 use super::host::Host;
 use super::pcsx2::{self, Pcsx2Adapter};
@@ -52,6 +53,11 @@ impl AdapterRegistry {
                     self.host.clone(),
                     self.appimages.clone(),
                 )),
+                Named::Duckstation => Box::new(DuckstationAdapter::with_runtime(
+                    name,
+                    self.host.clone(),
+                    self.appimages.clone(),
+                )),
             });
         }
         match target.kind {
@@ -74,6 +80,7 @@ impl TargetCatalog for AdapterRegistry {
         match named(target) {
             Some(Named::Dolphin) => dolphin::owned_keys(entry),
             Some(Named::Pcsx2) => pcsx2::owned_keys(entry),
+            Some(Named::Duckstation) => duckstation::owned_keys(entry),
             None => Vec::new(),
         }
     }
@@ -82,6 +89,7 @@ impl TargetCatalog for AdapterRegistry {
         match named(target)? {
             Named::Dolphin => dolphin::check_game_id(id).err(),
             Named::Pcsx2 => pcsx2::check_game_id(id).err(),
+            Named::Duckstation => duckstation::check_game_id(id).err(),
         }
     }
 }
@@ -90,12 +98,14 @@ impl TargetCatalog for AdapterRegistry {
 enum Named {
     Dolphin,
     Pcsx2,
+    Duckstation,
 }
 
 fn named(target: &str) -> Option<Named> {
     match target {
         "dolphin" => Some(Named::Dolphin),
         "pcsx2" => Some(Named::Pcsx2),
+        "duckstation" => Some(Named::Duckstation),
         _ => None,
     }
 }

@@ -147,6 +147,21 @@ pub enum AdapterError {
         source: PathBuf,
         destination: PathBuf,
     },
+    /// The game is a later disc of a set, and the target keeps a set's settings in its first
+    /// disc's file: a setting for this disc would be written where the target does not look.
+    LaterDisc {
+        target: String,
+        game: String,
+        first: String,
+    },
+    /// The target's list of disc sets could not be read from `path`, so whether `game` is a later
+    /// disc is not known.
+    DiscSetsUnreadable {
+        target: String,
+        game: String,
+        path: PathBuf,
+        message: String,
+    },
     Unsupported(Unsupported),
 }
 
@@ -189,6 +204,24 @@ impl fmt::Display for AdapterError {
                 "{} cannot be placed for game `{game}` of `{target}`: another content file is already placed at {}, which holds one file; merge them into one",
                 source.display(),
                 destination.display()
+            ),
+            Self::LaterDisc {
+                target,
+                game,
+                first,
+            } => write!(
+                f,
+                "`{game}` is a later disc of a set: `{target}` keeps the settings of the set in the file of its first disc, `{first}`; put the entry on `{first}`, or turn on `[Main] UseSeparateConfigForDiscSet` in that file to give `{game}` a file of its own"
+            ),
+            Self::DiscSetsUnreadable {
+                target,
+                game,
+                path,
+                message,
+            } => write!(
+                f,
+                "whether `{game}` is a later disc of a set of `{target}` is not known, as its disc sets could not be read from {}: {message}",
+                path.display()
             ),
             Self::Unsupported(err) => err.fmt(f),
         }

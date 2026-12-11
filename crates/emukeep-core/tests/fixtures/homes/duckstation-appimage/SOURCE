@@ -1,0 +1,9 @@
+Fixture home for the DuckStation adapter: an AppImage in ~/Applications called DuckStation.AppImage, as EmuDeck names it (an empty file; tests stand in for the AppImage's own runtime, which would unpack the binary and the resources), and the data root at ~/.local/share/duckstation, where DuckStation keeps it when XDG_CONFIG_HOME is not set.
+
+settings.ini is written by hand in the layout of one DuckStation writes (sections in its order, every key spelled as its source reads it, no value of a real config), with two lines for Cross in [Pad1] and for OpenPauseMenu in [Hotkeys], as DuckStation saves a binding with two inputs. [Folders] names every folder as the default one. inputprofiles/Handheld.ini is cut down from it. gamesettings/SLUS-00594.ini holds two sections.
+
+Files:
+  Applications/DuckStation.AppImage
+  .local/share/duckstation/settings.ini
+  .local/share/duckstation/inputprofiles/Handheld.ini
+  .local/share/duckstation/gamesettings/SLUS-00594.ini

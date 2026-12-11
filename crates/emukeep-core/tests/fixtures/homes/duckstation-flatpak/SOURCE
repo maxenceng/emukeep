@@ -1,0 +1,12 @@
+Fixture home for the DuckStation adapter: the user Flatpak org.duckstation.DuckStation, whose data root is under ~/.var/app (XDG_CONFIG_HOME is the app's config folder inside the sandbox).
+
+Configs are the same as in ../duckstation-appimage. The metainfo is cut down to its release list, as the Flathub package installs it (the release is called by its tag, with the leading v). The Flatpak unpacks the AppImage into /app/squashfs-root, so the resources are under squashfs-root/usr/bin/resources: cheats.zip and patches.zip are stand-ins holding <SERIAL>.cht entries (patches.zip has one stored entry, as a zip tool may write one), and discsets.yaml holds two disc sets in the layout of DuckStation's own, with a comment after a serial as in the real file.
+
+Files:
+  .local/share/flatpak/app/org.duckstation.DuckStation/current/active/files/share/metainfo/org.duckstation.DuckStation.metainfo.xml
+  .local/share/flatpak/app/org.duckstation.DuckStation/current/active/files/squashfs-root/usr/bin/resources/patches.zip
+  .local/share/flatpak/app/org.duckstation.DuckStation/current/active/files/squashfs-root/usr/bin/resources/cheats.zip
+  .local/share/flatpak/app/org.duckstation.DuckStation/current/active/files/squashfs-root/usr/bin/resources/discsets.yaml
+  .var/app/org.duckstation.DuckStation/config/duckstation/settings.ini
+  .var/app/org.duckstation.DuckStation/config/duckstation/inputprofiles/Handheld.ini
+  .var/app/org.duckstation.DuckStation/config/duckstation/gamesettings/SLUS-00594.ini

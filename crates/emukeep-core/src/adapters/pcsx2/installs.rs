@@ -212,21 +212,9 @@ fn ini_files(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// The newest release PCSX2's metainfo in `dir` lists. A metainfo file is named after its app's
-/// id, and a native install shares the folder with every other app's.
+/// The newest release PCSX2's metainfo in `dir` lists.
 fn newest_in(dir: &Path, scheme: VersionScheme) -> Option<Version> {
-    fs::read_dir(dir)
-        .ok()?
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| {
-            path.file_name()
-                .and_then(OsStr::to_str)
-                .and_then(|name| name.strip_prefix(FLATPAK_ID))
-                .is_some_and(|rest| matches!(rest, ".metainfo.xml" | ".appdata.xml"))
-        })
-        .filter_map(|path| metainfo::read(&path, scheme))
-        .max()
+    metainfo::newest_for_app(dir, FLATPAK_ID, scheme)
 }
 
 /// The AppImages of PCSX2 in `dir`: files called `pcsx2*.AppImage`, in any case, in name order.

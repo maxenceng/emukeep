@@ -1,0 +1,14 @@
+Fixture home for the DuckStation adapter: a native install under usr, with the data root at ~/.local/share/duckstation.
+
+usr/bin/duckstation-qt is a stand-in for the binary: a few NUL-separated strings, among them the two a DuckStation build holds (g_scm_tag_str, 0.1-13119-g77844bb79, and g_scm_version_str, 0.1-13119; scmversion's gen_scmversion.sh writes them). DuckStation looks for its resources beside its binary, so they are in usr/bin/resources, laid out as in ../duckstation-flatpak. There is no metainfo, so the version comes from the binary.
+
+Configs are the same as in ../duckstation-appimage.
+
+Files:
+  usr/bin/duckstation-qt
+  usr/bin/resources/patches.zip
+  usr/bin/resources/cheats.zip
+  usr/bin/resources/discsets.yaml
+  .local/share/duckstation/settings.ini
+  .local/share/duckstation/inputprofiles/Handheld.ini
+  .local/share/duckstation/gamesettings/SLUS-00594.ini

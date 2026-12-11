@@ -15,6 +15,7 @@ mod appimage;
 pub mod codec;
 mod content;
 mod dolphin;
+mod duckstation;
 mod flatpak;
 mod generic;
 mod host;
@@ -33,6 +34,7 @@ pub use adapter::{
 };
 pub use appimage::{AppImageRuntime, Extracted, RunsImage, extract as extract_appimage};
 pub use dolphin::DolphinAdapter;
+pub use duckstation::DuckstationAdapter;
 pub use generic::GenericFileAdapter;
 pub use host::Host;
 pub use pcsx2::Pcsx2Adapter;

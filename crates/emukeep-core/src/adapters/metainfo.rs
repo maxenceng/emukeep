@@ -1,6 +1,7 @@
 //! Reading the version of an install from the AppStream metainfo file it ships, which names each
 //! release, without starting the emulator.
 
+use std::ffi::OsStr;
 use std::fs;
 use std::path::Path;
 
@@ -10,6 +11,24 @@ use super::version::{Version, VersionScheme};
 /// is not there or lists none the scheme reads.
 pub(super) fn read(path: &Path, scheme: VersionScheme) -> Option<Version> {
     newest(&fs::read_to_string(path).ok()?, scheme)
+}
+
+/// The newest release the metainfo of the app `app_id` in `dir` lists. A metainfo file is named
+/// after its app's id, and a native install shares the folder with every other app's, so only
+/// `<app_id>.metainfo.xml` and `<app_id>.appdata.xml` are read.
+pub(super) fn newest_for_app(dir: &Path, app_id: &str, scheme: VersionScheme) -> Option<Version> {
+    fs::read_dir(dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.file_name()
+                .and_then(OsStr::to_str)
+                .and_then(|name| name.strip_prefix(app_id))
+                .is_some_and(|rest| matches!(rest, ".metainfo.xml" | ".appdata.xml"))
+        })
+        .filter_map(|path| read(&path, scheme))
+        .max()
 }
 
 /// The newest release the metainfo file `xml` lists; `None` when it lists none `scheme` reads.
