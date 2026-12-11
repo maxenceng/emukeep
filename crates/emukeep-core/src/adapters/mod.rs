@@ -12,8 +12,10 @@
 mod adapter;
 pub mod codec;
 mod dolphin;
+mod flatpak;
 mod generic;
 mod host;
+mod metainfo;
 mod process;
 mod registry;
 mod stage;

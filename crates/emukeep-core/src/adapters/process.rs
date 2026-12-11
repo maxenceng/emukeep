@@ -141,5 +141,15 @@ pub(super) fn run_state(
     }
 }
 
+/// The state that says more: running over not known over not running.
+pub(super) fn worse(a: RunState, b: RunState) -> RunState {
+    let rank = |s| match s {
+        RunState::Running => 2,
+        RunState::CannotList => 1,
+        _ => 0,
+    };
+    if rank(b) > rank(a) { b } else { a }
+}
+
 #[cfg(test)]
 mod tests;

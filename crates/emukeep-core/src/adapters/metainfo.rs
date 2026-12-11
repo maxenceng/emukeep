@@ -1,11 +1,19 @@
-//! Reading the version of a Dolphin install from the metainfo file it ships, which names each
-//! release, without starting Dolphin.
+//! Reading the version of an install from the AppStream metainfo file it ships, which names each
+//! release, without starting the emulator.
 
-use crate::adapters::version::{Version, VersionScheme};
+use std::fs;
+use std::path::Path;
 
-/// The newest release the metainfo file `xml` lists; `None` when it lists none Dolphin's scheme
-/// reads.
-pub(super) fn newest(xml: &str) -> Option<Version> {
+use super::version::{Version, VersionScheme};
+
+/// The newest release the metainfo file at `path` lists, read with `scheme`; `None` when the file
+/// is not there or lists none the scheme reads.
+pub(super) fn read(path: &Path, scheme: VersionScheme) -> Option<Version> {
+    newest(&fs::read_to_string(path).ok()?, scheme)
+}
+
+/// The newest release the metainfo file `xml` lists; `None` when it lists none `scheme` reads.
+pub(super) fn newest(xml: &str, scheme: VersionScheme) -> Option<Version> {
     let mut releases = Vec::new();
     let mut rest = xml;
     while let Some(at) = rest.find("<release") {
@@ -15,9 +23,7 @@ pub(super) fn newest(xml: &str) -> Option<Version> {
             continue;
         }
         let tag = &rest[..rest.find('>').unwrap_or(rest.len())];
-        if let Some(version) =
-            attribute(tag, "version").and_then(|v| VersionScheme::YearMonth.parse(v))
-        {
+        if let Some(version) = attribute(tag, "version").and_then(|v| scheme.parse(v)) {
             releases.push(version);
         }
     }

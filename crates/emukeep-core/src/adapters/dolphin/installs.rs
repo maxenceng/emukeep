@@ -8,9 +8,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::release;
-use crate::adapters::version::Version;
+use crate::adapters::version::{Version, VersionScheme};
 use crate::adapters::{Host, Install, InstallKind};
+use crate::adapters::{flatpak, metainfo};
 
 pub(super) const FLATPAK_ID: &str = "org.DolphinEmu.dolphin-emu";
 const METAINFO: &str = "share/metainfo/org.DolphinEmu.dolphin-emu.metainfo.xml";
@@ -41,18 +41,15 @@ struct UserDirs {
 
 pub(super) fn detect(host: &Host) -> Vec<Found> {
     let mut found = Vec::new();
-    for root in flatpak_roots(host) {
-        let active = root.join("app").join(FLATPAK_ID).join("current/active");
-        if active.is_dir() {
-            let version = read_version(&active.join("files").join(METAINFO));
-            let user = host.home.join(".var/app").join(FLATPAK_ID);
-            let dirs = UserDirs {
-                config: user.join("config/dolphin-emu"),
-                games: user.join("data/dolphin-emu/GameSettings"),
-            };
-            let shipped = shipped_games(&active.join("files"));
-            found.push(found_at(InstallKind::Flatpak, version, &dirs, shipped));
-        }
+    for active in flatpak::active_deployments(host, FLATPAK_ID) {
+        let version = read_version(&active.join("files").join(METAINFO));
+        let user = host.home.join(".var/app").join(FLATPAK_ID);
+        let dirs = UserDirs {
+            config: user.join("config/dolphin-emu"),
+            games: user.join("data/dolphin-emu/GameSettings"),
+        };
+        let shipped = shipped_games(&active.join("files"));
+        found.push(found_at(InstallKind::Flatpak, version, &dirs, shipped));
     }
     if let Some(prefix) = native_prefix(host) {
         let version = read_version(&prefix.join(METAINFO));
@@ -105,16 +102,6 @@ fn shipped_games(prefix: &Path) -> Option<PathBuf> {
         .find(|dir| dir.is_dir())
 }
 
-/// Where Flatpak keeps installations: the user's, then the system's.
-fn flatpak_roots(host: &Host) -> Vec<PathBuf> {
-    let data = host
-        .absolute_env("XDG_DATA_HOME")
-        .unwrap_or_else(|| host.home.join(".local/share"));
-    let mut roots = vec![data.join("flatpak")];
-    roots.extend(host.flatpak_system.clone());
-    roots
-}
-
 /// The directory a native Dolphin is installed under (`/usr` for `/usr/bin/dolphin-emu`), found
 /// from the first directory of `PATH` that holds one of its binaries.
 fn native_prefix(host: &Host) -> Option<PathBuf> {
@@ -150,8 +137,8 @@ fn native_dirs(host: &Host) -> UserDirs {
     }
 }
 
-fn read_version(metainfo: &Path) -> Option<Version> {
-    release::newest(&fs::read_to_string(metainfo).ok()?)
+fn read_version(path: &Path) -> Option<Version> {
+    metainfo::read(path, VersionScheme::YearMonth)
 }
 
 /// The controller profiles of `kind` (`GCPad` or `Wiimote`) that exist, as logical files
