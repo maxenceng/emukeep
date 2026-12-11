@@ -13,7 +13,7 @@ use support::contract::FakeProcesses;
 use support::doctor::Fixture;
 use support::homes::Home;
 
-const BINARY: &[u8] = b"\x7fELF\0\00.1-13119-g77844bb79\00.1-13119\0";
+const BINARY: &[u8] = b"\x7fELF\0\x000.1-13119-g77844bb79\x000.1-13119\0";
 const INI: &str = "[\"settings.ini\".GPU]\nMultisamples = 4\n";
 
 fn runtime() -> StandIn {

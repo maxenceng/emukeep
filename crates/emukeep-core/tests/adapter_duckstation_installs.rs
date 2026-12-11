@@ -13,7 +13,7 @@ use support::appimage::StandIn;
 use support::homes::Home;
 
 /// The text a DuckStation binary holds for its version, as the tag and the describe.
-const BINARY: &[u8] = b"\x7fELF\0libQt6Core.so.6\00.1-13119-g77844bb79\00.1-13119\0";
+const BINARY: &[u8] = b"\x7fELF\0libQt6Core.so.6\x000.1-13119-g77844bb79\x000.1-13119\0";
 
 fn appimage_runtime() -> StandIn {
     StandIn::new().member("usr/bin/duckstation-qt", BINARY)

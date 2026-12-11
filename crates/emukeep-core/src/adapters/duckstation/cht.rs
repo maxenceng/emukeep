@@ -44,9 +44,9 @@ pub(super) fn names(text: &str) -> Vec<String> {
         if line.starts_with(['#', ';']) {
             continue;
         }
-        if line.starts_with('[') {
+        if let Some(rest) = line.strip_prefix('[') {
             // A line that is not `[name]` with something in it is not a code's name.
-            let Some(name) = line[1..].strip_suffix(']').map(str::trim) else {
+            let Some(name) = rest.strip_suffix(']').map(str::trim) else {
                 continue;
             };
             if line.len() < 3 || name.is_empty() {

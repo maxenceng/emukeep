@@ -53,7 +53,7 @@ fn an_appimage_meets_the_contract() {
                 Host::at(home.path()),
                 Arc::new(StandIn::new().member(
                     "usr/bin/duckstation-qt",
-                    b"\x7fELF\0\00.1-13119-g77844bb79\00.1-13119\0",
+                    b"\x7fELF\0\x000.1-13119-g77844bb79\x000.1-13119\0",
                 )),
             ))
         },
