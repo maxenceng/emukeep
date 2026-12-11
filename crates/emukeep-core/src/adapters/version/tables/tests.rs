@@ -122,7 +122,7 @@ fn a_bad_version_or_field_is_refused_with_its_line() {
     );
     assert_eq!(
         refused("[[nope]]\n"),
-        "line 1: unknown table `nope`: expected enum, rename or id_form"
+        "line 1: unknown table `nope`: expected enum, rename, dropped or id_form"
     );
     assert!(refused("[[enum\n").starts_with("line 1: not TOML"));
 }
@@ -262,4 +262,50 @@ fn a_renamed_key_in_a_version_no_rename_holds_is_a_gap_whatever_its_value() {
         Err(TranslationGap::KeyUnknown),
         "unsetting the key still needs its name"
     );
+}
+
+const DROPPED: &str = r#"
+[[dropped]]
+file = "qt-config.ini"
+section = "Renderer"
+key = "scale"
+from = "2.0"
+"#;
+
+fn dropping() -> VersionTables {
+    VersionTables::parse(SCHEME, DROPPED).expect("valid tables")
+}
+
+#[test]
+fn a_dropped_key_is_dropped_from_its_release_and_not_before() {
+    let tables = dropping();
+    assert_eq!(tables.dropped(&key(), &v("1.9.9")), None);
+    let dropped = tables
+        .dropped(&key(), &v("2.0"))
+        .expect("dropped at the release that dropped it");
+    assert_eq!(dropped.from, v("2.0"));
+    assert!(tables.dropped(&key(), &v("7")).is_some());
+}
+
+#[test]
+fn writing_a_dropped_key_is_a_gap_from_its_release_and_unsetting_it_is_not() {
+    let tables = dropping();
+    let value = Value::Integer(1);
+    assert!(tables.is_tabled(&key()));
+    assert!(tables.translate(&key(), Some(&value), &v("1.9")).is_ok());
+    assert_eq!(
+        tables.translate(&key(), Some(&value), &v("2.0")),
+        Err(TranslationGap::KeyDropped)
+    );
+    assert!(
+        tables.translate(&key(), None, &v("2.0")).is_ok(),
+        "removing a key the target no longer reads is harmless"
+    );
+}
+
+#[test]
+fn a_key_dropped_twice_is_refused() {
+    let twice = format!("{DROPPED}{DROPPED}");
+    let err = VersionTables::parse(SCHEME, &twice).expect_err("refused");
+    assert!(err.message.contains("dropped twice"), "{err}");
 }

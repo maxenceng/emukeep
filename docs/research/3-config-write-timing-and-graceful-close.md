@@ -52,7 +52,7 @@ Method: I read the source at the commits below (shallow clones, 2026-12-09). I d
 - `QT_QPA_PLATFORM` is forced to `xcb` when it is unset or Wayland (`DolphinQt/Main.cpp:167-174`). Any other platform name, such as `offscreen`, raises a `ModalMessageBox::critical("Unknown Qt platform")` (`MainWindow.cpp:162-177`). That blocks a script.
 - `dolphin-emu-nogui` has `-p headless`. It handles SIGINT/SIGTERM cleanly (`DolphinNoGUI/MainNoGUI.cpp:290-301`).
   - With no game at all it prints help before loading the config (`:252-255`).
-  - With a game path that fails to boot, it returns 1 after `UICommon::Init`. A scope guard then runs `UICommon::Shutdown`, which saves the config (`:271-309`, `Core/BootManager.cpp:48-52`). This gives a no-display "load, save, exit" probe **(inferred, verify)**.
+  - With a game path that fails to boot, it returns 1 after `UICommon::Init`. A scope guard then runs `UICommon::Shutdown`, which saves the config (`:271-309`, `Core/BootManager.cpp:48-52`). This gives a no-display "load, save, exit" probe **(inferred; not runnable on the Flatpak, which has no `dolphin-emu-nogui`: see "Observed: the Dolphin probe")**.
 
 ### RetroArch
 - On start it creates `retroarch.cfg` only when the file is missing (`configuration.c:7950-7985`).
@@ -106,6 +106,51 @@ Method: I read the source at the commits below (shallow clones, 2026-12-09). I d
 - `--no-gui` (or `nogui`) → `HeadlessRyujinx.Entrypoint` (`Program.cs:166,182-185`). There, `ReloadConfig()` loads, migrates and saves. Then, with no input file, it logs "Please provide a file to load" and returns (`Headless/HeadlessRyujinx.cs:98-135,170,220-224`). This is a clean "load and migrate, then exit" probe that needs no window **(inferred, verify)**.
   - SDL3 `InputManager` is created before that check (`:181`), so SDL must initialise without a display. It probably does, with the dummy video driver **(inferred)**.
 
+## Observed: the Dolphin probe
+
+Run once on 2026-12-10 against the user Flatpak of Dolphin 2609b, on a scratch user dir. The real
+app dir (`~/.var/app/org.DolphinEmu.dolphin-emu`) was compared before and after by a hash of every
+file's mtime, size and name, and did not change.
+
+1. **The inferred recipe cannot run on the Flatpak.** `flatpak run --command=dolphin-emu-nogui
+   org.DolphinEmu.dolphin-emu -p headless ...` fails before Dolphin starts (`bwrap: execvp
+   dolphin-emu-nogui: No such file or directory`, exit 1). The Flatpak's `/app/bin` holds
+   `dolphin-emu`, `dolphin-emu-wrapper`, `dolphin-tool`, `libevdev-tweak-device`, `mouse-dpi-tool`
+   and `touchpad-edge-detector`: only the Qt build. The recipe therefore follows what was observed
+   next, not the inference. A native install may have the no-GUI build, but one recipe for both
+   kinds is simpler and was the one that ran.
+2. **The Qt build runs in a nested headless display.** Command shape, with `$SCRATCH` a fresh temp
+   dir that was also granted to the sandbox (the sandbox's `host` access is read-only):
+
+   ```
+   gamescope --backend headless -W 800 -H 600 -- \
+     flatpak run --filesystem=$SCRATCH --command=dolphin-emu \
+     org.DolphinEmu.dolphin-emu -u $SCRATCH/user
+   ```
+
+   `-u` takes the legacy layout (`$SCRATCH/user/Config/*.ini`). `--command=dolphin-emu` skips
+   `dolphin-emu-wrapper`, so the process the host sees is Dolphin itself and its PID is the one to
+   signal. The scratch `Config/Dolphin.ini` was seeded with `[Analytics] PermissionAsked = True` and
+   `Enabled = False`, so no prompt waited.
+3. **Dolphin wrote on start, not only on exit.** One second after the start Dolphin's process was up, and eight
+   seconds after it the scratch dir already held `Config/Dolphin.ini` (the seed plus a generated
+   analytics `ID`, 89 bytes), `GBA.ini`, `GCKeyNew.ini`, `GCPadNew.ini`, `WiimoteNew.ini`,
+   `FreeLook*.ini`, `Qt.ini` (174 bytes), `Wii/shared2/sys/SYSCONF` and empty `GFX.ini`,
+   `Logger.ini`, `DSUClient.ini`, `RetroAchievements.ini`. This is a fresh dir, so these are
+   first-run files; the inferred "writes nothing on start" holds only for a config that exists.
+4. **SIGTERM to Dolphin's own PID saved and exited cleanly.** `kill -TERM` of the `dolphin-emu` host
+   PID: the process was gone within 502 ms. `Config/Dolphin.ini` then held 342 bytes (it gained
+   `[NetPlay]` and `[SDL_Hints]`), `Logger.ini` 945 bytes and `Qt.ini` 6562 bytes: the exit-time
+   `Config::Save()` ran. The seeded `Analytics` keys were kept. gamescope exited 0 once its
+   client had; the whole run took 11.5 s, 8 of them the wait before the signal.
+5. **Recipe:** start `dolphin-emu` (the Qt build, by its own name) on a scratch user dir in a nested
+   display, seeded with `Analytics/PermissionAsked = True` and `Analytics/Enabled = False`, close it
+   with SIGTERM to its own PID, and read the config after. The Flatpak's sandbox does not pass a
+   signal from `flatpak run`, so the PID is the process's, not `flatpak run`'s.
+
+Not observed: an exit status of Dolphin itself (it is not the shell's child here), and a probe with
+a game.
+
 ## What this means for emukeep
 
 1. **`apply` must run with the emulator closed, and must check for that.** Six of eight rewrite the whole file at clean exit: Cemu, Dolphin, RetroArch (default), Azahar, Eden and PCSX2/DuckStation (pending flush). Ryubing writes window state only. An open emulator overwrites `apply`'s edits when it exits.
@@ -116,7 +161,7 @@ Method: I read the source at the commits below (shallow clones, 2026-12-09). I d
    - Ryubing: SIGTERM is fine, or use `--no-gui` without a file.
 4. **Headless probes that need no window:**
    - `Ryujinx --no-gui` (no file)
-   - `dolphin-emu-nogui -p headless -e <invalid>`
+   - `dolphin-emu-nogui -p headless -e <invalid>` (not on the Flatpak: see "Observed: the Dolphin probe")
    - `retroarch --appendconfig <null-drivers.cfg> --max-frames=N`
 
    Everything else needs a nested X server (`xvfb-run`, or gamescope's headless backend) plus a scripted close.
@@ -133,6 +178,6 @@ Method: I read the source at the commits below (shallow clones, 2026-12-09). I d
 
 ## Limits
 
-- Nothing was executed. Rows marked inferred, especially the headless probes and `xvfb-run`/`offscreen` behaviour, need one test run per emulator.
+- Nothing was executed, except the Dolphin probe above. Rows marked inferred, especially the headless probes and `xvfb-run`/`offscreen` behaviour, need one test run per emulator.
 - I did not check how Flatpak's `flatpak run` passes SIGTERM to the sandboxed process, or AppImage wrapper scripts.
 - Per-game and controller-profile files (Dolphin `GCPadNew.ini`, Cemu `controllerProfiles/`, PCSX2/DuckStation input profiles) have their own save points. I only noted them in passing.

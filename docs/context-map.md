@@ -7,7 +7,7 @@ The parts of emukeep, the work each owns, and what each needs from the others. A
 
 | Context | Owns | Uses |
 |---|---|---|
-| `intent` | The intent dir: finding it, loading `emukeep.toml`, `emulators/*.toml` and `files/`, and refusing conflicting entries before anything is written. | `adapters`, through the `TargetCatalog` port it declares and the adapters implement, to learn which targets exist and which native keys a semantic entry writes. |
+| `intent` | The intent dir: finding it, loading `emukeep.toml`, `emulators/*.toml` and `files/`, and refusing conflicting entries before anything is written. | `adapters`, through the `TargetCatalog` port it declares and the adapters implement, to learn which targets exist, which native keys a semantic entry writes and whether a per-game entry's game id is a native id of its target. |
 | `adapters` | One adapter per target (emulator, frontend, generic file): detecting installs, config codecs that round-trip byte-identically, per-game files, whether a target runs, version tables, staging native entries in a target's files and saving a staged file safely, placing content files. | `intent`: its `NativeKey` and `Value` are the words a codec is addressed in; its `Target` (with a generic target's paths, process and content dir), `NativeEntry` and content are what an adapter acts on; its `TargetCatalog` port is what the registry implements. |
 | `apply` | Writing the intent into each target's configs (`apply`): deciding what to write, refusing a target that runs and saving what the adapters staged; and removing redundant per-game overrides (`prune`). | `intent`, `adapters`. |
 | `controllers` | Physical pad identity through SDL3, drifted and stale bindings (`pads`), layouts and hotkey sets. | `intent`, `adapters`. |

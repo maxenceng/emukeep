@@ -35,6 +35,9 @@ pub enum TranslationGap {
     KeyUnknown,
     /// The value is a name, and no enum range holds this version.
     NameUnknown,
+    /// The target dropped the key in a release this version is at or after: it reads nothing
+    /// there, so writing a value would do nothing.
+    KeyDropped,
     /// An enum table holds this version, and the value is neither one of its names nor one of
     /// its native values.
     NotAValue,
@@ -58,6 +61,14 @@ pub struct KeyRename {
     pub written_as: String,
 }
 
+/// A key the target no longer reads, from the first release that does not.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DroppedKey {
+    pub key: NativeKey,
+    /// The first version that dropped the key; every later one has too.
+    pub from: Version,
+}
+
 /// The form an id (a controller's, a game's) takes in one range of versions.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IdForm {
@@ -77,6 +88,7 @@ pub struct VersionTables {
     scheme: VersionScheme,
     enums: Vec<EnumTable>,
     renames: Vec<KeyRename>,
+    dropped: Vec<DroppedKey>,
     id_forms: Vec<IdForm>,
 }
 
@@ -116,6 +128,7 @@ impl VersionTables {
     pub fn is_tabled(&self, key: &NativeKey) -> bool {
         self.enums.iter().any(|table| &table.key == key)
             || self.renames.iter().any(|rename| &rename.key == key)
+            || self.dropped.iter().any(|dropped| &dropped.key == key)
     }
 
     /// What `value`, written on `key`, becomes at `version`; `None` is the key unset, which still
@@ -127,6 +140,9 @@ impl VersionTables {
         value: Option<&Value>,
         version: &Version,
     ) -> Result<Translation<'_>, TranslationGap> {
+        if value.is_some() && self.dropped(key, version).is_some() {
+            return Err(TranslationGap::KeyDropped);
+        }
         if let Lookup::Unknown = self.rename(key, version) {
             return Err(TranslationGap::KeyUnknown);
         }
@@ -159,6 +175,14 @@ impl VersionTables {
     /// The name `key` is written under in `version`.
     pub fn rename(&self, key: &NativeKey, version: &Version) -> Lookup<&KeyRename> {
         lookup(&self.renames, |r| (&r.key == key, &r.range), version)
+    }
+
+    /// The record of `key` being dropped, when `version` is at or after the release that dropped
+    /// it.
+    pub fn dropped(&self, key: &NativeKey, version: &Version) -> Option<&DroppedKey> {
+        self.dropped
+            .iter()
+            .find(|dropped| &dropped.key == key && &dropped.from <= version)
     }
 
     /// The form the ids called `id` take in `version`.

@@ -1,0 +1,189 @@
+//! The Dolphin adapter: GameCube and Wii, as the Flatpak and a native install keep them.
+
+use std::path::{Path, PathBuf};
+
+use super::adapter::{
+    Adapter, AdapterError, CloseMethod, IdRules, Install, OpenFile, ProbeRecipe, RunState,
+    StartMode, Unsupported, read_file,
+};
+use super::codec::{self, Format};
+use super::host::Host;
+use super::process::{ProcessList, run_state};
+use super::version::{self, VersionTables};
+use crate::intent::{Content, NativeKey, SemanticEntry, Value};
+
+use keys::GAME_FILE;
+
+/// What the Qt and no-GUI builds are called in the process list.
+const PROCESSES: [&str; 2] = ["dolphin-emu", "dolphin-emu-nogui"];
+
+/// The state that says more: running over not known over not running.
+fn worse(a: RunState, b: RunState) -> RunState {
+    let rank = |s| match s {
+        RunState::Running => 2,
+        RunState::CannotList => 1,
+        _ => 0,
+    };
+    if rank(b) > rank(a) { b } else { a }
+}
+
+mod codes;
+mod content;
+mod game;
+mod installs;
+mod keys;
+mod release;
+
+/// The native keys a semantic entry of Dolphin writes.
+pub(super) fn owned_keys(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
+    keys::owned(entry)
+}
+
+/// Why `id` is not a Dolphin Game ID, when it is not.
+pub(super) fn check_game_id(id: &str) -> Result<(), String> {
+    game::check(id)
+}
+
+/// The adapter of the target called `name` in the intent.
+#[derive(Debug, Clone)]
+pub struct DolphinAdapter {
+    name: String,
+    host: Host,
+}
+
+impl DolphinAdapter {
+    /// What the install `install` is, with Dolphin's own dirs.
+    fn found(&self, install: &Install) -> Option<installs::Found> {
+        installs::detect(&self.host)
+            .into_iter()
+            .find(|found| found.install == *install)
+    }
+
+    pub fn new(name: &str, host: Host) -> Self {
+        Self {
+            name: name.to_owned(),
+            host,
+        }
+    }
+}
+
+impl Adapter for DolphinAdapter {
+    fn target(&self) -> &str {
+        &self.name
+    }
+
+    fn version_tables(&self) -> Option<&VersionTables> {
+        Some(version::dolphin())
+    }
+
+    fn installs(&self) -> Vec<Install> {
+        installs::detect(&self.host)
+            .into_iter()
+            .map(|found| found.install)
+            .collect()
+    }
+
+    fn open(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError> {
+        let path = install
+            .files
+            .get(file)
+            .ok_or_else(|| AdapterError::UnknownFile {
+                target: self.name.clone(),
+                file: file.to_owned(),
+            })?;
+        let original = read_file(&self.name, file, path)?;
+        let codec = codec::open(Format::Ini, file, &original)?;
+        Ok(OpenFile {
+            path: path.clone(),
+            original,
+            codec,
+        })
+    }
+
+    fn open_game(
+        &self,
+        install: &Install,
+        game: &str,
+        file: &str,
+    ) -> Result<OpenFile, AdapterError> {
+        let path = self.game_file(install, game, file)?;
+        let original = match read_file(&self.name, file, &path) {
+            Ok(text) => text,
+            Err(AdapterError::NotFound { .. }) => String::new(),
+            Err(err) => return Err(err),
+        };
+        let codec = codec::open(Format::Ini, file, &original)?;
+        Ok(OpenFile {
+            path,
+            original,
+            codec,
+        })
+    }
+
+    fn stage_content(
+        &self,
+        install: &Install,
+        game: &str,
+        file: &mut OpenFile,
+        files: &Path,
+        content: &Content,
+    ) -> Result<(), AdapterError> {
+        game::check(game).map_err(|_| Unsupported {
+            what: "a game id other than the 6-character Game ID",
+        })?;
+        let found = self.found(install).ok_or(Unsupported {
+            what: "per-game content of an install that is gone",
+        })?;
+        content::stage(&self.name, &found, game, file, files, content)
+    }
+
+    fn game_file(&self, install: &Install, game: &str, file: &str) -> Result<PathBuf, Unsupported> {
+        if file != GAME_FILE {
+            return Err(Unsupported {
+                what: "a per-game file other than GameSettings.ini",
+            });
+        }
+        game::check(game).map_err(|_| Unsupported {
+            what: "a game id other than the 6-character Game ID",
+        })?;
+        let found = self.found(install).ok_or(Unsupported {
+            what: "per-game files of an install that is gone",
+        })?;
+        Ok(found.game_settings.join(format!("{game}.ini")))
+    }
+
+    fn is_running(&self, processes: &dyn ProcessList) -> RunState {
+        // The Qt build, the no-GUI build and the Flatpak app.
+        PROCESSES
+            .iter()
+            .map(|name| run_state(processes, Some(name), None))
+            .chain([run_state(processes, None, Some(installs::FLATPAK_ID))])
+            .fold(RunState::NotRunning, worse)
+    }
+
+    fn probe_recipe(&self) -> Result<ProbeRecipe, Unsupported> {
+        // Observed on the Flatpak, which has no `dolphin-emu-nogui`: the Qt build starts in a
+        // nested display, writes its configs, and SIGTERM makes it save and exit. Without the
+        // seed it asks about analytics and waits.
+        let analytics = |key| NativeKey::new("Dolphin.ini", Some("Analytics"), key);
+        Ok(ProbeRecipe::new(
+            StartMode::NestedDisplay,
+            CloseMethod::Sigterm,
+            vec![
+                (analytics("PermissionAsked"), Value::Boolean(true)),
+                (analytics("Enabled"), Value::Boolean(false)),
+            ],
+        ))
+    }
+
+    fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {
+        Err(Unsupported { what: "id rules" })
+    }
+
+    fn place_content(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {
+        Err(Unsupported {
+            what: "placing content",
+        }
+        .into())
+    }
+}

@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use super::codec::{Codec, CodecError};
 use super::process::ProcessList;
 use super::version::{Version, VersionScheme, VersionTables};
+use crate::intent::{Content, NativeKey, Value};
 
 /// How a target is installed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,11 +58,39 @@ impl fmt::Display for Unsupported {
 
 impl std::error::Error for Unsupported {}
 
-/// How `check-update` starts, closes and pre-seeds a target. Its fields arrive with the adapters
-/// that have one.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// How `check-update` gets a candidate build running on a scratch copy of the config.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct ProbeRecipe {}
+pub enum StartMode {
+    /// The build needs a window: it runs in a nested, headless display.
+    NestedDisplay,
+}
+
+/// How `check-update` makes a probed build save its config and exit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum CloseMethod {
+    /// SIGTERM to the emulator's own process, which closes it as the user would.
+    Sigterm,
+}
+
+/// How `check-update` starts, closes and pre-seeds a target. The other adapters fill it in with
+/// their own.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct ProbeRecipe {
+    pub start: StartMode,
+    pub close: CloseMethod,
+    /// Keys to write in the scratch config before the start, so a first-run prompt does not wait
+    /// for an answer.
+    pub seed: Vec<(NativeKey, Value)>,
+}
+
+impl ProbeRecipe {
+    pub fn new(start: StartMode, close: CloseMethod, seed: Vec<(NativeKey, Value)>) -> Self {
+        Self { start, close, seed }
+    }
+}
 
 /// How one install of a target writes controller and game ids. Where that changes with the
 /// version, the adapter builds it from the [`IdForm`](super::version::IdForm)s of its version
@@ -95,6 +124,12 @@ pub enum AdapterError {
     NoInstall {
         target: String,
     },
+    /// A code, patch or graphic pack to enable is not among those the target knows for the game.
+    ContentNotFound {
+        target: String,
+        game: String,
+        name: String,
+    },
     Unsupported(Unsupported),
 }
 
@@ -112,6 +147,10 @@ impl fmt::Display for AdapterError {
             Self::Io { path, message } => write!(f, "{}: {message}", path.display()),
             Self::Codec(err) => err.fmt(f),
             Self::NoInstall { target } => write!(f, "no install of `{target}` was found"),
+            Self::ContentNotFound { target, game, name } => write!(
+                f,
+                "`{name}` is not content `{target}` knows for game `{game}`: place it from files/ or name one the game has"
+            ),
             Self::Unsupported(err) => err.fmt(f),
         }
     }
@@ -146,6 +185,25 @@ impl OpenFile {
     }
 }
 
+/// Reads logical file `file` of `target` from `path`; a file that is not there is
+/// [`AdapterError::NotFound`].
+pub(super) fn read_file(target: &str, file: &str, path: &Path) -> Result<String, AdapterError> {
+    std::fs::read_to_string(path).map_err(|err| {
+        if err.kind() == std::io::ErrorKind::NotFound {
+            AdapterError::NotFound {
+                target: target.to_owned(),
+                file: file.to_owned(),
+                path: path.to_owned(),
+            }
+        } else {
+            AdapterError::Io {
+                path: path.to_owned(),
+                message: err.to_string(),
+            }
+        }
+    })
+}
+
 /// Everything known about one target.
 ///
 /// There is one implementation per target. An adapter that cannot do something says so with
@@ -171,8 +229,38 @@ pub trait Adapter {
     /// Reads logical file `file` of `install` and opens it with its codec.
     fn open(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError>;
 
-    /// Where `file` lives for one game, by the emulator's native game id.
+    /// Where `file` lives for one game, by its native id.
     fn game_file(&self, install: &Install, game: &str, file: &str) -> Result<PathBuf, Unsupported>;
+
+    /// Opens `file` of one game, by its native id, with its codec. A game's file
+    /// that does not exist yet opens empty and is created when saved, holding only what was set.
+    fn open_game(&self, _: &Install, _: &str, _: &str) -> Result<OpenFile, AdapterError> {
+        Err(Unsupported {
+            what: "per-game files",
+        }
+        .into())
+    }
+
+    /// Puts `content` into `game`'s open file `file`, in memory: places a code the game's file
+    /// lacks, or turns one on by name. Nothing is written; saving `file` is the caller's. `files`
+    /// is the intent's `files/`.
+    ///
+    /// Content scoped to a game comes here and is saved with the game's file; global content goes
+    /// to [`Adapter::place_content`]. The scope routes it, so a caller never tries one and falls
+    /// back to the other.
+    fn stage_content(
+        &self,
+        _: &Install,
+        _: &str,
+        _: &mut OpenFile,
+        _: &Path,
+        _: &Content,
+    ) -> Result<(), AdapterError> {
+        Err(Unsupported {
+            what: "per-game content",
+        }
+        .into())
+    }
 
     /// Whether the target runs now.
     fn is_running(&self, processes: &dyn ProcessList) -> RunState;
@@ -185,5 +273,6 @@ pub trait Adapter {
 
     /// Copies `relative`, a path under `files` (the intent's `files/`), to where the target
     /// reads content from, keeping `relative` as the path under it. Returns the copy's path.
+    /// This is global content; content scoped to a game goes to [`Adapter::stage_content`].
     fn place_content(&self, files: &Path, relative: &Path) -> Result<PathBuf, AdapterError>;
 }

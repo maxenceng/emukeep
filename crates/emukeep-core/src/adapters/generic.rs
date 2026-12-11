@@ -8,10 +8,10 @@ use std::path::{Component, Path, PathBuf};
 
 use super::adapter::{
     Adapter, AdapterError, IdRules, Install, InstallKind, OpenFile, ProbeRecipe, RunState,
-    Unsupported,
+    Unsupported, read_file,
 };
 use super::codec::{self, Format};
-use super::process::ProcessList;
+use super::process::{ProcessList, run_state};
 use super::version::VersionTables;
 use crate::intent::{FileFormat, Target};
 
@@ -21,15 +21,6 @@ pub struct GenericFileAdapter {
     name: String,
     target: Target,
     home: PathBuf,
-}
-
-/// Whether a listed process name `listed` is the process called `declared`. Linux cuts a
-/// command name at 15 bytes, so a longer declared name matches its first 15 bytes too.
-fn names_process(listed: &str, declared: &str) -> bool {
-    const COMM_LEN: usize = 15;
-    listed == declared
-        || (declared.len() > COMM_LEN
-            && declared.as_bytes().get(..COMM_LEN) == Some(listed.as_bytes()))
 }
 
 impl GenericFileAdapter {
@@ -83,22 +74,7 @@ impl Adapter for GenericFileAdapter {
         };
         let declared = self.target.paths.get(file).ok_or_else(unknown)?;
         let path = install.files.get(file).ok_or_else(unknown)?;
-        let original = match std::fs::read_to_string(path) {
-            Ok(text) => text,
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                return Err(AdapterError::NotFound {
-                    target: self.name.clone(),
-                    file: file.to_owned(),
-                    path: path.clone(),
-                });
-            }
-            Err(err) => {
-                return Err(AdapterError::Io {
-                    path: path.clone(),
-                    message: err.to_string(),
-                });
-            }
-        };
+        let original = read_file(&self.name, file, path)?;
         let format = match declared.format {
             FileFormat::Ini => Format::Ini,
             FileFormat::Yaml => Format::Yaml,
@@ -128,29 +104,7 @@ impl Adapter for GenericFileAdapter {
         else {
             return RunState::Undeclared;
         };
-        // Not running is only said when every way the target declares was listed and none found it.
-        let mut every_listing_worked = true;
-        if let Some(name) = &spec.name {
-            match processes.process_names() {
-                Ok(names) if names.iter().any(|n| names_process(n, name)) => {
-                    return RunState::Running;
-                }
-                Ok(_) => {}
-                Err(_) => every_listing_worked = false,
-            }
-        }
-        if let Some(app) = &spec.flatpak {
-            match processes.flatpak_apps() {
-                Ok(apps) if apps.contains(app) => return RunState::Running,
-                Ok(_) => {}
-                Err(_) => every_listing_worked = false,
-            }
-        }
-        if every_listing_worked {
-            RunState::NotRunning
-        } else {
-            RunState::CannotList
-        }
+        run_state(processes, spec.name.as_deref(), spec.flatpak.as_deref())
     }
 
     fn probe_recipe(&self) -> Result<ProbeRecipe, Unsupported> {

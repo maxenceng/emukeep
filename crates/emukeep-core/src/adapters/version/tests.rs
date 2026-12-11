@@ -97,3 +97,57 @@ fn a_version_is_written_back_as_its_scheme_reads_it() {
     assert_eq!(round(VersionScheme::DottedRc, "0.0.4-rc3"), "0.0.4-rc3");
     assert_eq!(round(VersionScheme::DottedRc, "0.0.0"), "0.0.0");
 }
+
+fn dolphin(text: &str) -> Version {
+    VersionScheme::YearMonth
+        .parse(text)
+        .expect("a Dolphin version")
+}
+
+#[test]
+fn a_hotfix_follows_its_release_and_a_dev_build_follows_every_release_of_its_month() {
+    assert!(dolphin("2412") < dolphin("2503"));
+    assert!(dolphin("2503") < dolphin("2503a"));
+    assert!(dolphin("2503a") < dolphin("2503b"));
+    assert!(
+        dolphin("2503b") < dolphin("2503-1"),
+        "a dev build is built from master"
+    );
+    assert!(
+        dolphin("2503-9") < dolphin("2503-10"),
+        "counts compare as numbers"
+    );
+    assert!(dolphin("2503-999") < dolphin("2506"));
+}
+
+#[test]
+fn dolphin_versions_are_a_release_month_with_an_optional_hotfix_letter_and_dev_build_count() {
+    for text in [
+        "",
+        "25",
+        "250",
+        "25090",
+        "2513",
+        "2500",
+        "2509A",
+        "2509aa",
+        "2509-",
+        "2509-x",
+        "v2509",
+        "5.0-21088",
+        "2509-1-dirty",
+        " 2509",
+    ] {
+        assert_eq!(VersionScheme::YearMonth.parse(text), None, "{text:?}");
+    }
+}
+
+#[test]
+fn a_dolphin_version_is_written_back_as_it_was_read() {
+    let round = |text: &str| {
+        VersionScheme::YearMonth.format(&VersionScheme::YearMonth.parse(text).expect("a version"))
+    };
+    for text in ["2509", "2503a", "2509-123", "2503b-7", "2407"] {
+        assert_eq!(round(text), text);
+    }
+}

@@ -1,0 +1,18 @@
+Fixture home for the Dolphin adapter: A native Dolphin whose user dir is the legacy .dolphin-emu, beside a stray XDG Dolphin.ini that
+Dolphin ignores while the legacy dir exists. The binary has no metainfo, so its version is unknown.
+
+Configs are copies of the scrubbed machine fixtures under ../../codec/machine/dolphin and
+../../codec/emudeck/dolphin (GameSettings), WiimoteNew.ini and the two profiles are a developer's own,
+scrubbed. Metainfo files are cut down to their release list; Sys GameSettings are the head of Dolphin's
+shipped GAL.ini (GPL-2.0+).
+
+Files:
+  .config/dolphin-emu/Dolphin.ini
+  .dolphin-emu/Config/Dolphin.ini
+  .dolphin-emu/Config/GCPadNew.ini
+  .dolphin-emu/Config/GFX.ini
+  .dolphin-emu/Config/Profiles/GCPad/GC_xbox_layout.ini
+  .dolphin-emu/Config/Profiles/Wiimote/Wii_classic_controller.ini
+  .dolphin-emu/Config/WiimoteNew.ini
+  .dolphin-emu/GameSettings/GALE01.ini
+  usr/bin/dolphin-emu

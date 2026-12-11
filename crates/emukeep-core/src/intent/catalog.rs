@@ -33,4 +33,10 @@ pub trait TargetCatalog {
 
     /// The native keys `entry` writes in `target`'s configs.
     fn semantic_keys(&self, target: &str, entry: SemanticEntry<'_>) -> Vec<NativeKey>;
+
+    /// Why `id` is not a native id of `target`, when it is not; the loader refuses a game
+    /// entry with it. `None` for an id the target accepts, and for a target that does not say.
+    fn game_id_problem(&self, _target: &str, _id: &str) -> Option<String> {
+        None
+    }
 }

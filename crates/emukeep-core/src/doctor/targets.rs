@@ -7,7 +7,7 @@ use std::path::Path;
 
 use super::{Check, Machine, Status, translations};
 use crate::adapters::{Adapter, Install, InstallKind, RunState};
-use crate::intent::Intent;
+use crate::intent::{Intent, Scope};
 
 /// The checks of every target; `None` when the intent names no target.
 pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check>> {
@@ -42,14 +42,15 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check
     Some(checks)
 }
 
-/// Every file the target's entries write, in every install, is where `apply` will open it; `None`
+/// Every file the target's entries write, in every install (but a game's own), is where `apply` will open it; `None`
 /// when no entry writes to the target. A declared install is found from the intent alone, so
 /// this is what tells it is really there.
 fn files_check(name: &str, installs: &[Install], intent: &Intent) -> Option<Check> {
     let files: BTreeSet<&str> = intent
         .entries()
         .iter()
-        .filter(|entry| entry.target == name)
+        // A game's own file is made when it is written, so it need not be there.
+        .filter(|entry| entry.target == name && !matches!(entry.scope, Scope::Game { .. }))
         .map(|entry| entry.key.file.as_str())
         .collect();
     if files.is_empty() || installs.is_empty() {

@@ -1,0 +1,84 @@
+# Dolphin (https://github.com/dolphin-emu/dolphin), checked against the source of every release
+# tag from 2407 (the first with the `YYMM` scheme) to 2609b, and against master at 24911ee730
+# (2026-12-10). Dolphin's own settings and enums are in `Source/Core/Core/Config/` and
+# `Source/Core/VideoCommon/VideoConfig.h`.
+#
+# A range runs from `from` up to, not including, `until`. The newest range of each key ends at
+# 2612, before the next release, as nothing from it on is checked: a newer Dolphin is unknown until
+# its source is read and the range extended. A dev build `2609-207` counts as a version of its own
+# month, so it is inside the range of 2609. Versions before 2407 (`5.0-NNNNN` builds) are not
+# vouched for.
+#
+# Names are the enum's, lower-cased with `_` between words.
+
+# GFX.ini [Settings] AspectRatio is `Config::GFX_ASPECT_RATIO`
+# (`{System::GFX, "Settings", "AspectRatio"}`, `Core/Config/GraphicsSettings.cpp`), stored as the
+# index of `enum class AspectMode` in `VideoCommon/VideoConfig.h`. The enum is the same, line for
+# line, at tags 2407, 2409, 2412, 2503, 2506, 2509, 2512, 2603, 2606, 2609b and on master. Custom
+# and Raw (commit 41b19e262f "Add custom relative and raw (squared pixels) aspect ratio modes",
+# 2023-12-18) came before 2407, so no release of this scheme lacks them.
+[[enum]]
+file = "GFX.ini"
+section = "Settings"
+key = "AspectRatio"
+from = "2407"
+until = "2612"
+values = { auto = 0, force_wide = 1, force_standard = 2, stretch = 3, custom = 4, custom_stretch = 5, raw = 6 }
+
+# GFX.ini [Settings] ShaderCompilationMode is `Config::GFX_SHADER_COMPILATION_MODE`
+# (`{System::GFX, "Settings", "ShaderCompilationMode"}`), stored as the index of
+# `enum class ShaderCompilationMode` in `VideoCommon/VideoConfig.h`: Synchronous,
+# SynchronousUberShaders, AsynchronousUberShaders, AsynchronousSkipRendering. It is the same at the
+# same tags and on master as AspectMode.
+[[enum]]
+file = "GFX.ini"
+section = "Settings"
+key = "ShaderCompilationMode"
+from = "2407"
+until = "2612"
+values = { synchronous = 0, synchronous_ubershaders = 1, asynchronous_ubershaders = 2, asynchronous_skip_rendering = 3 }
+
+# Keys Dolphin no longer reads, each from the first release (or dev build) whose source does not
+# have it. Each is the key of an `Info` in `Core/Config/*Settings.cpp`, present in the source of
+# the release before and absent from the first one named here. A hotfix holds what its release
+# holds, and a dev build holds what master held at that count.
+
+# `GFX_USE_FFV1` is in 2412 and not in 2503: the FFV1 frame dump codec was replaced by Ut Video
+# (PR 13233, merged 2025-01-05).
+[[dropped]]
+file = "GFX.ini"
+section = "Settings"
+key = "UseFFV1"
+from = "2503"
+
+# `MAIN_AUDIO_STRETCH` and `MAIN_AUDIO_STRETCH_LATENCY` are in 2503a and not in 2506: granule
+# synthesis replaced them with AudioBufferSize, AudioFillGaps and AudioPreservePitch, with no
+# mapping (PR 13352, merged 2025-03-14).
+[[dropped]]
+file = "Dolphin.ini"
+section = "Core"
+key = "AudioStretch"
+from = "2506"
+
+[[dropped]]
+file = "Dolphin.ini"
+section = "Core"
+key = "AudioStretchMaxLatency"
+from = "2506"
+
+# `MAIN_GBA_THREADS` is in 2603a and not in 2606: GBA cores always run threaded (commit
+# 26583fd026, 2026-04-02).
+[[dropped]]
+file = "Dolphin.ini"
+section = "GBA"
+key = "Threads"
+from = "2606"
+
+# `MAIN_BB_DUMP_PORT` is still in 2609b. Commit b4c90227c1 "HW/WiimoteReal: Remove BBDumpPort
+# feature." (2026-11-12) is on master, 207 commits after 2609, and no release holds it yet, so the
+# first version without it is the dev build `2609-207`. The next release holds it as well.
+[[dropped]]
+file = "Dolphin.ini"
+section = "Core"
+key = "BBDumpPort"
+from = "2609-207"

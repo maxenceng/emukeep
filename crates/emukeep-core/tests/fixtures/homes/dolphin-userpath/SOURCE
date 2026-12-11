@@ -1,0 +1,11 @@
+Fixture home for the Dolphin adapter: A native Dolphin whose user dir DOLPHIN_EMU_USERPATH names (userdir), with two configs.
+
+Configs are copies of the scrubbed machine fixtures under ../../codec/machine/dolphin and
+../../codec/emudeck/dolphin (GameSettings), WiimoteNew.ini and the two profiles are a developer's own,
+scrubbed. Metainfo files are cut down to their release list; Sys GameSettings are the head of Dolphin's
+shipped GAL.ini (GPL-2.0+).
+
+Files:
+  userdir/Config/Dolphin.ini
+  userdir/Config/GFX.ini
+  usr/bin/dolphin-emu
