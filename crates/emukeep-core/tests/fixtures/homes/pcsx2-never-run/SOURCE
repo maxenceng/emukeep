@@ -1,0 +1,4 @@
+Fixture home for the PCSX2 adapter: an AppImage in ~/Applications (an empty file) that has never run, so there is no data dir at all.
+
+Files:
+  Applications/pcsx2-Qt.AppImage

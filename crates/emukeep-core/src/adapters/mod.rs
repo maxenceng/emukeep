@@ -3,29 +3,38 @@
 //! An [`Adapter`] finds a target's installs, opens each logical file with its [`codec`], says
 //! whether the target runs and declines what it does not know. [`GenericFileAdapter`] handles
 //! any target the intent declares with `[paths]`; [`DolphinAdapter`] knows Dolphin's installs,
-//! files, per-game files and codes. The [`AdapterRegistry`] hands out the adapter
+//! files, per-game files and codes, and [`Pcsx2Adapter`] PCSX2's, with its patches and cheats.
+//! What an AppImage holds is read through [`AppImageRuntime`]. The [`AdapterRegistry`] hands out the adapter
 //! of each target and is the intent loader's catalog; the [`Host`] it is built on is the machine
 //! the adapters read, injected so no test reads the real one. [`stage_entries`] edits a target's files in
 //! memory and [`OpenFile::save`] writes one; when to write is `apply`'s call. What is true of a version range lives in the [`version`] tables,
 //! compiled in as data.
 
 mod adapter;
+mod appimage;
 pub mod codec;
 mod dolphin;
+mod flatpak;
 mod generic;
 mod host;
+mod inilines;
+mod metainfo;
+mod pcsx2;
 mod process;
 mod registry;
 mod stage;
 pub mod version;
+mod zip;
 
 pub use adapter::{
-    Adapter, AdapterError, CloseMethod, IdRules, Install, InstallKind, OpenFile, ProbeRecipe,
-    RunState, StartMode, Unsupported,
+    Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, InstallKind, OpenFile,
+    ProbeRecipe, RunState, StartMode, Unsupported,
 };
+pub use appimage::{AppImageRuntime, Extracted, RunsImage, extract as extract_appimage};
 pub use dolphin::DolphinAdapter;
 pub use generic::GenericFileAdapter;
 pub use host::Host;
+pub use pcsx2::Pcsx2Adapter;
 pub use process::{ProcessList, SystemProcesses};
 pub use registry::AdapterRegistry;
 pub use stage::stage_entries;

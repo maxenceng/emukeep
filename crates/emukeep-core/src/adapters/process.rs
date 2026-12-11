@@ -15,6 +15,18 @@ pub trait ProcessList {
 
     /// The app ids of the running Flatpak apps. Empty when Flatpak is not installed.
     fn flatpak_apps(&self) -> io::Result<Vec<String>>;
+
+    /// The executable each running process runs, which an AppImage is told by: its command name
+    /// is `AppRun` and its first argument is the AppImage, called whatever the user likes. A
+    /// process whose executable cannot be read (another user's) is left out. A list that cannot
+    /// say, as one written before executables were asked for, is an error, so a target told by
+    /// its executable is not reported idle on a guess.
+    fn executables(&self) -> io::Result<Vec<PathBuf>> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "this process list does not give executables",
+        ))
+    }
 }
 
 /// The processes of this machine: `/proc` for processes and `flatpak ps` for Flatpak apps.
@@ -47,16 +59,24 @@ impl ProcessList for SystemProcesses {
         let mut names = Vec::new();
         for entry in fs::read_dir(&self.proc_root)? {
             let path = entry?.path();
-            let is_pid = path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
-            if is_pid {
+            if is_pid_dir(&path) {
                 // A process may exit between listing and reading: it is simply not running.
                 names.extend(names_of(&path));
             }
         }
         Ok(names)
+    }
+
+    fn executables(&self) -> io::Result<Vec<PathBuf>> {
+        let mut executables = Vec::new();
+        for entry in fs::read_dir(&self.proc_root)? {
+            let path = entry?.path();
+            if is_pid_dir(&path) {
+                // Not readable for another user's process, and gone for one that exited.
+                executables.extend(fs::read_link(path.join("exe")).ok());
+            }
+        }
+        Ok(executables)
     }
 
     fn flatpak_apps(&self) -> io::Result<Vec<String>> {
@@ -75,6 +95,12 @@ impl ProcessList for SystemProcesses {
             Err(err) => Err(err),
         }
     }
+}
+
+fn is_pid_dir(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// The names of the process whose `/proc/<pid>` dir is `dir`: `comm`, and the file name of the
@@ -139,6 +165,32 @@ pub(super) fn run_state(
     } else {
         RunState::CannotList
     }
+}
+
+/// Whether a process runs an executable whose file is called `file_name`, wherever it is: an
+/// AppImage runs `usr/bin/<name>` under its own mount.
+pub(super) fn runs_executable(processes: &dyn ProcessList, file_name: &str) -> RunState {
+    match processes.executables() {
+        Ok(executables)
+            if executables
+                .iter()
+                .any(|e| e.file_name() == Some(file_name.as_ref())) =>
+        {
+            RunState::Running
+        }
+        Ok(_) => RunState::NotRunning,
+        Err(_) => RunState::CannotList,
+    }
+}
+
+/// The state that says more: running over not known over not running.
+pub(super) fn worse(a: RunState, b: RunState) -> RunState {
+    let rank = |s| match s {
+        RunState::Running => 2,
+        RunState::CannotList => 1,
+        _ => 0,
+    };
+    if rank(b) > rank(a) { b } else { a }
 }
 
 #[cfg(test)]

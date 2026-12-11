@@ -3,12 +3,12 @@
 use std::path::{Path, PathBuf};
 
 use super::adapter::{
-    Adapter, AdapterError, CloseMethod, IdRules, Install, OpenFile, ProbeRecipe, RunState,
-    StartMode, Unsupported, read_file,
+    Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, OpenFile, ProbeRecipe,
+    RunState, StartMode, Unsupported, read_file,
 };
 use super::codec::{self, Format};
 use super::host::Host;
-use super::process::{ProcessList, run_state};
+use super::process::{ProcessList, run_state, worse};
 use super::version::{self, VersionTables};
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 
@@ -17,22 +17,11 @@ use keys::GAME_FILE;
 /// What the Qt and no-GUI builds are called in the process list.
 const PROCESSES: [&str; 2] = ["dolphin-emu", "dolphin-emu-nogui"];
 
-/// The state that says more: running over not known over not running.
-fn worse(a: RunState, b: RunState) -> RunState {
-    let rank = |s| match s {
-        RunState::Running => 2,
-        RunState::CannotList => 1,
-        _ => 0,
-    };
-    if rank(b) > rank(a) { b } else { a }
-}
-
 mod codes;
 mod content;
 mod game;
 mod installs;
 mod keys;
-mod release;
 
 /// The native keys a semantic entry of Dolphin writes.
 pub(super) fn owned_keys(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
@@ -124,8 +113,8 @@ impl Adapter for DolphinAdapter {
         &self,
         install: &Install,
         game: &str,
-        file: &mut OpenFile,
-        files: &Path,
+        files: &mut GameFiles,
+        source: &Path,
         content: &Content,
     ) -> Result<(), AdapterError> {
         game::check(game).map_err(|_| Unsupported {
@@ -134,7 +123,14 @@ impl Adapter for DolphinAdapter {
         let found = self.found(install).ok_or(Unsupported {
             what: "per-game content of an install that is gone",
         })?;
-        content::stage(&self.name, &found, game, file, files, content)
+        content::stage(
+            &self.name,
+            &found,
+            game,
+            &mut files.settings,
+            source,
+            content,
+        )
     }
 
     fn game_file(&self, install: &Install, game: &str, file: &str) -> Result<PathBuf, Unsupported> {

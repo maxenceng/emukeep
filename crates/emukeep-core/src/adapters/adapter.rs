@@ -130,6 +130,23 @@ pub enum AdapterError {
         game: String,
         name: String,
     },
+    /// Content to enable is not among the game's files, and what the target ships, which may
+    /// hold it, could not be read from `path`.
+    ShippedContentUnreadable {
+        target: String,
+        game: String,
+        name: String,
+        path: PathBuf,
+        message: String,
+    },
+    /// The content file `source` belongs at `destination`, where the same run already places a
+    /// different one.
+    ContentConflict {
+        target: String,
+        game: String,
+        source: PathBuf,
+        destination: PathBuf,
+    },
     Unsupported(Unsupported),
 }
 
@@ -150,6 +167,28 @@ impl fmt::Display for AdapterError {
             Self::ContentNotFound { target, game, name } => write!(
                 f,
                 "`{name}` is not content `{target}` knows for game `{game}`: place it from files/ or name one the game has"
+            ),
+            Self::ShippedContentUnreadable {
+                target,
+                game,
+                name,
+                path,
+                message,
+            } => write!(
+                f,
+                "`{name}` is not in the files of game `{game}`, and what `{target}` ships could not be read from {}: {message}",
+                path.display()
+            ),
+            Self::ContentConflict {
+                target,
+                game,
+                source,
+                destination,
+            } => write!(
+                f,
+                "{} cannot be placed for game `{game}` of `{target}`: another content file is already placed at {}, which holds one file; merge them into one",
+                source.display(),
+                destination.display()
             ),
             Self::Unsupported(err) => err.fmt(f),
         }
@@ -182,6 +221,36 @@ impl OpenFile {
     /// Whether the codec's file differs from the one that was read.
     pub fn changed(&self) -> bool {
         self.codec.render() != self.original
+    }
+}
+
+/// A game's own settings file together with the files staged beside it, such as PCSX2's `.pnach`
+/// patches, which are files of their own and not a part of the settings. All of them are in
+/// memory: saving is the caller's, and a caller that saves only on success never writes part of
+/// a game.
+pub struct GameFiles {
+    /// The game's settings file, as [`Adapter::open_game`] opened it.
+    pub settings: OpenFile,
+    /// The files content was staged into beside `settings`: new ones, and existing ones whose
+    /// bytes change. Staging later content sees them, so a patch placed in a run can be enabled
+    /// in the same run.
+    pub beside: Vec<OpenFile>,
+}
+
+impl GameFiles {
+    /// A game with nothing staged beside its settings file.
+    pub fn new(settings: OpenFile) -> Self {
+        Self {
+            settings,
+            beside: Vec::new(),
+        }
+    }
+
+    /// The files whose bytes changed, the settings file first: the ones to save.
+    pub fn changed(&self) -> impl Iterator<Item = &OpenFile> {
+        std::iter::once(&self.settings)
+            .chain(&self.beside)
+            .filter(|file| file.changed())
     }
 }
 
@@ -241,20 +310,22 @@ pub trait Adapter {
         .into())
     }
 
-    /// Puts `content` into `game`'s open file `file`, in memory: places a code the game's file
-    /// lacks, or turns one on by name. Nothing is written; saving `file` is the caller's. `files`
-    /// is the intent's `files/`.
+    /// Puts `content` into the files of one game, in memory: places a code or a patch the game
+    /// lacks, or turns one on by name. A target that keeps content in the game's settings edits
+    /// [`GameFiles::settings`]; one whose content is a file of its own adds it to
+    /// [`GameFiles::beside`]. Nothing is written: saving `files` is the caller's. `source` is the
+    /// intent's `files/`. Enabling sees what was staged before it and nothing later, so a caller
+    /// places a game's content before it enables any.
     ///
-    /// Content scoped to a game comes here and is saved with the game's file; global content goes
-    /// to [`Adapter::place_content`]. The scope routes it, so a caller never tries one and falls
-    /// back to the other.
+    /// Content scoped to a game comes here; global content goes to [`Adapter::place_content`].
+    /// The scope routes it, so a caller never tries one and falls back to the other.
     fn stage_content(
         &self,
-        _: &Install,
-        _: &str,
-        _: &mut OpenFile,
-        _: &Path,
-        _: &Content,
+        _install: &Install,
+        _game: &str,
+        _files: &mut GameFiles,
+        _source: &Path,
+        _content: &Content,
     ) -> Result<(), AdapterError> {
         Err(Unsupported {
             what: "per-game content",

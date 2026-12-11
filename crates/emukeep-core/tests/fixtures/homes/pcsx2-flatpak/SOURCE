@@ -1,0 +1,10 @@
+Fixture home for the PCSX2 adapter: the user Flatpak net.pcsx2.PCSX2, whose data dir is under ~/.var/app.
+
+Configs are the same as in ../pcsx2-appimage. The metainfo is cut down to its release list (as PCSX2's generate-metainfo.sh writes it, with the tag's leading v). patches.zip is a stand-in laid out as PCSX2's own, with flat entries named <serial>_<CRC>.pnach, deflated: it holds an entry whose patches are named as the bundled ones of a real game, with placeholder patch lines, and one named by its CRC alone and stored, as a few of PCSX2's own are.
+
+Files:
+  .local/share/flatpak/app/net.pcsx2.PCSX2/current/active/files/share/metainfo/net.pcsx2.PCSX2.metainfo.xml
+  .local/share/flatpak/app/net.pcsx2.PCSX2/current/active/files/bin/resources/patches.zip
+  .var/app/net.pcsx2.PCSX2/config/PCSX2/inis/PCSX2.ini
+  .var/app/net.pcsx2.PCSX2/config/PCSX2/inputprofiles/Handheld.ini
+  .var/app/net.pcsx2.PCSX2/config/PCSX2/gamesettings/SLUS-21269_28703748.ini

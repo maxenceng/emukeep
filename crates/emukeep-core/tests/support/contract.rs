@@ -27,6 +27,11 @@ impl ProcessList for FakeProcesses {
     fn flatpak_apps(&self) -> io::Result<Vec<String>> {
         Ok(self.flatpak.iter().map(|n| (*n).to_owned()).collect())
     }
+
+    /// Nothing runs an executable the names do not already say.
+    fn executables(&self) -> io::Result<Vec<std::path::PathBuf>> {
+        Ok(Vec::new())
+    }
 }
 
 /// One fixture home of an adapter, and the keys to try against it.

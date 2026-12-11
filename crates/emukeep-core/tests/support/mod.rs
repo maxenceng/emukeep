@@ -5,6 +5,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+pub mod appimage;
 pub mod contract;
 pub mod doctor;
 pub mod edits;

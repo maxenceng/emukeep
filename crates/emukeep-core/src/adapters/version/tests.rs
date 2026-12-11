@@ -151,3 +151,33 @@ fn a_dolphin_version_is_written_back_as_it_was_read() {
         assert_eq!(round(text), text);
     }
 }
+
+fn tag(text: &str) -> Version {
+    VersionScheme::DottedTag
+        .parse(text)
+        .expect("a dotted release tag")
+}
+
+#[test]
+fn a_dotted_release_tag_parses_with_or_without_its_v() {
+    assert_eq!(tag("v2.9.219"), tag("2.9.219"));
+    assert!(tag("v2.9.219") < tag("v2.10"), "numbers compare as numbers");
+    assert!(tag("v1.7.5816") < tag("v2.0.0"));
+    assert_eq!(
+        tag("v2.6.0"),
+        tag("2.6"),
+        "trailing zeros are not a difference"
+    );
+}
+
+#[test]
+fn a_dotted_release_tag_is_still_dotted_numbers_and_nothing_else() {
+    for text in ["", "v", "vv2.0", "V2.0", "v2.0-rc1", "2..0", "v2.x", " 2.0"] {
+        assert_eq!(VersionScheme::DottedTag.parse(text), None, "{text:?}");
+    }
+}
+
+#[test]
+fn a_dotted_release_tag_is_written_without_its_v() {
+    assert_eq!(VersionScheme::DottedTag.format(&tag("v2.9.219")), "2.9.219");
+}

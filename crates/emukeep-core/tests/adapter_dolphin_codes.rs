@@ -6,7 +6,7 @@ mod support;
 use std::fs;
 use std::path::Path;
 
-use emukeep_core::adapters::{Adapter, AdapterError, DolphinAdapter, Host, OpenFile};
+use emukeep_core::adapters::{Adapter, AdapterError, DolphinAdapter, GameFiles, Host, OpenFile};
 use emukeep_core::intent::Content;
 use support::homes::Home;
 
@@ -37,9 +37,10 @@ fn stage(
     content: &Content,
 ) -> Result<OpenFile, AdapterError> {
     let install = &adapter.installs()[0];
-    let mut open = adapter.open_game(install, game, FILE)?;
-    adapter.stage_content(install, game, &mut open, files, content)?;
-    Ok(open)
+    let mut game_files = GameFiles::new(adapter.open_game(install, game, FILE)?);
+    adapter.stage_content(install, game, &mut game_files, files, content)?;
+    assert!(game_files.beside.is_empty(), "codes live in the settings");
+    Ok(game_files.settings)
 }
 
 fn place() -> Content {
@@ -88,20 +89,24 @@ fn a_code_in_the_users_own_game_settings_is_enabled_once() {
     fs::write(&path, "[Gecko]\n$My code\n04000000 00000001\n").expect("write");
     let nowhere = Path::new("/nonexistent");
 
-    let mut open = adapter.open_game(install, "GM4E01", FILE).expect("opened");
-    let on = |open: &mut OpenFile| {
+    let mut open = GameFiles::new(adapter.open_game(install, "GM4E01", FILE).expect("opened"));
+    let on = |open: &mut GameFiles| {
         adapter
             .stage_content(install, "GM4E01", open, nowhere, &enable("My code"))
             .expect("staged");
     };
     on(&mut open);
-    let once = open.codec.render().to_owned();
+    let once = open.settings.codec.render().to_owned();
     assert_eq!(
         once,
         "[Gecko]\n$My code\n04000000 00000001\n[Gecko_Enabled]\n$My code\n"
     );
     on(&mut open);
-    assert_eq!(open.codec.render(), once, "enabling twice changes nothing");
+    assert_eq!(
+        open.settings.codec.render(),
+        once,
+        "enabling twice changes nothing"
+    );
 }
 
 #[test]
@@ -110,7 +115,7 @@ fn a_code_placed_in_the_same_run_can_be_enabled() {
     let adapter = adapter(&home);
     let install = &adapter.installs()[0];
     let files = files();
-    let mut open = adapter.open_game(install, "GM4E01", FILE).expect("opened");
+    let mut open = GameFiles::new(adapter.open_game(install, "GM4E01", FILE).expect("opened"));
 
     for content in [place(), enable("Infinite health")] {
         adapter
@@ -119,7 +124,8 @@ fn a_code_placed_in_the_same_run_can_be_enabled() {
     }
 
     assert!(
-        open.codec
+        open.settings
+            .codec
             .render()
             .ends_with("[ActionReplay_Enabled]\n$Infinite health\n")
     );
