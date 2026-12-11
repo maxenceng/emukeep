@@ -1,11 +1,12 @@
 //! The DuckStation adapter: PlayStation, as an AppImage, the Flatpak and a native install keep it.
 
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::adapter::{
-    Adapter, AdapterError, IdRules, Install, OpenFile, ProbeRecipe, RunState, Unsupported,
-    read_file,
+    Adapter, AdapterError, GameFiles, IdRules, Install, OpenFile, ProbeRecipe, RunState,
+    Unsupported, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::codec::{self, Format};
@@ -13,9 +14,11 @@ use super::content::Resources;
 use super::host::Host;
 use super::process::ProcessList;
 use super::version::{self, VersionTables};
-use crate::intent::{NativeKey, SemanticEntry};
+use crate::intent::{Content, NativeKey, SemanticEntry};
 
 mod binary;
+mod cht;
+mod content;
 mod discs;
 mod discsets;
 mod game;
@@ -171,6 +174,34 @@ impl Adapter for DuckstationAdapter {
                     what: "per-game files while the disc sets cannot be read",
                 },
             })
+    }
+
+    fn stage_content(
+        &self,
+        install: &Install,
+        game: &str,
+        files: &mut GameFiles,
+        source: &Path,
+        content: &Content,
+    ) -> Result<(), AdapterError> {
+        game::check(game).map_err(|_| Unsupported {
+            what: "a game id other than a serial",
+        })?;
+        let location = self.location(install).ok_or(Unsupported {
+            what: "per-game content of an install that is gone",
+        })?;
+        let game = content::Game {
+            target: &self.name,
+            id: game,
+            folders: location.folders()?,
+            config: fs::read_to_string(location.config()).unwrap_or_default(),
+            zip: &|shipped| self.resources.zip(&location.resource(shipped)),
+            discsets: &|| {
+                self.resources
+                    .bytes(&location.resource(installs::Shipped::DiscSets))
+            },
+        };
+        content::stage(&game, files, source, content)
     }
 
     fn is_running(&self, _: &dyn ProcessList) -> RunState {

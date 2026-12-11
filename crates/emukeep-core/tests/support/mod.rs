@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 pub mod appimage;
 pub mod contract;
 pub mod doctor;
+pub mod duckstation;
 pub mod edits;
 pub mod homes;
 
