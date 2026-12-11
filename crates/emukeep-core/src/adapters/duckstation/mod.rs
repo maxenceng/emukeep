@@ -5,16 +5,16 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::adapter::{
-    Adapter, AdapterError, GameFiles, IdRules, Install, OpenFile, ProbeRecipe, RunState,
-    Unsupported, read_file,
+    Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, OpenFile, ProbeRecipe,
+    RunState, StartMode, Unsupported, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::codec::{self, Format};
 use super::content::Resources;
 use super::host::Host;
-use super::process::ProcessList;
+use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::version::{self, VersionTables};
-use crate::intent::{Content, NativeKey, SemanticEntry};
+use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 
 mod binary;
 mod cht;
@@ -204,12 +204,35 @@ impl Adapter for DuckstationAdapter {
         content::stage(&game, files, source, content)
     }
 
-    fn is_running(&self, _: &dyn ProcessList) -> RunState {
-        RunState::NotRunning
+    fn is_running(&self, processes: &dyn ProcessList) -> RunState {
+        // A native install goes by its binary's name, the Flatpak by its app id, and an AppImage,
+        // whose command name is `AppRun`, by the executable inside it, whatever the AppImage is
+        // called.
+        [
+            run_state(processes, Some(installs::BINARY), None),
+            run_state(processes, None, Some(installs::APP_ID)),
+            runs_executable(processes, installs::BINARY),
+        ]
+        .into_iter()
+        .fold(RunState::NotRunning, worse)
     }
 
     fn probe_recipe(&self) -> Result<ProbeRecipe, Unsupported> {
-        Err(Unsupported { what: "probing" })
+        // Observed on the 0.1-13119 AppImage, on a scratch config and home under a headless
+        // gamescope: SIGTERM to `duckstation-qt` ended it in about 0.1 s, and the main window's
+        // geometry was saved on exit only with `NoDesktopFile` set, which keeps it from asking
+        // whether to create a launcher shortcut. The wizard waits for an answer while
+        // `SetupWizardIncomplete` is true, and `CheckAtStartup` keeps the updater from asking.
+        let seed = |section, key, value| (NativeKey::new(CONFIG, Some(section), key), value);
+        Ok(ProbeRecipe::new(
+            StartMode::NestedDisplay,
+            CloseMethod::Sigterm,
+            vec![
+                seed("Main", "SetupWizardIncomplete", Value::Boolean(false)),
+                seed("Main", "NoDesktopFile", Value::Boolean(true)),
+                seed("AutoUpdater", "CheckAtStartup", Value::Boolean(false)),
+            ],
+        ))
     }
 
     fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {
