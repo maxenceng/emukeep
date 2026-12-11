@@ -9,6 +9,7 @@
 //!
 //! The runtime is a seam, [`AppImageRuntime`], so no test needs a real AppImage.
 
+use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -18,7 +19,7 @@ use std::process::{Command, Stdio};
 const EXTRACTED: &str = "squashfs-root";
 
 /// What unpacks an AppImage's files. A seam, so no test depends on a real AppImage.
-pub trait AppImageRuntime: Send + Sync {
+pub trait AppImageRuntime: Send + Sync + fmt::Debug {
     /// Unpacks the files of `image` that match `pattern` into `EXTRACTED` under `into`, keeping
     /// their paths in the image. Files that match nothing are not an error.
     fn extract(&self, image: &Path, pattern: &str, into: &Path) -> io::Result<()>;

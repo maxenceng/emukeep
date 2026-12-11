@@ -1,0 +1,181 @@
+//! The PCSX2 adapter runs the adapter contract on its AppImage, Flatpak and native fixture
+//! homes, and keeps repeated keys as they are.
+
+mod support;
+
+use std::sync::Arc;
+
+use emukeep_core::adapters::{Adapter, Host, Pcsx2Adapter};
+use emukeep_core::intent::{NativeKey, Value};
+use support::appimage::StandIn;
+use support::contract::{Case, FakeProcesses, run};
+use support::homes::Home;
+
+fn key(section: &str, key: &str) -> NativeKey {
+    NativeKey::new("PCSX2.ini", Some(section), key)
+}
+
+fn case(relative_path: &'static str) -> Case {
+    Case {
+        target: "pcsx2",
+        file: "PCSX2.ini",
+        relative_path,
+        change: (key("EmuCore/GS", "upscale_multiplier"), Value::Integer(3)),
+        add: (key("EmuCore/GS", "EmukeepTest"), Value::String("on".into())),
+        remove: key("EmuCore/GS", "hw_mipmap"),
+        absent: key("EmuCore/GS", "EmukeepAbsent"),
+        running: FakeProcesses {
+            names: vec!["bash", "pcsx2-qt"],
+            flatpak: vec![],
+        },
+        idle: FakeProcesses {
+            names: vec!["bash", "pcsx2-tool"],
+            flatpak: vec!["org.other.App"],
+        },
+    }
+}
+
+#[test]
+fn an_appimage_meets_the_contract() {
+    let mut case = case(".config/PCSX2/inis/PCSX2.ini");
+    // An AppImage's command name is AppRun: it is told by what it runs, which the contract's
+    // process lists do not give. A native process name still counts.
+    case.running = FakeProcesses {
+        names: vec!["pcsx2-qt"],
+        flatpak: vec![],
+    };
+    run("pcsx2-appimage", &case, |home: &Home| -> Box<dyn Adapter> {
+        Box::new(Pcsx2Adapter::with_runtime(
+            "pcsx2",
+            Host::at(home.path()),
+            Arc::new(StandIn::new().release("v2.9.219")),
+        ))
+    });
+}
+
+#[test]
+fn the_flatpak_meets_the_contract() {
+    let mut case = case(".var/app/net.pcsx2.PCSX2/config/PCSX2/inis/PCSX2.ini");
+    case.running = FakeProcesses {
+        names: vec![],
+        flatpak: vec!["net.pcsx2.PCSX2"],
+    };
+    run("pcsx2-flatpak", &case, |home: &Home| -> Box<dyn Adapter> {
+        Box::new(Pcsx2Adapter::new("pcsx2", Host::at(home.path())))
+    });
+}
+
+#[test]
+fn a_native_install_meets_the_contract() {
+    run(
+        "pcsx2-native",
+        &case(".config/PCSX2/inis/PCSX2.ini"),
+        |home| {
+            let host = Host {
+                path: vec![home.path().join("usr/bin")],
+                ..Host::at(home.path())
+            };
+            Box::new(Pcsx2Adapter::new("pcsx2", host))
+        },
+    );
+}
+
+/// A process list with names and the executables the processes run.
+struct Running {
+    names: Vec<&'static str>,
+    executables: Vec<&'static str>,
+}
+
+impl emukeep_core::adapters::ProcessList for Running {
+    fn process_names(&self) -> std::io::Result<Vec<String>> {
+        Ok(self.names.iter().map(|n| (*n).to_owned()).collect())
+    }
+
+    fn flatpak_apps(&self) -> std::io::Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+
+    fn executables(&self) -> std::io::Result<Vec<std::path::PathBuf>> {
+        Ok(self.executables.iter().map(Into::into).collect())
+    }
+}
+
+#[test]
+fn a_renamed_appimage_is_running_by_the_executable_its_process_runs() {
+    use emukeep_core::adapters::RunState;
+    let home = Home::from_fixture("pcsx2-appimage");
+    let adapter = Pcsx2Adapter::new("pcsx2", Host::at(home.path()));
+
+    // The command name is AppRun and the first argument is the AppImage, called anything.
+    let running = Running {
+        names: vec!["AppRun", "renamed-emulator.AppImage"],
+        executables: vec![
+            "/usr/bin/bash",
+            "/tmp/.mount_renamedAbC123/usr/bin/pcsx2-qt",
+        ],
+    };
+    assert_eq!(adapter.is_running(&running), RunState::Running);
+
+    let other_app = Running {
+        names: vec!["AppRun", "other.AppImage"],
+        executables: vec!["/tmp/.mount_otherXyZ/usr/bin/other-app"],
+    };
+    assert_eq!(adapter.is_running(&other_app), RunState::NotRunning);
+}
+
+#[test]
+fn a_system_that_will_not_list_processes_leaves_it_not_known() {
+    use emukeep_core::adapters::RunState;
+    let home = Home::from_fixture("pcsx2-appimage");
+    let adapter = Pcsx2Adapter::new("pcsx2", Host::at(home.path()));
+
+    assert_eq!(
+        adapter.is_running(&support::doctor::Unlistable),
+        RunState::CannotList
+    );
+}
+
+#[test]
+fn files_with_repeated_keys_open_and_stay_byte_identical() {
+    let home = Home::from_fixture("pcsx2-native");
+    let host = Host {
+        path: vec![home.path().join("usr/bin")],
+        ..Host::at(home.path())
+    };
+    let adapter = Pcsx2Adapter::new("pcsx2", host);
+    let install = &adapter.installs()[0];
+
+    for file in ["PCSX2.ini", "inputprofiles/Handheld.ini"] {
+        let open = adapter.open(install, file).expect(file);
+        assert_eq!(
+            open.original.matches("OpenPauseMenu = ").count(),
+            2,
+            "{file} holds the key twice"
+        );
+        assert_eq!(open.codec.render(), open.original, "{file}");
+        assert!(!open.changed(), "{file}");
+    }
+}
+
+#[test]
+fn a_native_entry_on_a_repeated_key_is_refused_by_the_codec_and_nothing_is_written() {
+    let home = Home::from_fixture("pcsx2-native");
+    let host = Host {
+        path: vec![home.path().join("usr/bin")],
+        ..Host::at(home.path())
+    };
+    let adapter = Pcsx2Adapter::new("pcsx2", host);
+    let before = home.read(".config/PCSX2/inis/PCSX2.ini");
+
+    let refused = support::homes::apply(
+        &adapter,
+        &[support::homes::set(
+            "pcsx2",
+            &key("Hotkeys", "OpenPauseMenu"),
+            Value::String("Keyboard/Escape".into()),
+        )],
+    );
+
+    assert!(refused.is_err());
+    assert_eq!(home.read(".config/PCSX2/inis/PCSX2.ini"), before);
+}

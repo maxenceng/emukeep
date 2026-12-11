@@ -1,0 +1,9 @@
+Fixture home for the PCSX2 adapter: an AppImage in ~/Applications (an empty file; tests stand in for the AppImage's own runtime, which would unpack its metainfo and patches.zip) and the data dir at ~/.config/PCSX2.
+
+PCSX2.ini is a copy of the scrubbed machine fixture ../../codec/machine/pcsx2/PCSX2.ini with its [Folders] section replaced by what PCSX2 writes on a fresh data dir (EmuFolders::SetDefaults), so every folder is the default one. inputprofiles/Handheld.ini is cut down from that file's [Pad], [Pad1] and [Hotkeys] sections, with the repeated OpenPauseMenu line kept. gamesettings/SLUS-21269_28703748.ini is one section.
+
+Files:
+  Applications/pcsx2-Qt.AppImage
+  .config/PCSX2/inis/PCSX2.ini
+  .config/PCSX2/inputprofiles/Handheld.ini
+  .config/PCSX2/gamesettings/SLUS-21269_28703748.ini

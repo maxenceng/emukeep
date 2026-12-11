@@ -3,6 +3,7 @@ use std::os::unix::fs::PermissionsExt;
 use super::*;
 
 /// A runtime that unpacks a table of members, where the real one would unpack the AppImage's own.
+#[derive(Debug)]
 struct Members(Vec<(&'static str, &'static str)>);
 
 impl AppImageRuntime for Members {
@@ -58,6 +59,7 @@ fn nothing_matching_is_an_empty_extraction_not_an_error() {
 
 #[test]
 fn a_failing_runtime_leaves_no_scratch_folder_behind() {
+    #[derive(Debug)]
     struct Fails(std::sync::Mutex<Option<PathBuf>>);
     impl AppImageRuntime for Fails {
         fn extract(&self, _: &Path, _: &str, into: &Path) -> io::Result<()> {

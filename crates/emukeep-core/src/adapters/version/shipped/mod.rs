@@ -23,6 +23,11 @@ pub const SHIPPED: &[ShippedTable] = &[
         scheme: VersionScheme::YearMonth,
         text: include_str!("data/dolphin.toml"),
     },
+    ShippedTable {
+        name: "pcsx2",
+        scheme: VersionScheme::DottedTag,
+        text: include_str!("data/pcsx2.toml"),
+    },
 ];
 
 /// Eden's tables.
@@ -35,6 +40,12 @@ pub fn eden() -> &'static VersionTables {
 pub fn dolphin() -> &'static VersionTables {
     static DOLPHIN: OnceLock<VersionTables> = OnceLock::new();
     DOLPHIN.get_or_init(|| shipped("dolphin"))
+}
+
+/// PCSX2's tables.
+pub fn pcsx2() -> &'static VersionTables {
+    static PCSX2: OnceLock<VersionTables> = OnceLock::new();
+    PCSX2.get_or_init(|| shipped("pcsx2"))
 }
 
 fn shipped(name: &str) -> VersionTables {

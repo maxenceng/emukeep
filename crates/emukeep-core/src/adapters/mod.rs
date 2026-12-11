@@ -17,6 +17,7 @@ mod flatpak;
 mod generic;
 mod host;
 mod metainfo;
+mod pcsx2;
 mod process;
 mod registry;
 mod stage;
@@ -30,6 +31,7 @@ pub use appimage::{AppImageRuntime, Extracted, RunsImage, extract as extract_app
 pub use dolphin::DolphinAdapter;
 pub use generic::GenericFileAdapter;
 pub use host::Host;
+pub use pcsx2::Pcsx2Adapter;
 pub use process::{ProcessList, SystemProcesses};
 pub use registry::AdapterRegistry;
 pub use stage::stage_entries;

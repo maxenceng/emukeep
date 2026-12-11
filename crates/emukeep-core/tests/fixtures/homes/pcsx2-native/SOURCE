@@ -1,0 +1,11 @@
+Fixture home for the PCSX2 adapter: a native install under usr (an empty file stands for pcsx2-qt) with the XDG data dir at ~/.config/PCSX2.
+
+Configs and patches.zip are the same as in ../pcsx2-flatpak and ../pcsx2-appimage. A distribution's package keeps the resources under share/PCSX2.
+
+Files:
+  usr/bin/pcsx2-qt
+  usr/share/metainfo/net.pcsx2.PCSX2.metainfo.xml
+  usr/share/PCSX2/resources/patches.zip
+  .config/PCSX2/inis/PCSX2.ini
+  .config/PCSX2/inputprofiles/Handheld.ini
+  .config/PCSX2/gamesettings/SLUS-21269_28703748.ini

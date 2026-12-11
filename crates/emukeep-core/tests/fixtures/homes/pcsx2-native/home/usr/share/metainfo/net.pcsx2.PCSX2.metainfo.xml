@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop">
+  <id>net.pcsx2.PCSX2</id>
+  <name>PCSX2</name>
+  <releases>
+    <release version="v2.9.219" date="2026-12-06 22:30:49 +0100" />
+  </releases>
+</component>
