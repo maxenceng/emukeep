@@ -3,8 +3,8 @@
 use std::path::{Path, PathBuf};
 
 use super::adapter::{
-    Adapter, AdapterError, CloseMethod, IdRules, Install, OpenFile, ProbeRecipe, RunState,
-    StartMode, Unsupported, read_file,
+    Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, OpenFile, ProbeRecipe,
+    RunState, StartMode, Unsupported, read_file,
 };
 use super::codec::{self, Format};
 use super::host::Host;
@@ -113,8 +113,8 @@ impl Adapter for DolphinAdapter {
         &self,
         install: &Install,
         game: &str,
-        file: &mut OpenFile,
-        files: &Path,
+        files: &mut GameFiles,
+        source: &Path,
         content: &Content,
     ) -> Result<(), AdapterError> {
         game::check(game).map_err(|_| Unsupported {
@@ -123,7 +123,14 @@ impl Adapter for DolphinAdapter {
         let found = self.found(install).ok_or(Unsupported {
             what: "per-game content of an install that is gone",
         })?;
-        content::stage(&self.name, &found, game, file, files, content)
+        content::stage(
+            &self.name,
+            &found,
+            game,
+            &mut files.settings,
+            source,
+            content,
+        )
     }
 
     fn game_file(&self, install: &Install, game: &str, file: &str) -> Result<PathBuf, Unsupported> {

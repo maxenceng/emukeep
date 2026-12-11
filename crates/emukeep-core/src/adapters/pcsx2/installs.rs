@@ -11,11 +11,13 @@ use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::adapters::codec::{self, Format};
+use super::ini;
 use crate::adapters::version::{Version, VersionScheme};
-use crate::adapters::{AppImageRuntime, Host, Install, InstallKind, appimage, flatpak, metainfo};
-use crate::intent::{NativeKey, Value};
+use crate::adapters::{
+    AdapterError, AppImageRuntime, Host, Install, InstallKind, appimage, flatpak, metainfo,
+};
 
+/// PCSX2's app id: the Flatpak's, and what its metainfo file is named after in every install.
 pub(super) const FLATPAK_ID: &str = "net.pcsx2.PCSX2";
 
 /// The binary of the Qt build, which is what a native install and an AppImage hold.
@@ -27,7 +29,7 @@ pub(super) const CONFIG: &str = "PCSX2.ini";
 /// The metainfo of an AppImage, and the pattern that unpacks it.
 const APPIMAGE_METAINFO: &str = "usr/share/metainfo/*.xml";
 
-/// Where an install is, which says where its metainfo and its bundled patches are.
+/// Where an install is, which says where its metainfo and the patches it ships are.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Origin {
     AppImage(PathBuf),
@@ -105,12 +107,16 @@ impl Location {
     }
 
     /// The install as far as the files go, which is what tells one location's install from
-    /// another's without reading versions.
+    /// another's without reading versions. Where the input profiles are is not known when
+    /// `PCSX2.ini` cannot be read, so none is listed then.
     pub fn files(&self) -> BTreeMap<String, PathBuf> {
         let mut files = BTreeMap::new();
         files.insert(CONFIG.to_owned(), self.data_root.join("inis").join(CONFIG));
-        let profiles = &self.folders().input_profiles;
-        for path in ini_files(profiles) {
+        let profiles = self
+            .folders()
+            .map(|folders| ini_files(&folders.input_profiles))
+            .unwrap_or_default();
+        for path in profiles {
             if let Some(name) = path.file_name().and_then(OsStr::to_str) {
                 files.insert(format!("inputprofiles/{name}"), path.clone());
             }
@@ -118,33 +124,36 @@ impl Location {
         files
     }
 
-    /// The folders, as `PCSX2.ini` has them. A key that is not there, or a file that cannot be
-    /// read, means PCSX2's default folder.
-    pub fn folders(&self) -> Folders {
-        let config = fs::read_to_string(self.data_root.join("inis").join(CONFIG))
-            .ok()
-            .and_then(|text| codec::open(Format::Ini, CONFIG, &text).ok());
-        let folder = |key: &str, default: &str| {
-            let moved = config
-                .as_ref()
-                .and_then(|config| {
-                    config
-                        .get(&NativeKey::new(CONFIG, Some("Folders"), key))
-                        .ok()
-                })
-                .and_then(|value| match value {
-                    Some(Value::String(path)) => Some(path),
-                    _ => None,
+    /// The folders, as `PCSX2.ini` has them. A key or a file that is not there means PCSX2's
+    /// default folder, and so does an empty value. A file that is there and cannot be read is an
+    /// error: guessing the default would put a game's files where PCSX2 does not look.
+    pub fn folders(&self) -> Result<Folders, AdapterError> {
+        let path = self.data_root.join("inis").join(CONFIG);
+        let config = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(err) => {
+                return Err(AdapterError::Io {
+                    path,
+                    message: err.to_string(),
                 });
-            // As PCSX2 resolves it: an absolute path stays, any other is under the data root.
-            self.data_root.join(moved.as_deref().unwrap_or(default))
+            }
         };
-        Folders {
+        let folder = |key: &str, default: &str| {
+            // Read as text and not through the codec, which would take a folder called `2024.10`
+            // for a number.
+            let moved = ini::values(&config, "Folders", key)
+                .next()
+                .filter(|path| !path.is_empty());
+            // As PCSX2 resolves it: an absolute path stays, any other is under the data root.
+            self.data_root.join(moved.unwrap_or(default))
+        };
+        Ok(Folders {
             input_profiles: folder("InputProfiles", "inputprofiles"),
             game_settings: folder("GameSettings", "gamesettings"),
             patches: folder("Patches", "patches"),
             cheats: folder("Cheats", "cheats"),
-        }
+        })
     }
 
     fn version(&self, runtime: &dyn AppImageRuntime) -> Option<Version> {
@@ -163,7 +172,7 @@ impl Location {
 
 /// Where the patches PCSX2 ships are: a file, or a file inside an AppImage.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Bundled {
+pub(super) enum ShippedZip {
     File(PathBuf),
     InImage {
         image: PathBuf,
@@ -178,17 +187,17 @@ impl Location {
     /// Where the install keeps `patches.zip`. A Flatpak and an AppImage keep the resources beside
     /// the binary (`bin/resources`), and a distribution's package under `share/PCSX2`
     /// (`PCSX2_APP_DATADIR`), the first of the two that has the file.
-    pub fn bundled_patches(&self) -> Bundled {
+    pub fn shipped_patches(&self) -> ShippedZip {
         let beside = |prefix: &Path| prefix.join("bin/resources/patches.zip");
         match &self.origin {
-            Origin::AppImage(image) => Bundled::InImage {
+            Origin::AppImage(image) => ShippedZip::InImage {
                 image: image.clone(),
                 member: APPIMAGE_PATCHES,
             },
-            Origin::Flatpak(files) => Bundled::File(beside(files)),
+            Origin::Flatpak(files) => ShippedZip::File(beside(files)),
             Origin::Native(prefix) => {
                 let packaged = prefix.join("share/PCSX2/resources/patches.zip");
-                Bundled::File(if packaged.is_file() {
+                ShippedZip::File(if packaged.is_file() {
                     packaged
                 } else {
                     beside(prefix)
@@ -212,13 +221,19 @@ fn ini_files(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// The newest release any metainfo file of PCSX2 in `dir` lists.
+/// The newest release PCSX2's metainfo in `dir` lists. A metainfo file is named after its app's
+/// id, and a native install shares the folder with every other app's.
 fn newest_in(dir: &Path, scheme: VersionScheme) -> Option<Version> {
     fs::read_dir(dir)
         .ok()?
         .filter_map(Result::ok)
         .map(|entry| entry.path())
-        .filter(|path| path.extension() == Some(OsStr::new("xml")))
+        .filter(|path| {
+            path.file_name()
+                .and_then(OsStr::to_str)
+                .and_then(|name| name.strip_prefix(FLATPAK_ID))
+                .is_some_and(|rest| matches!(rest, ".metainfo.xml" | ".appdata.xml"))
+        })
         .filter_map(|path| metainfo::read(&path, scheme))
         .max()
 }

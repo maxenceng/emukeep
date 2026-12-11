@@ -20,6 +20,7 @@ use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 
 mod content;
 mod game;
+mod ini;
 mod installs;
 mod keys;
 mod pnach;
@@ -82,17 +83,17 @@ impl Pcsx2Adapter {
 
     /// The patches `location`'s install ships, or why they cannot be read.
     fn shipped_patches(&self, location: &installs::Location) -> content::Shipped {
-        let bundled = location.bundled_patches();
-        let key = match &bundled {
-            installs::Bundled::File(path) => path.clone(),
-            installs::Bundled::InImage { image, .. } => image.clone(),
+        let zip = location.shipped_patches();
+        let key = match &zip {
+            installs::ShippedZip::File(path) => path.clone(),
+            installs::ShippedZip::InImage { image, .. } => image.clone(),
         };
         // A poisoned lock still holds whole entries: each is inserted once it is read.
         let mut shipped = self.shipped.lock().unwrap_or_else(PoisonError::into_inner);
         shipped
             .entry(key.clone())
             .or_insert_with(|| {
-                self.read_shipped(&bundled)
+                self.read_shipped(&zip)
                     .and_then(Zip::open)
                     .map(Arc::new)
                     .map_err(|err| content::Unreadable {
@@ -103,10 +104,10 @@ impl Pcsx2Adapter {
             .clone()
     }
 
-    fn read_shipped(&self, bundled: &installs::Bundled) -> io::Result<Vec<u8>> {
-        match bundled {
-            installs::Bundled::File(path) => fs::read(path),
-            installs::Bundled::InImage { image, member } => {
+    fn read_shipped(&self, zip: &installs::ShippedZip) -> io::Result<Vec<u8>> {
+        match zip {
+            installs::ShippedZip::File(path) => fs::read(path),
+            installs::ShippedZip::InImage { image, member } => {
                 let extracted = appimage::extract(self.runtime.as_ref(), image, member)?;
                 fs::read(extracted.root().join(member))
                     .map_err(|err| io::Error::new(err.kind(), format!("{member}: {err}")))
@@ -170,21 +171,6 @@ impl Adapter for Pcsx2Adapter {
 
     fn stage_content(
         &self,
-        _: &Install,
-        _: &str,
-        _: &mut OpenFile,
-        _: &Path,
-        _: &Content,
-    ) -> Result<(), AdapterError> {
-        // A patch is a file of its own, which this form has nowhere to put.
-        Err(Unsupported {
-            what: "content that is a file beside the game's settings, through stage_content",
-        }
-        .into())
-    }
-
-    fn stage_game_content(
-        &self,
         install: &Install,
         game: &str,
         files: &mut GameFiles,
@@ -200,7 +186,7 @@ impl Adapter for Pcsx2Adapter {
         let game = content::Game {
             target: &self.name,
             id: game,
-            folders: location.folders(),
+            folders: location.folders()?,
             shipped: &|| self.shipped_patches(&location),
         };
         content::stage(&game, files, source, content)
@@ -218,7 +204,10 @@ impl Adapter for Pcsx2Adapter {
         let location = self.location(install).ok_or(Unsupported {
             what: "per-game files of an install that is gone",
         })?;
-        Ok(location.folders().game_settings.join(format!("{game}.ini")))
+        let folders = location.folders().map_err(|_| Unsupported {
+            what: "per-game files while PCSX2.ini, which says where they are, cannot be read",
+        })?;
+        Ok(folders.game_settings.join(format!("{game}.ini")))
     }
 
     fn is_running(&self, processes: &dyn ProcessList) -> RunState {

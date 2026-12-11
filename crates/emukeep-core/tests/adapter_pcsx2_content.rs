@@ -60,7 +60,7 @@ fn stage_all(
     let install = &adapter.installs()[0];
     let mut game_files = GameFiles::new(adapter.open_game(install, game, FILE)?);
     for content in contents {
-        adapter.stage_game_content(install, game, &mut game_files, source, content)?;
+        adapter.stage_content(install, game, &mut game_files, source, content)?;
     }
     Ok(game_files)
 }
@@ -349,7 +349,7 @@ fn a_patch_pcsx2_ships_is_enabled_from_each_kind_of_install() {
     ];
 
     for (kind, adapter) in &adapters {
-        // ICO's bundled `60 fps`, in the entry named with the game's serial and CRC.
+        // ICO's shipped `60 fps`, in the entry named with the game's serial and CRC.
         let staged =
             stage_all(adapter.as_ref(), SHIPPED, nowhere, &[enable("60 fps")]).expect(kind);
         assert_eq!(
@@ -439,18 +439,12 @@ fn enabling_keeps_the_other_enables_takes_the_name_off_the_disable_list_and_adds
         "in Enable and in Disable: left once in Enable, gone from Disable"
     );
 
+    let before = settings(&once).to_owned();
     let mut twice = once;
     adapter
-        .stage_game_content(install, GAME, &mut twice, source.path(), &enable("60 fps"))
+        .stage_content(install, GAME, &mut twice, source.path(), &enable("60 fps"))
         .expect("staged");
-    assert_eq!(twice.settings.codec.render(), settings(&twice).to_owned());
-    assert_eq!(
-        enables_of(settings(&twice))
-            .iter()
-            .filter(|n| *n == "60 fps")
-            .count(),
-        1
-    );
+    assert_eq!(settings(&twice), before);
 }
 
 #[test]
@@ -644,4 +638,160 @@ fn unreadable_shipped_patches_do_not_stop_a_patch_or_a_cheat_the_game_has() {
         let staged = stage_all(&adapter, SHIPPED, source.path(), &contents).expect(file);
         assert!(settings(&staged).contains(section), "{file}");
     }
+}
+
+#[test]
+fn two_different_files_placed_for_one_game_are_refused_and_the_same_one_twice_is_not() {
+    let home = Home::from_fixture("pcsx2-native");
+    let adapter = native(&home);
+    let source = files(&[
+        ("fps.pnach", PNACH),
+        ("copy.pnach", PNACH),
+        ("wide.pnach", "[Widescreen]\npatch=1,EE,0,word,0\n"),
+        ("cheats/infinite.pnach", CHEATS),
+    ]);
+
+    let err = refusal(stage_all(
+        &adapter,
+        GAME,
+        source.path(),
+        &[place("fps.pnach"), place("wide.pnach")],
+    ));
+    assert!(matches!(err, AdapterError::ContentConflict { .. }), "{err}");
+    let reason = err.to_string();
+    assert!(
+        reason.contains("wide.pnach") && reason.contains(GAME),
+        "{reason}"
+    );
+
+    let staged = stage_all(
+        &adapter,
+        GAME,
+        source.path(),
+        &[
+            place("fps.pnach"),
+            place("copy.pnach"),
+            place("cheats/infinite.pnach"),
+        ],
+    )
+    .expect("one file of patches and one of cheats");
+    assert_eq!(staged.beside.len(), 2);
+}
+
+#[test]
+fn a_file_that_is_not_utf_8_is_replaced_like_any_other() {
+    let home = Home::from_fixture("pcsx2-native");
+    let destination = root(&home).join("patches/SLUS-21269_28703748.pnach");
+    fs::create_dir_all(destination.parent().expect("a parent")).expect("create patches/");
+    fs::write(&destination, b"[60 fps]\nauthor=Andr\xe9\n").expect("write Latin-1");
+    let source = files(&[("fps.pnach", PNACH)]);
+
+    let staged =
+        stage_all(&native(&home), GAME, source.path(), &[place("fps.pnach")]).expect("staged");
+    save(&staged);
+
+    assert_eq!(fs::read_to_string(&destination).expect("read"), PNACH);
+}
+
+#[test]
+fn sections_and_keys_are_found_whatever_their_case_as_pcsx2_finds_them() {
+    let home = Home::from_fixture("pcsx2-native");
+    with_cheat(&home);
+    let adapter = native(&home);
+    let path = adapter
+        .game_file(&adapter.installs()[0], GAME, FILE)
+        .expect("a path");
+    fs::write(
+        &path,
+        "[emucore]\r\nenablecheats = false\r\n[patches]\r\ndisable = 60 fps\r\nenable = Other\r\n",
+    )
+    .expect("write the settings");
+    let source = files(&[("fps.pnach", PNACH)]);
+
+    let staged = stage_all(
+        &adapter,
+        GAME,
+        source.path(),
+        &[
+            place("fps.pnach"),
+            enable("60 fps"),
+            enable("Infinite health"),
+        ],
+    )
+    .expect("staged");
+
+    assert_eq!(
+        settings(&staged),
+        "[emucore]\r\nenablecheats = true\r\n[patches]\r\nenable = Other\r\nEnable = 60 fps\r\n[Cheats]\r\nEnable = Infinite health\r\n"
+    );
+}
+
+#[test]
+fn a_placed_file_with_an_unlabelled_patch_also_turns_off_the_shipped_patches() {
+    let home = Home::from_fixture("pcsx2-native");
+    let source = files(&[("fix.pnach", "patch=1,EE,0,word,0\n")]);
+
+    let refused = stage_all(
+        &native(&home),
+        SHIPPED,
+        source.path(),
+        &[place("fix.pnach"), enable("60 fps")],
+    );
+
+    assert!(matches!(
+        refusal(refused),
+        AdapterError::ContentNotFound { .. }
+    ));
+}
+
+#[test]
+fn a_folder_is_read_as_text_and_an_empty_one_is_the_default() {
+    let source = files(&[("fps.pnach", PNACH)]);
+    for (value, folder) in [("2024", "2024"), ("2024.10", "2024.10"), ("", "patches")] {
+        let home = Home::from_fixture("pcsx2-native");
+        let ini = root(&home).join("inis/PCSX2.ini");
+        let text = fs::read_to_string(&ini).expect("read the ini");
+        fs::write(
+            &ini,
+            text.replace("Patches = patches", &format!("Patches = {value}")),
+        )
+        .expect("write the ini");
+
+        let staged =
+            stage_all(&native(&home), GAME, source.path(), &[place("fps.pnach")]).expect("staged");
+
+        assert_eq!(
+            staged.beside[0].path,
+            root(&home).join(folder).join("SLUS-21269_28703748.pnach"),
+            "`Patches = {value}`"
+        );
+    }
+}
+
+#[test]
+fn a_config_that_cannot_be_read_stops_per_game_files_instead_of_guessing_the_folders() {
+    let home = Home::from_fixture("pcsx2-native");
+    let adapter = native(&home);
+    let install = &adapter.installs()[0];
+    let mut game_files = GameFiles::new(adapter.open_game(install, GAME, FILE).expect("opened"));
+    let source = files(&[("fps.pnach", PNACH)]);
+    fs::write(
+        root(&home).join("inis/PCSX2.ini"),
+        b"[Folders]\nPatches = caf\xe9\n",
+    )
+    .expect("write Latin-1");
+    let install = &adapter.installs()[0];
+
+    assert!(adapter.game_file(install, GAME, FILE).is_err());
+    let staged = adapter.stage_content(
+        install,
+        GAME,
+        &mut game_files,
+        source.path(),
+        &place("fps.pnach"),
+    );
+    assert!(
+        matches!(staged, Err(AdapterError::Io { ref path, .. }) if path.ends_with("PCSX2.ini")),
+        "{staged:?}"
+    );
 }

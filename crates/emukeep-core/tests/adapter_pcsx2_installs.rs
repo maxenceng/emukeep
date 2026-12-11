@@ -173,6 +173,22 @@ fn a_native_install_is_found_on_the_path_with_its_version_from_the_metainfo_besi
     );
 }
 
+#[test]
+fn a_native_installs_version_is_not_taken_from_another_apps_metainfo() {
+    let home = Home::from_fixture("pcsx2-native");
+    let metainfo = home.path().join("usr/share/metainfo");
+    for name in ["org.example.Calendar.metainfo.xml", "net.pcsx2.PCSX2x.xml"] {
+        fs::write(
+            metainfo.join(name),
+            "<releases><release version=\"2026.10.23\"/></releases>",
+        )
+        .expect("write another app's metainfo");
+    }
+    let adapter = Pcsx2Adapter::new("pcsx2", native_host(&home));
+
+    assert_eq!(adapter.installs()[0].version, version("2.9.219"));
+}
+
 fn config_of(adapter: &Pcsx2Adapter) -> std::path::PathBuf {
     adapter.installs()[0].files["PCSX2.ini"]
         .parent()
