@@ -1,0 +1,247 @@
+# DuckStation (https://github.com/stenzek/duckstation), checked against the source at the commit
+# on each side of every change below and at master (ada62605, build 13173). The settings are
+# read in `src/core/settings.cpp`. DuckStation stores its enums by name (`Renderer = Vulkan`), so
+# there are no value tables: only renames and dropped keys.
+#
+# A version is the number of commits since the tag `0.1` (`git describe`): `0.1-13119`, written
+# `v0.1-12640` on a release tag. Each boundary below is that count for the commit that changed
+# the source (`git rev-list --count 0.1..<commit>`), so the build with that commit is the first
+# to have the change. The rolling `latest` and `preview` builds count the same way.
+#
+# A range runs from `from` up to, not including, `until`. The newest range of a rename has no
+# `until`: a build is made of every commit, so there is no release series to stop at as for
+# PCSX2, and a table that ended at the build last read would refuse the key on a newer build
+# the next day. A rename made after build 13173 is not known until this file says so.
+#
+# A game's own file (`GameSettings.ini` is its logical name) holds the same sections layered over
+# `settings.ini`, so each rename and each dropped key is written for both files.
+
+# [GPU] PGXPDepthClearThreshold: aa154327 (2020-12-23, build 2641) first reads it
+# (`SetPGXPDepthClearThreshold(si.GetFloatValue("GPU", "PGXPDepthClearThreshold", ...))`).
+# 2bfbec3e (2025-03-07, build 8722) "Use new key name for depth threshold", "because of the
+# changed range", reads `PGXPDepthThreshold` in its place. The old value is not read after it.
+
+[[rename]]
+file = "settings.ini"
+section = "GPU"
+key = "PGXPDepthClearThreshold"
+written_as = "PGXPDepthClearThreshold"
+from = "0.1-2641"
+until = "0.1-8722"
+
+[[rename]]
+file = "GameSettings.ini"
+section = "GPU"
+key = "PGXPDepthClearThreshold"
+written_as = "PGXPDepthClearThreshold"
+from = "0.1-2641"
+until = "0.1-8722"
+
+[[rename]]
+file = "settings.ini"
+section = "GPU"
+key = "PGXPDepthClearThreshold"
+written_as = "PGXPDepthThreshold"
+from = "0.1-8722"
+
+[[rename]]
+file = "GameSettings.ini"
+section = "GPU"
+key = "PGXPDepthClearThreshold"
+written_as = "PGXPDepthThreshold"
+from = "0.1-8722"
+
+# [Hacks] DMAMaxSliceTicks, DMAHaltTicks and GPUMaxRunAhead: 940b725c1 (2020-04-29, build 780)
+# first reads them. 4360c2c67 (2026-11-07, build 12674) "Rename DMA slice and GPU run-ahead keys"
+# reads DMAMaxSliceCycles, DMAHaltCycles and GPUMaxRunAheadCycles instead. The commit before it,
+# 389927b9c (build 12673), only stopped saving them: the old names are still read there.
+
+[[rename]]
+file = "settings.ini"
+section = "Hacks"
+key = "DMAMaxSliceTicks"
+written_as = "DMAMaxSliceTicks"
+from = "0.1-780"
+until = "0.1-12674"
+
+[[rename]]
+file = "GameSettings.ini"
+section = "Hacks"
+key = "DMAMaxSliceTicks"
+written_as = "DMAMaxSliceTicks"
+from = "0.1-780"
+until = "0.1-12674"
+
+[[rename]]
+file = "settings.ini"
+section = "Hacks"
+key = "DMAMaxSliceTicks"
+written_as = "DMAMaxSliceCycles"
+from = "0.1-12674"
+
+[[rename]]
+file = "GameSettings.ini"
+section = "Hacks"
+key = "DMAMaxSliceTicks"
+written_as = "DMAMaxSliceCycles"
+from = "0.1-12674"
+
+[[rename]]
+file = "settings.ini"
+section = "Hacks"
+key = "DMAHaltTicks"
+written_as = "DMAHaltTicks"
+from = "0.1-780"
+until = "0.1-12674"
+
+[[rename]]
+file = "GameSettings.ini"
+section = "Hacks"
+key = "DMAHaltTicks"
+written_as = "DMAHaltTicks"
+from = "0.1-780"
+until = "0.1-12674"
+
+[[rename]]
+file = "settings.ini"
+section = "Hacks"
+key = "DMAHaltTicks"
+written_as = "DMAHaltCycles"
+from = "0.1-12674"
+
+[[rename]]
+file = "GameSettings.ini"
+section = "Hacks"
+key = "DMAHaltTicks"
+written_as = "DMAHaltCycles"
+from = "0.1-12674"
+
+[[rename]]
+file = "settings.ini"
+section = "Hacks"
+key = "GPUMaxRunAhead"
+written_as = "GPUMaxRunAhead"
+from = "0.1-780"
+until = "0.1-12674"
+
+[[rename]]
+file = "GameSettings.ini"
+section = "Hacks"
+key = "GPUMaxRunAhead"
+written_as = "GPUMaxRunAhead"
+from = "0.1-780"
+until = "0.1-12674"
+
+[[rename]]
+file = "settings.ini"
+section = "Hacks"
+key = "GPUMaxRunAhead"
+written_as = "GPUMaxRunAheadCycles"
+from = "0.1-12674"
+
+[[rename]]
+file = "GameSettings.ini"
+section = "Hacks"
+key = "GPUMaxRunAhead"
+written_as = "GPUMaxRunAheadCycles"
+from = "0.1-12674"
+
+# Keys DuckStation no longer reads, each from the build whose commit removed the read. None of
+# them is converted on load: the commits and master have no other mention of the key.
+#
+# 64d3716cf (2025-02-02, build 8568) "GPU: Further simplify draw rect calculation" removed
+# [Display] StretchVertically.
+
+[[dropped]]
+file = "settings.ini"
+section = "Display"
+key = "StretchVertically"
+from = "0.1-8568"
+
+[[dropped]]
+file = "GameSettings.ini"
+section = "Display"
+key = "StretchVertically"
+from = "0.1-8568"
+
+# 2311c8d28 (2025-03-22, build 8791) "Settings: Convert dithering/true color options to a
+# dropdown" replaced [GPU] TrueColor and ScaledDithering with `DitheringMode`, and dropped
+# AccurateBlending (added by 2a617c505, build 7208) with no replacement.
+
+[[dropped]]
+file = "settings.ini"
+section = "GPU"
+key = "TrueColor"
+from = "0.1-8791"
+
+[[dropped]]
+file = "GameSettings.ini"
+section = "GPU"
+key = "TrueColor"
+from = "0.1-8791"
+
+[[dropped]]
+file = "settings.ini"
+section = "GPU"
+key = "ScaledDithering"
+from = "0.1-8791"
+
+[[dropped]]
+file = "GameSettings.ini"
+section = "GPU"
+key = "ScaledDithering"
+from = "0.1-8791"
+
+[[dropped]]
+file = "settings.ini"
+section = "GPU"
+key = "AccurateBlending"
+from = "0.1-8791"
+
+[[dropped]]
+file = "GameSettings.ini"
+section = "GPU"
+key = "AccurateBlending"
+from = "0.1-8791"
+
+# 6c1ee0ca8 (2025-09-28, build 9813) "Settings: Store custom aspect ratios in main key" keeps a
+# custom ratio in `AspectRatio` itself (`4:3`) and no longer reads the two [Display] keys.
+
+[[dropped]]
+file = "settings.ini"
+section = "Display"
+key = "CustomAspectRatioNumerator"
+from = "0.1-9813"
+
+[[dropped]]
+file = "GameSettings.ini"
+section = "Display"
+key = "CustomAspectRatioNumerator"
+from = "0.1-9813"
+
+[[dropped]]
+file = "settings.ini"
+section = "Display"
+key = "CustomAspectRatioDenominator"
+from = "0.1-9813"
+
+[[dropped]]
+file = "GameSettings.ini"
+section = "Display"
+key = "CustomAspectRatioDenominator"
+from = "0.1-9813"
+
+# 37f378220 (2026-11-01, build 12570) "System: Support 4-16MB expanded memory" reads
+# [CPU] RAMSize (`Default`, `4MB`, `8MB`, `16MB`) in place of [Console] Enable8MBRAM.
+
+[[dropped]]
+file = "settings.ini"
+section = "Console"
+key = "Enable8MBRAM"
+from = "0.1-12570"
+
+[[dropped]]
+file = "GameSettings.ini"
+section = "Console"
+key = "Enable8MBRAM"
+from = "0.1-12570"

@@ -5,7 +5,7 @@ mod tables;
 #[cfg(test)]
 mod tests;
 
-pub use shipped::{SHIPPED, ShippedTable, dolphin, eden, pcsx2};
+pub use shipped::{SHIPPED, ShippedTable, dolphin, duckstation, eden, pcsx2};
 pub use tables::{
     DroppedKey, EnumTable, IdForm, KeyRename, Lookup, TableError, Translation, TranslationGap,
     VersionTables,
@@ -31,6 +31,10 @@ pub enum VersionScheme {
     /// a dev build follows every release of its month, hotfixes included: it is built from master,
     /// which a hotfix branch does not hold.
     YearMonth,
+    /// The commits since a tag, as `git describe` counts them (DuckStation's `0.1-13119`): the tag
+    /// as dotted numbers, a dash and the count, with the tag's leading `v` and the `-g<hash>` of
+    /// a build between tags both left out of what is compared. The count orders builds.
+    CommitsSinceTag,
 }
 
 impl VersionScheme {
@@ -71,6 +75,25 @@ impl VersionScheme {
                     hotfix,
                     commits.unwrap_or(0),
                 ]))
+            }
+            Self::CommitsSinceTag => {
+                let text = text.strip_prefix('v').unwrap_or(text);
+                let (tag, count) = text.split_once('-')?;
+                let (count, hash) = match count.split_once('-') {
+                    Some((count, hash)) => (count, Some(hash)),
+                    None => (count, None),
+                };
+                let is_hash = |hash: &str| {
+                    hash.strip_prefix('g').is_some_and(|hex| {
+                        !hex.is_empty() && hex.bytes().all(|b| b.is_ascii_hexdigit())
+                    })
+                };
+                if !hash.is_none_or(is_hash) {
+                    return None;
+                }
+                let mut parts = numbers(tag)?;
+                parts.push(plain_number(count)?);
+                Some(Version(parts))
             }
             Self::Dotted | Self::DottedTag => {
                 let text = match self {
@@ -115,6 +138,7 @@ impl VersionScheme {
                     letter.map(String::from).unwrap_or_default()
                 )
             }
+            (Self::CommitsSinceTag, [tag @ .., count]) => format!("{}-{count}", dotted(tag)),
             (_, parts) => dotted(parts),
         }
     }
