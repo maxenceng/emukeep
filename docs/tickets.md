@@ -5,5 +5,6 @@ The early drafts that were here have been replaced by GitHub issues:
 - **Map #1** charts every design decision as a closed decision ticket (#2–#25), each with its resolution.
 - **Build tickets #26–#50** turn those decisions into work, with dependencies between them. Each ticket's Notes name the decisions it comes from.
 
-#26 (project setup), #27 (intent loading), #28 (codecs) and #29 (adapter trait and generic file
-adapter) are done; [the roadmap](roadmap.md) says what comes next.
+#26 (project setup), #27 (intent loading), #28 (codecs), #29 (adapter trait and generic file
+adapter), #30 (Dolphin adapter) and #64 (`emukeep doctor`) are done; [the roadmap](roadmap.md)
+says what comes next.

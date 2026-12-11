@@ -10,7 +10,8 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
 - Design decisions #2–#25 and #52–#56: all closed, so map #1's frontier is empty.
 - Done: phase 1, the foundation: #26 project setup, #27 intent loading, #28 config codecs, #29
   adapter trait and generic file adapter, #64 `emukeep doctor`.
-- Build tickets #30–#50, #58–#63, #70, #75 and #76: drafts.
+- Done in phase 2: #30 Dolphin adapter.
+- Build tickets #31–#50, #58–#63, #70, #75 and #76: drafts.
 
 ## Phase 0: import design (done)
 
@@ -28,7 +29,8 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
 
 ## Phase 2: first win, settings survive a reset
 
-- [ ] #30 Dolphin, #34 PCSX2, #35 DuckStation adapters (simplest formats)
+- [x] #30 Dolphin adapter
+- [ ] #34 PCSX2, #35 DuckStation adapters (simplest formats)
 - [ ] #39 `emukeep apply`
 - [ ] #38 EmuDeck and ES-DE frontend adapters
 
