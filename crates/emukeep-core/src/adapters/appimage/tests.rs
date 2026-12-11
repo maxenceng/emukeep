@@ -83,6 +83,20 @@ fn script(dir: &Path, body: &str, mode: u32) -> PathBuf {
     path
 }
 
+/// Runs `attempt` again while the script is "text file busy": another test's `fork` may hold the
+/// script's write handle for a moment, though it was closed here before the run.
+fn retry_while_busy<T>(mut attempt: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    for _ in 0..50 {
+        match attempt() {
+            Err(err) if err.kind() == io::ErrorKind::ExecutableFileBusy => {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            result => return result,
+        }
+    }
+    attempt()
+}
+
 #[test]
 fn the_images_own_runtime_is_asked_to_extract_the_pattern_into_the_scratch_folder() {
     let dir = tempfile::tempdir().expect("temp dir");
@@ -95,7 +109,8 @@ printf '%s' "$2" > squashfs-root/usr/share/metainfo/asked"#,
         0o755,
     );
 
-    let extracted = extract(&RunsImage, &image, "usr/share/metainfo/*.xml").expect("extracted");
+    let extracted = retry_while_busy(|| extract(&RunsImage, &image, "usr/share/metainfo/*.xml"))
+        .expect("extracted");
 
     assert_eq!(
         fs::read_to_string(extracted.root().join("usr/share/metainfo/asked")).expect("read"),

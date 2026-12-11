@@ -151,6 +151,20 @@ file's mtime, size and name, and did not change.
 Not observed: an exit status of Dolphin itself (it is not the shell's child here), and a probe with
 a game.
 
+## Observed: the PCSX2 probe
+
+Run on 2026-12-11 with the v2.9.219 AppImage, on a scratch config under headless gamescope. What was
+observed, and nothing beyond it:
+
+1. With `[UI] SettingsVersion = 1`, `[UI] SetupWizardIncomplete = false` and
+   `[AutoUpdater] CheckAtStartup = false` seeded, PCSX2 starts with no prompt.
+2. SIGTERM to the `pcsx2-qt` process ends it with exit 0.
+3. The AppImage's process command name is `AppRun`, so the process to signal is found by the
+   executable it runs, not by its name.
+4. An existing `PCSX2.ini` is not filled in with defaults.
+
+Recipe: nested display, SIGTERM, those three seeds.
+
 ## What this means for emukeep
 
 1. **`apply` must run with the emulator closed, and must check for that.** Six of eight rewrite the whole file at clean exit: Cemu, Dolphin, RetroArch (default), Azahar, Eden and PCSX2/DuckStation (pending flush). Ryubing writes window state only. An open emulator overwrites `apply`'s edits when it exits.
