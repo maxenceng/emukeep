@@ -179,3 +179,26 @@ fn a_native_entry_on_a_repeated_key_is_refused_by_the_codec_and_nothing_is_writt
     assert!(refused.is_err());
     assert_eq!(home.read(".config/PCSX2/inis/PCSX2.ini"), before);
 }
+
+#[test]
+fn the_probe_recipe_is_what_the_probe_observed() {
+    use emukeep_core::adapters::{CloseMethod, StartMode};
+    let home = Home::from_fixture("pcsx2-native");
+
+    let recipe = Pcsx2Adapter::new("pcsx2", Host::at(home.path()))
+        .probe_recipe()
+        .expect("a recipe");
+
+    // Observed on the v2.9.219 AppImage, on a scratch config: with these three keys it starts in a
+    // nested display with no prompt, and SIGTERM to its pcsx2-qt process ends it with exit 0.
+    assert_eq!(recipe.start, StartMode::NestedDisplay);
+    assert_eq!(recipe.close, CloseMethod::Sigterm);
+    assert_eq!(
+        recipe.seed,
+        [
+            (key("UI", "SettingsVersion"), Value::Integer(1)),
+            (key("UI", "SetupWizardIncomplete"), Value::Boolean(false)),
+            (key("AutoUpdater", "CheckAtStartup"), Value::Boolean(false)),
+        ]
+    );
+}

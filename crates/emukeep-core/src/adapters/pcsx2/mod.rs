@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use super::adapter::{
-    Adapter, AdapterError, GameFiles, IdRules, Install, OpenFile, ProbeRecipe, RunState,
-    Unsupported, read_file,
+    Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, OpenFile, ProbeRecipe,
+    RunState, StartMode, Unsupported, read_file,
 };
 use super::appimage::{self, AppImageRuntime, RunsImage};
 use super::codec::{self, Format};
@@ -15,7 +15,7 @@ use super::host::Host;
 use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::version::{self, VersionTables};
 use super::zip::Zip;
-use crate::intent::{Content, NativeKey, SemanticEntry};
+use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 
 mod content;
 mod game;
@@ -231,7 +231,24 @@ impl Adapter for Pcsx2Adapter {
     }
 
     fn probe_recipe(&self) -> Result<ProbeRecipe, Unsupported> {
-        Err(Unsupported { what: "probing" })
+        // Observed on the v2.9.219 AppImage, on a scratch config: the Qt build starts in a nested
+        // display and SIGTERM to its `pcsx2-qt` process ends it with exit 0. A config without
+        // `SettingsVersion` equal to PCSX2's (`VMManager::Internal::CheckSettingsVersion`) is
+        // started from defaults, and the setup wizard waits for an answer while
+        // `SetupWizardIncomplete` is true; `CheckAtStartup` keeps the updater from asking.
+        let ui = |key| NativeKey::new(CONFIG, Some("UI"), key);
+        Ok(ProbeRecipe::new(
+            StartMode::NestedDisplay,
+            CloseMethod::Sigterm,
+            vec![
+                (ui("SettingsVersion"), Value::Integer(1)),
+                (ui("SetupWizardIncomplete"), Value::Boolean(false)),
+                (
+                    NativeKey::new(CONFIG, Some("AutoUpdater"), "CheckAtStartup"),
+                    Value::Boolean(false),
+                ),
+            ],
+        ))
     }
 
     fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {
