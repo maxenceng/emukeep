@@ -12,12 +12,22 @@ use super::codec::{self, Format};
 use super::host::Host;
 use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::version::{self, VersionTables};
+use crate::intent::{NativeKey, SemanticEntry};
 
 mod game;
 mod installs;
+mod keys;
 
 /// The logical file of a game's own settings.
 const GAME_FILE: &str = "GameSettings.ini";
+
+/// The logical file of the main config.
+const CONFIG: &str = installs::CONFIG;
+
+/// The native keys a semantic entry of PCSX2 writes.
+pub(super) fn owned_keys(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
+    keys::owned(entry)
+}
 
 /// Why `id` is not a PCSX2 game id, when it is not.
 pub(super) fn check_game_id(id: &str) -> Result<(), String> {

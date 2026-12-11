@@ -73,7 +73,7 @@ impl TargetCatalog for AdapterRegistry {
     fn semantic_keys(&self, target: &str, entry: SemanticEntry<'_>) -> Vec<NativeKey> {
         match named(target) {
             Some(Named::Dolphin) => dolphin::owned_keys(entry),
-            Some(Named::Pcsx2) => Vec::new(),
+            Some(Named::Pcsx2) => pcsx2::owned_keys(entry),
             None => Vec::new(),
         }
     }
