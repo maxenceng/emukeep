@@ -13,7 +13,16 @@ use super::host::Host;
 use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::version::{self, VersionTables};
 
+mod game;
 mod installs;
+
+/// The logical file of a game's own settings.
+const GAME_FILE: &str = "GameSettings.ini";
+
+/// Why `id` is not a PCSX2 game id, when it is not.
+pub(super) fn check_game_id(id: &str) -> Result<(), String> {
+    game::check(id)
+}
 
 /// The adapter of the target called `name` in the intent.
 #[derive(Debug, Clone)]
@@ -24,6 +33,19 @@ pub struct Pcsx2Adapter {
 }
 
 impl Pcsx2Adapter {
+    /// Where `install` is, with PCSX2's own folders. An AppImage is told from another by its
+    /// version when their files are the same, which is one data root for all of them.
+    fn location(&self, install: &Install) -> Option<installs::Location> {
+        let mut same: Vec<_> = installs::locations(&self.host)
+            .into_iter()
+            .filter(|location| location.kind() == install.kind && location.files() == install.files)
+            .collect();
+        if same.len() > 1 {
+            same.retain(|location| location.install(self.runtime.as_ref()) == *install);
+        }
+        same.into_iter().next()
+    }
+
     /// An adapter that reads an AppImage with the AppImage's own runtime.
     pub fn new(name: &str, host: Host) -> Self {
         Self::with_runtime(name, host, Arc::new(RunsImage))
@@ -72,10 +94,39 @@ impl Adapter for Pcsx2Adapter {
         })
     }
 
-    fn game_file(&self, _: &Install, _: &str, _: &str) -> Result<PathBuf, Unsupported> {
-        Err(Unsupported {
-            what: "per-game files",
+    fn open_game(
+        &self,
+        install: &Install,
+        game: &str,
+        file: &str,
+    ) -> Result<OpenFile, AdapterError> {
+        let path = self.game_file(install, game, file)?;
+        let original = match read_file(&self.name, file, &path) {
+            Ok(text) => text,
+            Err(AdapterError::NotFound { .. }) => String::new(),
+            Err(err) => return Err(err),
+        };
+        let codec = codec::open(Format::Ini, file, &original)?;
+        Ok(OpenFile {
+            path,
+            original,
+            codec,
         })
+    }
+
+    fn game_file(&self, install: &Install, game: &str, file: &str) -> Result<PathBuf, Unsupported> {
+        if file != GAME_FILE {
+            return Err(Unsupported {
+                what: "a per-game file other than GameSettings.ini",
+            });
+        }
+        game::check(game).map_err(|_| Unsupported {
+            what: "a game id other than <SERIAL>_<CRC>",
+        })?;
+        let location = self.location(install).ok_or(Unsupported {
+            what: "per-game files of an install that is gone",
+        })?;
+        Ok(location.folders().game_settings.join(format!("{game}.ini")))
     }
 
     fn is_running(&self, processes: &dyn ProcessList) -> RunState {

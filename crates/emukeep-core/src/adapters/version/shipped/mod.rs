@@ -60,4 +60,6 @@ fn shipped(name: &str) -> VersionTables {
 #[cfg(test)]
 mod dolphin_tests;
 #[cfg(test)]
+mod pcsx2_tests;
+#[cfg(test)]
 mod tests;

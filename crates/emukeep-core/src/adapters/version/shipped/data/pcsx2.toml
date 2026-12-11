@@ -1,1 +1,188 @@
-# PCSX2 (https://github.com/PCSX2/pcsx2). Tables follow.
+# PCSX2 (https://github.com/PCSX2/pcsx2), checked against the source at the release tag on each
+# side of every change below, and at v2.0.0 and v2.9.226. PCSX2 tags every build `v<major>.<minor>.<n>`:
+# the stable releases and the nightlies EmuDeck installs alike. The settings are in
+# `pcsx2/Pcsx2Config.cpp` and the enums in `pcsx2/Config.h`; the labels of the EE cycle rate are
+# in `pcsx2-qt/Settings/EmulationSettingsWidget.ui`.
+#
+# A range runs from `from` up to, not including, `until`. The newest range of each key ends at
+# 2.10, before the next minor series, as nothing from it on is checked: a newer PCSX2 is unknown
+# until its source is read and the range extended. Every nightly of 2.9.x is inside it. The first
+# range of each key starts at the first tag whose source has the key as these tables name it:
+# earlier tags (`v1.7.2186` and before, which kept the renderer elsewhere, and the 1.7 nightlies
+# before the SPU2 output was in `Pcsx2Config.cpp`) are not vouched for.
+#
+# The source of each key was compared by value across every v1.7.x and v2.x.y tag, by bisection
+# (the text at both ends of a stretch of tags equal means no change inside it, so a change that
+# was reverted within a stretch would not show; 31 tags spread over v2.1 to v2.9 were also read
+# one by one), and the changes below are the only ones up to v2.9.226. In particular the three
+# enums and the EE cycle rates have not changed since the last change below, so each has one range
+# after it.
+#
+# Names are the enum's, lower-cased. A game's own `gamesettings/<serial>_<crc>.ini` holds the same
+# GS and speedhack keys as `PCSX2.ini`, layered over it, so each table is written for both files
+# (`GameSettings.ini` is the logical file of a game's settings).
+
+# [EmuCore/GS] Renderer is `GSOptions::Renderer`, `SettingsWrapIntEnumEx(Renderer, "Renderer")`
+# (`GSSettingIntEnumEx` through v1.7.5815), stored as the number of `enum class GSRendererType : s8` in
+# `pcsx2/Config.h`. Its source, with the first tag that holds each form:
+#   v1.7.2187 (226b0540c, 2022-01-02): Auto = -1, DX11 = 3, Null = 11, OGL = 12, SW = 13. The enum
+#     was in `pcsx2/GS/GS.h`, with other names, before this tag.
+#   v1.7.2208 (81a139b87, 2022-01-08): VK = 14.
+#   v1.7.2549 (c0628a64a, 2022-03-31): Metal = 17.
+#   v1.7.2605 (1993203d2, 2022-04-15): DX12 = 15, the form it still has at v2.0.0 and v2.9.226.
+
+[[enum]]
+file = "PCSX2.ini"
+section = "EmuCore/GS"
+key = "Renderer"
+from = "1.7.2187"
+until = "1.7.2208"
+values = { auto = -1, dx11 = 3, null = 11, ogl = 12, sw = 13 }
+
+[[enum]]
+file = "GameSettings.ini"
+section = "EmuCore/GS"
+key = "Renderer"
+from = "1.7.2187"
+until = "1.7.2208"
+values = { auto = -1, dx11 = 3, null = 11, ogl = 12, sw = 13 }
+
+[[enum]]
+file = "PCSX2.ini"
+section = "EmuCore/GS"
+key = "Renderer"
+from = "1.7.2208"
+until = "1.7.2549"
+values = { auto = -1, dx11 = 3, null = 11, ogl = 12, sw = 13, vk = 14 }
+
+[[enum]]
+file = "GameSettings.ini"
+section = "EmuCore/GS"
+key = "Renderer"
+from = "1.7.2208"
+until = "1.7.2549"
+values = { auto = -1, dx11 = 3, null = 11, ogl = 12, sw = 13, vk = 14 }
+
+[[enum]]
+file = "PCSX2.ini"
+section = "EmuCore/GS"
+key = "Renderer"
+from = "1.7.2549"
+until = "1.7.2605"
+values = { auto = -1, dx11 = 3, null = 11, ogl = 12, sw = 13, vk = 14, metal = 17 }
+
+[[enum]]
+file = "GameSettings.ini"
+section = "EmuCore/GS"
+key = "Renderer"
+from = "1.7.2549"
+until = "1.7.2605"
+values = { auto = -1, dx11 = 3, null = 11, ogl = 12, sw = 13, vk = 14, metal = 17 }
+
+[[enum]]
+file = "PCSX2.ini"
+section = "EmuCore/GS"
+key = "Renderer"
+from = "1.7.2605"
+until = "2.10"
+values = { auto = -1, dx11 = 3, null = 11, ogl = 12, sw = 13, vk = 14, metal = 17, dx12 = 15 }
+
+[[enum]]
+file = "GameSettings.ini"
+section = "EmuCore/GS"
+key = "Renderer"
+from = "1.7.2605"
+until = "2.10"
+values = { auto = -1, dx11 = 3, null = 11, ogl = 12, sw = 13, vk = 14, metal = 17, dx12 = 15 }
+
+# [EmuCore/GS] accurate_blending_unit is `GSOptions::AccurateBlendingUnit`,
+# `SettingsWrapIntEnumEx(AccurateBlendingUnit, "accurate_blending_unit")`, stored as the number of
+# `enum class AccBlendLevel : u8` in `pcsx2/Config.h`: Minimum, Basic, Medium, High, Full, then a
+# sixth level that was called Ultra at v1.7.2187 and is called Maximum from v1.7.2654 (3b043250b,
+# 2022-04-25), keeping its number; v1.7.2653 (3359b3c7a) still has Ultra. v2.7.180 added a
+# `MaxCount` sentinel, which is not a level.
+[[enum]]
+file = "PCSX2.ini"
+section = "EmuCore/GS"
+key = "accurate_blending_unit"
+from = "1.7.2187"
+until = "1.7.2654"
+values = { minimum = 0, basic = 1, medium = 2, high = 3, full = 4, ultra = 5 }
+
+[[enum]]
+file = "GameSettings.ini"
+section = "EmuCore/GS"
+key = "accurate_blending_unit"
+from = "1.7.2187"
+until = "1.7.2654"
+values = { minimum = 0, basic = 1, medium = 2, high = 3, full = 4, ultra = 5 }
+
+[[enum]]
+file = "PCSX2.ini"
+section = "EmuCore/GS"
+key = "accurate_blending_unit"
+from = "1.7.2654"
+until = "2.10"
+values = { minimum = 0, basic = 1, medium = 2, high = 3, full = 4, maximum = 5 }
+
+[[enum]]
+file = "GameSettings.ini"
+section = "EmuCore/GS"
+key = "accurate_blending_unit"
+from = "1.7.2654"
+until = "2.10"
+values = { minimum = 0, basic = 1, medium = 2, high = 3, full = 4, maximum = 5 }
+
+# [EmuCore/Speedhacks] EECycleRate is `SpeedhackOptions::EECycleRate`,
+# `SettingsWrapBitfield(EECycleRate)`, an `s8` from -3 to 3 (`MIN_EE_CYCLE_RATE`,
+# `MAX_EE_CYCLE_RATE`). The settings window lists the seven rates from the first tag that has the
+# combo box, v1.7.3624 (eb67c87e2, 2022-11-24), and maps the index to the number as
+# `MINIMUM_EE_CYCLE_RATE + index`; the labels are 50%, 60%, 75% (Underclock), 100% (Normal Speed),
+# 130%, 180% and 300% (Overclock), the same at v2.0.0 and v2.9.226. v1.7.4700 added the clamp to
+# the range, which no value in it notices.
+[[enum]]
+file = "PCSX2.ini"
+section = "EmuCore/Speedhacks"
+key = "EECycleRate"
+from = "1.7.3624"
+until = "2.10"
+values = { underclock_50 = -3, underclock_60 = -2, underclock_75 = -1, normal_speed = 0, overclock_130 = 1, overclock_180 = 2, overclock_300 = 3 }
+
+[[enum]]
+file = "GameSettings.ini"
+section = "EmuCore/Speedhacks"
+key = "EECycleRate"
+from = "1.7.3624"
+until = "2.10"
+values = { underclock_50 = -3, underclock_60 = -2, underclock_75 = -1, normal_speed = 0, overclock_130 = 1, overclock_180 = 2, overclock_300 = 3 }
+
+# [SPU2/Output] OutputVolume is the first name of the standard volume: `SettingsWrapEntry(OutputVolume)`
+# at v1.7.5777 (0f5e7355f, 2024-05-04), the first tag whose `Pcsx2Config.cpp` has the key in this
+# section, through v2.5.219 (b02318e2b). v2.5.220 (ae6e4c98f, 2025-10-12) has
+# `SettingsWrapEntry(StandardVolume)` in its place, in the same section, beside the new
+# FastForwardVolume it already had. The intent names the key `OutputVolume`; it is written under
+# the name the install's release reads.
+[[rename]]
+file = "PCSX2.ini"
+section = "SPU2/Output"
+key = "OutputVolume"
+written_as = "OutputVolume"
+from = "1.7.5777"
+until = "2.5.220"
+
+[[rename]]
+file = "PCSX2.ini"
+section = "SPU2/Output"
+key = "OutputVolume"
+written_as = "StandardVolume"
+from = "2.5.220"
+until = "2.10"
+
+# Keys PCSX2 no longer reads, each from the first release whose source does not have it.
+# `SettingsWrapBitBool(McdFolderAutoManage)` in `Pcsx2Config.cpp` ([EmuCore]) is in v2.7.63
+# (3ae707464) and not in v2.7.64 (ac0deff9b, 2026-01-26).
+[[dropped]]
+file = "PCSX2.ini"
+section = "EmuCore"
+key = "McdFolderAutoManage"
+from = "2.7.64"

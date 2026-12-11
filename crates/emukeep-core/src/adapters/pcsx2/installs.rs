@@ -50,6 +50,7 @@ pub(super) struct Location {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Folders {
     pub input_profiles: PathBuf,
+    pub game_settings: PathBuf,
 }
 
 pub(super) fn locations(host: &Host) -> Vec<Location> {
@@ -138,6 +139,7 @@ impl Location {
         };
         Folders {
             input_profiles: folder("InputProfiles", "inputprofiles"),
+            game_settings: folder("GameSettings", "gamesettings"),
         }
     }
 
