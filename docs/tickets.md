@@ -6,5 +6,5 @@ The early drafts that were here have been replaced by GitHub issues:
 - **Build tickets #26–#50** turn those decisions into work, with dependencies between them. Each ticket's Notes name the decisions it comes from.
 
 #26 (project setup), #27 (intent loading), #28 (codecs), #29 (adapter trait and generic file
-adapter), #30 (Dolphin adapter) and #64 (`emukeep doctor`) are done; [the roadmap](roadmap.md)
-says what comes next.
+adapter), #30 (Dolphin adapter), #34 (PCSX2 adapter) and #64 (`emukeep doctor`) are done;
+[the roadmap](roadmap.md) says what comes next.

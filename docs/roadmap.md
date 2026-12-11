@@ -1,7 +1,7 @@
 # Roadmap
 
 How to get from the design (map [#1](https://github.com/maxenceng/emukeep/issues/1)) to a
-v1 that replaces emuscripts. Every build ticket is a **draft**: run `/ticket refine <n>`
+v1 that replaces emuscripts. A build ticket starts as a **draft**: run `/ticket refine <n>`
 (acceptance criteria) before `/ticket start <n>`. Dependencies are set on the issues, so a
 ticket's "blocked by" list is the source of truth; this page is the reading order.
 
@@ -10,8 +10,9 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
 - Design decisions #2–#25 and #52–#56: all closed, so map #1's frontier is empty.
 - Done: phase 1, the foundation: #26 project setup, #27 intent loading, #28 config codecs, #29
   adapter trait and generic file adapter, #64 `emukeep doctor`.
-- Done in phase 2: #30 Dolphin adapter.
-- Build tickets #31–#50, #58–#63, #70, #75 and #76: drafts.
+- Done in phase 2: #30 Dolphin adapter, #34 PCSX2 adapter.
+- Ready to start: #35 DuckStation adapter.
+- Build tickets #31–#33, #36–#50, #58–#63, #70, #75 and #76: drafts.
 
 ## Phase 0: import design (done)
 
@@ -30,7 +31,8 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
 ## Phase 2: first win, settings survive a reset
 
 - [x] #30 Dolphin adapter
-- [ ] #34 PCSX2, #35 DuckStation adapters (simplest formats)
+- [x] #34 PCSX2 adapter
+- [ ] #35 DuckStation adapter
 - [ ] #39 `emukeep apply`
 - [ ] #38 EmuDeck and ES-DE frontend adapters
 
