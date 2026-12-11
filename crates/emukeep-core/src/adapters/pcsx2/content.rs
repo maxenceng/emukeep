@@ -6,15 +6,15 @@
 //! `[Patches]` lists; cheats only run when `EnableCheats` is true.
 
 use std::fs;
-use std::path::{Component, Path, PathBuf};
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
 
-use super::pnach::{self, PnachFile};
+use super::pnach;
 use super::{GAME_FILE, ini, installs};
-use crate::adapters::codec::{self, Format};
-use crate::adapters::inilines::{append, remove_lines};
-use crate::adapters::zip::Zip;
-use crate::adapters::{AdapterError, GameFiles, OpenFile};
+use crate::adapters::content::{
+    Placement, Shipped, Unreadable, entry_text, place as place_file, reopen, with_enable_line,
+};
+use crate::adapters::inilines::remove_lines;
+use crate::adapters::{AdapterError, GameFiles};
 use crate::intent::{Content, NativeKey, Value};
 
 /// What a game's content is, which decides where it goes: patches change the game, cheats are
@@ -33,16 +33,6 @@ impl Kind {
         }
     }
 }
-
-/// Why the patches PCSX2 ships cannot be read, and from where.
-#[derive(Debug, Clone)]
-pub(super) struct Unreadable {
-    pub path: PathBuf,
-    pub message: String,
-}
-
-/// The patches PCSX2 ships, or why they cannot be read.
-pub(super) type Shipped = Result<Arc<Zip>, Unreadable>;
 
 /// What staging a game's content needs of the install: its folders, and the patches it ships.
 pub(super) struct Game<'a> {
@@ -66,74 +56,25 @@ pub(super) fn stage(
     }
 }
 
-fn io_error(path: &Path, message: impl ToString) -> AdapterError {
-    AdapterError::Io {
-        path: path.to_owned(),
-        message: message.to_string(),
-    }
-}
-
 /// Stages the file `relative` of `files/` as the game's `.pnach`, in the cheats folder when its
-/// parent folder is called `cheats` and in the patches folder otherwise. The file the game has
-/// there is replaced, so a patch corrected in `files/` reaches PCSX2: merging by name would keep
-/// the old one, and a second file beside it would be applied as well. For the same reason two
-/// different files placed at one destination are refused: only one of them could be kept.
+/// parent folder is called `cheats` and in the patches folder otherwise.
 fn place(
     game: &Game<'_>,
     files: &mut GameFiles,
     source: &Path,
     relative: &Path,
 ) -> Result<(), AdapterError> {
-    let path = source.join(relative);
-    let inside = relative
-        .components()
-        .all(|c| matches!(c, Component::Normal(_) | Component::CurDir));
-    if !inside {
-        return Err(io_error(&path, "a content file is a path inside files/"));
-    }
-    let is_pnach = path
-        .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("pnach"));
-    if !is_pnach {
-        return Err(AdapterError::Unsupported(crate::adapters::Unsupported {
-            what: "content that is not a .pnach file",
-        }));
-    }
-    let text = fs::read_to_string(&path).map_err(|err| io_error(&path, err))?;
-    let folder = if relative
-        .parent()
-        .and_then(Path::file_name)
-        .is_some_and(|parent| parent == "cheats")
-    {
-        &game.folders.cheats
-    } else {
-        &game.folders.patches
+    let file_name = format!("{}.pnach", game.id);
+    let placement = Placement {
+        target: game.target,
+        game: game.id,
+        extension: "pnach",
+        other_extension: "content that is not a .pnach file",
+        patches: &game.folders.patches,
+        cheats: &game.folders.cheats,
+        file_name: &file_name,
     };
-    let destination = folder.join(format!("{}.pnach", game.id));
-    // Only compared with what replaces it, so a file that is not UTF-8 is still replaced.
-    let original = match fs::read(&destination) {
-        Ok(existing) => String::from_utf8_lossy(&existing).into_owned(),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(err) => return Err(io_error(&destination, err)),
-    };
-    let staged = OpenFile {
-        path: destination.clone(),
-        original,
-        codec: Box::new(PnachFile::new(&destination.display().to_string(), &text)),
-    };
-    match files.beside.iter().find(|file| file.path == destination) {
-        Some(known) if known.codec.render() == text => Ok(()),
-        Some(_) => Err(AdapterError::ContentConflict {
-            target: game.target.to_owned(),
-            game: game.id.to_owned(),
-            source: path,
-            destination,
-        }),
-        None => {
-            files.beside.push(staged);
-            Ok(())
-        }
-    }
+    place_file(&placement, files, source, relative)
 }
 
 /// Turns `name` on in the game's settings: under `[Patches]` when a patch of the game has the
@@ -147,13 +88,8 @@ fn enable(game: &Game<'_>, files: &mut GameFiles, name: &str) -> Result<(), Adap
             text = remove_lines(&text, &section, |line| ini::is_entry(line, "Disable", name));
         }
     }
-    let listed = ini::values(&text, kind.section(), "Enable").any(|value| value == name);
-    if !listed {
-        let (section, _) = ini::place_of(&text, kind.section(), "Enable");
-        text = append(&text, &section, &[format!("Enable = {name}")]);
-    }
-    let path = files.settings.path.display().to_string();
-    files.settings.codec = codec::open(Format::Ini, &path, &text)?;
+    let text = with_enable_line(&ini::Dialect, &text, kind.section(), name, name);
+    reopen(&mut files.settings, &text)?;
     if kind == Kind::Cheat {
         // PCSX2 ignores `[Cheats]` unless the game says so.
         let (section, key) = ini::place_of(&text, "EmuCore", "EnableCheats");
@@ -243,12 +179,8 @@ fn shipped_text(game: &Game<'_>) -> Result<Option<String>, Unreadable> {
     let zip = (game.shipped)()?;
     let crc = game.id.split_once('_').map_or("", |(_, crc)| crc);
     for entry in [format!("{}.pnach", game.id), format!("{crc}.pnach")] {
-        let bytes = zip.read(&entry).map_err(|err| Unreadable {
-            path: PathBuf::from(format!("patches.zip/{entry}")),
-            message: err.to_string(),
-        })?;
-        if let Some(bytes) = bytes {
-            return Ok(Some(String::from_utf8_lossy(&bytes).into_owned()));
+        if let Some(text) = entry_text(&zip, "patches.zip", &entry)? {
+            return Ok(Some(text));
         }
     }
     Ok(None)

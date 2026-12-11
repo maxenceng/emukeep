@@ -13,6 +13,7 @@
 mod adapter;
 mod appimage;
 pub mod codec;
+mod content;
 mod dolphin;
 mod flatpak;
 mod generic;

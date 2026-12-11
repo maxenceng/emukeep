@@ -6,9 +6,6 @@
 //! first name are unnamed patches, which PCSX2 always applies and cannot enable or disable by
 //! name.
 
-use crate::adapters::codec::{Codec, CodecError};
-use crate::intent::{NativeKey, Value};
-
 /// The line as PCSX2 reads it (`TrimPatchLine`): without surrounding whitespace, and without a
 /// `//` comment, which starts anywhere in the line. What is left of the line before a trailing
 /// comment is not trimmed again, so `[Name] // note` ends in a space and is not a name.
@@ -79,51 +76,6 @@ pub(super) fn is_for_game(file_name: &str, serial: &str, crc: &str) -> bool {
         crc.to_ascii_lowercase()
     );
     stem.starts_with(&with_serial) || stem.starts_with(&crc.to_ascii_lowercase())
-}
-
-/// A `.pnach` file held as text: it has no keys, so nothing is read or edited by key.
-#[derive(Debug)]
-pub(super) struct PnachFile {
-    file: String,
-    text: String,
-}
-
-impl PnachFile {
-    pub fn new(file: &str, text: &str) -> Self {
-        Self {
-            file: file.to_owned(),
-            text: text.to_owned(),
-        }
-    }
-}
-
-impl Codec for PnachFile {
-    fn get(&self, _: &NativeKey) -> Result<Option<Value>, CodecError> {
-        Ok(None)
-    }
-
-    fn set(&mut self, _: &NativeKey, _: &Value) -> Result<(), CodecError> {
-        Err(self.refuse())
-    }
-
-    fn unset(&mut self, _: &NativeKey) -> Result<(), CodecError> {
-        Err(self.refuse())
-    }
-
-    fn render(&self) -> &str {
-        &self.text
-    }
-}
-
-impl PnachFile {
-    fn refuse(&self) -> CodecError {
-        CodecError {
-            file: self.file.clone(),
-            line: None,
-            also: None,
-            message: "a .pnach file holds patches, not keys".to_owned(),
-        }
-    }
 }
 
 #[cfg(test)]

@@ -94,13 +94,3 @@ fn a_game_has_the_files_named_with_its_serial_and_crc_or_its_crc_alone() {
     assert!(!is("old_28703748.pnach"), "the crc must start the name");
     assert!(!is("pnach"));
 }
-
-#[test]
-fn a_pnach_file_renders_its_text_and_has_no_keys() {
-    let mut file = PnachFile::new("SLUS-21269_28703748.pnach", "[a]\n");
-    let key = NativeKey::new("x", Some("s"), "k");
-    assert_eq!(file.render(), "[a]\n");
-    assert_eq!(file.get(&key), Ok(None));
-    assert!(file.set(&key, &Value::Integer(1)).is_err());
-    assert!(file.unset(&key).is_err());
-}
