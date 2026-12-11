@@ -8,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+miniz_oxide.workspace = true
 toml.workspace = true
 toml_edit.workspace = true
 # A scratch folder for what an AppImage is asked to extract, removed when dropped.

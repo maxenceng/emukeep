@@ -1,0 +1,233 @@
+//! Placing `.pnach` files for a game and enabling patches and cheats by name in its settings.
+//!
+//! A `.pnach` placed for a game is a file of its own, `<serial>_<crc>.pnach`, in PCSX2's patches
+//! folder or its cheats folder; enabling is a line in the game's settings file. PCSX2 reads
+//! `Enable` from `[Patches]` and `[Cheats]` and then drops from the patches what `Disable` in
+//! `[Patches]` lists; cheats only run when `EnableCheats` is true.
+
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+
+use super::pnach::{self, PnachFile};
+use super::{GAME_FILE, installs};
+use crate::adapters::codec::{self, Format};
+use crate::adapters::inilines::{append, remove_lines};
+use crate::adapters::zip::Zip;
+use crate::adapters::{AdapterError, GameFiles, OpenFile};
+use crate::intent::{Content, NativeKey, Value};
+
+/// What a game's content is, which decides where it goes: patches change the game, cheats are
+/// the player's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Patch,
+    Cheat,
+}
+
+impl Kind {
+    fn section(self) -> &'static str {
+        match self {
+            Self::Patch => "Patches",
+            Self::Cheat => "Cheats",
+        }
+    }
+}
+
+/// What staging a game's content needs of the install: its folders, and the patches it ships.
+pub(super) struct Game<'a> {
+    pub target: &'a str,
+    pub id: &'a str,
+    pub folders: installs::Folders,
+    /// The patches PCSX2 ships, when they can be read.
+    pub bundled: Option<std::sync::Arc<Zip>>,
+}
+
+pub(super) fn stage(
+    game: &Game<'_>,
+    files: &mut GameFiles,
+    source: &Path,
+    content: &Content,
+) -> Result<(), AdapterError> {
+    match content {
+        Content::Place(relative) => place(game, files, source, relative),
+        Content::Enable(name) => enable(game, files, name),
+    }
+}
+
+fn io_error(path: &Path, message: impl ToString) -> AdapterError {
+    AdapterError::Io {
+        path: path.to_owned(),
+        message: message.to_string(),
+    }
+}
+
+/// Stages the file `relative` of `files/` as the game's `.pnach`, in the cheats folder when its
+/// parent folder is called `cheats` and in the patches folder otherwise. The file the game has
+/// there is replaced, so a patch corrected in `files/` reaches PCSX2: merging by name would keep
+/// the old one, and a second file beside it would be applied as well.
+fn place(
+    game: &Game<'_>,
+    files: &mut GameFiles,
+    source: &Path,
+    relative: &Path,
+) -> Result<(), AdapterError> {
+    let path = source.join(relative);
+    let inside = relative
+        .components()
+        .all(|c| matches!(c, Component::Normal(_) | Component::CurDir));
+    if !inside {
+        return Err(io_error(&path, "a content file is a path inside files/"));
+    }
+    let is_pnach = path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("pnach"));
+    if !is_pnach {
+        return Err(AdapterError::Unsupported(crate::adapters::Unsupported {
+            what: "content that is not a .pnach file",
+        }));
+    }
+    let text = fs::read_to_string(&path).map_err(|err| io_error(&path, err))?;
+    let folder = if relative
+        .parent()
+        .and_then(Path::file_name)
+        .is_some_and(|parent| parent == "cheats")
+    {
+        &game.folders.cheats
+    } else {
+        &game.folders.patches
+    };
+    let destination = folder.join(format!("{}.pnach", game.id));
+    let original = match fs::read_to_string(&destination) {
+        Ok(existing) => existing,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(err) => return Err(io_error(&destination, err)),
+    };
+    let staged = OpenFile {
+        path: destination.clone(),
+        original,
+        codec: Box::new(PnachFile::new(&destination.display().to_string(), &text)),
+    };
+    match files
+        .beside
+        .iter_mut()
+        .find(|file| file.path == destination)
+    {
+        Some(known) => known.codec = staged.codec,
+        None => files.beside.push(staged),
+    }
+    Ok(())
+}
+
+/// Turns `name` on in the game's settings: under `[Patches]` when a patch of the game has the
+/// name, else under `[Cheats]`, which also turns cheats on for the game.
+fn enable(game: &Game<'_>, files: &mut GameFiles, name: &str) -> Result<(), AdapterError> {
+    let kind = find(game, files, name).ok_or_else(|| AdapterError::ContentNotFound {
+        target: game.target.to_owned(),
+        game: game.id.to_owned(),
+        name: name.to_owned(),
+    })?;
+    let mut text = files.settings.codec.render().to_owned();
+    if kind == Kind::Patch {
+        // PCSX2 drops what `Disable` lists after reading `Enable`, so a name in both stays off.
+        text = remove_lines(&text, "Patches", |line| lists(line, "Disable", name));
+    }
+    let listed = in_section(&text, kind.section()).any(|line| lists(line, "Enable", name));
+    if !listed {
+        text = append(&text, kind.section(), &[format!("Enable = {name}")]);
+    }
+    let path = files.settings.path.display().to_string();
+    files.settings.codec = codec::open(Format::Ini, &path, &text)?;
+    if kind == Kind::Cheat {
+        // PCSX2 ignores `[Cheats]` unless the game says so.
+        let key = NativeKey::new(GAME_FILE, Some("EmuCore"), "EnableCheats");
+        files.settings.codec.set(&key, &Value::Boolean(true))?;
+    }
+    Ok(())
+}
+
+/// Whether `line` is `key = value` with the value `name` (`Enable = Widescreen`).
+fn lists(line: &str, key: &str, name: &str) -> bool {
+    line.split_once('=')
+        .is_some_and(|(found, value)| found.trim() == key && value.trim() == name)
+}
+
+/// The lines of `section`.
+fn in_section<'a>(text: &'a str, section: &'a str) -> impl Iterator<Item = &'a str> {
+    let mut current = "";
+    text.lines().filter_map(move |line| {
+        let line = line.trim();
+        if let Some(name) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
+            current = name;
+            return None;
+        }
+        (current == section).then_some(line)
+    })
+}
+
+/// Which kind of content `name` is for the game: a patch when one is named so, else a cheat.
+/// What a placed file stages stands for the file at its path, and the patches PCSX2 ships count
+/// unless a file of the game has an unnamed patch, as PCSX2 does.
+fn find(game: &Game<'_>, files: &GameFiles, name: &str) -> Option<Kind> {
+    let has = |texts: &[String]| {
+        texts
+            .iter()
+            .any(|text| pnach::names(text).iter().any(|n| n == name))
+    };
+    let patches = texts_in(game, files, &game.folders.patches);
+    if has(&patches) {
+        return Some(Kind::Patch);
+    }
+    if !patches.iter().any(|text| pnach::has_unlabelled_patch(text)) && has(&bundled(game)) {
+        return Some(Kind::Patch);
+    }
+    has(&texts_in(game, files, &game.folders.cheats)).then_some(Kind::Cheat)
+}
+
+/// The text of each file of the game in `folder`: the staged ones, and those on disk that are
+/// not replaced by a staged one.
+fn texts_in(game: &Game<'_>, files: &GameFiles, folder: &Path) -> Vec<String> {
+    let (serial, crc) = game.id.split_once('_').unwrap_or((game.id, ""));
+    let staged = files
+        .beside
+        .iter()
+        .filter(|file| file.path.parent() == Some(folder));
+    let mut texts: Vec<String> = staged
+        .clone()
+        .map(|file| file.codec.render().to_owned())
+        .collect();
+    let mut on_disk: Vec<PathBuf> = fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.is_file())
+        .filter(|path| {
+            path.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| pnach::is_for_game(n, serial, crc))
+        })
+        .collect();
+    on_disk.sort();
+    for path in on_disk {
+        if staged.clone().all(|file| file.path != path)
+            && let Ok(bytes) = fs::read(&path)
+        {
+            texts.push(String::from_utf8_lossy(&bytes).into_owned());
+        }
+    }
+    texts
+}
+
+/// The text of the game's entry in the patches PCSX2 ships: the one named with the serial, else
+/// the one named with the CRC alone, as PCSX2 looks for them.
+fn bundled(game: &Game<'_>) -> Vec<String> {
+    let Some(zip) = &game.bundled else {
+        return Vec::new();
+    };
+    let crc = game.id.split_once('_').map_or("", |(_, crc)| crc);
+    [format!("{}.pnach", game.id), format!("{crc}.pnach")]
+        .iter()
+        .find_map(|entry| zip.read(entry).ok().flatten())
+        .map(|bytes| vec![String::from_utf8_lossy(&bytes).into_owned()])
+        .unwrap_or_default()
+}

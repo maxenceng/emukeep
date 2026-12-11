@@ -185,6 +185,36 @@ impl OpenFile {
     }
 }
 
+/// A game's own settings file together with the files staged beside it, such as PCSX2's `.pnach`
+/// patches, which are files of their own and not a part of the settings. All of them are in
+/// memory: saving is the caller's, and a caller that saves only on success never writes part of
+/// a game.
+pub struct GameFiles {
+    /// The game's settings file, as [`Adapter::open_game`] opened it.
+    pub settings: OpenFile,
+    /// The files content was staged into beside `settings`: new ones, and existing ones whose
+    /// bytes change. Staging later content sees them, so a patch placed in a run can be enabled
+    /// in the same run.
+    pub beside: Vec<OpenFile>,
+}
+
+impl GameFiles {
+    /// A game with nothing staged beside its settings file.
+    pub fn new(settings: OpenFile) -> Self {
+        Self {
+            settings,
+            beside: Vec::new(),
+        }
+    }
+
+    /// The files whose bytes changed, the settings file first: the ones to save.
+    pub fn changed(&self) -> impl Iterator<Item = &OpenFile> {
+        std::iter::once(&self.settings)
+            .chain(&self.beside)
+            .filter(|file| file.changed())
+    }
+}
+
 /// Reads logical file `file` of `target` from `path`; a file that is not there is
 /// [`AdapterError::NotFound`].
 pub(super) fn read_file(target: &str, file: &str, path: &Path) -> Result<String, AdapterError> {
@@ -260,6 +290,22 @@ pub trait Adapter {
             what: "per-game content",
         }
         .into())
+    }
+
+    /// Puts `content` into the files of one game: the same as [`Adapter::stage_content`], for a
+    /// target whose content may be a file of its own beside the game's settings. The files it
+    /// stages beside go to [`GameFiles::beside`] and are saved by the caller, with the settings.
+    /// An adapter whose content lives in the settings file leaves this as it is, which stages
+    /// into the settings file and nothing beside it.
+    fn stage_game_content(
+        &self,
+        install: &Install,
+        game: &str,
+        files: &mut GameFiles,
+        source: &Path,
+        content: &Content,
+    ) -> Result<(), AdapterError> {
+        self.stage_content(install, game, &mut files.settings, source, content)
     }
 
     /// Whether the target runs now.

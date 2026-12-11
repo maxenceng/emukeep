@@ -51,6 +51,8 @@ pub(super) struct Location {
 pub(super) struct Folders {
     pub input_profiles: PathBuf,
     pub game_settings: PathBuf,
+    pub patches: PathBuf,
+    pub cheats: PathBuf,
 }
 
 pub(super) fn locations(host: &Host) -> Vec<Location> {
@@ -140,6 +142,8 @@ impl Location {
         Folders {
             input_profiles: folder("InputProfiles", "inputprofiles"),
             game_settings: folder("GameSettings", "gamesettings"),
+            patches: folder("Patches", "patches"),
+            cheats: folder("Cheats", "cheats"),
         }
     }
 
@@ -153,6 +157,43 @@ impl Location {
             }
             Origin::Flatpak(files) => newest_in(&files.join("share/metainfo"), scheme),
             Origin::Native(prefix) => newest_in(&prefix.join("share/metainfo"), scheme),
+        }
+    }
+}
+
+/// Where the patches PCSX2 ships are: a file, or a file inside an AppImage.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Bundled {
+    File(PathBuf),
+    InImage {
+        image: PathBuf,
+        member: &'static str,
+    },
+}
+
+/// `resources/patches.zip` of an AppImage, where PCSX2 keeps its resources beside its binary.
+const APPIMAGE_PATCHES: &str = "usr/bin/resources/patches.zip";
+
+impl Location {
+    /// Where the install keeps `patches.zip`. A Flatpak and an AppImage keep the resources beside
+    /// the binary (`bin/resources`), and a distribution's package under `share/PCSX2`
+    /// (`PCSX2_APP_DATADIR`), the first of the two that has the file.
+    pub fn bundled_patches(&self) -> Bundled {
+        let beside = |prefix: &Path| prefix.join("bin/resources/patches.zip");
+        match &self.origin {
+            Origin::AppImage(image) => Bundled::InImage {
+                image: image.clone(),
+                member: APPIMAGE_PATCHES,
+            },
+            Origin::Flatpak(files) => Bundled::File(beside(files)),
+            Origin::Native(prefix) => {
+                let packaged = prefix.join("share/PCSX2/resources/patches.zip");
+                Bundled::File(if packaged.is_file() {
+                    packaged
+                } else {
+                    beside(prefix)
+                })
+            }
         }
     }
 }

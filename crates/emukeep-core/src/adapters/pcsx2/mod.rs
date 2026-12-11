@@ -1,22 +1,27 @@
 //! The PCSX2 adapter: PlayStation 2, as an AppImage, the Flatpak and a native install keep it.
 
+use std::collections::BTreeMap;
+use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use super::adapter::{
-    Adapter, AdapterError, IdRules, Install, OpenFile, ProbeRecipe, RunState, Unsupported,
-    read_file,
+    Adapter, AdapterError, GameFiles, IdRules, Install, OpenFile, ProbeRecipe, RunState,
+    Unsupported, read_file,
 };
-use super::appimage::{AppImageRuntime, RunsImage};
+use super::appimage::{self, AppImageRuntime, RunsImage};
 use super::codec::{self, Format};
 use super::host::Host;
 use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::version::{self, VersionTables};
-use crate::intent::{NativeKey, SemanticEntry};
+use super::zip::Zip;
+use crate::intent::{Content, NativeKey, SemanticEntry};
 
+mod content;
 mod game;
 mod installs;
 mod keys;
+mod pnach;
 
 /// The logical file of a game's own settings.
 const GAME_FILE: &str = "GameSettings.ini";
@@ -40,6 +45,9 @@ pub struct Pcsx2Adapter {
     name: String,
     host: Host,
     runtime: Arc<dyn AppImageRuntime>,
+    /// The patches PCSX2 ships, by where they were read from: reading them out of an AppImage
+    /// runs its runtime, so each is read once.
+    shipped: Arc<Mutex<BTreeMap<PathBuf, Option<Arc<Zip>>>>>,
 }
 
 impl Pcsx2Adapter {
@@ -67,6 +75,34 @@ impl Pcsx2Adapter {
             name: name.to_owned(),
             host,
             runtime,
+            shipped: Arc::default(),
+        }
+    }
+
+    /// The patches `location`'s install ships, when they can be read.
+    fn shipped_patches(&self, location: &installs::Location) -> Option<Arc<Zip>> {
+        let bundled = location.bundled_patches();
+        let key = match &bundled {
+            installs::Bundled::File(path) => path.clone(),
+            installs::Bundled::InImage { image, .. } => image.clone(),
+        };
+        let mut shipped = self.shipped.lock().ok()?;
+        shipped
+            .entry(key)
+            .or_insert_with(|| {
+                let bytes = self.read_shipped(&bundled)?;
+                Zip::open(bytes).ok().map(Arc::new)
+            })
+            .clone()
+    }
+
+    fn read_shipped(&self, bundled: &installs::Bundled) -> Option<Vec<u8>> {
+        match bundled {
+            installs::Bundled::File(path) => fs::read(path).ok(),
+            installs::Bundled::InImage { image, member } => {
+                let extracted = appimage::extract(self.runtime.as_ref(), image, member).ok()?;
+                fs::read(extracted.root().join(member)).ok()
+            }
         }
     }
 }
@@ -124,6 +160,48 @@ impl Adapter for Pcsx2Adapter {
         })
     }
 
+    fn stage_content(
+        &self,
+        _: &Install,
+        _: &str,
+        _: &mut OpenFile,
+        _: &Path,
+        _: &Content,
+    ) -> Result<(), AdapterError> {
+        // A patch is a file of its own, which this form has nowhere to put.
+        Err(Unsupported {
+            what: "content that is a file beside the game's settings, through stage_content",
+        }
+        .into())
+    }
+
+    fn stage_game_content(
+        &self,
+        install: &Install,
+        game: &str,
+        files: &mut GameFiles,
+        source: &Path,
+        content: &Content,
+    ) -> Result<(), AdapterError> {
+        game::check(game).map_err(|_| Unsupported {
+            what: "a game id other than <SERIAL>_<CRC>",
+        })?;
+        let location = self.location(install).ok_or(Unsupported {
+            what: "per-game content of an install that is gone",
+        })?;
+        let shipped = match content {
+            Content::Enable(_) => self.shipped_patches(&location),
+            Content::Place(_) => None,
+        };
+        let game = content::Game {
+            target: &self.name,
+            id: game,
+            folders: location.folders(),
+            bundled: shipped,
+        };
+        content::stage(&game, files, source, content)
+    }
+
     fn game_file(&self, install: &Install, game: &str, file: &str) -> Result<PathBuf, Unsupported> {
         if file != GAME_FILE {
             return Err(Unsupported {
@@ -161,8 +239,9 @@ impl Adapter for Pcsx2Adapter {
     }
 
     fn place_content(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {
+        // A `.pnach` is named after its game, so there is no file name for one without a game.
         Err(Unsupported {
-            what: "placing content",
+            what: "a .pnach without a game",
         }
         .into())
     }

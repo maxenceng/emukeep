@@ -16,16 +16,18 @@ mod dolphin;
 mod flatpak;
 mod generic;
 mod host;
+mod inilines;
 mod metainfo;
 mod pcsx2;
 mod process;
 mod registry;
 mod stage;
 pub mod version;
+mod zip;
 
 pub use adapter::{
-    Adapter, AdapterError, CloseMethod, IdRules, Install, InstallKind, OpenFile, ProbeRecipe,
-    RunState, StartMode, Unsupported,
+    Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, InstallKind, OpenFile,
+    ProbeRecipe, RunState, StartMode, Unsupported,
 };
 pub use appimage::{AppImageRuntime, Extracted, RunsImage, extract as extract_appimage};
 pub use dolphin::DolphinAdapter;
