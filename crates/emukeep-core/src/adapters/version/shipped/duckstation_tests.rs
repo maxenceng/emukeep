@@ -1,6 +1,6 @@
 use super::*;
-use crate::adapters::version::{Lookup, Version};
-use crate::intent::NativeKey;
+use crate::adapters::version::{Lookup, TranslationGap, Version};
+use crate::intent::{NativeKey, Value};
 
 fn version(text: &str) -> Version {
     duckstation().version(text).expect("a DuckStation version")
@@ -101,6 +101,17 @@ fn each_key_the_source_stopped_reading_is_dropped_from_the_build_that_did() {
                     format!("0.1-{first_build}"),
                     "{name}"
                 );
+                let translated = |value| {
+                    duckstation()
+                        .translate(&key, value, &version(&format!("0.1-{at}")))
+                        .map(|_| ())
+                };
+                assert_eq!(
+                    translated(Some(&Value::Boolean(true))),
+                    Err(TranslationGap::KeyDropped),
+                    "{name}: a value is refused"
+                );
+                assert_eq!(translated(None), Ok(()), "{name}: unsetting it is not");
             }
         }
     }

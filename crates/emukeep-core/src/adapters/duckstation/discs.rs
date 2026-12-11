@@ -11,6 +11,10 @@ use crate::adapters::content::Unreadable;
 /// for a later disc of a set, whose settings are the first disc's. A later disc has its own file
 /// when the first disc's holds `[Main] UseSeparateConfigForDiscSet = true`. `discsets` reads what
 /// the install says of the sets; a refusal names the first disc.
+///
+/// An install without a readable list is refused, as a later disc's settings would be written where
+/// DuckStation does not look. That is every build before 9572 (August 2025), the first to ship
+/// `discsets.yaml`: those had the sets in the game database, which is not read here.
 pub(super) fn settings_file(
     target: &str,
     game: &str,
