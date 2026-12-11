@@ -586,24 +586,62 @@ fn a_name_found_nowhere_is_refused_naming_the_patch_and_the_game_and_nothing_is_
     assert_eq!(support::doctor::snapshot(home.path()), before);
 }
 
+/// The reason an enable of the shipped `60 fps` gives when the shipped patches cannot be read.
+fn unreadable_reason(adapter: &dyn Adapter) -> String {
+    let nowhere = Path::new("/nonexistent");
+    let err = refusal(stage_all(adapter, SHIPPED, nowhere, &[enable("60 fps")]));
+    assert!(
+        matches!(err, AdapterError::ShippedContentUnreadable { .. }),
+        "{err}"
+    );
+    let reason = err.to_string();
+    assert!(
+        reason.contains("60 fps") && reason.contains(SHIPPED),
+        "{reason}"
+    );
+    reason
+}
+
 #[test]
-fn an_appimage_that_cannot_be_run_has_no_shipped_patches_to_enable() {
+fn an_appimage_that_cannot_be_run_is_named_as_why_a_patch_was_not_found() {
+    let home = Home::from_fixture("pcsx2-appimage");
+    let adapter =
+        |runtime| Pcsx2Adapter::with_runtime("pcsx2", Host::at(home.path()), Arc::new(runtime));
+
+    let unrunnable = unreadable_reason(&adapter(StandIn::unrunnable()));
+    assert!(unrunnable.contains("pcsx2-Qt.AppImage"), "{unrunnable}");
+    assert!(unrunnable.contains("not executable"), "{unrunnable}");
+
+    // It runs, but holds no patches where they are expected.
+    let without = unreadable_reason(&adapter(StandIn::new()));
+    assert!(without.contains("resources/patches.zip"), "{without}");
+}
+
+#[test]
+fn a_damaged_patches_zip_is_named_as_why_a_patch_was_not_found() {
+    let home = Home::from_fixture("pcsx2-native");
+    let zip = home.path().join("usr/share/PCSX2/resources/patches.zip");
+    fs::write(&zip, "not a zip").expect("damage the zip");
+
+    let reason = unreadable_reason(&native(&home));
+
+    assert!(reason.contains(&zip.display().to_string()), "{reason}");
+    assert!(reason.contains("not a zip file"), "{reason}");
+}
+
+#[test]
+fn unreadable_shipped_patches_do_not_stop_a_patch_or_a_cheat_the_game_has() {
     let home = Home::from_fixture("pcsx2-appimage");
     let adapter = Pcsx2Adapter::with_runtime(
         "pcsx2",
         Host::at(home.path()),
         Arc::new(StandIn::unrunnable()),
     );
+    let source = files(&[("fps.pnach", PNACH), ("cheats/fps.pnach", PNACH)]);
 
-    let refused = stage_all(
-        &adapter,
-        SHIPPED,
-        Path::new("/nonexistent"),
-        &[enable("60 fps")],
-    );
-
-    assert!(matches!(
-        refusal(refused),
-        AdapterError::ContentNotFound { .. }
-    ));
+    for (file, section) in [("fps.pnach", "[Patches]"), ("cheats/fps.pnach", "[Cheats]")] {
+        let contents = [place(file), enable("60 fps")];
+        let staged = stage_all(&adapter, SHIPPED, source.path(), &contents).expect(file);
+        assert!(settings(&staged).contains(section), "{file}");
+    }
 }

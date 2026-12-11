@@ -2,8 +2,9 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use super::adapter::{
     Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, OpenFile, ProbeRecipe,
@@ -47,7 +48,7 @@ pub struct Pcsx2Adapter {
     runtime: Arc<dyn AppImageRuntime>,
     /// The patches PCSX2 ships, by where they were read from: reading them out of an AppImage
     /// runs its runtime, so each is read once.
-    shipped: Arc<Mutex<BTreeMap<PathBuf, Option<Arc<Zip>>>>>,
+    shipped: Arc<Mutex<BTreeMap<PathBuf, content::Shipped>>>,
 }
 
 impl Pcsx2Adapter {
@@ -79,29 +80,36 @@ impl Pcsx2Adapter {
         }
     }
 
-    /// The patches `location`'s install ships, when they can be read.
-    fn shipped_patches(&self, location: &installs::Location) -> Option<Arc<Zip>> {
+    /// The patches `location`'s install ships, or why they cannot be read.
+    fn shipped_patches(&self, location: &installs::Location) -> content::Shipped {
         let bundled = location.bundled_patches();
         let key = match &bundled {
             installs::Bundled::File(path) => path.clone(),
             installs::Bundled::InImage { image, .. } => image.clone(),
         };
-        let mut shipped = self.shipped.lock().ok()?;
+        // A poisoned lock still holds whole entries: each is inserted once it is read.
+        let mut shipped = self.shipped.lock().unwrap_or_else(PoisonError::into_inner);
         shipped
-            .entry(key)
+            .entry(key.clone())
             .or_insert_with(|| {
-                let bytes = self.read_shipped(&bundled)?;
-                Zip::open(bytes).ok().map(Arc::new)
+                self.read_shipped(&bundled)
+                    .and_then(Zip::open)
+                    .map(Arc::new)
+                    .map_err(|err| content::Unreadable {
+                        path: key,
+                        message: err.to_string(),
+                    })
             })
             .clone()
     }
 
-    fn read_shipped(&self, bundled: &installs::Bundled) -> Option<Vec<u8>> {
+    fn read_shipped(&self, bundled: &installs::Bundled) -> io::Result<Vec<u8>> {
         match bundled {
-            installs::Bundled::File(path) => fs::read(path).ok(),
+            installs::Bundled::File(path) => fs::read(path),
             installs::Bundled::InImage { image, member } => {
-                let extracted = appimage::extract(self.runtime.as_ref(), image, member).ok()?;
-                fs::read(extracted.root().join(member)).ok()
+                let extracted = appimage::extract(self.runtime.as_ref(), image, member)?;
+                fs::read(extracted.root().join(member))
+                    .map_err(|err| io::Error::new(err.kind(), format!("{member}: {err}")))
             }
         }
     }
@@ -189,15 +197,11 @@ impl Adapter for Pcsx2Adapter {
         let location = self.location(install).ok_or(Unsupported {
             what: "per-game content of an install that is gone",
         })?;
-        let shipped = match content {
-            Content::Enable(_) => self.shipped_patches(&location),
-            Content::Place(_) => None,
-        };
         let game = content::Game {
             target: &self.name,
             id: game,
             folders: location.folders(),
-            bundled: shipped,
+            shipped: &|| self.shipped_patches(&location),
         };
         content::stage(&game, files, source, content)
     }

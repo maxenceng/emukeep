@@ -130,6 +130,15 @@ pub enum AdapterError {
         game: String,
         name: String,
     },
+    /// Content to enable is not among the game's files, and what the target ships, which may
+    /// hold it, could not be read from `path`.
+    ShippedContentUnreadable {
+        target: String,
+        game: String,
+        name: String,
+        path: PathBuf,
+        message: String,
+    },
     Unsupported(Unsupported),
 }
 
@@ -150,6 +159,17 @@ impl fmt::Display for AdapterError {
             Self::ContentNotFound { target, game, name } => write!(
                 f,
                 "`{name}` is not content `{target}` knows for game `{game}`: place it from files/ or name one the game has"
+            ),
+            Self::ShippedContentUnreadable {
+                target,
+                game,
+                name,
+                path,
+                message,
+            } => write!(
+                f,
+                "`{name}` is not in the files of game `{game}`, and what `{target}` ships could not be read from {}: {message}",
+                path.display()
             ),
             Self::Unsupported(err) => err.fmt(f),
         }

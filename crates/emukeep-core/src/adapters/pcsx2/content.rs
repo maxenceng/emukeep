@@ -7,6 +7,7 @@
 
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 
 use super::pnach::{self, PnachFile};
 use super::{GAME_FILE, installs};
@@ -33,13 +34,24 @@ impl Kind {
     }
 }
 
+/// Why the patches PCSX2 ships cannot be read, and from where.
+#[derive(Debug, Clone)]
+pub(super) struct Unreadable {
+    pub path: PathBuf,
+    pub message: String,
+}
+
+/// The patches PCSX2 ships, or why they cannot be read.
+pub(super) type Shipped = Result<Arc<Zip>, Unreadable>;
+
 /// What staging a game's content needs of the install: its folders, and the patches it ships.
 pub(super) struct Game<'a> {
     pub target: &'a str,
     pub id: &'a str,
     pub folders: installs::Folders,
-    /// The patches PCSX2 ships, when they can be read.
-    pub bundled: Option<std::sync::Arc<Zip>>,
+    /// Reads the patches PCSX2 ships. Asked for only when the game's own files do not settle it,
+    /// as reading them may run an AppImage's runtime.
+    pub shipped: &'a dyn Fn() -> Shipped,
 }
 
 pub(super) fn stage(
@@ -121,11 +133,7 @@ fn place(
 /// Turns `name` on in the game's settings: under `[Patches]` when a patch of the game has the
 /// name, else under `[Cheats]`, which also turns cheats on for the game.
 fn enable(game: &Game<'_>, files: &mut GameFiles, name: &str) -> Result<(), AdapterError> {
-    let kind = find(game, files, name).ok_or_else(|| AdapterError::ContentNotFound {
-        target: game.target.to_owned(),
-        game: game.id.to_owned(),
-        name: name.to_owned(),
-    })?;
+    let kind = find(game, files, name)?;
     let mut text = files.settings.codec.render().to_owned();
     if kind == Kind::Patch {
         // PCSX2 drops what `Disable` lists after reading `Enable`, so a name in both stays off.
@@ -166,8 +174,10 @@ fn in_section<'a>(text: &'a str, section: &'a str) -> impl Iterator<Item = &'a s
 
 /// Which kind of content `name` is for the game: a patch when one is named so, else a cheat.
 /// What a placed file stages stands for the file at its path, and the patches PCSX2 ships count
-/// unless a file of the game has an unnamed patch, as PCSX2 does.
-fn find(game: &Game<'_>, files: &GameFiles, name: &str) -> Option<Kind> {
+/// unless a file of the game has an unnamed patch, as PCSX2 does. Shipped patches that cannot be
+/// read only matter when the name is nowhere else: the refusal then says so, as the name may be
+/// one of theirs.
+fn find(game: &Game<'_>, files: &GameFiles, name: &str) -> Result<Kind, AdapterError> {
     let has = |texts: &[String]| {
         texts
             .iter()
@@ -175,12 +185,30 @@ fn find(game: &Game<'_>, files: &GameFiles, name: &str) -> Option<Kind> {
     };
     let patches = texts_in(game, files, &game.folders.patches);
     if has(&patches) {
-        return Some(Kind::Patch);
+        return Ok(Kind::Patch);
     }
-    if !patches.iter().any(|text| pnach::has_unlabelled_patch(text)) && has(&bundled(game)) {
-        return Some(Kind::Patch);
+    let mut unreadable = None;
+    if !patches.iter().any(|text| pnach::has_unlabelled_patch(text)) {
+        match bundled(game) {
+            Ok(text) if has(text.as_slice()) => return Ok(Kind::Patch),
+            Ok(_) => {}
+            Err(why) => unreadable = Some(why),
+        }
     }
-    has(&texts_in(game, files, &game.folders.cheats)).then_some(Kind::Cheat)
+    if has(&texts_in(game, files, &game.folders.cheats)) {
+        return Ok(Kind::Cheat);
+    }
+    let (target, game, name) = (game.target.to_owned(), game.id.to_owned(), name.to_owned());
+    Err(match unreadable {
+        Some(Unreadable { path, message }) => AdapterError::ShippedContentUnreadable {
+            target,
+            game,
+            name,
+            path,
+            message,
+        },
+        None => AdapterError::ContentNotFound { target, game, name },
+    })
 }
 
 /// The text of each file of the game in `folder`: the staged ones, and those on disk that are
@@ -220,14 +248,17 @@ fn texts_in(game: &Game<'_>, files: &GameFiles, folder: &Path) -> Vec<String> {
 
 /// The text of the game's entry in the patches PCSX2 ships: the one named with the serial, else
 /// the one named with the CRC alone, as PCSX2 looks for them.
-fn bundled(game: &Game<'_>) -> Vec<String> {
-    let Some(zip) = &game.bundled else {
-        return Vec::new();
-    };
+fn bundled(game: &Game<'_>) -> Result<Option<String>, Unreadable> {
+    let zip = (game.shipped)()?;
     let crc = game.id.split_once('_').map_or("", |(_, crc)| crc);
-    [format!("{}.pnach", game.id), format!("{crc}.pnach")]
-        .iter()
-        .find_map(|entry| zip.read(entry).ok().flatten())
-        .map(|bytes| vec![String::from_utf8_lossy(&bytes).into_owned()])
-        .unwrap_or_default()
+    for entry in [format!("{}.pnach", game.id), format!("{crc}.pnach")] {
+        let bytes = zip.read(&entry).map_err(|err| Unreadable {
+            path: PathBuf::from(format!("patches.zip/{entry}")),
+            message: err.to_string(),
+        })?;
+        if let Some(bytes) = bytes {
+            return Ok(Some(String::from_utf8_lossy(&bytes).into_owned()));
+        }
+    }
+    Ok(None)
 }
