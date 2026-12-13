@@ -6,34 +6,17 @@
 //! true. A name may be one of a file of the game's or one of the patches and cheats DuckStation
 //! ships.
 
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use super::installs::{self, Shipped as Archive};
 use super::{GAME_FILE, cht, discs, ini};
 use crate::adapters::content::{
-    Placement, Shipped, Unreadable, entry_text, place as place_file, reopen, with_enable_line,
+    Kind, Placement, Shipped, Unreadable, entry_text, not_found, place as place_file, reopen,
+    texts_in, with_enable_line,
 };
 use crate::adapters::{AdapterError, GameFiles};
 use crate::intent::{Content, NativeKey, Value};
-
-/// What a game's content is, which decides where it goes: patches change the game, cheats are
-/// the player's.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Kind {
-    Patch,
-    Cheat,
-}
-
-impl Kind {
-    fn section(self) -> &'static str {
-        match self {
-            Self::Patch => "Patches",
-            Self::Cheat => "Cheats",
-        }
-    }
-}
 
 /// What staging a game's content needs of the install: its folders, and what it ships.
 pub(super) struct Game<'a> {
@@ -110,29 +93,20 @@ fn enable(game: &Game<'_>, files: &mut GameFiles, name: &str) -> Result<(), Adap
 }
 
 /// Which kind of content `name` is for the game: a patch when one is named so, else a cheat.
-/// What a placed file stages stands for the file at its path. What DuckStation ships that cannot
-/// be read only matters when the name is nowhere else: the refusal then says so, as the name may
-/// be one of theirs.
+/// What a placed file stages stands for the file at its path. What DuckStation ships is read only
+/// when the game's own files do not have the name; when it cannot be read, the refusal says so,
+/// as the name may be one of its.
 fn find(game: &Game<'_>, files: &GameFiles, name: &str) -> Result<Kind, AdapterError> {
-    let mut unreadable = None;
+    // Patches come first, so a name is only a cheat once it is known not to be a patch: shipped
+    // patches that cannot be read stop the search rather than let a patch be enabled as a cheat.
     for kind in [Kind::Patch, Kind::Cheat] {
         match has(game, files, kind, name) {
             Ok(true) => return Ok(kind),
             Ok(false) => {}
-            Err(why) => unreadable = unreadable.or(Some(why)),
+            Err(why) => return Err(not_found(game.target, game.id, name, Some(why))),
         }
     }
-    let (target, game, name) = (game.target.to_owned(), game.id.to_owned(), name.to_owned());
-    Err(match unreadable {
-        Some(Unreadable { path, message }) => AdapterError::ShippedContentUnreadable {
-            target,
-            game,
-            name,
-            path,
-            message,
-        },
-        None => AdapterError::ContentNotFound { target, game, name },
-    })
+    Err(not_found(game.target, game.id, name, None))
 }
 
 /// Whether a file of the game in the folder of `kind`, or the shipped file of that kind, has a
@@ -143,7 +117,10 @@ fn has(game: &Game<'_>, files: &GameFiles, kind: Kind, name: &str) -> Result<boo
         Kind::Cheat => (&game.folders.cheats, Archive::Cheats),
     };
     let named = |text: &String| cht::names(text).iter().any(|n| n == name);
-    if texts_in(game, files, folder).iter().any(named) {
+    if texts_in(files, folder, &|n| cht::is_for_game(n, game.id))
+        .iter()
+        .any(named)
+    {
         return Ok(true);
     }
     // DuckStation reads the cheats it ships unless told not to; the game's settings come first.
@@ -159,48 +136,6 @@ fn has(game: &Game<'_>, files: &GameFiles, kind: Kind, name: &str) -> Result<boo
     }
     let zip = (game.zip)(archive)?;
     let entry = format!("{}.cht", game.id);
-    let text = entry_text(&zip, archive_name(archive), &entry)?;
+    let text = entry_text(&zip, archive.name(), &entry)?;
     Ok(text.as_ref().is_some_and(named))
-}
-
-fn archive_name(archive: Archive) -> &'static str {
-    match archive {
-        Archive::Patches => "patches.zip",
-        Archive::Cheats => "cheats.zip",
-        Archive::DiscSets => "discsets.yaml",
-    }
-}
-
-/// The text of each file of the game in `folder`: the staged ones, and those on disk that are
-/// not replaced by a staged one.
-fn texts_in(game: &Game<'_>, files: &GameFiles, folder: &Path) -> Vec<String> {
-    let staged = files
-        .beside
-        .iter()
-        .filter(|file| file.path.parent() == Some(folder));
-    let mut texts: Vec<String> = staged
-        .clone()
-        .map(|file| file.codec.render().to_owned())
-        .collect();
-    let mut on_disk: Vec<PathBuf> = fs::read_dir(folder)
-        .into_iter()
-        .flatten()
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| path.is_file())
-        .filter(|path| {
-            path.file_name()
-                .and_then(|n| n.to_str())
-                .is_some_and(|n| cht::is_for_game(n, game.id))
-        })
-        .collect();
-    on_disk.sort();
-    for path in on_disk {
-        if staged.clone().all(|file| file.path != path)
-            && let Ok(bytes) = fs::read(&path)
-        {
-            texts.push(String::from_utf8_lossy(&bytes).into_owned());
-        }
-    }
-    texts
 }

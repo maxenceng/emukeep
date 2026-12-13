@@ -42,7 +42,8 @@ pub(super) enum Shipped {
 }
 
 impl Shipped {
-    fn name(self) -> &'static str {
+    /// The file's name in the install's `resources` folder.
+    pub(super) fn name(self) -> &'static str {
         match self {
             Self::Patches => "patches.zip",
             Self::Cheats => "cheats.zip",

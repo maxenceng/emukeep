@@ -285,6 +285,28 @@ fn shipped_content_that_cannot_be_read_is_said_so_and_not_called_unknown() {
 }
 
 #[test]
+fn shipped_patches_that_cannot_be_read_do_not_let_a_name_be_taken_for_a_cheat() {
+    let home = Home::from_fixture("duckstation-native");
+    fs::write(
+        home.path().join("usr/bin/resources/patches.zip"),
+        "not a zip",
+    )
+    .expect("write");
+    let none = files(&[]);
+
+    let refused = refusal(stage_all(
+        &native(&home),
+        GAME,
+        none.path(),
+        &[enable("Infinite Health")],
+    ));
+    assert!(
+        matches!(refused, AdapterError::ShippedContentUnreadable { .. }),
+        "{refused}"
+    );
+}
+
+#[test]
 fn the_cheats_folder_is_the_moved_one() {
     let home = Home::from_fixture("duckstation-native");
     let ini = root(&home).join("settings.ini");

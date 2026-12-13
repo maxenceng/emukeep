@@ -4,11 +4,13 @@
 //! called, which folders it goes to and what a name inside it looks like is each adapter's.
 
 mod enable;
+mod game;
 mod place;
 mod shipped;
 mod text;
 
 pub(super) use enable::{IniDialect, reopen, with_enable_line};
+pub(super) use game::{Kind, not_found, texts_in};
 pub(super) use place::{Placement, place};
 pub(super) use shipped::{Resource, Resources, Shipped, Unreadable, entry_text};
 pub(super) use text::TextFile;

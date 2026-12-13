@@ -5,34 +5,17 @@
 //! `Enable` from `[Patches]` and `[Cheats]` and then drops from the patches what `Disable` in
 //! `[Patches]` lists; cheats only run when `EnableCheats` is true.
 
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::pnach;
 use super::{GAME_FILE, ini, installs};
 use crate::adapters::content::{
-    Placement, Shipped, Unreadable, entry_text, place as place_file, reopen, with_enable_line,
+    Kind, Placement, Shipped, Unreadable, entry_text, not_found, place as place_file, reopen,
+    texts_in, with_enable_line,
 };
 use crate::adapters::inilines::remove_lines;
 use crate::adapters::{AdapterError, GameFiles};
 use crate::intent::{Content, NativeKey, Value};
-
-/// What a game's content is, which decides where it goes: patches change the game, cheats are
-/// the player's.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Kind {
-    Patch,
-    Cheat,
-}
-
-impl Kind {
-    fn section(self) -> &'static str {
-        match self {
-            Self::Patch => "Patches",
-            Self::Cheat => "Cheats",
-        }
-    }
-}
 
 /// What staging a game's content needs of the install: its folders, and the patches it ships.
 pub(super) struct Game<'a> {
@@ -110,7 +93,7 @@ fn find(game: &Game<'_>, files: &GameFiles, name: &str) -> Result<Kind, AdapterE
             .iter()
             .any(|text| pnach::names(text).iter().any(|n| n == name))
     };
-    let patches = texts_in(game, files, &game.folders.patches);
+    let patches = game_texts(game, files, &game.folders.patches);
     if has(&patches) {
         return Ok(Kind::Patch);
     }
@@ -122,55 +105,16 @@ fn find(game: &Game<'_>, files: &GameFiles, name: &str) -> Result<Kind, AdapterE
             Err(why) => unreadable = Some(why),
         }
     }
-    if has(&texts_in(game, files, &game.folders.cheats)) {
+    if has(&game_texts(game, files, &game.folders.cheats)) {
         return Ok(Kind::Cheat);
     }
-    let (target, game, name) = (game.target.to_owned(), game.id.to_owned(), name.to_owned());
-    Err(match unreadable {
-        Some(Unreadable { path, message }) => AdapterError::ShippedContentUnreadable {
-            target,
-            game,
-            name,
-            path,
-            message,
-        },
-        None => AdapterError::ContentNotFound { target, game, name },
-    })
+    Err(not_found(game.target, game.id, name, unreadable))
 }
 
-/// The text of each file of the game in `folder`: the staged ones, and those on disk that are
-/// not replaced by a staged one.
-fn texts_in(game: &Game<'_>, files: &GameFiles, folder: &Path) -> Vec<String> {
+/// The text of each file of the game in `folder`, which PCSX2 tells by its serial and CRC.
+fn game_texts(game: &Game<'_>, files: &GameFiles, folder: &Path) -> Vec<String> {
     let (serial, crc) = game.id.split_once('_').unwrap_or((game.id, ""));
-    let staged = files
-        .beside
-        .iter()
-        .filter(|file| file.path.parent() == Some(folder));
-    let mut texts: Vec<String> = staged
-        .clone()
-        .map(|file| file.codec.render().to_owned())
-        .collect();
-    let mut on_disk: Vec<PathBuf> = fs::read_dir(folder)
-        .into_iter()
-        .flatten()
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| path.is_file())
-        .filter(|path| {
-            path.file_name()
-                .and_then(|n| n.to_str())
-                .is_some_and(|n| pnach::is_for_game(n, serial, crc))
-        })
-        .collect();
-    on_disk.sort();
-    for path in on_disk {
-        if staged.clone().all(|file| file.path != path)
-            && let Ok(bytes) = fs::read(&path)
-        {
-            texts.push(String::from_utf8_lossy(&bytes).into_owned());
-        }
-    }
-    texts
+    texts_in(files, folder, &|n| pnach::is_for_game(n, serial, crc))
 }
 
 /// The text of the game's entry in the patches PCSX2 ships: the one named with the serial, else
