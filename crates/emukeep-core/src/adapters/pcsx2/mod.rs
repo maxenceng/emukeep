@@ -1,21 +1,18 @@
 //! The PCSX2 adapter: PlayStation 2, as an AppImage, the Flatpak and a native install keep it.
 
-use std::collections::BTreeMap;
-use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
 use super::adapter::{
-    Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, OpenFile, ProbeRecipe,
+    Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, OpenFile, ProbeRecipe, Run,
     RunState, StartMode, Unsupported, read_file,
 };
-use super::appimage::{self, AppImageRuntime, RunsImage};
+use super::appimage::{AppImageRuntime, RunsImage};
 use super::codec::{self, Format};
+use super::content::Resources;
 use super::host::Host;
 use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::version::{self, VersionTables};
-use super::zip::Zip;
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 
 mod content;
@@ -47,9 +44,8 @@ pub struct Pcsx2Adapter {
     name: String,
     host: Host,
     runtime: Arc<dyn AppImageRuntime>,
-    /// The patches PCSX2 ships, by where they were read from: reading them out of an AppImage
-    /// runs its runtime, so each is read once.
-    shipped: Arc<Mutex<BTreeMap<PathBuf, content::Shipped>>>,
+    /// The patches PCSX2 ships, read once: reading them out of an AppImage runs its runtime.
+    resources: Resources,
 }
 
 impl Pcsx2Adapter {
@@ -76,42 +72,8 @@ impl Pcsx2Adapter {
         Self {
             name: name.to_owned(),
             host,
+            resources: Resources::new(runtime.clone()),
             runtime,
-            shipped: Arc::default(),
-        }
-    }
-
-    /// The patches `location`'s install ships, or why they cannot be read.
-    fn shipped_patches(&self, location: &installs::Location) -> content::Shipped {
-        let zip = location.shipped_patches();
-        let key = match &zip {
-            installs::ShippedZip::File(path) => path.clone(),
-            installs::ShippedZip::InImage { image, .. } => image.clone(),
-        };
-        // A poisoned lock still holds whole entries: each is inserted once it is read.
-        let mut shipped = self.shipped.lock().unwrap_or_else(PoisonError::into_inner);
-        shipped
-            .entry(key.clone())
-            .or_insert_with(|| {
-                self.read_shipped(&zip)
-                    .and_then(Zip::open)
-                    .map(Arc::new)
-                    .map_err(|err| content::Unreadable {
-                        path: key,
-                        message: err.to_string(),
-                    })
-            })
-            .clone()
-    }
-
-    fn read_shipped(&self, zip: &installs::ShippedZip) -> io::Result<Vec<u8>> {
-        match zip {
-            installs::ShippedZip::File(path) => fs::read(path),
-            installs::ShippedZip::InImage { image, member } => {
-                let extracted = appimage::extract(self.runtime.as_ref(), image, member)?;
-                fs::read(extracted.root().join(member))
-                    .map_err(|err| io::Error::new(err.kind(), format!("{member}: {err}")))
-            }
         }
     }
 }
@@ -176,6 +138,7 @@ impl Adapter for Pcsx2Adapter {
         files: &mut GameFiles,
         source: &Path,
         content: &Content,
+        _run: &Run<'_>,
     ) -> Result<(), AdapterError> {
         game::check(game).map_err(|_| Unsupported {
             what: "a game id other than <SERIAL>_<CRC>",
@@ -187,7 +150,7 @@ impl Adapter for Pcsx2Adapter {
             target: &self.name,
             id: game,
             folders: location.folders()?,
-            shipped: &|| self.shipped_patches(&location),
+            shipped: &|| self.resources.zip(&location.shipped_patches()),
         };
         content::stage(&game, files, source, content)
     }

@@ -12,6 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::ini;
+use crate::adapters::content::Resource;
 use crate::adapters::version::{Version, VersionScheme};
 use crate::adapters::{
     AdapterError, AppImageRuntime, Host, Install, InstallKind, appimage, flatpak, metainfo,
@@ -170,16 +171,6 @@ impl Location {
     }
 }
 
-/// Where the patches PCSX2 ships are: a file, or a file inside an AppImage.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum ShippedZip {
-    File(PathBuf),
-    InImage {
-        image: PathBuf,
-        member: &'static str,
-    },
-}
-
 /// `resources/patches.zip` of an AppImage, where PCSX2 keeps its resources beside its binary.
 const APPIMAGE_PATCHES: &str = "usr/bin/resources/patches.zip";
 
@@ -187,17 +178,17 @@ impl Location {
     /// Where the install keeps `patches.zip`. A Flatpak and an AppImage keep the resources beside
     /// the binary (`bin/resources`), and a distribution's package under `share/PCSX2`
     /// (`PCSX2_APP_DATADIR`), the first of the two that has the file.
-    pub fn shipped_patches(&self) -> ShippedZip {
+    pub fn shipped_patches(&self) -> Resource {
         let beside = |prefix: &Path| prefix.join("bin/resources/patches.zip");
         match &self.origin {
-            Origin::AppImage(image) => ShippedZip::InImage {
+            Origin::AppImage(image) => Resource::InImage {
                 image: image.clone(),
                 member: APPIMAGE_PATCHES,
             },
-            Origin::Flatpak(files) => ShippedZip::File(beside(files)),
+            Origin::Flatpak(files) => Resource::File(beside(files)),
             Origin::Native(prefix) => {
                 let packaged = prefix.join("share/PCSX2/resources/patches.zip");
-                ShippedZip::File(if packaged.is_file() {
+                Resource::File(if packaged.is_file() {
                     packaged
                 } else {
                     beside(prefix)
@@ -221,21 +212,9 @@ fn ini_files(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// The newest release PCSX2's metainfo in `dir` lists. A metainfo file is named after its app's
-/// id, and a native install shares the folder with every other app's.
+/// The newest release PCSX2's metainfo in `dir` lists.
 fn newest_in(dir: &Path, scheme: VersionScheme) -> Option<Version> {
-    fs::read_dir(dir)
-        .ok()?
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| {
-            path.file_name()
-                .and_then(OsStr::to_str)
-                .and_then(|name| name.strip_prefix(FLATPAK_ID))
-                .is_some_and(|rest| matches!(rest, ".metainfo.xml" | ".appdata.xml"))
-        })
-        .filter_map(|path| metainfo::read(&path, scheme))
-        .max()
+    metainfo::newest_for_app(dir, FLATPAK_ID, scheme)
 }
 
 /// The AppImages of PCSX2 in `dir`: files called `pcsx2*.AppImage`, in any case, in name order.

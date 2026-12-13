@@ -165,6 +165,21 @@ observed, and nothing beyond it:
 
 Recipe: nested display, SIGTERM, those three seeds.
 
+## Observed: the DuckStation probe
+
+Run on 2026-12-11 with the 0.1-13119 AppImage, on a scratch config and home under headless
+gamescope. What was observed, and nothing beyond it:
+
+1. SIGTERM to `duckstation-qt` ended it in about 0.1 s. The exit code was not captured.
+2. The AppImage's process command name is `AppRun`.
+3. With only the two seeds of #20 (`[Main] SetupWizardIncomplete = false` and
+   `[AutoUpdater] CheckAtStartup = false`), `settings.ini` was unchanged and no main window
+   geometry was saved.
+4. With `[Main] NoDesktopFile = true` added, the geometry was saved on exit. The cause is
+   `QtHost::CheckDesktopFile`, which asks whether to create a launcher shortcut.
+
+Recipe: nested display, SIGTERM, those three seeds.
+
 ## What this means for emukeep
 
 1. **`apply` must run with the emulator closed, and must check for that.** Six of eight rewrite the whole file at clean exit: Cemu, Dolphin, RetroArch (default), Azahar, Eden and PCSX2/DuckStation (pending flush). Ryubing writes window state only. An open emulator overwrites `apply`'s edits when it exits.

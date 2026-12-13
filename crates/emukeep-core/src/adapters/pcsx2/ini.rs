@@ -3,6 +3,21 @@
 //! line of a repeated key. The INI codec takes names as they are written, so an edit first asks
 //! here how the file spells them.
 
+use crate::adapters::content::IniDialect;
+
+/// PCSX2's reading of its INI files, for what the content adapters share.
+pub(super) struct Dialect;
+
+impl IniDialect for Dialect {
+    fn values(&self, text: &str, section: &str, key: &str) -> Vec<String> {
+        values(text, section, key).map(str::to_owned).collect()
+    }
+
+    fn place_of(&self, text: &str, section: &str, key: &str) -> (String, String) {
+        place_of(text, section, key)
+    }
+}
+
 /// One `key = value` line, with the names as the file spells them.
 struct Entry<'a> {
     section: &'a str,

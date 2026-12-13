@@ -181,3 +181,49 @@ fn a_dotted_release_tag_is_still_dotted_numbers_and_nothing_else() {
 fn a_dotted_release_tag_is_written_without_its_v() {
     assert_eq!(VersionScheme::DottedTag.format(&tag("v2.9.219")), "2.9.219");
 }
+
+fn build(text: &str) -> Version {
+    VersionScheme::CommitsSinceTag
+        .parse(text)
+        .expect("a DuckStation version")
+}
+
+#[test]
+fn a_build_of_commits_since_the_tag_parses_as_a_tag_a_describe_or_with_a_leading_v() {
+    assert_eq!(build("0.1-13119-g77844bb79"), build("0.1-13119"));
+    assert_eq!(build("v0.1-12640"), build("0.1-12640"));
+}
+
+#[test]
+fn builds_order_by_their_commit_count_as_a_number() {
+    assert!(build("0.1-999") < build("0.1-8722"));
+    assert!(build("0.1-8721") < build("0.1-8722"));
+    assert!(build("v0.1-12640") < build("0.1-13119-g77844bb79"));
+}
+
+#[test]
+fn a_build_that_is_not_a_tag_a_count_and_an_optional_hash_is_not_a_version() {
+    for text in [
+        "",
+        "0.1",
+        "0.1-",
+        "0.1-x",
+        "0.1-13119-",
+        "0.1-13119-77844bb79",
+        "0.1-13119-gZZZ",
+        "0.1-13119-g",
+        "0.1-13119-dirty",
+        "vv0.1-1",
+        " 0.1-1",
+        "2.9.219",
+    ] {
+        assert_eq!(VersionScheme::CommitsSinceTag.parse(text), None, "{text:?}");
+    }
+}
+
+#[test]
+fn a_build_is_written_as_its_tag_and_count_without_the_hash_or_the_v() {
+    let format = |text: &str| VersionScheme::CommitsSinceTag.format(&build(text));
+    assert_eq!(format("0.1-13119-g77844bb79"), "0.1-13119");
+    assert_eq!(format("v0.1-12640"), "0.1-12640");
+}

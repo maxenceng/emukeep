@@ -35,6 +35,7 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check
             Some(installs_check(name, adapter.as_ref(), &installs)),
             files_check(name, &installs, intent),
             translations::check(name, adapter.as_ref(), &installs, intent),
+            other_config_check(name, adapter.as_ref(), &installs),
             Some(run_state_check(name, adapter.as_ref(), machine)),
         ];
         checks.extend(target_checks.into_iter().flatten().map(|c| c.of(name)));
@@ -103,6 +104,37 @@ fn installs_check(name: &str, adapter: &dyn Adapter, installs: &[Install]) -> Ch
         })
         .collect();
     Check::new(check, Status::Ready, found.join("; "))
+}
+
+/// A config in a second data root, which the emulator reads when its environment differs from the
+/// one emukeep ran in. Each pair is said once, however many installs share it.
+fn other_config_check(name: &str, adapter: &dyn Adapter, installs: &[Install]) -> Option<Check> {
+    let mut pairs = Vec::new();
+    for install in installs {
+        if let Some(pair) = adapter.other_config(install)
+            && !pairs.contains(&pair)
+        {
+            pairs.push(pair);
+        }
+    }
+    if pairs.is_empty() {
+        return None;
+    }
+    let said: Vec<String> = pairs
+        .iter()
+        .map(|pair| {
+            format!(
+                "emukeep writes {} and {} exists too",
+                pair.written.display(),
+                pair.other.display()
+            )
+        })
+        .collect();
+    Some(
+        Check::new(format!("data root of {name}"), Status::Warning, said.join("; ")).fix(format!(
+            "{name} reads only one of them: it is the other when it starts with a different XDG_CONFIG_HOME; remove the one it does not use"
+        )),
+    )
 }
 
 /// `apply` never writes a running target's files, which it would overwrite on exit.

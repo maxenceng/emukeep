@@ -44,6 +44,15 @@ pub enum RunState {
     CannotList,
 }
 
+/// A config that is there twice, in two data roots: the one emukeep writes, and the one the
+/// emulator reads instead when it starts with a different `XDG_CONFIG_HOME` from emukeep's.
+/// Which of the two the emulator reads is not known.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OtherConfig {
+    pub written: PathBuf,
+    pub other: PathBuf,
+}
+
 /// A thing an adapter does not do, such as per-game files for a generic target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Unsupported {
@@ -147,6 +156,21 @@ pub enum AdapterError {
         source: PathBuf,
         destination: PathBuf,
     },
+    /// The game is a later disc of a set, and the target keeps a set's settings in its first
+    /// disc's file: a setting for this disc would be written where the target does not look.
+    LaterDisc {
+        target: String,
+        game: String,
+        first: String,
+    },
+    /// The target's list of disc sets could not be read from `path`, so whether `game` is a later
+    /// disc is not known.
+    DiscSetsUnreadable {
+        target: String,
+        game: String,
+        path: PathBuf,
+        message: String,
+    },
     Unsupported(Unsupported),
 }
 
@@ -190,6 +214,24 @@ impl fmt::Display for AdapterError {
                 source.display(),
                 destination.display()
             ),
+            Self::LaterDisc {
+                target,
+                game,
+                first,
+            } => write!(
+                f,
+                "`{game}` is a later disc of a set: `{target}` keeps the settings of the set in the file of its first disc, `{first}`; put the entry on `{first}`, or set `[Main] UseSeparateConfigForDiscSet = true` on `{first}` to give `{game}` a file of its own"
+            ),
+            Self::DiscSetsUnreadable {
+                target,
+                game,
+                path,
+                message,
+            } => write!(
+                f,
+                "whether `{game}` is a later disc of a set of `{target}` is not known, as its disc sets could not be read from {}: {message}",
+                path.display()
+            ),
             Self::Unsupported(err) => err.fmt(f),
         }
     }
@@ -229,7 +271,9 @@ impl OpenFile {
 /// memory: saving is the caller's, and a caller that saves only on success never writes part of
 /// a game.
 pub struct GameFiles {
-    /// The game's settings file, as [`Adapter::open_game`] opened it.
+    /// The game's settings file, as [`Adapter::open_game`] opened it. A game with only content
+    /// to place, such as a later disc of a DuckStation set, may hold it unchanged: placing never
+    /// edits it, so it is never saved, and [`Adapter::check_run`] judges only one that changes.
     pub settings: OpenFile,
     /// The files content was staged into beside `settings`: new ones, and existing ones whose
     /// bytes change. Staging later content sees them, so a patch placed in a run can be enabled
@@ -251,6 +295,54 @@ impl GameFiles {
         std::iter::once(&self.settings)
             .chain(&self.beside)
             .filter(|file| file.changed())
+    }
+}
+
+/// What one run of `apply` has staged for an install so far, in memory: the target's own files
+/// and the files of each game staged before, changed or not. A rule that depends on a value in a
+/// config reads it here first and on disk only when the run does not stage that file, so a run is
+/// judged by what it is about to write and not by what the previous run left.
+#[derive(Clone, Copy)]
+pub struct Run<'a> {
+    /// The target's own files, as [`stage_entries`](super::stage_entries) staged them.
+    pub own: &'a [OpenFile],
+    /// Each game staged so far, by native id.
+    pub games: &'a [(String, GameFiles)],
+}
+
+impl<'a> Run<'a> {
+    /// A run that stages nothing yet, so every config is read from disk.
+    pub fn empty() -> Self {
+        Self {
+            own: &[],
+            games: &[],
+        }
+    }
+
+    /// The text the run leaves at `path`, when it stages that file.
+    pub fn staged(&self, path: &Path) -> Option<&'a str> {
+        self.own
+            .iter()
+            .chain(
+                self.games
+                    .iter()
+                    .flat_map(|(_, files)| std::iter::once(&files.settings).chain(&files.beside)),
+            )
+            .find(|file| file.path == path)
+            .map(|file| file.codec.render())
+    }
+
+    /// The text at `path` once the run is saved: the staged one, else the one on disk; a file
+    /// that cannot be read is empty.
+    pub fn text(&self, path: &Path) -> String {
+        self.staged(path).map_or_else(
+            || {
+                std::fs::read(path)
+                    .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+                    .unwrap_or_default()
+            },
+            str::to_owned,
+        )
     }
 }
 
@@ -295,6 +387,12 @@ pub trait Adapter {
     /// The installs found on this machine.
     fn installs(&self) -> Vec<Install>;
 
+    /// A second config the emulator may read instead of the one `install` has, when one exists:
+    /// the one in the data root a different `XDG_CONFIG_HOME` gives it, as [`OtherConfig`] says.
+    fn other_config(&self, _install: &Install) -> Option<OtherConfig> {
+        None
+    }
+
     /// Reads logical file `file` of `install` and opens it with its codec.
     fn open(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError>;
 
@@ -317,6 +415,9 @@ pub trait Adapter {
     /// intent's `files/`. Enabling sees what was staged before it and nothing later, so a caller
     /// places a game's content before it enables any.
     ///
+    /// `run` is what the run staged before this game: the target's own files first, then the
+    /// games before it. A rule that reads a value of the target's own config reads it there.
+    ///
     /// Content scoped to a game comes here; global content goes to [`Adapter::place_content`].
     /// The scope routes it, so a caller never tries one and falls back to the other.
     fn stage_content(
@@ -326,11 +427,20 @@ pub trait Adapter {
         _files: &mut GameFiles,
         _source: &Path,
         _content: &Content,
+        _run: &Run<'_>,
     ) -> Result<(), AdapterError> {
         Err(Unsupported {
             what: "per-game content",
         }
         .into())
+    }
+
+    /// Refuses a run whose files, taken together, would not do what they say: called once
+    /// everything is staged and before anything is saved. A rule that depends on what one game's
+    /// file holds for another game is checked here, where the order games were staged in does
+    /// not matter. Nothing to check by default.
+    fn check_run(&self, _install: &Install, _run: &Run<'_>) -> Result<(), AdapterError> {
+        Ok(())
     }
 
     /// Whether the target runs now.

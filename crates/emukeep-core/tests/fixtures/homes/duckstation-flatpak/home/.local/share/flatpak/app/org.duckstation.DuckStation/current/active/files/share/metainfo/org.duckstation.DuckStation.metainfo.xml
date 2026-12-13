@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.duckstation.DuckStation</id>
+  <releases>
+    <release version="v0.1-12640" date="2026-11-19">
+      <url type="details">https://example.invalid/releases/v0.1-12640</url>
+    </release>
+  </releases>
+</component>

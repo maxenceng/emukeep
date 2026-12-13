@@ -24,6 +24,11 @@ pub const SHIPPED: &[ShippedTable] = &[
         text: include_str!("data/dolphin.toml"),
     },
     ShippedTable {
+        name: "duckstation",
+        scheme: VersionScheme::CommitsSinceTag,
+        text: include_str!("data/duckstation.toml"),
+    },
+    ShippedTable {
         name: "pcsx2",
         scheme: VersionScheme::DottedTag,
         text: include_str!("data/pcsx2.toml"),
@@ -48,6 +53,12 @@ pub fn pcsx2() -> &'static VersionTables {
     PCSX2.get_or_init(|| shipped("pcsx2"))
 }
 
+/// DuckStation's tables.
+pub fn duckstation() -> &'static VersionTables {
+    static DUCKSTATION: OnceLock<VersionTables> = OnceLock::new();
+    DUCKSTATION.get_or_init(|| shipped("duckstation"))
+}
+
 fn shipped(name: &str) -> VersionTables {
     let table = SHIPPED
         .iter()
@@ -59,6 +70,8 @@ fn shipped(name: &str) -> VersionTables {
 
 #[cfg(test)]
 mod dolphin_tests;
+#[cfg(test)]
+mod duckstation_tests;
 #[cfg(test)]
 mod pcsx2_tests;
 #[cfg(test)]

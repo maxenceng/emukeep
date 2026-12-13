@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use super::adapter::{
-    Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, OpenFile, ProbeRecipe,
+    Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, OpenFile, ProbeRecipe, Run,
     RunState, StartMode, Unsupported, read_file,
 };
 use super::codec::{self, Format};
@@ -116,6 +116,7 @@ impl Adapter for DolphinAdapter {
         files: &mut GameFiles,
         source: &Path,
         content: &Content,
+        _run: &Run<'_>,
     ) -> Result<(), AdapterError> {
         game::check(game).map_err(|_| Unsupported {
             what: "a game id other than the 6-character Game ID",
