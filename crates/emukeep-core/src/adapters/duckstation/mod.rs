@@ -1,16 +1,15 @@
 //! The DuckStation adapter: PlayStation, as an AppImage, the Flatpak and a native install keep it.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::adapter::{
     Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, OpenFile, OtherConfig,
-    ProbeRecipe, RunState, StartMode, Unsupported, read_file,
+    ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::codec::{self, Format};
-use super::content::Resources;
+use super::content::{Resources, Unreadable};
 use super::host::Host;
 use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::version::{self, VersionTables};
@@ -81,13 +80,14 @@ impl DuckstationAdapter {
         same.into_iter().next()
     }
 
-    /// The settings file DuckStation reads for `game`, which is its serial.
-    fn game_path(
+    /// The folder of the games' settings files of `install`, for `game`'s `file`, once both are
+    /// ones DuckStation has: its `GameSettings.ini` and a serial.
+    fn game_folder(
         &self,
         install: &Install,
         game: &str,
         file: &str,
-    ) -> Result<PathBuf, AdapterError> {
+    ) -> Result<(installs::Location, PathBuf), AdapterError> {
         if file != GAME_FILE {
             return Err(Unsupported {
                 what: "a per-game file other than GameSettings.ini",
@@ -100,11 +100,31 @@ impl DuckstationAdapter {
         let location = self.location(install).ok_or(Unsupported {
             what: "per-game files of an install that is gone",
         })?;
-        let folders = location.folders()?;
-        discs::settings_file(&self.name, game, &folders.game_settings, &|| {
+        let folder = location.folders()?.game_settings;
+        Ok((location, folder))
+    }
+
+    /// The settings file DuckStation reads for `game`, which is its serial, judged by `text`:
+    /// the files on disk, or as a run leaves them.
+    fn settings_file(
+        &self,
+        install: &Install,
+        game: &str,
+        text: &dyn Fn(&Path) -> String,
+    ) -> Result<PathBuf, AdapterError> {
+        let (location, folder) = self.game_folder(install, game, GAME_FILE)?;
+        discs::settings_file(&self.name, game, &folder, &self.discsets(&location), text)
+    }
+
+    /// Reads what `location` says of the disc sets.
+    fn discsets<'a>(
+        &'a self,
+        location: &'a installs::Location,
+    ) -> impl Fn() -> Result<Arc<Vec<u8>>, Unreadable> + 'a {
+        move || {
             self.resources
                 .bytes(&location.resource(installs::Shipped::DiscSets))
-        })
+        }
     }
 }
 
@@ -156,7 +176,11 @@ impl Adapter for DuckstationAdapter {
         game: &str,
         file: &str,
     ) -> Result<OpenFile, AdapterError> {
-        let path = self.game_path(install, game, file)?;
+        // A later disc's own file opens like any other: whether DuckStation reads it depends on
+        // what the run leaves in the first disc's file, which `check_run` judges.
+        let (location, folder) = self.game_folder(install, game, file)?;
+        discs::first_disc(&self.name, game, &self.discsets(&location))?;
+        let path = folder.join(format!("{game}.ini"));
         let original = match read_file(&self.name, file, &path) {
             Ok(text) => text,
             Err(AdapterError::NotFound { .. }) => String::new(),
@@ -171,7 +195,12 @@ impl Adapter for DuckstationAdapter {
     }
 
     fn game_file(&self, install: &Install, game: &str, file: &str) -> Result<PathBuf, Unsupported> {
-        self.game_path(install, game, file)
+        if file != GAME_FILE {
+            return Err(Unsupported {
+                what: "a per-game file other than GameSettings.ini",
+            });
+        }
+        self.settings_file(install, game, &|path| Run::empty().text(path))
             .map_err(|err| match err {
                 AdapterError::Unsupported(unsupported) => unsupported,
                 AdapterError::LaterDisc { .. } => Unsupported {
@@ -193,6 +222,7 @@ impl Adapter for DuckstationAdapter {
         files: &mut GameFiles,
         source: &Path,
         content: &Content,
+        run: &Run<'_>,
     ) -> Result<(), AdapterError> {
         game::check(game).map_err(|_| Unsupported {
             what: "a game id other than a serial",
@@ -204,14 +234,22 @@ impl Adapter for DuckstationAdapter {
             target: &self.name,
             id: game,
             folders: location.folders()?,
-            config: fs::read_to_string(location.config()).unwrap_or_default(),
+            config: run.text(&location.config()),
             zip: &|shipped| self.resources.zip(&location.resource(shipped)),
-            discsets: &|| {
-                self.resources
-                    .bytes(&location.resource(installs::Shipped::DiscSets))
-            },
         };
         content::stage(&game, files, source, content)
+    }
+
+    /// Refuses a run that writes the settings of a later disc of a set DuckStation reads from
+    /// its first disc's file, as the run leaves that file. A game whose settings file the run
+    /// does not change, one with only a `.cht` placed, is fine.
+    fn check_run(&self, install: &Install, run: &Run<'_>) -> Result<(), AdapterError> {
+        for (game, files) in run.games {
+            if files.settings.changed() {
+                self.settings_file(install, game, &|path| run.text(path))?;
+            }
+        }
+        Ok(())
     }
 
     fn is_running(&self, processes: &dyn ProcessList) -> RunState {

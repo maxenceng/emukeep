@@ -7,10 +7,9 @@
 //! ships.
 
 use std::path::Path;
-use std::sync::Arc;
 
 use super::installs::{self, Shipped as Archive};
-use super::{GAME_FILE, cht, discs, ini};
+use super::{GAME_FILE, cht, ini};
 use crate::adapters::content::{
     Kind, Placement, Shipped, Unreadable, entry_text, not_found, place as place_file, reopen,
     texts_in, with_enable_line,
@@ -23,12 +22,12 @@ pub(super) struct Game<'a> {
     pub target: &'a str,
     pub id: &'a str,
     pub folders: installs::Folders,
-    /// The text of the main `settings.ini`, which game settings are laid over.
+    /// The text of the main `settings.ini` as the run leaves it, which game settings are laid
+    /// over.
     pub config: String,
     /// Reads what DuckStation ships. Asked for only when the game's own files do not settle it,
     /// as reading it may run an AppImage's runtime.
     pub zip: &'a dyn Fn(Archive) -> Shipped,
-    pub discsets: &'a dyn Fn() -> Result<Arc<Vec<u8>>, Unreadable>,
 }
 
 pub(super) fn stage(
@@ -68,13 +67,6 @@ fn place(
 /// Turns `name` on in the game's settings: under `[Patches]` when a patch of the game has the
 /// name, else under `[Cheats]`, which also turns cheats on for the game.
 fn enable(game: &Game<'_>, files: &mut GameFiles, name: &str) -> Result<(), AdapterError> {
-    // A later disc has no settings of its own to write to.
-    discs::settings_file(
-        game.target,
-        game.id,
-        &game.folders.game_settings,
-        game.discsets,
-    )?;
     let kind = find(game, files, name)?;
     let text = files.settings.codec.render().to_owned();
     let text = with_enable_line(

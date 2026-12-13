@@ -4,8 +4,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use emukeep_core::adapters::{Adapter, AdapterError, DuckstationAdapter, GameFiles, Host};
-use emukeep_core::intent::Content;
+use emukeep_core::adapters::{
+    Adapter, AdapterError, DuckstationAdapter, GameFiles, Host, OpenFile, Run,
+};
+use emukeep_core::intent::{Content, NativeKey, Value};
 
 use super::homes::Home;
 
@@ -45,19 +47,57 @@ pub fn enable(name: &str) -> Content {
     Content::Enable(name.to_owned())
 }
 
-/// Stages `contents` in order into the game's files, as `apply` would, and returns them.
+/// Stages `contents` in order into the game's files, as `apply` would, checks the run, and
+/// returns them.
 pub fn stage_all(
     adapter: &dyn Adapter,
     game: &str,
     source: &Path,
     contents: &[Content],
 ) -> Result<GameFiles, AdapterError> {
+    let games = stage_run(adapter, &[], &[(game, &[], contents)], source)?;
+    Ok(games.into_iter().next().expect("one game").1)
+}
+
+/// A game of a run: its serial, the per-game native entries on its settings, and its content.
+pub type RunGame<'a> = (&'a str, &'a [(&'a str, &'a str, Value)], &'a [Content]);
+
+/// Stages a run as `apply` would: `own` is the target's own files, already staged; then each
+/// game, its native entries and then its content, seeing what was staged before it; then the
+/// adapter checks the whole run. Returns the games' files.
+pub fn stage_run(
+    adapter: &dyn Adapter,
+    own: &[OpenFile],
+    games: &[RunGame<'_>],
+    source: &Path,
+) -> Result<Vec<(String, GameFiles)>, AdapterError> {
     let install = &adapter.installs()[0];
-    let mut game_files = GameFiles::new(adapter.open_game(install, game, FILE)?);
-    for content in contents {
-        adapter.stage_content(install, game, &mut game_files, source, content)?;
+    let mut staged: Vec<(String, GameFiles)> = Vec::new();
+    for (game, entries, contents) in games {
+        let mut game_files = GameFiles::new(adapter.open_game(install, game, FILE)?);
+        for (section, key, value) in entries.iter() {
+            game_files
+                .settings
+                .codec
+                .set(&NativeKey::new(FILE, Some(section), key), value)?;
+        }
+        for content in contents.iter() {
+            let run = Run {
+                own,
+                games: &staged,
+            };
+            adapter.stage_content(install, game, &mut game_files, source, content, &run)?;
+        }
+        staged.push(((*game).to_owned(), game_files));
     }
-    Ok(game_files)
+    adapter.check_run(
+        install,
+        &Run {
+            own,
+            games: &staged,
+        },
+    )?;
+    Ok(staged)
 }
 
 /// What staging refused with; the files of a game are not `Debug`.

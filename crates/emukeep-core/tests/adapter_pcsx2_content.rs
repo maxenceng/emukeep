@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use emukeep_core::adapters::{Adapter, AdapterError, GameFiles, Host, Pcsx2Adapter};
+use emukeep_core::adapters::{Adapter, AdapterError, GameFiles, Host, Pcsx2Adapter, Run};
 use emukeep_core::intent::Content;
 use support::appimage::StandIn;
 use support::homes::Home;
@@ -60,7 +60,14 @@ fn stage_all(
     let install = &adapter.installs()[0];
     let mut game_files = GameFiles::new(adapter.open_game(install, game, FILE)?);
     for content in contents {
-        adapter.stage_content(install, game, &mut game_files, source, content)?;
+        adapter.stage_content(
+            install,
+            game,
+            &mut game_files,
+            source,
+            content,
+            &Run::empty(),
+        )?;
     }
     Ok(game_files)
 }
@@ -442,7 +449,14 @@ fn enabling_keeps_the_other_enables_takes_the_name_off_the_disable_list_and_adds
     let before = settings(&once).to_owned();
     let mut twice = once;
     adapter
-        .stage_content(install, GAME, &mut twice, source.path(), &enable("60 fps"))
+        .stage_content(
+            install,
+            GAME,
+            &mut twice,
+            source.path(),
+            &enable("60 fps"),
+            &Run::empty(),
+        )
         .expect("staged");
     assert_eq!(settings(&twice), before);
 }
@@ -789,6 +803,7 @@ fn a_config_that_cannot_be_read_stops_per_game_files_instead_of_guessing_the_fol
         &mut game_files,
         source.path(),
         &place("fps.pnach"),
+        &Run::empty(),
     );
     assert!(
         matches!(staged, Err(AdapterError::Io { ref path, .. }) if path.ends_with("PCSX2.ini")),

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::adapter::{
-    Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, OpenFile, ProbeRecipe,
+    Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, OpenFile, ProbeRecipe, Run,
     RunState, StartMode, Unsupported, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
@@ -138,6 +138,7 @@ impl Adapter for Pcsx2Adapter {
         files: &mut GameFiles,
         source: &Path,
         content: &Content,
+        _run: &Run<'_>,
     ) -> Result<(), AdapterError> {
         game::check(game).map_err(|_| Unsupported {
             what: "a game id other than <SERIAL>_<CRC>",

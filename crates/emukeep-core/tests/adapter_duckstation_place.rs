@@ -5,9 +5,7 @@ mod support;
 use std::fs;
 
 use emukeep_core::adapters::{Adapter, AdapterError};
-use support::duckstation::{
-    FILE, GAME, files, native, place, refusal, root, save, settings, stage_all,
-};
+use support::duckstation::{GAME, files, native, place, refusal, root, save, stage_all};
 use support::homes::Home;
 
 const CHT: &str = "[60 FPS]\n8001FF00 0002\n\n[Skip Logos]\n80010000 0000\n";
@@ -255,35 +253,20 @@ fn moved_patches_and_cheats_folders_are_followed_relative_or_absolute_and_empty_
 #[test]
 fn a_cht_is_placed_for_a_later_disc_since_duckstation_reads_it_by_the_running_discs_serial() {
     let home = Home::from_fixture("duckstation-native");
-    let adapter = native(&home);
-    let install = &adapter.installs()[0];
     let source = files(&[("fps.cht", CHT)]);
-    // The caller has no settings to edit for a later disc, so its settings are an empty file.
-    let settings_file = emukeep_core::adapters::OpenFile {
-        path: root(&home).join("gamesettings/SCUS-94164.ini"),
-        original: String::new(),
-        codec: emukeep_core::adapters::codec::open(
-            emukeep_core::adapters::codec::Format::Ini,
-            FILE,
-            "",
-        )
-        .expect("opens"),
-    };
-    let mut game = emukeep_core::adapters::GameFiles::new(settings_file);
 
-    adapter
-        .stage_content(
-            install,
-            "SCUS-94164",
-            &mut game,
-            source.path(),
-            &place("fps.cht"),
-        )
-        .expect("accepted");
+    // The run writes no settings for the disc, so the first disc's file does not matter.
+    let game = stage_all(
+        &native(&home),
+        "SCUS-94164",
+        source.path(),
+        &[place("fps.cht")],
+    )
+    .expect("accepted");
 
     assert_eq!(
         game.beside[0].path,
         root(&home).join("patches/SCUS-94164.cht")
     );
-    assert_eq!(settings(&game), "");
+    assert!(!game.settings.changed());
 }

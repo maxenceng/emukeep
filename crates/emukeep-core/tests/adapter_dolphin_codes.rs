@@ -6,7 +6,9 @@ mod support;
 use std::fs;
 use std::path::Path;
 
-use emukeep_core::adapters::{Adapter, AdapterError, DolphinAdapter, GameFiles, Host, OpenFile};
+use emukeep_core::adapters::{
+    Adapter, AdapterError, DolphinAdapter, GameFiles, Host, OpenFile, Run,
+};
 use emukeep_core::intent::Content;
 use support::homes::Home;
 
@@ -38,7 +40,14 @@ fn stage(
 ) -> Result<OpenFile, AdapterError> {
     let install = &adapter.installs()[0];
     let mut game_files = GameFiles::new(adapter.open_game(install, game, FILE)?);
-    adapter.stage_content(install, game, &mut game_files, files, content)?;
+    adapter.stage_content(
+        install,
+        game,
+        &mut game_files,
+        files,
+        content,
+        &Run::empty(),
+    )?;
     assert!(game_files.beside.is_empty(), "codes live in the settings");
     Ok(game_files.settings)
 }
@@ -92,7 +101,14 @@ fn a_code_in_the_users_own_game_settings_is_enabled_once() {
     let mut open = GameFiles::new(adapter.open_game(install, "GM4E01", FILE).expect("opened"));
     let on = |open: &mut GameFiles| {
         adapter
-            .stage_content(install, "GM4E01", open, nowhere, &enable("My code"))
+            .stage_content(
+                install,
+                "GM4E01",
+                open,
+                nowhere,
+                &enable("My code"),
+                &Run::empty(),
+            )
             .expect("staged");
     };
     on(&mut open);
@@ -119,7 +135,14 @@ fn a_code_placed_in_the_same_run_can_be_enabled() {
 
     for content in [place(), enable("Infinite health")] {
         adapter
-            .stage_content(install, "GM4E01", &mut open, files.path(), &content)
+            .stage_content(
+                install,
+                "GM4E01",
+                &mut open,
+                files.path(),
+                &content,
+                &Run::empty(),
+            )
             .expect("staged");
     }
 

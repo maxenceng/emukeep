@@ -6,9 +6,10 @@ mod support;
 use std::fs;
 
 use emukeep_core::adapters::codec::{self, Format};
-use emukeep_core::adapters::{Adapter, AdapterError, GameFiles, OpenFile};
+use emukeep_core::adapters::{AdapterError, OpenFile};
+use emukeep_core::intent::{Content, NativeKey, Value};
 use support::duckstation::{
-    FILE, GAME, enable, files, native, place, refusal, root, save, settings, stage_all,
+    GAME, enable, files, native, place, refusal, root, settings, stage_all, stage_run,
 };
 use support::homes::Home;
 
@@ -328,31 +329,68 @@ fn the_cheats_folder_is_the_moved_one() {
 #[test]
 fn enabling_for_a_later_disc_is_refused_since_its_settings_are_the_first_discs() {
     let home = Home::from_fixture("duckstation-native");
-    let adapter = native(&home);
-    let install = &adapter.installs()[0];
     let none = files(&[]);
-    let own = OpenFile {
-        path: root(&home).join("gamesettings/SCUS-94164.ini"),
-        original: String::new(),
-        codec: codec::open(Format::Ini, FILE, "").expect("opens"),
-    };
-    let mut game = GameFiles::new(own);
 
-    let refused = adapter
-        .stage_content(
-            install,
-            "SCUS-94164",
-            &mut game,
-            none.path(),
-            &enable("Widescreen"),
-        )
-        .expect_err("refused");
+    let refused = refusal(stage_all(
+        &native(&home),
+        "SCUS-94164",
+        none.path(),
+        &[enable("Widescreen")],
+    ));
 
     assert!(
         matches!(refused, AdapterError::LaterDisc { .. }),
         "{refused}"
     );
-    assert_eq!(settings(&game), "");
-    save(&game);
     assert!(!root(&home).join("gamesettings/SCUS-94164.ini").exists());
+}
+
+/// `settings.ini` of the fixture, staged with `[Cheats] LoadCheatsFromDatabase` set to `value`
+/// as the run's native entries would leave it.
+fn staged_config(home: &Home, value: bool) -> OpenFile {
+    let path = root(home).join("settings.ini");
+    let text = fs::read_to_string(&path).expect("read");
+    let mut file = OpenFile {
+        path,
+        original: text.clone(),
+        codec: codec::open(Format::Ini, "settings.ini", &text).expect("opens"),
+    };
+    file.codec
+        .set(
+            &NativeKey::new("settings.ini", Some("Cheats"), "LoadCheatsFromDatabase"),
+            &Value::Boolean(value),
+        )
+        .expect("set");
+    file
+}
+
+#[test]
+fn the_database_is_judged_by_the_settings_ini_the_same_run_writes() {
+    let home = Home::from_fixture("duckstation-native");
+    let none = files(&[]);
+    let adapter = native(&home);
+    let cheat: &[Content] = &[enable("Infinite Health")];
+
+    // The run turns the database off: the bundled cheat is not one DuckStation would load.
+    let off = [staged_config(&home, false)];
+    let Err(refused) = stage_run(&adapter, &off, &[(GAME, &[], cheat)], none.path()) else {
+        panic!("not refused");
+    };
+    assert!(
+        matches!(refused, AdapterError::ContentNotFound { .. }),
+        "{refused}"
+    );
+
+    // The disk says off, and the run turns it back on.
+    let ini = root(&home).join("settings.ini");
+    let text = fs::read_to_string(&ini).expect("read");
+    fs::write(
+        &ini,
+        format!("{text}\n[Cheats]\nLoadCheatsFromDatabase = false\n"),
+    )
+    .expect("write");
+    assert!(stage_all(&adapter, GAME, none.path(), cheat).is_err());
+    let on = [staged_config(&home, true)];
+    let staged = stage_run(&adapter, &on, &[(GAME, &[], cheat)], none.path()).expect("staged");
+    assert_eq!(names(settings(&staged[0].1), "Cheats"), ["Infinite Health"]);
 }
