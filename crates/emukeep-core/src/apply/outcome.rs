@@ -11,10 +11,12 @@ pub enum Status {
     Unchanged,
     /// It has no install on this machine and was not named on the command line.
     Skipped,
-    /// It was not touched, for the reason given: it runs, its checks fail, or what the intent
-    /// asks of it is refused.
+    /// It was not touched, for the reason given: it runs, its checks fail, what the intent asks
+    /// of it is refused, or a file could not be read before the first write.
     Refused,
-    /// A save or the read-back failed; what was saved before is restored.
+    /// A save, the read-back or a placement failed after something was written; what was written
+    /// is put back where it could be, and the reason names any file that could not be. Folders
+    /// a save created stay.
     Failed,
 }
 
@@ -37,7 +39,7 @@ pub struct TargetOutcome {
     /// Why it was skipped, refused or failed; `None` otherwise.
     pub reason: Option<String>,
     /// What was found and the run went on: a check's warning.
-    pub notes: Vec<String>,
+    pub warnings: Vec<String>,
     /// What changed, or with `--dry-run` would.
     pub changes: Vec<Change>,
 }
@@ -48,13 +50,13 @@ impl TargetOutcome {
             target: target.to_owned(),
             status,
             reason: None,
-            notes: Vec::new(),
+            warnings: Vec::new(),
             changes: Vec::new(),
         }
     }
 
-    pub(super) fn noting(mut self, notes: Vec<String>) -> Self {
-        self.notes = notes;
+    pub(super) fn warning(mut self, warnings: Vec<String>) -> Self {
+        self.warnings = warnings;
         self
     }
 

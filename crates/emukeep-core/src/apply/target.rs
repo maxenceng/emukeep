@@ -1,7 +1,7 @@
 //! One target of an apply run, from the checks before it to the files after it.
 
 use super::changes;
-use super::save::save;
+use super::save::{Unsaved, save};
 use super::stage::stage;
 use super::{Admission, Machine, Request, Status, TargetOutcome};
 use crate::adapters::{AdapterError, RunState};
@@ -46,7 +46,7 @@ pub(super) fn apply(
         }
         RunState::NotRunning | RunState::Undeclared | RunState::CannotList => {}
     }
-    let notes = match (machine.gate)(name) {
+    let warnings = match (machine.gate)(name) {
         Admission::Go { warnings } => warnings,
         Admission::Stop { missing } => {
             return TargetOutcome::new(name, Status::Refused).because(missing.join("; "));
@@ -54,10 +54,14 @@ pub(super) fn apply(
     };
     let staged = match stage(adapter.as_ref(), intent, name, installs) {
         Ok(staged) => staged,
-        Err(reason) => return TargetOutcome::new(name, Status::Refused).because(reason),
+        Err(reason) => {
+            return TargetOutcome::new(name, Status::Refused)
+                .because(reason)
+                .warning(warnings);
+        }
     };
     if staged.is_empty() {
-        return TargetOutcome::new(name, Status::Unchanged).noting(notes);
+        return TargetOutcome::new(name, Status::Unchanged).warning(warnings);
     }
     let changes = match changes::of(adapter.as_ref(), &staged) {
         Ok(changes) => changes,
@@ -65,18 +69,25 @@ pub(super) fn apply(
         Err(reason) => {
             return TargetOutcome::new(name, Status::Refused)
                 .because(reason)
-                .noting(notes);
+                .warning(warnings);
         }
     };
     let outcome = TargetOutcome::new(name, Status::Written)
-        .noting(notes)
+        .warning(warnings)
         .changing(changes);
     if request.dry_run {
         return outcome;
     }
     match save(adapter.as_ref(), &staged, &intent.files_dir()) {
         Ok(()) => outcome,
-        Err(reason) => TargetOutcome {
+        // Nothing was written, so the changes listed are not made either.
+        Err(Unsaved::Refused(reason)) => TargetOutcome {
+            status: Status::Refused,
+            reason: Some(reason),
+            changes: Vec::new(),
+            ..outcome
+        },
+        Err(Unsaved::Failed(reason)) => TargetOutcome {
             status: Status::Failed,
             reason: Some(reason),
             ..outcome

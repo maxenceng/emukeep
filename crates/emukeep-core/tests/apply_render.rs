@@ -9,14 +9,14 @@ fn outcome(target: &str, status: Status, reason: Option<&str>) -> TargetOutcome 
         target: target.to_owned(),
         status,
         reason: reason.map(str::to_owned),
-        notes: Vec::new(),
+        warnings: Vec::new(),
         changes: Vec::new(),
     }
 }
 
 fn report(dry_run: bool) -> Report {
     let mut dolphin = outcome("dolphin", Status::Written, None);
-    dolphin.notes = vec!["dolphin not running: no process is declared".to_owned()];
+    dolphin.warnings = vec!["dolphin not running: no process is declared".to_owned()];
     dolphin.changes = vec![
         Change::Keys {
             path: PathBuf::from("/h/GFX.ini"),
@@ -47,18 +47,18 @@ fn report(dry_run: bool) -> Report {
 }
 
 #[test]
-fn the_text_report_lists_each_target_with_its_outcome_reason_notes_and_changes() {
+fn the_text_report_lists_each_target_with_its_outcome_reason_warnings_and_changes() {
     assert_eq!(
         text(&report(false)),
-        "written  dolphin\n\
-         \x20        warning: dolphin not running: no process is declared\n\
-         \x20        /h/GFX.ini: GFX.ini › Settings › ShowFPS\n\
-         \x20        placed /h/GameSettings/GM4E01.ini\n\
-         \x20        enabled `60 fps` for game GM4E01\n\
-         skipped  eden: no install of `eden` was found\n\
-         same     pcsx2\n\
-         refused  rpcs3: rpcs3 is running\n\
-         failed   cemu: /h/x could not be saved\n\
+        "written    dolphin\n\
+         \x20          warning: dolphin not running: no process is declared\n\
+         \x20          /h/GFX.ini: GFX.ini › Settings › ShowFPS\n\
+         \x20          placed /h/GameSettings/GM4E01.ini\n\
+         \x20          enabled `60 fps` for game GM4E01\n\
+         skipped    eden: no install of `eden` was found\n\
+         unchanged  pcsx2\n\
+         refused    rpcs3: rpcs3 is running\n\
+         failed     cemu: /h/x could not be saved\n\
          \n\
          1 written, 1 unchanged, 1 skipped, 1 refused, 1 failed\n"
     );
@@ -86,7 +86,7 @@ fn json_carries_a_schema_version_the_outcome_of_each_target_and_whether_the_run_
         dry_run: true,
         targets: vec![
             TargetOutcome {
-                notes: vec!["n".to_owned()],
+                warnings: vec!["n".to_owned()],
                 changes: vec![
                     Change::Keys {
                         path: PathBuf::from("/h/a.ini"),
@@ -110,11 +110,11 @@ fn json_carries_a_schema_version_the_outcome_of_each_target_and_whether_the_run_
         json(&one),
         concat!(
             r#"{"schema_version":1,"dry_run":true,"succeeded":true,"targets":["#,
-            r#"{"target":"dolphin","status":"written","reason":null,"notes":["n"],"changes":["#,
+            r#"{"target":"dolphin","status":"written","reason":null,"warnings":["n"],"changes":["#,
             r#"{"kind":"keys","path":"/h/a.ini","keys":["k"]},"#,
             r#"{"kind":"placed","path":"/h/p"},"#,
             r#"{"kind":"enabled","game":"G","name":"x\"y"}]},"#,
-            r#"{"target":"eden","status":"skipped","reason":"no install","notes":[],"changes":[]}]}"#,
+            r#"{"target":"eden","status":"skipped","reason":"no install","warnings":[],"changes":[]}]}"#,
             "\n"
         )
     );

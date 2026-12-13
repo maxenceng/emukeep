@@ -6,11 +6,8 @@ use super::stage::{Expected, Reopen, describe};
 use super::translate;
 use std::path::PathBuf;
 
-use crate::adapters::{Adapter, GameFiles, Install, OpenFile, Run};
+use crate::adapters::{Adapter, GameFiles, Install, OpenFile, Run, Unsupported};
 use crate::intent::{Content, ContentRef, Intent, NativeEntry, Scope, Setting};
-
-/// The one per-game file the adapters have, which a game with content and no entries is opened by.
-const GAME_SETTINGS: &str = "GameSettings.ini";
 
 /// The games of a target staged in one install.
 pub(super) struct StagedGames {
@@ -43,7 +40,7 @@ pub(super) fn stage(
                 e.target == name && matches!(&e.scope, Scope::Game { id: game, .. } if *game == id)
             })
             .collect();
-        let file = settings_file(&id, &entries)?;
+        let file = settings_file(adapter, &id, &entries)?;
         let entries = translate::entries(adapter, install, &entries)?;
         let mut files = GameFiles::new(adapter.open_game(install, &id, &file).map_err(describe)?);
         for entry in &entries {
@@ -128,14 +125,25 @@ fn contents<'a>(intent: &'a Intent, name: &str, id: &str) -> Vec<&'a Content> {
         .collect()
 }
 
-/// The logical file a game's entries are in. A game has one settings file, so entries in two
-/// are refused.
-fn settings_file(id: &str, entries: &[&NativeEntry]) -> Result<String, String> {
+/// The logical file a game's entries are in, or the adapter's when there are none. A game has one
+/// settings file ([`GameFiles::settings`]), so entries in two are refused.
+fn settings_file(
+    adapter: &dyn Adapter,
+    id: &str,
+    entries: &[&NativeEntry],
+) -> Result<String, String> {
     let mut files: Vec<&str> = entries.iter().map(|e| e.key.file.as_str()).collect();
     files.sort_unstable();
     files.dedup();
     match files.as_slice() {
-        [] => Ok(GAME_SETTINGS.to_owned()),
+        [] => adapter.game_settings().map(str::to_owned).ok_or_else(|| {
+            describe(
+                Unsupported {
+                    what: "per-game files",
+                }
+                .into(),
+            )
+        }),
         [file] => Ok((*file).to_owned()),
         several => Err(format!(
             "game `{id}` has entries in {}: a game has one settings file",

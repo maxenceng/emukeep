@@ -247,7 +247,10 @@ impl Report {
     /// ones stop it, the warnings are reported with its outcome. `apply` takes this per target,
     /// so a target with no install does not stop another.
     pub fn admission(&self, target: &str) -> Admission {
-        let say = |check: &&Check| format!("{}: {}", check.name, check.detail);
+        let say = |check: &&Check| match &check.fix {
+            Some(fix) => format!("{}: {} (fix: {fix})", check.name, check.detail),
+            None => format!("{}: {}", check.name, check.detail),
+        };
         match self.gate(Feature::Apply, Targets::One(target)) {
             Gate::Go { warnings, .. } => Admission::Go {
                 warnings: warnings.iter().map(say).collect(),

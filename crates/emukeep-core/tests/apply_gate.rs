@@ -69,8 +69,10 @@ fn a_target_with_no_declared_process_warns_and_is_written() {
     let outcome = &report.targets[0];
     assert_eq!(outcome.status, Status::Written, "{report:?}");
     assert_eq!(
-        outcome.notes,
-        ["rpcs3 not running: no process is declared for rpcs3, so whether it runs is not known"]
+        outcome.warnings,
+        [
+            "rpcs3 not running: no process is declared for rpcs3, so whether it runs is not known (fix: declare its [process] name or flatpak app id in emulators/rpcs3.toml)"
+        ]
     );
     assert!(fixture.home.read(CONFIG).contains("PPU Threads: 4"));
 }
@@ -104,9 +106,9 @@ fn a_process_list_that_cannot_be_read_refuses_the_target_unless_forced() {
 
     assert_eq!(forced.targets[0].status, Status::Written, "{forced:?}");
     assert_eq!(
-        forced.targets[0].notes,
+        forced.targets[0].warnings,
         [
-            "rpcs3 not running: the running processes could not be listed, so whether it runs is not known"
+            "rpcs3 not running: the running processes could not be listed, so whether it runs is not known (fix: make sure rpcs3 is closed before apply)"
         ]
     );
     assert!(fixture.home.read(CONFIG).contains("PPU Threads: 4"));
@@ -179,7 +181,7 @@ fn a_check_of_the_target_that_is_missing_refuses_it_with_the_check_doctor_prints
     assert_eq!(
         report.targets[0].reason,
         Some(format!(
-            "files of rpcs3: config.yml is not at {}",
+            "files of rpcs3: config.yml is not at {} (fix: start rpcs3 once so it writes its config, or correct the path in emulators/rpcs3.toml)",
             moved.display()
         ))
     );

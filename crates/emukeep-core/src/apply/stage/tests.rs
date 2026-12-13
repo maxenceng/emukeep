@@ -18,6 +18,7 @@ fn writing(text: &str) -> StagedInstall {
             version: None,
             files: BTreeMap::new(),
         },
+        touched: vec![file.path.clone()],
         own: vec![file],
         games: Vec::new(),
         expected: Vec::new(),
@@ -39,4 +40,29 @@ fn two_installs_that_save_the_same_text_to_one_file_are_fine() {
     let installs = [writing("[S]\nk = 1\n"), writing("[S]\nk = 1\n")];
 
     assert_eq!(shared_files(&installs), Ok(()));
+}
+
+/// An install that needs `/x/a.ini` as it already is on disk.
+fn keeping() -> StagedInstall {
+    StagedInstall {
+        own: Vec::new(),
+        ..writing("")
+    }
+}
+
+#[test]
+fn an_install_that_keeps_a_shared_file_as_it_is_refuses_one_that_changes_it() {
+    for installs in [
+        [writing("[S]\nk = 1\n"), keeping()],
+        [keeping(), writing("[S]\nk = 1\n")],
+    ] {
+        let refused = shared_files(&installs).expect_err("one changes what the other keeps");
+
+        assert!(refused.contains("/x/a.ini"), "{refused}");
+    }
+}
+
+#[test]
+fn two_installs_that_both_keep_a_shared_file_are_fine() {
+    assert_eq!(shared_files(&[keeping(), keeping()]), Ok(()));
 }

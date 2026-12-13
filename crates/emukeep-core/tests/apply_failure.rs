@@ -109,3 +109,37 @@ fn a_value_that_reads_back_as_staged_passes() {
 
     assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
 }
+
+#[test]
+fn a_file_that_cannot_be_read_before_the_first_write_refuses_the_target_and_writes_nothing() {
+    let fixture = two_files();
+    let before = (fixture.home.read(CONFIG), fixture.home.read(EXTRA));
+    // A folder where `extra.yml` is staged: reading it before saving fails, and not as absent.
+    let folder = fixture.home.path().join(".config/rpcs3");
+    let source = Hooking::new(
+        AdapterRegistry::new(fixture.home.path()),
+        move |file, open| {
+            if file == "extra.yml" {
+                OpenFile {
+                    path: folder.clone(),
+                    ..open
+                }
+            } else {
+                open
+            }
+        },
+    );
+
+    let report = run_admitted(&fixture, &source, Flags::default());
+
+    let outcome = &report.targets[0];
+    assert_eq!(outcome.status, Status::Refused, "{report:?}");
+    let reason = outcome.reason.as_deref().expect("a reason");
+    assert!(reason.contains("nothing was written"), "{reason}");
+    assert!(outcome.changes.is_empty(), "{outcome:?}");
+    assert!(!report.succeeded());
+    assert_eq!(
+        (fixture.home.read(CONFIG), fixture.home.read(EXTRA)),
+        before
+    );
+}

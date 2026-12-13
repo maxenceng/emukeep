@@ -14,11 +14,19 @@ struct Backup {
     bytes: Option<Vec<u8>>,
 }
 
+/// Why a target's files were not saved.
+pub(super) enum Unsaved {
+    /// A file could not be read before the first write, so nothing was written.
+    Refused(String),
+    /// A save, a read-back or a placement failed after something was written, and what was
+    /// written is put back where it could be; the reason names any file that could not be.
+    Failed(String),
+}
+
 /// Saves every changed file of `staged`, reopens each and checks the keys read back as staged,
-/// then places the global content from `files`. The reason, when a save, a read-back or a
-/// placement fails: everything written is put back first, from the bytes taken before the first
-/// write, so a target is never left half written.
-pub(super) fn save(adapter: &dyn Adapter, staged: &Staged, files: &Path) -> Result<(), String> {
+/// then places the global content from `files`. When a save, a read-back or a placement fails,
+/// everything written is put back first, from the bytes taken before the first write.
+pub(super) fn save(adapter: &dyn Adapter, staged: &Staged, files: &Path) -> Result<(), Unsaved> {
     let saved: Vec<&OpenFile> = staged
         .installs
         .iter()
@@ -33,21 +41,24 @@ pub(super) fn save(adapter: &dyn Adapter, staged: &Staged, files: &Path) -> Resu
     for path in paths {
         // Taken before anything is written, so a file that cannot be read stops the target
         // with nothing to put back.
-        backups.push(backup(path)?);
+        backups.push(backup(path).map_err(Unsaved::Refused)?);
     }
     for (index, file) in saved.iter().enumerate() {
         // A save is a rename over the file, so the one that fails has changed nothing.
         file.save()
-            .map_err(|err| failed(&backups[..index], &err.to_string()))?;
+            .map_err(|err| Unsaved::Failed(failed(&backups[..index], &err.to_string())))?;
     }
     for install in &staged.installs {
-        read_back(adapter, install).map_err(|reason| failed(&backups[..saved.len()], &reason))?;
+        read_back(adapter, install)
+            .map_err(|reason| Unsaved::Failed(failed(&backups[..saved.len()], &reason)))?;
     }
     for (index, placement) in staged.placements.iter().enumerate() {
         // A copy is not atomic: the one that fails may have left part of a file.
         adapter
             .place_content(files, &placement.relative)
-            .map_err(|err| failed(&backups[..=saved.len() + index], &err.to_string()))?;
+            .map_err(|err| {
+                Unsaved::Failed(failed(&backups[..=saved.len() + index], &err.to_string()))
+            })?;
     }
     Ok(())
 }

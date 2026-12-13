@@ -52,7 +52,7 @@ fn apply_writes_the_intent_prints_the_outcome_and_exits_zero() {
 
     assert_eq!(output.status.code(), Some(0), "{}", stdout(&output));
     let text = stdout(&output);
-    assert!(text.starts_with("written  demo\n"), "{text}");
+    assert!(text.starts_with("written    demo\n"), "{text}");
     assert!(
         text.ends_with("\n1 written, 0 unchanged, 0 skipped, 0 refused, 0 failed\n"),
         "{text}"
@@ -69,7 +69,7 @@ fn a_second_apply_changes_nothing() {
 
     assert_eq!(output.status.code(), Some(0));
     assert!(
-        stdout(&output).starts_with("same     demo\n"),
+        stdout(&output).starts_with("unchanged  demo\n"),
         "{}",
         stdout(&output)
     );
@@ -112,7 +112,7 @@ fn a_name_the_intent_does_not_hold_is_refused_with_a_non_zero_exit() {
 
     assert_eq!(output.status.code(), Some(1));
     assert!(
-        stdout(&output).contains("refused  nope: the intent has no target `nope`"),
+        stdout(&output).contains("refused    nope: the intent has no target `nope`"),
         "{}",
         stdout(&output)
     );

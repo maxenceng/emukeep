@@ -18,6 +18,9 @@ pub(super) struct StagedInstall {
     pub install: Install,
     /// The target's own files whose bytes change.
     pub own: Vec<OpenFile>,
+    /// Every own file the intent's entries are in, changed or not: a file that already holds what
+    /// this install needs still conflicts with another install that would change it.
+    pub touched: Vec<PathBuf>,
     /// Each game with something to write, by native id.
     pub games: Vec<(String, GameFiles)>,
     /// The keys each staged settings file was staged with, to read back once it is saved.
@@ -92,10 +95,12 @@ pub(super) fn stage(
         let entries = translate::entries(adapter, &install, &global)?;
         let own = stage_entries(adapter, &install, &entries).map_err(describe)?;
         let mut expected = Vec::new();
+        let mut touched = Vec::new();
         for file in logical_files(&entries) {
             let Some(path) = install.files.get(file) else {
                 continue;
             };
+            touched.push(path.clone());
             if own.iter().any(|staged| &staged.path == path) {
                 expected.push(Expected {
                     reopen: Reopen::Own {
@@ -116,6 +121,7 @@ pub(super) fn stage(
         staged.push(StagedInstall {
             install,
             own,
+            touched,
             games,
             expected,
             content: staged_games.content,
@@ -128,24 +134,46 @@ pub(super) fn stage(
     })
 }
 
-/// Refuses installs that save different text to one file, which they may share: the last save
-/// would silently undo the first. The reason names the file.
+/// Refuses installs that need different text in one file, which they may share: the last save
+/// would silently undo the first. An install that leaves the file as it is needs the text on disk,
+/// so another that changes it conflicts too. The reason names the file.
 fn shared_files(installs: &[StagedInstall]) -> Result<(), String> {
-    let mut seen: Vec<(&PathBuf, &str)> = Vec::new();
-    for file in installs.iter().flat_map(StagedInstall::changed) {
-        let text = file.codec.render();
-        match seen.iter().find(|(path, _)| **path == file.path) {
-            Some((_, other)) if *other != text => {
+    // Per install, each file it needs and the text it needs there: `None` for what is on disk.
+    let needs: Vec<Vec<(&PathBuf, Option<&str>)>> = installs.iter().map(needed).collect();
+    for (index, files) in needs.iter().enumerate() {
+        for (path, text) in files {
+            let clash = needs[index + 1..]
+                .iter()
+                .flatten()
+                .any(|(other, other_text)| other == path && other_text != text);
+            if clash {
                 return Err(format!(
                     "two installs share {} and need different content in it",
-                    file.path.display()
+                    path.display()
                 ));
             }
-            Some(_) => {}
-            None => seen.push((&file.path, text)),
         }
     }
     Ok(())
+}
+
+/// The files `install` needs, with the text it saves to each or `None` where it needs the file as
+/// it is.
+fn needed(install: &StagedInstall) -> Vec<(&PathBuf, Option<&str>)> {
+    let mut files: Vec<(&PathBuf, Option<&str>)> = install
+        .changed()
+        .map(|file| (&file.path, Some(file.codec.render())))
+        .collect();
+    let unchanged = install
+        .touched
+        .iter()
+        .chain(install.games.iter().map(|(_, files)| &files.settings.path));
+    for path in unchanged {
+        if !files.iter().any(|(saved, _)| *saved == path) {
+            files.push((path, None));
+        }
+    }
+    files
 }
 
 /// The logical files `entries` write, once each, in the order they first appear.

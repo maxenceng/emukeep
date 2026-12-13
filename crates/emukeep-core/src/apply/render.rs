@@ -8,11 +8,11 @@ use crate::json::{optional, string};
 /// The version of the `--json` layout. Raised when a field changes meaning or goes away.
 pub const SCHEMA_VERSION: u32 = 1;
 
-/// One line per target with its outcome and reason, then what it noted and changed, then the
+/// One line per target with its outcome and reason, then its warnings and changes, then the
 /// counts.
 pub fn text(report: &Report) -> String {
     // Wide enough for the longest label, so the lines under a target start in one column.
-    let width = if report.dry_run { 13 } else { 9 };
+    let width = if report.dry_run { 13 } else { 11 };
     let indent = " ".repeat(width);
     let mut out = String::new();
     if report.dry_run {
@@ -32,8 +32,8 @@ pub fn text(report: &Report) -> String {
                 let _ = writeln!(out, "{head}");
             }
         }
-        for note in &target.notes {
-            let _ = writeln!(out, "{indent}warning: {note}");
+        for warning in &target.warnings {
+            let _ = writeln!(out, "{indent}warning: {warning}");
         }
         for change in &target.changes {
             let _ = writeln!(out, "{indent}{}", change_text(change));
@@ -58,7 +58,7 @@ fn status_label(status: Status, dry_run: bool) -> &'static str {
     match status {
         Status::Written if dry_run => "would write",
         Status::Written => "written",
-        Status::Unchanged => "same",
+        Status::Unchanged => "unchanged",
         Status::Skipped => "skipped",
         Status::Refused => "refused",
         Status::Failed => "failed",
@@ -101,14 +101,14 @@ fn counts(report: &Report) -> String {
 }
 
 fn target_json(target: &TargetOutcome) -> String {
-    let notes: Vec<String> = target.notes.iter().map(|n| string(n)).collect();
+    let warnings: Vec<String> = target.warnings.iter().map(|w| string(w)).collect();
     let changes: Vec<String> = target.changes.iter().map(change_json).collect();
     format!(
-        r#"{{"target":{},"status":{},"reason":{},"notes":[{}],"changes":[{}]}}"#,
+        r#"{{"target":{},"status":{},"reason":{},"warnings":[{}],"changes":[{}]}}"#,
         string(&target.target),
         string(status_id(target.status)),
         optional(target.reason.as_deref()),
-        notes.join(","),
+        warnings.join(","),
         changes.join(",")
     )
 }

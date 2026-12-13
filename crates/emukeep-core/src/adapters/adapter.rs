@@ -408,6 +408,12 @@ pub trait Adapter {
         .into())
     }
 
+    /// The logical file a game's settings are in when the intent names none, such as a game with
+    /// only content to place. `None` for a target with no per-game files.
+    fn game_settings(&self) -> Option<&'static str> {
+        None
+    }
+
     /// Puts `content` into the files of one game, in memory: places a code or a patch the game
     /// lacks, or turns one on by name. A target that keeps content in the game's settings edits
     /// [`GameFiles::settings`]; one whose content is a file of its own adds it to

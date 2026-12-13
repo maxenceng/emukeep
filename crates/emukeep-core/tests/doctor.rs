@@ -401,13 +401,19 @@ fn a_report_admits_a_target_to_apply_with_the_checks_that_concern_it() {
     assert_eq!(
         report.admission("eden"),
         Admission::Stop {
-            missing: vec!["install of eden: no install was found".to_owned()]
+            missing: vec![
+                "install of eden: no install was found (fix: install eden, or start it once so it writes its config)"
+                    .to_owned()
+            ]
         }
     );
     assert_eq!(
         report.admission("rpcs3"),
         Admission::Go {
-            warnings: vec!["rpcs3 not running: rpcs3 is running".to_owned()]
+            warnings: vec![
+                "rpcs3 not running: rpcs3 is running (fix: close rpcs3 before apply, which never writes a running target)"
+                    .to_owned()
+            ]
         }
     );
 }

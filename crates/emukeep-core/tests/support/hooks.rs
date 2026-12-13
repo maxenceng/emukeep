@@ -94,6 +94,10 @@ impl Adapter for Hooked {
         self.inner.game_file(install, game, file)
     }
 
+    fn game_settings(&self) -> Option<&'static str> {
+        self.inner.game_settings()
+    }
+
     fn open_game(
         &self,
         install: &Install,

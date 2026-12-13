@@ -111,6 +111,10 @@ impl Adapter for Pcsx2Adapter {
         })
     }
 
+    fn game_settings(&self) -> Option<&'static str> {
+        Some(GAME_FILE)
+    }
+
     fn open_game(
         &self,
         install: &Install,
