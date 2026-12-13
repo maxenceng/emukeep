@@ -177,7 +177,7 @@ impl Adapter for DolphinAdapter {
         Err(Unsupported { what: "id rules" })
     }
 
-    fn place_content(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {
+    fn content_destination(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {
         Err(Unsupported {
             what: "placing content",
         }

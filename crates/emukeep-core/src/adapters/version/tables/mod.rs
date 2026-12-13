@@ -163,6 +163,39 @@ impl VersionTables {
         }
     }
 
+    /// Why `value`, written on `key`, cannot be written at `version`: what `translate` refuses,
+    /// said so a person can act on it. `None` when it can be written. `apply` refuses with it and
+    /// `doctor` reports it, so the two say it the same way.
+    pub fn refusal(
+        &self,
+        key: &NativeKey,
+        value: Option<&Value>,
+        version: &Version,
+    ) -> Option<String> {
+        let gap = self.translate(key, value, version).err()?;
+        let at = self.scheme.format(version);
+        // Only a string reaches a name gap: any other value is written as it is.
+        let name = match value {
+            Some(Value::String(name)) => name.as_str(),
+            _ => "",
+        };
+        Some(match gap {
+            TranslationGap::KeyDropped => {
+                let release = self
+                    .dropped(key, version)
+                    .map_or_else(String::new, |dropped| self.scheme.format(&dropped.from));
+                format!("{key} was dropped in {release}: version {at} no longer reads it")
+            }
+            TranslationGap::KeyUnknown => format!("{key} has no known name at version {at}"),
+            TranslationGap::NotAValue => {
+                format!("{key} = \"{name}\": `{name}` is not a value at version {at}")
+            }
+            TranslationGap::NameUnknown => {
+                format!("{key} = \"{name}\" has no translation at version {at}")
+            }
+        })
+    }
+
     /// The enum table for `key` that holds `version`.
     pub fn enum_table(&self, key: &NativeKey, version: &Version) -> Lookup<&EnumTable> {
         lookup(

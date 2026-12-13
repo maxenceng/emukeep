@@ -516,3 +516,12 @@ fn a_named_adapter_does_not_take_a_process_or_content_dir() {
         ]
     );
 }
+
+#[test]
+fn the_intent_knows_the_files_dir_content_is_placed_from() {
+    let (dir, loaded) = load_files(&[("emukeep.toml", "")]);
+
+    let intent = loaded.expect("loads");
+
+    assert_eq!(intent.files_dir(), dir.path().join("files"));
+}

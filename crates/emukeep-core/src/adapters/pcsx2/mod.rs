@@ -211,7 +211,7 @@ impl Adapter for Pcsx2Adapter {
         Err(Unsupported { what: "id rules" })
     }
 
-    fn place_content(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {
+    fn content_destination(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {
         // A `.pnach` is named after its game, so there is no file name for one without a game.
         Err(Unsupported {
             what: "a .pnach without a game",

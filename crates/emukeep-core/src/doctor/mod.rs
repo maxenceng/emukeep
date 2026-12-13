@@ -9,6 +9,7 @@ use std::ffi::OsString;
 use std::path::Path;
 
 use crate::adapters::{Adapter, AdapterRegistry, ProcessList};
+use crate::apply::Admission;
 use crate::intent::{self, Intent, Target, TargetCatalog};
 
 pub use render::{check_text, json, text};
@@ -157,6 +158,10 @@ pub enum Targets<'a> {
     All,
     /// One target, as `launch` starts one game: another target's missing check does not stop it.
     One(&'a str),
+    /// No target at the gate: the command takes each target's checks itself, as `apply` does so
+    /// that one target with no install is skipped and not a stop for the others. Only the
+    /// checks about no target stop it.
+    Each,
 }
 
 impl Targets<'_> {
@@ -165,6 +170,7 @@ impl Targets<'_> {
         match (self, check.target.as_deref()) {
             (_, None) | (Self::All, Some(_)) => true,
             (Self::One(name), Some(target)) => name == target,
+            (Self::Each, Some(_)) => false,
         }
     }
 }
@@ -234,6 +240,21 @@ impl Report {
             }
         } else {
             Gate::Stop { missing }
+        }
+    }
+
+    /// What the checks of `apply` say of one target, as the apply run reads them: the missing
+    /// ones stop it, the warnings are reported with its outcome. `apply` takes this per target,
+    /// so a target with no install does not stop another.
+    pub fn admission(&self, target: &str) -> Admission {
+        let say = |check: &&Check| format!("{}: {}", check.name, check.detail);
+        match self.gate(Feature::Apply, Targets::One(target)) {
+            Gate::Go { warnings, .. } => Admission::Go {
+                warnings: warnings.iter().map(say).collect(),
+            },
+            Gate::Stop { missing } => Admission::Stop {
+                missing: missing.iter().map(say).collect(),
+            },
         }
     }
 

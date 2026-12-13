@@ -11,6 +11,7 @@ use emukeep_core::adapters::{
     Adapter, AdapterError, AdapterRegistry, IdRules, Install, InstallKind, OpenFile, ProbeRecipe,
     ProcessList, RunState, Unsupported,
 };
+use emukeep_core::apply::Adapters;
 use emukeep_core::doctor::{self, AdapterSource, Machine, Report};
 use emukeep_core::intent::{AdapterKind, NativeKey, SemanticEntry, Target, TargetCatalog};
 
@@ -132,6 +133,12 @@ impl AdapterSource for WithEden {
     }
 }
 
+impl Adapters for WithEden {
+    fn adapter(&self, name: &str, target: &Target) -> Option<Box<dyn Adapter>> {
+        AdapterSource::adapter(self, name, target)
+    }
+}
+
 /// An Eden install of `kind` at `version`.
 pub fn eden_install(kind: InstallKind, version: &str) -> Install {
     Install {
@@ -188,7 +195,7 @@ impl Adapter for FakeEden {
         Err(Unsupported { what: "id rules" })
     }
 
-    fn place_content(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {
+    fn content_destination(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {
         Err(Unsupported { what: "content" }.into())
     }
 }

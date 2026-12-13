@@ -8,13 +8,6 @@ use emukeep_core::intent::Intent;
 /// Runs `command` on the intent if `feature` may run on `targets`, printing each warning to `err`
 /// first.
 /// Otherwise prints each missing check to `err`, as `doctor` prints it, and returns `None`.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "`doctor` reports and is not gated; `apply` is the first command through the gate"
-    )
-)]
 pub fn gated<T>(
     report: &Report,
     feature: Feature,

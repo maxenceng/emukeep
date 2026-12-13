@@ -5,6 +5,7 @@
 use std::fmt::Write as _;
 
 use super::{Check, Report, Status, Usage};
+use crate::json::{optional, string};
 
 /// The version of the `--json` layout. Raised when a field changes meaning or goes away.
 pub const SCHEMA_VERSION: u32 = 1;
@@ -142,32 +143,6 @@ fn check_json(check: &Check) -> String {
         messages.join(","),
         optional(check.fix.as_deref())
     )
-}
-
-/// `text` as a JSON string, or `null`.
-fn optional(text: Option<&str>) -> String {
-    text.map_or_else(|| "null".to_owned(), string)
-}
-
-/// `text` as a JSON string.
-fn string(text: &str) -> String {
-    let mut out = String::with_capacity(text.len() + 2);
-    out.push('"');
-    for c in text.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if u32::from(c) < 0x20 => {
-                let _ = write!(out, "\\u{:04x}", u32::from(c));
-            }
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
 }
 
 #[cfg(test)]

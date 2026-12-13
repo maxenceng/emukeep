@@ -1,0 +1,175 @@
+//! Staging the games of a target: each game's own settings file and the content placed for it,
+//! judged together as one run.
+
+use super::Change;
+use super::stage::{Expected, Reopen, describe};
+use super::translate;
+use std::path::PathBuf;
+
+use crate::adapters::{Adapter, GameFiles, Install, OpenFile, Run};
+use crate::intent::{Content, ContentRef, Intent, NativeEntry, Scope, Setting};
+
+/// The one per-game file the adapters have, which a game with content and no entries is opened by.
+const GAME_SETTINGS: &str = "GameSettings.ini";
+
+/// The games of a target staged in one install.
+pub(super) struct StagedGames {
+    pub games: Vec<(String, GameFiles)>,
+    /// What each game's settings file must read back as.
+    pub expected: Vec<Expected>,
+    /// The content each game gained.
+    pub content: Vec<Change>,
+}
+
+/// The games of `name` staged in `install`, by native id in the order the intent first names
+/// them, and what their settings files must read back as. `own` is what was staged of the
+/// target's own files, which a game's rule may read. The reason, when the adapter refuses a
+/// game or the run as a whole.
+pub(super) fn stage(
+    adapter: &dyn Adapter,
+    intent: &Intent,
+    name: &str,
+    install: &Install,
+    own: &[OpenFile],
+) -> Result<StagedGames, String> {
+    let mut games: Vec<(String, GameFiles)> = Vec::new();
+    let mut expected = Vec::new();
+    let mut changes = Vec::new();
+    for id in game_ids(intent, name) {
+        let entries: Vec<&NativeEntry> = intent
+            .entries()
+            .iter()
+            .filter(|e| {
+                e.target == name && matches!(&e.scope, Scope::Game { id: game, .. } if *game == id)
+            })
+            .collect();
+        let file = settings_file(&id, &entries)?;
+        let entries = translate::entries(adapter, install, &entries)?;
+        let mut files = GameFiles::new(adapter.open_game(install, &id, &file).map_err(describe)?);
+        for entry in &entries {
+            let edited = match &entry.setting {
+                Setting::Set(value) => files.settings.codec.set(&entry.key, value),
+                Setting::Unset => files.settings.codec.unset(&entry.key),
+            };
+            edited.map_err(|err| describe(err.into()))?;
+        }
+        for content in contents(intent, name, &id) {
+            let run = Run { own, games: &games };
+            let before = changed_texts(&files);
+            adapter
+                .stage_content(install, &id, &mut files, &intent.files_dir(), content, &run)
+                .map_err(describe)?;
+            changes.extend(gained(&id, content, &before, &changed_texts(&files)));
+        }
+        if !entries.is_empty() {
+            expected.push(Expected {
+                reopen: Reopen::Game {
+                    id: id.clone(),
+                    file: file.clone(),
+                },
+                path: files.settings.path.clone(),
+                keys: entries.iter().map(|e| e.key.clone()).collect(),
+            });
+        }
+        games.push((id, files));
+    }
+    adapter
+        .check_run(install, &Run { own, games: &games })
+        .map_err(describe)?;
+    Ok(StagedGames {
+        games,
+        expected,
+        content: changes,
+    })
+}
+
+/// The native ids of the games `name` has entries or content for, once each, in order.
+fn game_ids(intent: &Intent, name: &str) -> Vec<String> {
+    let scopes = intent
+        .entries()
+        .iter()
+        .filter(|e| e.target == name)
+        .map(|e| &e.scope)
+        .chain(
+            intent
+                .content()
+                .iter()
+                .filter(|c| c.target == name)
+                .map(|c| &c.scope),
+        );
+    let mut ids: Vec<String> = Vec::new();
+    for scope in scopes {
+        if let Scope::Game { id, .. } = scope
+            && !ids.contains(id)
+        {
+            ids.push(id.clone());
+        }
+    }
+    ids
+}
+
+/// The content of game `id`, a file to place before any name to turn on, so that a name may be
+/// in a file placed in the same run: enabling sees what was staged before it and nothing later.
+fn contents<'a>(intent: &'a Intent, name: &str, id: &str) -> Vec<&'a Content> {
+    let own: Vec<&ContentRef> = intent
+        .content()
+        .iter()
+        .filter(|c| {
+            c.target == name && matches!(&c.scope, Scope::Game { id: game, .. } if game == id)
+        })
+        .collect();
+    let (places, enables): (Vec<_>, Vec<_>) = own
+        .into_iter()
+        .partition(|c| matches!(c.content, Content::Place(_)));
+    places
+        .into_iter()
+        .chain(enables)
+        .map(|c| &c.content)
+        .collect()
+}
+
+/// The logical file a game's entries are in. A game has one settings file, so entries in two
+/// are refused.
+fn settings_file(id: &str, entries: &[&NativeEntry]) -> Result<String, String> {
+    let mut files: Vec<&str> = entries.iter().map(|e| e.key.file.as_str()).collect();
+    files.sort_unstable();
+    files.dedup();
+    match files.as_slice() {
+        [] => Ok(GAME_SETTINGS.to_owned()),
+        [file] => Ok((*file).to_owned()),
+        several => Err(format!(
+            "game `{id}` has entries in {}: a game has one settings file",
+            several.join(" and ")
+        )),
+    }
+}
+
+/// Each file of a game that is saved, with the text it will hold.
+fn changed_texts(files: &GameFiles) -> Vec<(PathBuf, String)> {
+    files
+        .changed()
+        .map(|file| (file.path.clone(), file.codec.render().to_owned()))
+        .collect()
+}
+
+/// What staging `content` added to a game's files: each file placed that is new or differs, or the
+/// name turned on when the settings changed.
+fn gained(
+    id: &str,
+    content: &Content,
+    before: &[(PathBuf, String)],
+    after: &[(PathBuf, String)],
+) -> Vec<Change> {
+    match content {
+        Content::Place(_) => after
+            .iter()
+            .filter(|file| !before.contains(file))
+            .map(|(path, _)| Change::Placed { path: path.clone() })
+            .collect(),
+        Content::Enable(name) if before != after => vec![Change::Enabled {
+            game: id.to_owned(),
+            name: name.clone(),
+        }],
+        Content::Enable(_) => Vec::new(),
+    }
+}

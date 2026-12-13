@@ -3,9 +3,9 @@
 //! [`VersionTables::translate`]; this only reports its gaps.
 
 use super::{Check, Status};
-use crate::adapters::version::{TranslationGap, Version, VersionTables};
+use crate::adapters::version::{Version, VersionTables};
 use crate::adapters::{Adapter, Install};
-use crate::intent::{Intent, NativeEntry, Setting, Value};
+use crate::intent::{Intent, NativeEntry, Setting};
 
 /// The check for target `name`; `None` for a target with no version tables, whose entries are
 /// written as they are.
@@ -73,29 +73,5 @@ fn gap(tables: &VersionTables, version: &Version, entry: &NativeEntry) -> Option
         Setting::Set(value) => Some(value),
         Setting::Unset => None,
     };
-    let at = tables.scheme().format(version);
-    let key = &entry.key;
-    // Only a string reaches a name gap: any other value is written as it is.
-    let name = match value {
-        Some(Value::String(name)) => name.as_str(),
-        _ => "",
-    };
-    match tables.translate(key, value, version) {
-        Ok(_) => None,
-        Err(TranslationGap::KeyDropped) => {
-            let release = tables
-                .dropped(key, version)
-                .map_or_else(String::new, |dropped| tables.scheme().format(&dropped.from));
-            Some(format!(
-                "{key} was dropped in {release}: version {at} no longer reads it"
-            ))
-        }
-        Err(TranslationGap::KeyUnknown) => Some(format!("{key} has no known name at version {at}")),
-        Err(TranslationGap::NotAValue) => Some(format!(
-            "{key} = \"{name}\": `{name}` is not a value at version {at}"
-        )),
-        Err(TranslationGap::NameUnknown) => Some(format!(
-            "{key} = \"{name}\" has no translation at version {at}"
-        )),
-    }
+    tables.refusal(&entry.key, value, version)
 }
