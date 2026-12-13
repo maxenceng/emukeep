@@ -44,11 +44,12 @@ pub enum RunState {
     CannotList,
 }
 
-/// A config that is there twice, in two data roots: the one emukeep writes and another that the
-/// emulator reads when the environment differs from emukeep's.
+/// A config that is there twice, in two data roots: the one emukeep writes, and the one the
+/// emulator reads instead when it starts with a different `XDG_CONFIG_HOME` from emukeep's.
+/// Which of the two the emulator reads is not known.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OtherConfig {
-    pub used: PathBuf,
+    pub written: PathBuf,
     pub other: PathBuf,
 }
 
@@ -270,7 +271,9 @@ impl OpenFile {
 /// memory: saving is the caller's, and a caller that saves only on success never writes part of
 /// a game.
 pub struct GameFiles {
-    /// The game's settings file, as [`Adapter::open_game`] opened it.
+    /// The game's settings file, as [`Adapter::open_game`] opened it. A game with content to
+    /// place and no settings that emukeep may write, such as a later disc of a DuckStation set,
+    /// holds an empty file here: placing never edits it, so it never changes and is never saved.
     pub settings: OpenFile,
     /// The files content was staged into beside `settings`: new ones, and existing ones whose
     /// bytes change. Staging later content sees them, so a patch placed in a run can be enabled
@@ -337,7 +340,7 @@ pub trait Adapter {
     fn installs(&self) -> Vec<Install>;
 
     /// A second config the emulator may read instead of the one `install` has, when one exists:
-    /// a tool that does not look at `XDG_CONFIG_HOME` writes to it.
+    /// the one in the data root a different `XDG_CONFIG_HOME` gives it, as [`OtherConfig`] says.
     fn other_config(&self, _install: &Install) -> Option<OtherConfig> {
         None
     }

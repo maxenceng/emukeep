@@ -125,7 +125,7 @@ fn other_config_check(name: &str, adapter: &dyn Adapter, installs: &[Install]) -
         .map(|pair| {
             format!(
                 "emukeep writes {} and {} exists too",
-                pair.used.display(),
+                pair.written.display(),
                 pair.other.display()
             )
         })

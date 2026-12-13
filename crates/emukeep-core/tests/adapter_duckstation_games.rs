@@ -6,7 +6,7 @@ mod support;
 use std::fs;
 use std::path::PathBuf;
 
-use emukeep_core::adapters::{Adapter, DuckstationAdapter, Host};
+use emukeep_core::adapters::{Adapter, AdapterError, DuckstationAdapter, Host};
 use emukeep_core::intent::{NativeKey, Value};
 use support::homes::Home;
 
@@ -196,4 +196,20 @@ fn only_the_games_settings_are_a_per_game_file() {
     let install = &adapter.installs()[0];
     assert!(adapter.game_file(install, GAME, "settings.ini").is_err());
     assert!(adapter.open_game(install, GAME, "settings.ini").is_err());
+}
+
+#[test]
+fn a_settings_ini_that_cannot_be_read_is_an_error_reading_it_and_not_a_thing_not_done() {
+    let home = Home::from_fixture("duckstation-native");
+    let ini = home.path().join(".local/share/duckstation/settings.ini");
+    fs::remove_file(&ini).expect("remove the ini");
+    fs::create_dir(&ini).expect("a folder where the ini was");
+    let adapter = native(&home);
+    let install = &adapter.installs()[0];
+    match adapter.open_game(install, GAME, FILE) {
+        Err(AdapterError::Io { path, .. }) => assert_eq!(path, ini),
+        other => panic!("{:?}", other.map(|file| file.path)),
+    }
+    let refused = adapter.game_file(install, GAME, FILE).expect_err("no file");
+    assert!(refused.what.contains("settings.ini"), "{refused}");
 }

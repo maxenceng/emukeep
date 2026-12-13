@@ -100,9 +100,7 @@ impl DuckstationAdapter {
         let location = self.location(install).ok_or(Unsupported {
             what: "per-game files of an install that is gone",
         })?;
-        let folders = location.folders().map_err(|_| Unsupported {
-            what: "per-game files while settings.ini, which says where they are, cannot be read",
-        })?;
+        let folders = location.folders()?;
         discs::settings_file(&self.name, game, &folders.game_settings, &|| {
             self.resources
                 .bytes(&location.resource(installs::Shipped::DiscSets))
@@ -130,7 +128,7 @@ impl Adapter for DuckstationAdapter {
         let location = self.location(install)?;
         let other = location.other_config().filter(|path| path.is_file())?;
         Some(OtherConfig {
-            used: location.config(),
+            written: location.config(),
             other,
         })
     }
@@ -179,8 +177,11 @@ impl Adapter for DuckstationAdapter {
                 AdapterError::LaterDisc { .. } => Unsupported {
                     what: "the settings of a later disc, which DuckStation reads from the first disc's file",
                 },
-                _ => Unsupported {
+                AdapterError::DiscSetsUnreadable { .. } => Unsupported {
                     what: "per-game files while the disc sets cannot be read",
+                },
+                _ => Unsupported {
+                    what: "per-game files while settings.ini, which says where they are, cannot be read",
                 },
             })
     }
