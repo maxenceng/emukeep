@@ -15,6 +15,7 @@ fn there_is_a_fixture_for_every_format() {
         Format::Json,
         Format::Yaml,
         Format::Toml,
+        Format::Shell,
     ] {
         let from_each_source = ["emudeck", "machine", "quirks"].map(|source| {
             fixtures
@@ -23,9 +24,11 @@ fn there_is_a_fixture_for_every_format() {
                 .count()
         });
         // EmuDeck ships no Qt-INI with a home path in it and the author's machine has no Ryubing
-        // config, so only the sources that have one are required to.
+        // config, so only the sources that have one are required to. EmuDeck's own settings
+        // are written by its app on the machine, not shipped, so a shell file is not from it.
         let required = match format {
             Format::Json => &from_each_source[..1],
+            Format::Shell => &from_each_source[1..],
             Format::QtIni
             | Format::Xml
             | Format::Ini

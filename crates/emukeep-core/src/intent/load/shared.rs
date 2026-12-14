@@ -65,7 +65,19 @@ impl Loader<'_> {
                 continue;
             };
             for (file, value) in files.iter() {
-                self.native_file(source, &target, &Scope::Global, file.get_ref(), value);
+                match file.get_ref().as_ref() {
+                    "place" => {
+                        self.content_item(source, &target, &Scope::Global, (file, value));
+                    }
+                    // A frontend has no format knowledge of content to turn on.
+                    "enable" => self.problem(
+                        source.place(file.span()),
+                        format!("`{target}` is a frontend, which only takes files it places: `place` them instead of `enable`"),
+                    ),
+                    file_name => {
+                        self.native_file(source, &target, &Scope::Global, file_name, value);
+                    }
+                }
             }
         }
     }

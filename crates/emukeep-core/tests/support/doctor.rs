@@ -12,7 +12,7 @@ use emukeep_core::adapters::{
     ProcessList, RunState, Unsupported,
 };
 use emukeep_core::apply::Adapters;
-use emukeep_core::doctor::{self, AdapterSource, Machine, Report};
+use emukeep_core::doctor::{self, AdapterSource, AutoMapFinding, Machine, Report};
 use emukeep_core::intent::{AdapterKind, NativeKey, SemanticEntry, Target, TargetCatalog};
 
 use super::contract::FakeProcesses;
@@ -52,6 +52,15 @@ impl Fixture {
 
     /// `doctor` on this machine, with `adapters` in place of the registry.
     pub fn examine_with(&self, adapters: &dyn AdapterSource) -> Report {
+        self.examine_finding(adapters, AutoMapFinding::NotInstalled)
+    }
+
+    /// `doctor` on this machine, told `automap` of EmuDeck by the command that runs it.
+    pub fn examine_automap(&self, automap: AutoMapFinding) -> Report {
+        self.examine_finding(&AdapterRegistry::new(self.home.path()), automap)
+    }
+
+    fn examine_finding(&self, adapters: &dyn AdapterSource, automap: AutoMapFinding) -> Report {
         let home = self.home.path().to_owned();
         let env = move |name: &str| (name == "HOME").then(|| OsString::from(&home));
         doctor::examine(&Machine {
@@ -59,6 +68,7 @@ impl Fixture {
             env: &env,
             adapters,
             processes: self.processes.as_ref(),
+            automap,
         })
     }
 }

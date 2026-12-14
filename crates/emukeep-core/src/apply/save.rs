@@ -12,6 +12,9 @@ use crate::adapters::{Adapter, OpenFile};
 struct Backup {
     path: PathBuf,
     bytes: Option<Vec<u8>>,
+    /// What the symlink at `path` pointed at, when there was one and a placement replaces it
+    /// rather than writes through it.
+    link: Option<PathBuf>,
 }
 
 /// Why a target's files were not saved.
@@ -32,16 +35,22 @@ pub(super) fn save(adapter: &dyn Adapter, staged: &Staged, files: &Path) -> Resu
         .iter()
         .flat_map(StagedInstall::changed)
         .collect();
-    let paths: Vec<&Path> = saved
+    // A saved file is written through a symlink; a placement replaces one.
+    let paths: Vec<(&Path, bool)> = saved
         .iter()
-        .map(|file| file.path.as_path())
-        .chain(staged.placements.iter().map(|p| p.destination.as_path()))
+        .map(|file| (file.path.as_path(), false))
+        .chain(
+            staged
+                .placements
+                .iter()
+                .map(|p| (p.destination.as_path(), true)),
+        )
         .collect();
     let mut backups = Vec::new();
-    for path in paths {
+    for (path, replaced_link) in paths {
         // Taken before anything is written, so a file that cannot be read stops the target
         // with nothing to put back.
-        backups.push(backup(path).map_err(Unsaved::Refused)?);
+        backups.push(backup(path, replaced_link).map_err(Unsaved::Refused)?);
     }
     for (index, file) in saved.iter().enumerate() {
         // A save is a rename over the file, so the one that fails has changed nothing.
@@ -63,6 +72,15 @@ pub(super) fn save(adapter: &dyn Adapter, staged: &Staged, files: &Path) -> Resu
     Ok(())
 }
 
+fn is_link(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink())
+}
+
+/// Removes `path` when it is there.
+fn remove(path: &Path) -> io::Result<()> {
+    fs::remove_file(path).or_else(|err| if absent(&err) { Ok(()) } else { Err(err) })
+}
+
 /// Whether a read or a removal failed because there is no such file: a path under a file has none
 /// either.
 pub(super) fn absent(err: &io::Error) -> bool {
@@ -72,7 +90,7 @@ pub(super) fn absent(err: &io::Error) -> bool {
     )
 }
 
-fn backup(path: &Path) -> Result<Backup, String> {
+fn backup(path: &Path, replaced_link: bool) -> Result<Backup, String> {
     let bytes = match fs::read(path) {
         Ok(bytes) => Some(bytes),
         Err(err) if absent(&err) => None,
@@ -83,9 +101,15 @@ fn backup(path: &Path) -> Result<Backup, String> {
             ));
         }
     };
+    let link = if replaced_link {
+        fs::read_link(path).ok()
+    } else {
+        None
+    };
     Ok(Backup {
         path: path.to_owned(),
         bytes,
+        link,
     })
 }
 
@@ -93,10 +117,15 @@ fn backup(path: &Path) -> Result<Backup, String> {
 fn failed(written: &[Backup], reason: &str) -> String {
     let mut stuck = Vec::new();
     for backup in written.iter().rev() {
-        let restored = match &backup.bytes {
-            Some(bytes) => fs::write(&backup.path, bytes),
-            None => fs::remove_file(&backup.path)
-                .or_else(|err| if absent(&err) { Ok(()) } else { Err(err) }),
+        let restored = match (&backup.link, &backup.bytes) {
+            // A link the placement did not reach is still there, and what it points at was never
+            // written: there is nothing to put back.
+            (Some(_), _) if is_link(&backup.path) => Ok(()),
+            (Some(target), _) => {
+                remove(&backup.path).and_then(|()| std::os::unix::fs::symlink(target, &backup.path))
+            }
+            (None, Some(bytes)) => fs::write(&backup.path, bytes),
+            (None, None) => remove(&backup.path),
         };
         if restored.is_err() {
             stuck.push(backup.path.display().to_string());

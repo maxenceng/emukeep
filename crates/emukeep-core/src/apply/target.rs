@@ -46,7 +46,7 @@ pub(super) fn apply(
         }
         RunState::NotRunning | RunState::Undeclared | RunState::CannotList => {}
     }
-    let warnings = match (machine.gate)(name) {
+    let mut warnings = match (machine.gate)(name) {
         Admission::Go { warnings } => warnings,
         Admission::Stop { missing } => {
             return TargetOutcome::new(name, Status::Refused).because(missing.join("; "));
@@ -60,6 +60,7 @@ pub(super) fn apply(
                 .warning(warnings);
         }
     };
+    warnings.extend(staged.warnings.iter().cloned());
     if staged.is_empty() {
         return TargetOutcome::new(name, Status::Unchanged).warning(warnings);
     }

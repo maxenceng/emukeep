@@ -298,7 +298,8 @@ fn features_the_intent_does_not_use_are_not_used_and_do_not_fail_it() {
 
     let report = fixture.examine();
 
-    for feature in Feature::ALL {
+    // `pads` is about the machine's pads, so it reports what can undo its fixes with no target.
+    for feature in Feature::ALL.into_iter().filter(|f| *f != Feature::Pads) {
         assert_eq!(
             report.usage(feature),
             &Usage::NotUsed,
@@ -428,7 +429,16 @@ fn the_checks_of_the_targets_are_listed_under_each_feature_that_writes_them() {
     let apply = report.usage(Feature::Apply);
     assert!(matches!(apply, Usage::Used(_)), "{apply:?}");
     assert_eq!(report.usage(Feature::Launch), apply);
-    assert_eq!(report.usage(Feature::Pads), apply);
+    let (Usage::Used(apply), Usage::Used(pads)) = (apply, report.usage(Feature::Pads)) else {
+        panic!("pads is not used: {:?}", report.usage(Feature::Pads));
+    };
+    // `pads` has them all, and then what is about the machine and no target.
+    assert_eq!(&pads[..apply.len()], apply.as_slice());
+    assert!(
+        pads[apply.len()..]
+            .iter()
+            .all(|check| check.target.is_none())
+    );
     assert_eq!(report.usage(Feature::Update), &Usage::NotUsed);
 }
 

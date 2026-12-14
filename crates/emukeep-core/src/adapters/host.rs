@@ -4,6 +4,9 @@ use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+/// Where the firmware says the machine's product name is.
+const DMI_PRODUCT_NAME: &str = "/sys/devices/virtual/dmi/id/product_name";
+
 /// Where the user's home is, which variables are set, what is on `PATH` and where the system's
 /// Flatpak installation is. [`Host::at`] is a machine with nothing set and no system installs.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,6 +19,9 @@ pub struct Host {
     pub path: Vec<PathBuf>,
     /// The system installation of Flatpak, when there is one to look in.
     pub flatpak_system: Option<PathBuf>,
+    /// The machine's DMI product name (`Jupiter` for a Steam Deck LCD, `Galileo` for an OLED), when
+    /// it has one. EmuDeck's launchers read it to tell a Deck from any other machine.
+    pub product_name: Option<String>,
 }
 
 impl Host {
@@ -27,11 +33,12 @@ impl Host {
             env: BTreeMap::new(),
             path: Vec::new(),
             flatpak_system: None,
+            product_name: None,
         }
     }
 
     /// The machine whose environment is `vars` (`std::env::vars_os()` for the real one), with
-    /// Flatpak's usual system installation.
+    /// Flatpak's usual system installation and the product name its firmware reports.
     pub fn from_env(home: &Path, vars: impl IntoIterator<Item = (OsString, OsString)>) -> Self {
         let env: BTreeMap<String, OsString> = vars
             .into_iter()
@@ -44,6 +51,9 @@ impl Host {
                 .unwrap_or_default(),
             env,
             flatpak_system: Some(PathBuf::from("/var/lib/flatpak")),
+            product_name: std::fs::read_to_string(DMI_PRODUCT_NAME)
+                .ok()
+                .map(|name| name.trim().to_owned()),
             ..Self::at(home)
         }
     }

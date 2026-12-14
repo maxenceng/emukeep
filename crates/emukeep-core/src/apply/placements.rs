@@ -58,7 +58,9 @@ pub(super) fn plan(
     Ok(planned)
 }
 
-/// Whether `destination` holds the bytes of `source`.
+/// Whether `destination` holds the bytes of `source`. A symlink does not hold them, whatever it
+/// points at: a placement replaces the link with the file, so the file is never written through
+/// the link.
 fn holds(source: &std::path::Path, destination: &std::path::Path) -> Result<bool, String> {
     let wanted = fs::read(source).map_err(|err| {
         describe(AdapterError::Io {
@@ -66,6 +68,9 @@ fn holds(source: &std::path::Path, destination: &std::path::Path) -> Result<bool
             message: err.to_string(),
         })
     })?;
+    if fs::symlink_metadata(destination).is_ok_and(|meta| meta.file_type().is_symlink()) {
+        return Ok(false);
+    }
     match fs::read(destination) {
         Ok(held) => Ok(held == wanted),
         Err(err) if super::save::absent(&err) => Ok(false),

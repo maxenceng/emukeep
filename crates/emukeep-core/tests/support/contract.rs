@@ -1,6 +1,6 @@
 //! The contract every adapter runs against its own fixture homes: an untouched file stays
-//! byte-identical, a set or unset changes only its own key, a missing file is not found and
-//! nothing is written, and the running check tells running from not running.
+//! byte-identical, a set or unset changes only its own key, a missing file is not found (or, when
+//! the file is what finds the target, the target is gone) and nothing is written, and the running check tells running from not running.
 //!
 //! An adapter's test builds a [`Case`] for each fixture home and calls [`run`].
 
@@ -162,6 +162,11 @@ fn an_unset_of_an_absent_key_changes_nothing(case: &Case, (home, adapter): Fresh
 fn a_missing_file_is_not_found_and_nothing_is_written(case: &Case, (home, adapter): Fresh) {
     let path = home.path().join(case.relative_path);
     fs::remove_file(&path).expect("remove the file");
+    // An adapter that finds its target by this very file has no install left to open it in.
+    if adapter.installs().is_empty() {
+        assert!(!path.exists(), "{}: a file was created", case.target);
+        return;
+    }
     let (key, value) = &case.change;
 
     let err = apply(adapter.as_ref(), &[set(case.target, key, value.clone())])

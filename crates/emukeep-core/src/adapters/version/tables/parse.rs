@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
-use super::{DroppedKey, EnumTable, IdForm, KeyRename, TableError, VersionTables};
+use super::{DroppedKey, EnumTable, IdForm, KeyRename, Mirror, TableError, VersionTables};
 use crate::adapters::version::{Version, VersionRange, VersionScheme};
 use crate::intent::{NativeKey, Value};
 
@@ -23,6 +23,7 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
         renames: Vec::new(),
         dropped: Vec::new(),
         id_forms: Vec::new(),
+        mirrors: Vec::new(),
     };
     // Each kind of table with the line its entries start on, to name them in an overlap.
     let mut enums = Vec::new();
@@ -63,10 +64,30 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
                     tables.id_forms.push(form);
                 }
             }
+            "mirror" => {
+                for entry in reader.entries(value)? {
+                    let mirror = reader.mirror(&entry)?;
+                    if tables.mirrors.iter().any(|m| m.key == mirror.key) {
+                        return Err(TableError {
+                            line: entry.line,
+                            message: format!("`{}` is mirrored twice", mirror.key),
+                        });
+                    }
+                    if tables.mirrors.iter().any(|m| m.twin == mirror.twin) {
+                        return Err(TableError {
+                            line: entry.line,
+                            message: format!("`{}` is the twin of two keys", mirror.twin),
+                        });
+                    }
+                    tables.mirrors.push(mirror);
+                }
+            }
             other => {
                 return Err(reader.error(
                     name.span().start,
-                    format!("unknown table `{other}`: expected enum, rename, dropped or id_form"),
+                    format!(
+                        "unknown table `{other}`: expected enum, rename, dropped, id_form or mirror"
+                    ),
                 ));
             }
         }
@@ -109,6 +130,9 @@ struct Fields {
     id: Option<String>,
     written_as: Option<String>,
     form: Option<String>,
+    twin_file: Option<String>,
+    twin_section: Option<String>,
+    twin_key: Option<String>,
     values: Option<BTreeMap<String, Value>>,
     from: Option<Version>,
     until: Option<Version>,
@@ -175,6 +199,9 @@ impl Reader<'_> {
                 "id" => out.id = Some(self.string(name_text, value)?),
                 "written_as" => out.written_as = Some(self.string(name_text, value)?),
                 "form" => out.form = Some(self.string(name_text, value)?),
+                "twin_file" => out.twin_file = Some(self.string(name_text, value)?),
+                "twin_section" => out.twin_section = Some(self.string(name_text, value)?),
+                "twin_key" => out.twin_key = Some(self.string(name_text, value)?),
                 "values" => out.values = Some(self.values(value)?),
                 "from" => out.from = Some(self.version(name_text, value)?),
                 _ => out.until = Some(self.version(name_text, value)?),
@@ -247,6 +274,27 @@ impl Reader<'_> {
         Ok(DroppedKey {
             key: NativeKey::new(&file, fields.section.as_deref(), &key),
             from: self.need(kind, "from", fields.from, entry)?,
+        })
+    }
+
+    fn mirror(&self, entry: &Entry<'_>) -> Result<Mirror, TableError> {
+        let kind = "a mirror";
+        let allowed = [
+            "file",
+            "section",
+            "key",
+            "twin_file",
+            "twin_section",
+            "twin_key",
+        ];
+        let fields = self.fields(kind, &allowed, entry)?;
+        let file = self.need(kind, "file", fields.file, entry)?;
+        let key = self.need(kind, "key", fields.key, entry)?;
+        let twin_file = self.need(kind, "twin_file", fields.twin_file, entry)?;
+        let twin_key = self.need(kind, "twin_key", fields.twin_key, entry)?;
+        Ok(Mirror {
+            key: NativeKey::new(&file, fields.section.as_deref(), &key),
+            twin: NativeKey::new(&twin_file, fields.twin_section.as_deref(), &twin_key),
         })
     }
 

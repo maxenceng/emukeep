@@ -144,3 +144,20 @@ fn eden_versions_are_read_the_way_its_tables_were() {
 fn a_key_eden_has_no_table_for_is_not_tabled() {
     assert_eq!(eden_lookup("not_a_setting", "0.2.1"), Lookup::NotTabled);
 }
+
+#[test]
+fn emudeck_mirrors_each_automap_toggle_into_its_settings_sh_variable() {
+    for (json, var) in [
+        ("dolphin", "autoMapDolphin"),
+        ("cemu", "autoMapCemu"),
+        ("yuzu", "autoMapSwitch"),
+    ] {
+        let key = NativeKey::new("settings.json", Some("automap"), json);
+
+        assert_eq!(
+            emudeck().twin(&key),
+            Some(&NativeKey::new("settings.sh", None, var)),
+            "{json}"
+        );
+    }
+}

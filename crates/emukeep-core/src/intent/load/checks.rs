@@ -144,4 +144,27 @@ impl Loader<'_> {
         }
         self.problems.extend(found);
     }
+
+    /// A key and the twin a write to it is copied to are two inputs for one setting: keep one.
+    pub(super) fn check_mirrored_pairs(&mut self) {
+        let mut found = Vec::new();
+        for entry in &self.entries {
+            let Some(twin) = self.catalog.twin(&entry.target, &entry.key) else {
+                continue;
+            };
+            for other in &self.entries {
+                if other.target == entry.target && other.key == twin {
+                    found.push(Problem {
+                        at: other.at.clone(),
+                        message: format!(
+                            "`{}` of `{}` is written with `{}`, which the intent sets too: keep one of the two",
+                            twin, entry.target, entry.key
+                        ),
+                        also: Some(entry.at.clone()),
+                    });
+                }
+            }
+        }
+        self.problems.extend(found);
+    }
 }

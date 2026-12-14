@@ -29,6 +29,11 @@ pub const SHIPPED: &[ShippedTable] = &[
         text: include_str!("data/duckstation.toml"),
     },
     ShippedTable {
+        name: "emudeck",
+        scheme: VersionScheme::Dotted,
+        text: include_str!("data/emudeck.toml"),
+    },
+    ShippedTable {
         name: "pcsx2",
         scheme: VersionScheme::DottedTag,
         text: include_str!("data/pcsx2.toml"),
@@ -45,6 +50,12 @@ pub fn eden() -> &'static VersionTables {
 pub fn dolphin() -> &'static VersionTables {
     static DOLPHIN: OnceLock<VersionTables> = OnceLock::new();
     DOLPHIN.get_or_init(|| shipped("dolphin"))
+}
+
+/// EmuDeck's tables.
+pub fn emudeck() -> &'static VersionTables {
+    static EMUDECK: OnceLock<VersionTables> = OnceLock::new();
+    EMUDECK.get_or_init(|| shipped("emudeck"))
 }
 
 /// PCSX2's tables.

@@ -7,13 +7,13 @@ use emukeep_core::adapters::Adapter;
 use emukeep_core::adapters::codec::{Codec, CodecError};
 use emukeep_core::adapters::version::VersionTables;
 use emukeep_core::adapters::{
-    AdapterError, AdapterRegistry, GameFiles, IdRules, Install, OpenFile, ProbeRecipe, ProcessList,
-    Run, RunState, Unsupported,
+    AdapterError, AdapterRegistry, GameFiles, IdRules, Install, Mirrored, OpenFile, ProbeRecipe,
+    ProcessList, Run, RunState, Unsupported,
 };
 use emukeep_core::apply::Adapters;
 use emukeep_core::doctor::AdapterSource;
 use emukeep_core::intent::{
-    AdapterKind, Content, NativeKey, SemanticEntry, Target, TargetCatalog, Value,
+    AdapterKind, Content, NativeEntry, NativeKey, SemanticEntry, Target, TargetCatalog, Value,
 };
 
 /// What a hooked adapter does to a file it has opened, given its logical name.
@@ -49,6 +49,10 @@ impl TargetCatalog for Hooking {
 
     fn game_id_problem(&self, target: &str, id: &str) -> Option<String> {
         self.registry.game_id_problem(target, id)
+    }
+
+    fn takes_native_entries(&self, target: &str) -> bool {
+        self.registry.takes_native_entries(target)
     }
 }
 
@@ -125,6 +129,10 @@ impl Adapter for Hooked {
 
     fn check_run(&self, install: &Install, run: &Run<'_>) -> Result<(), AdapterError> {
         self.inner.check_run(install, run)
+    }
+
+    fn mirror(&self, entries: &[NativeEntry]) -> Result<Mirrored, AdapterError> {
+        self.inner.mirror(entries)
     }
 
     fn is_running(&self, processes: &dyn ProcessList) -> RunState {

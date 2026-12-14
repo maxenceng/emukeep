@@ -7,6 +7,8 @@ use super::adapter::Adapter;
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::dolphin::{self, DolphinAdapter};
 use super::duckstation::{self, DuckstationAdapter};
+use super::emudeck::EmuDeckAdapter;
+use super::esde::EsDeAdapter;
 use super::generic::GenericFileAdapter;
 use super::host::Host;
 use super::pcsx2::{self, Pcsx2Adapter};
@@ -45,35 +47,57 @@ impl AdapterRegistry {
 
     /// The adapter of `target`, called `name` in the intent.
     pub fn adapter(&self, name: &str, target: &Target) -> Option<Box<dyn Adapter>> {
-        if let (TargetKind::Emulator, Some(named)) = (target.kind, named(name)) {
-            return Some(match named {
-                Named::Dolphin => Box::new(DolphinAdapter::new(name, self.host.clone())),
-                Named::Pcsx2 => Box::new(Pcsx2Adapter::with_runtime(
-                    name,
-                    self.host.clone(),
-                    self.appimages.clone(),
-                )),
-                Named::Duckstation => Box::new(DuckstationAdapter::with_runtime(
-                    name,
-                    self.host.clone(),
-                    self.appimages.clone(),
-                )),
-            });
-        }
-        match target.kind {
-            TargetKind::Generic => Some(Box::new(GenericFileAdapter::new(
+        match (target.kind, named(name)) {
+            (TargetKind::Emulator, Some(Named::Dolphin)) => {
+                Some(Box::new(DolphinAdapter::new(name, self.host.clone())))
+            }
+            (TargetKind::Emulator, Some(Named::Pcsx2)) => Some(Box::new(
+                Pcsx2Adapter::with_runtime(name, self.host.clone(), self.appimages.clone()),
+            )),
+            (TargetKind::Emulator, Some(Named::Duckstation)) => Some(Box::new(
+                DuckstationAdapter::with_runtime(name, self.host.clone(), self.appimages.clone()),
+            )),
+            (TargetKind::Frontend, Some(Named::EmuDeck)) => {
+                Some(Box::new(EmuDeckAdapter::new(name, self.host.clone())))
+            }
+            (TargetKind::Frontend, Some(Named::EsDe)) => {
+                Some(Box::new(EsDeAdapter::new(name, self.host.clone())))
+            }
+            (TargetKind::Generic, _) => Some(Box::new(GenericFileAdapter::new(
                 name,
                 target,
                 &self.host.home,
             ))),
-            TargetKind::Emulator | TargetKind::Frontend => None,
+            (TargetKind::Emulator | TargetKind::Frontend, _) => None,
         }
+    }
+
+    /// The EmuDeck adapter of this machine, whether or not the intent names it: `doctor` reports
+    /// its AutoMap state with or without an entry for it.
+    pub fn emudeck(&self) -> EmuDeckAdapter {
+        EmuDeckAdapter::new("emudeck", self.host.clone())
     }
 }
 
 impl TargetCatalog for AdapterRegistry {
     fn kind(&self, target: &str) -> Option<AdapterKind> {
-        named(target).map(|_| AdapterKind::Emulator)
+        named(target).map(|named| match named {
+            Named::Dolphin | Named::Pcsx2 | Named::Duckstation => AdapterKind::Emulator,
+            Named::EmuDeck | Named::EsDe => AdapterKind::Frontend,
+        })
+    }
+
+    /// ES-DE takes content files only.
+    fn takes_native_entries(&self, target: &str) -> bool {
+        !matches!(named(target), Some(Named::EsDe))
+    }
+
+    /// EmuDeck copies some `settings.json` keys into `settings.sh`.
+    fn twin(&self, target: &str, key: &NativeKey) -> Option<NativeKey> {
+        match named(target)? {
+            Named::EmuDeck => super::version::emudeck().twin(key).cloned(),
+            _ => None,
+        }
     }
 
     fn semantic_keys(&self, target: &str, entry: SemanticEntry<'_>) -> Vec<NativeKey> {
@@ -81,7 +105,7 @@ impl TargetCatalog for AdapterRegistry {
             Some(Named::Dolphin) => dolphin::owned_keys(entry),
             Some(Named::Pcsx2) => pcsx2::owned_keys(entry),
             Some(Named::Duckstation) => duckstation::owned_keys(entry),
-            None => Vec::new(),
+            Some(Named::EmuDeck | Named::EsDe) | None => Vec::new(),
         }
     }
 
@@ -90,6 +114,7 @@ impl TargetCatalog for AdapterRegistry {
             Named::Dolphin => dolphin::check_game_id(id).err(),
             Named::Pcsx2 => pcsx2::check_game_id(id).err(),
             Named::Duckstation => duckstation::check_game_id(id).err(),
+            Named::EmuDeck | Named::EsDe => None,
         }
     }
 }
@@ -99,6 +124,8 @@ enum Named {
     Dolphin,
     Pcsx2,
     Duckstation,
+    EmuDeck,
+    EsDe,
 }
 
 fn named(target: &str) -> Option<Named> {
@@ -106,6 +133,8 @@ fn named(target: &str) -> Option<Named> {
         "dolphin" => Some(Named::Dolphin),
         "pcsx2" => Some(Named::Pcsx2),
         "duckstation" => Some(Named::Duckstation),
+        "emudeck" => Some(Named::EmuDeck),
+        "esde" => Some(Named::EsDe),
         _ => None,
     }
 }

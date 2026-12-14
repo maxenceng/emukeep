@@ -1,0 +1,33 @@
+# EmuDeck (https://github.com/dragoonDorise/EmuDeck, app https://github.com/EmuDeck/emudeck-electron).
+# The app keeps its settings in `settings.json`, and when it applies them (`jsonToBashVars`, at
+# install and on "reconfigure") it copies some into variables of `settings.sh`, which the launcher
+# scripts source. A write to the JSON key alone is not seen by the launchers until the app applies
+# its settings again, so emukeep writes both.
+#
+# Read from `backend/functions/jsonToBashVars.sh` at EmuDeck commit d181675 (2026-11-26). A key of
+# `settings.json` that is not here has no twin that emukeep knows of. These hold for every version
+# of the app. A mirror entry takes no version range yet: when a pair changes, the parser and
+# `Mirror` need a range first, as the other tables have.
+#
+# `automap.yuzu` is the app's name for the Switch toggle, which only Ryubing's launcher reads.
+
+[[mirror]]
+file = "settings.json"
+section = "automap"
+key = "dolphin"
+twin_file = "settings.sh"
+twin_key = "autoMapDolphin"
+
+[[mirror]]
+file = "settings.json"
+section = "automap"
+key = "cemu"
+twin_file = "settings.sh"
+twin_key = "autoMapCemu"
+
+[[mirror]]
+file = "settings.json"
+section = "automap"
+key = "yuzu"
+twin_file = "settings.sh"
+twin_key = "autoMapSwitch"

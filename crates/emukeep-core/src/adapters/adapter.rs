@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use super::codec::{Codec, CodecError};
 use super::process::ProcessList;
 use super::version::{Version, VersionScheme, VersionTables};
-use crate::intent::{Content, NativeKey, Value};
+use crate::intent::{Content, NativeEntry, NativeKey, Value};
 
 /// How a target is installed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -171,6 +171,14 @@ pub enum AdapterError {
         path: PathBuf,
         message: String,
     },
+    /// The intent sets `key`, whose value the target copies into `twin`, and sets `twin` too: two
+    /// inputs for one destination, of which one would silently win.
+    MirrorConflict {
+        target: String,
+        /// The keys as the intent names them, as text.
+        key: String,
+        twin: String,
+    },
     Unsupported(Unsupported),
 }
 
@@ -232,6 +240,10 @@ impl fmt::Display for AdapterError {
                 "whether `{game}` is a later disc of a set of `{target}` is not known, as its disc sets could not be read from {}: {message}",
                 path.display()
             ),
+            Self::MirrorConflict { target, key, twin } => write!(
+                f,
+                "{key} of `{target}` is also written to {twin}, which the intent sets too: set only {key}"
+            ),
             Self::Unsupported(err) => err.fmt(f),
         }
     }
@@ -249,6 +261,16 @@ impl From<Unsupported> for AdapterError {
     fn from(err: Unsupported) -> Self {
         Self::Unsupported(err)
     }
+}
+
+/// What a write of some entries also needs, as [`Adapter::mirror`] says.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Mirrored {
+    /// The entries to write besides the ones asked for: the copy of each into the file the target's
+    /// own scripts read.
+    pub entries: Vec<NativeEntry>,
+    /// What the run goes on despite, for a person to read: an entry that has no copy.
+    pub warnings: Vec<String>,
 }
 
 /// A logical file read from disk and opened with its codec.
@@ -449,6 +471,15 @@ pub trait Adapter {
         Ok(())
     }
 
+    /// The entries `entries` need written besides themselves, for a target that keeps a value in two
+    /// files: the settings of an app, and a copy of some of them its scripts read. The caller
+    /// writes both in one save and puts both back when it fails. An entry on a copy that the
+    /// intent also sets on the original is refused, as is any two inputs for one destination.
+    /// Nothing by default.
+    fn mirror(&self, _entries: &[NativeEntry]) -> Result<Mirrored, AdapterError> {
+        Ok(Mirrored::default())
+    }
+
     /// Whether the target runs now.
     fn is_running(&self, processes: &dyn ProcessList) -> RunState;
 
@@ -466,18 +497,11 @@ pub trait Adapter {
     fn content_destination(&self, files: &Path, relative: &Path) -> Result<PathBuf, AdapterError>;
 
     /// Copies `relative` to its [`content_destination`](Adapter::content_destination), making the
-    /// folders, and replaces a copy that is there. Returns the copy's path.
+    /// folders, and replaces a copy that is there. Returns the copy's path. A symlink at the
+    /// destination is replaced by the file, so what it points at is never written.
     fn place_content(&self, files: &Path, relative: &Path) -> Result<PathBuf, AdapterError> {
         let destination = self.content_destination(files, relative)?;
-        let io_error = |path: &Path, err: std::io::Error| AdapterError::Io {
-            path: path.to_owned(),
-            message: err.to_string(),
-        };
-        if let Some(parent) = destination.parent() {
-            std::fs::create_dir_all(parent).map_err(|err| io_error(parent, err))?;
-        }
-        let source = files.join(relative);
-        std::fs::copy(&source, &destination).map_err(|err| io_error(&destination, err))?;
+        super::content::copy_over(&files.join(relative), &destination)?;
         Ok(destination)
     }
 }

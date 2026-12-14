@@ -5,10 +5,10 @@ mod tables;
 #[cfg(test)]
 mod tests;
 
-pub use shipped::{SHIPPED, ShippedTable, dolphin, duckstation, eden, pcsx2};
+pub use shipped::{SHIPPED, ShippedTable, dolphin, duckstation, eden, emudeck, pcsx2};
 pub use tables::{
-    DroppedKey, EnumTable, IdForm, KeyRename, Lookup, TableError, Translation, TranslationGap,
-    VersionTables,
+    DroppedKey, EnumTable, IdForm, KeyRename, Lookup, Mirror, TableError, Translation,
+    TranslationGap, VersionTables,
 };
 
 /// A target's version, comparable with others parsed by the same [`VersionScheme`].
