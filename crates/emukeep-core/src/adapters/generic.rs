@@ -4,13 +4,14 @@
 //! ids, per-game files or probing. A target may also declare the process that tells it runs and
 //! the folder it reads content from.
 
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use super::adapter::{
     Adapter, AdapterError, IdRules, Install, InstallKind, OpenFile, ProbeRecipe, RunState,
     Unsupported, read_file,
 };
 use super::codec::{self, Format};
+use super::content;
 use super::process::{ProcessList, run_state};
 use super::version::VersionTables;
 use crate::intent::{FileFormat, Target};
@@ -124,27 +125,7 @@ impl Adapter for GenericFileAdapter {
             }
             .into());
         };
-        // `./` is allowed in a `place` entry; it names the same file without it.
-        let relative: PathBuf = relative
-            .components()
-            .filter(|c| !matches!(c, Component::CurDir))
-            .collect();
-        let source = files.join(&relative);
-        let stays_under_files = relative
-            .components()
-            .all(|c| matches!(c, Component::Normal(_)));
-        if !stays_under_files || relative.as_os_str().is_empty() {
-            return Err(AdapterError::Io {
-                path: source,
-                message: "a content file is a path inside files/".to_owned(),
-            });
-        }
-        if !source.is_file() {
-            return Err(AdapterError::Io {
-                path: source,
-                message: "is not a file".to_owned(),
-            });
-        }
+        let relative = content::inside(files, relative)?;
         Ok(self.expand(dir).join(&relative))
     }
 }

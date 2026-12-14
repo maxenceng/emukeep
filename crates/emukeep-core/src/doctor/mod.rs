@@ -12,8 +12,10 @@ use crate::adapters::{Adapter, AdapterRegistry, ProcessList};
 use crate::apply::Admission;
 use crate::intent::{self, Intent, Target, TargetCatalog};
 
+pub use pads::{AutoMapFinding, AutoMapState};
 pub use render::{check_text, json, text};
 
+mod pads;
 mod render;
 mod targets;
 mod translations;
@@ -26,6 +28,9 @@ pub struct Machine<'a> {
     pub env: &'a dyn Fn(&str) -> Option<OsString>,
     pub adapters: &'a dyn AdapterSource,
     pub processes: &'a dyn ProcessList,
+    /// What reading EmuDeck's AutoMap found, which the command that runs `doctor` reads and hands
+    /// in: this context reads no frontend itself.
+    pub automap: AutoMapFinding,
 }
 
 /// The adapters, as `doctor` reaches them: the catalog the intent loads with, and the adapter of
@@ -284,7 +289,17 @@ pub fn examine(machine: &Machine<'_>) -> Report {
         .map(|feature| {
             let usage = match (&intent, feature) {
                 (None, _) => Usage::NotKnown,
-                (Some(_), Feature::Apply | Feature::Launch | Feature::Pads) => {
+                // `pads` is about the machine's pads whichever targets the intent names, so what
+                // can undo its fixes is reported either way.
+                (Some(_), Feature::Pads) => Usage::Used(
+                    target_checks
+                        .iter()
+                        .flatten()
+                        .cloned()
+                        .chain(pads::checks(&machine.automap))
+                        .collect(),
+                ),
+                (Some(_), Feature::Apply | Feature::Launch) => {
                     target_checks.clone().map_or(Usage::NotUsed, Usage::Used)
                 }
                 // Their checks arrive with the features; until then nothing uses them.

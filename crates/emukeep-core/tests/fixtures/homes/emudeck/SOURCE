@@ -1,0 +1,9 @@
+Fixture home for the EmuDeck adapter: the settings of the EmuDeck app under a fake $HOME.
+
+Both files were written by EmuDeck's app on a developer's machine, then scrubbed (library paths
+replaced with /path/to/emudeck, the sudo password neutral); structure, ordering and quirks as the
+app wrote them. They are the same files as ../../codec/machine/emudeck/.
+
+Files:
+  .config/EmuDeck/settings.json
+  .config/EmuDeck/settings.sh

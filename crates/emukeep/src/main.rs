@@ -10,6 +10,7 @@ use emukeep_core::adapters::{AdapterRegistry, Host, SystemProcesses};
 use emukeep_core::apply::{self, Request};
 use emukeep_core::doctor::{self, Feature, Machine, Report, Targets};
 
+mod automap;
 mod gate;
 
 /// Keeps your emulator settings across frontend resets, updates and controller changes.
@@ -90,11 +91,13 @@ fn registry() -> AdapterRegistry {
 /// Every check, on this machine.
 fn examine(intent_flag: Option<&Path>) -> Report {
     let env = |name: &str| std::env::var_os(name);
+    let registry = registry();
     doctor::examine(&Machine {
         intent_flag,
         env: &env,
-        adapters: &registry(),
+        adapters: &registry,
         processes: &SystemProcesses::new(),
+        automap: automap::finding(&registry.emudeck()),
     })
 }
 

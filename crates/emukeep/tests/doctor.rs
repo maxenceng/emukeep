@@ -100,3 +100,59 @@ fn the_intent_flag_chooses_the_intent_dir() {
     assert_eq!(output.status.code(), Some(0), "{}", stdout(&output));
     assert!(stdout(&output).contains(&format!("intent dir: {}\n", elsewhere.path().display())));
 }
+
+const EMUDECK_JSON: &str = "{\n  \"automap\": {\n    \"dolphin\": false,\n    \"yuzu\": false,\n    \"cemu\": false\n  }\n}\n";
+
+/// `home_with_intent` with EmuDeck's two settings files, AutoMap on for Dolphin in the script
+/// only.
+fn home_with_emudeck() -> tempfile::TempDir {
+    let home = home_with_intent();
+    write(home.path(), ".config/EmuDeck/settings.json", EMUDECK_JSON);
+    write(
+        home.path(),
+        ".config/EmuDeck/settings.sh",
+        "autoMapDolphin=true\nautoMapCemu=false\nautoMapSwitch=false\n",
+    );
+    home
+}
+
+#[test]
+fn a_machine_without_emudeck_says_automap_does_not_apply_under_pads() {
+    let home = home_with_intent();
+
+    let output = doctor(home.path(), &[]);
+
+    assert_eq!(output.status.code(), Some(0));
+    assert!(
+        stdout(&output)
+            .contains("ready    EmuDeck AutoMap: does not apply: EmuDeck is not installed"),
+        "{}",
+        stdout(&output)
+    );
+}
+
+#[test]
+fn emudeck_automap_is_reported_for_each_emulator_without_failing_the_report() {
+    let home = home_with_emudeck();
+
+    let output = doctor(home.path(), &[]);
+
+    let text = stdout(&output);
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "a warning is not a failure: {text}"
+    );
+    assert!(text.contains("warning  AutoMap of dolphin: on:"), "{text}");
+    assert!(text.contains("ready    AutoMap of cemu: off:"), "{text}");
+    assert!(text.contains("ready    AutoMap of ryubing: off:"), "{text}");
+    assert!(
+        text.contains(
+            "warning  EmuDeck settings agree: settings.json and settings.sh disagree about dolphin"
+        ),
+        "{text}"
+    );
+    // Only `pads` lists it: `apply` is not stopped, nor told.
+    let apply_section = text.split("\nlaunch\n").next().expect("a section");
+    assert!(!apply_section.contains("AutoMap"), "{apply_section}");
+}

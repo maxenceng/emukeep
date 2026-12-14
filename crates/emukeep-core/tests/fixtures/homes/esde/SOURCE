@@ -1,0 +1,8 @@
+Fixture home for the ES-DE adapter: ES-DE's user folder under a fake $HOME.
+
+The settings file was written by ES-DE on a developer's machine, then scrubbed; it is the same file
+as ../../codec/machine/es-de/es_settings.xml. ES-DE has no `custom_systems` folder until the user
+makes one.
+
+Files:
+  ES-DE/settings/es_settings.xml

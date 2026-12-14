@@ -60,6 +60,7 @@ fn format_of(path: &Path) -> Option<Format> {
         "json" => Format::Json,
         "yml" | "yaml" => Format::Yaml,
         "toml" => Format::Toml,
+        "sh" => Format::Shell,
         "ini" if qt => Format::QtIni,
         "ini" => Format::Ini,
         "cfg" | "opt" => Format::RetroArchCfg,

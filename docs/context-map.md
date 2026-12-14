@@ -7,7 +7,7 @@ The parts of emukeep, the work each owns, and what each needs from the others. A
 
 | Context | Owns | Uses |
 |---|---|---|
-| `intent` | The intent dir: finding it, loading `emukeep.toml`, `emulators/*.toml` and `files/`, and refusing conflicting entries before anything is written. | `adapters`, through the `TargetCatalog` port it declares and the adapters implement, to learn which targets exist, which native keys a semantic entry writes and whether a per-game entry's game id is a native id of its target. |
+| `intent` | The intent dir: finding it, loading `emukeep.toml`, `emulators/*.toml` and `files/`, and refusing conflicting entries before anything is written. | `adapters`, through the `TargetCatalog` port it declares and the adapters implement, to learn which targets exist, whether a target takes native entries at all, which native keys a semantic entry writes, which key a write to a native key is copied to (a mirrored key's twin), and whether a per-game entry's game id is a native id of its target. |
 | `adapters` | One adapter per target (emulator, frontend, generic file): detecting installs, config codecs that round-trip byte-identically, per-game files, whether a target runs, version tables, staging native entries in a target's files and saving a staged file safely, placing content files. | `intent`: its `NativeKey` and `Value` are the words a codec is addressed in; its `Target` (with a generic target's paths, process and content dir), `NativeEntry` and content are what an adapter acts on; its `TargetCatalog` port is what the registry implements. |
 | `apply` | Writing the intent into each target's configs (`apply`): deciding what to write, refusing a target that runs, saving what the adapters staged and putting it back when a save or the read-back fails; and removing redundant per-game overrides (`prune`). | `intent`, `adapters`. The checks of `doctor` reach it as an input per target, so it names no `doctor` type. |
 | `controllers` | Physical pad identity through SDL3, drifted and stale bindings (`pads`), layouts and hotkey sets. | `intent`, `adapters`. |
@@ -15,4 +15,4 @@ The parts of emukeep, the work each owns, and what each needs from the others. A
 | `launch` | The launch wrapper: applying the matched profile, layouts and drift fixes, then starting the emulator. | `apply`, `controllers`, `display`. |
 | `update` | `check-update` probes on a scratch config, `update` and rollback, Flatpak candidates. | `intent`, `adapters`. |
 | `import` | Watch folders and `import`, external tool detection, `merge-discs`. | `adapters`. |
-| `doctor` | What each feature needs, checked before it is used, and `emukeep doctor`. | Every other context. |
+| `doctor` | What each feature needs, checked before it is used, and `emukeep doctor`. | Every other context. EmuDeck's AutoMap state reaches it as a value the CLI reads from the EmuDeck adapter, so it names no frontend's types. |

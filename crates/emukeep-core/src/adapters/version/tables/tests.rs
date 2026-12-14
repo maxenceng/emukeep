@@ -122,7 +122,7 @@ fn a_bad_version_or_field_is_refused_with_its_line() {
     );
     assert_eq!(
         refused("[[nope]]\n"),
-        "line 1: unknown table `nope`: expected enum, rename, dropped or id_form"
+        "line 1: unknown table `nope`: expected enum, rename, dropped, id_form or mirror"
     );
     assert!(refused("[[enum\n").starts_with("line 1: not TOML"));
 }
@@ -308,4 +308,60 @@ fn a_key_dropped_twice_is_refused() {
     let twice = format!("{DROPPED}{DROPPED}");
     let err = VersionTables::parse(SCHEME, &twice).expect_err("refused");
     assert!(err.message.contains("dropped twice"), "{err}");
+}
+
+const MIRRORS: &str = r#"
+[[mirror]]
+file = "settings.json"
+section = "automap"
+key = "dolphin"
+twin_file = "settings.sh"
+twin_key = "autoMapDolphin"
+"#;
+
+#[test]
+fn a_mirrored_key_names_its_twin_in_the_other_file() {
+    let tables = VersionTables::parse(SCHEME, MIRRORS).expect("valid tables");
+
+    let json = NativeKey::new("settings.json", Some("automap"), "dolphin");
+    let twin = tables.twin(&json);
+
+    assert_eq!(
+        twin,
+        Some(&NativeKey::new("settings.sh", None, "autoMapDolphin"))
+    );
+    assert_eq!(
+        tables.twin(&NativeKey::new("settings.json", Some("automap"), "cemu")),
+        None
+    );
+    assert_eq!(
+        tables.twin(&NativeKey::new("settings.sh", None, "autoMapDolphin")),
+        None,
+        "a twin is not itself mirrored"
+    );
+}
+
+#[test]
+fn a_mirror_that_names_a_key_or_a_twin_twice_is_refused() {
+    let twice_key = format!(
+        "{MIRRORS}\n[[mirror]]\nfile = \"settings.json\"\nsection = \"automap\"\nkey = \"dolphin\"\ntwin_file = \"settings.sh\"\ntwin_key = \"other\"\n"
+    );
+    let twice_twin = format!(
+        "{MIRRORS}\n[[mirror]]\nfile = \"settings.json\"\nsection = \"automap\"\nkey = \"cemu\"\ntwin_file = \"settings.sh\"\ntwin_key = \"autoMapDolphin\"\n"
+    );
+
+    let key_err = VersionTables::parse(SCHEME, &twice_key).expect_err("refused");
+    let twin_err = VersionTables::parse(SCHEME, &twice_twin).expect_err("refused");
+
+    assert!(key_err.message.contains("mirrored twice"), "{key_err}");
+    assert!(twin_err.message.contains("twin of two keys"), "{twin_err}");
+}
+
+#[test]
+fn a_mirror_needs_its_twin() {
+    let text = "[[mirror]]\nfile = \"settings.json\"\nkey = \"a\"\ntwin_file = \"settings.sh\"\n";
+
+    let err = VersionTables::parse(SCHEME, text).expect_err("refused");
+
+    assert!(err.message.contains("needs `twin_key`"), "{err}");
 }

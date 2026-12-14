@@ -294,6 +294,15 @@ impl Loader<'_> {
         name: &Spanned<std::borrow::Cow<'_, str>>,
         value: &Spanned<DeValue<'_>>,
     ) {
+        if !self.catalog.takes_native_entries(target) {
+            self.problem(
+                source.place(name.span()),
+                format!(
+                    "`{target}` takes content files only: `{key}` is a native entry, which has nothing to write in it; `place` files from files/ instead"
+                ),
+            );
+            return;
+        }
         let setting = match value.get_ref() {
             DeValue::Table(table) if is_unset_marker(table) => Setting::Unset,
             DeValue::Table(_) => {
@@ -323,7 +332,7 @@ impl Loader<'_> {
         });
     }
 
-    fn content_item(
+    pub(super) fn content_item(
         &mut self,
         source: &Source,
         target: &str,

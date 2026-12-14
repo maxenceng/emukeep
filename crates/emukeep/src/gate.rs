@@ -40,7 +40,7 @@ mod tests {
     use std::path::Path;
 
     use emukeep_core::adapters::{AdapterRegistry, ProcessList};
-    use emukeep_core::doctor::{Feature, Machine, Report, Targets, examine};
+    use emukeep_core::doctor::{AutoMapFinding, Feature, Machine, Report, Targets, examine};
 
     use super::gated;
 
@@ -64,6 +64,7 @@ mod tests {
             env: &env,
             adapters: &AdapterRegistry::new(home),
             processes: &NothingRuns,
+            automap: AutoMapFinding::NotInstalled,
         })
     }
 

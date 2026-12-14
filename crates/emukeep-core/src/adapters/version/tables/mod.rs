@@ -77,6 +77,14 @@ pub struct IdForm {
     pub form: String,
 }
 
+/// A key whose value the target copies into another file, which the target's own launchers read.
+/// A write to `key` goes to `twin` too, so the two never disagree. It holds for every version.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Mirror {
+    pub key: NativeKey,
+    pub twin: NativeKey,
+}
+
 /// All the tables of one target.
 ///
 /// The tables keep the [`VersionScheme`] they were parsed with, and that scheme is the target's:
@@ -90,6 +98,7 @@ pub struct VersionTables {
     renames: Vec<KeyRename>,
     dropped: Vec<DroppedKey>,
     id_forms: Vec<IdForm>,
+    mirrors: Vec<Mirror>,
 }
 
 /// Why a table is refused: the file it is compiled from, the line, and what is wrong.
@@ -216,6 +225,14 @@ impl VersionTables {
         self.dropped
             .iter()
             .find(|dropped| &dropped.key == key && &dropped.from <= version)
+    }
+
+    /// The key a write to `key` is copied to, when the target mirrors `key` into another file.
+    pub fn twin(&self, key: &NativeKey) -> Option<&NativeKey> {
+        self.mirrors
+            .iter()
+            .find(|mirror| &mirror.key == key)
+            .map(|mirror| &mirror.twin)
     }
 
     /// The form the ids called `id` take in `version`.

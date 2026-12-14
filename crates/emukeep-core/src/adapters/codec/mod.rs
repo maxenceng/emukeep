@@ -26,6 +26,7 @@ mod keyvalue;
 mod path;
 mod qt;
 mod scalar;
+mod shell;
 mod text;
 mod toml;
 mod xml;
@@ -49,6 +50,9 @@ pub enum Format {
     Json,
     Yaml,
     Toml,
+    /// Shell assignments, `KEY=value` one per line, as a script sources them: EmuDeck's
+    /// `settings.sh`. No sections.
+    Shell,
 }
 
 /// One config file held in memory, ready to read and edit.
@@ -98,5 +102,6 @@ pub fn open(format: Format, file: &str, text: &str) -> Result<Box<dyn Codec>, Co
         Format::Toml => Box::new(toml::TomlFile::open(file, text)?),
         Format::Xml => Box::new(xml::XmlFile::open(file, text)?),
         Format::Yaml => Box::new(yaml::YamlFile::open(file, text)?),
+        Format::Shell => Box::new(shell::ShellFile::open(file, text)?),
     })
 }

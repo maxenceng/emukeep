@@ -31,6 +31,20 @@ pub trait TargetCatalog {
     /// `None` for a target only the generic file adapter can handle, through `[paths]`.
     fn kind(&self, target: &str) -> Option<AdapterKind>;
 
+    /// Whether `target` has settings of its own for a native entry to write. A frontend that
+    /// takes content files only has none, and the loader refuses a native entry for it. True for
+    /// a target that does not say.
+    fn takes_native_entries(&self, _target: &str) -> bool {
+        true
+    }
+
+    /// The key of `target` a write to `key` is copied to, when the target keeps the setting in two
+    /// files; the loader refuses an intent that sets both. `None` for a key with no twin, and for
+    /// a target that does not say.
+    fn twin(&self, _target: &str, _key: &NativeKey) -> Option<NativeKey> {
+        None
+    }
+
     /// The native keys `entry` writes in `target`'s configs.
     fn semantic_keys(&self, target: &str, entry: SemanticEntry<'_>) -> Vec<NativeKey>;
 

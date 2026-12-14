@@ -12,6 +12,8 @@ pub(super) struct Staged {
     pub installs: Vec<StagedInstall>,
     /// Global content to place once the files are saved.
     pub placements: Vec<Placement>,
+    /// What the adapter found to say while staging, which the run goes on despite.
+    pub warnings: Vec<String>,
 }
 
 pub(super) struct StagedInstall {
@@ -91,8 +93,18 @@ pub(super) fn stage(
         .filter(|e| e.target == name && e.scope == Scope::Global)
         .collect();
     let mut staged = Vec::new();
+    let mut warnings: Vec<String> = Vec::new();
     for install in installs {
-        let entries = translate::entries(adapter, &install, &global)?;
+        let mut entries = translate::entries(adapter, &install, &global)?;
+        // What the target keeps in two files is written to both in this one run, which is saved
+        // and put back as one.
+        let mirrored = adapter.mirror(&entries).map_err(describe)?;
+        entries.extend(mirrored.entries);
+        for warning in mirrored.warnings {
+            if !warnings.contains(&warning) {
+                warnings.push(warning);
+            }
+        }
         let own = stage_entries(adapter, &install, &entries).map_err(describe)?;
         let mut expected = Vec::new();
         let mut touched = Vec::new();
@@ -131,6 +143,7 @@ pub(super) fn stage(
     Ok(Staged {
         installs: staged,
         placements: placements::plan(adapter, intent, name)?,
+        warnings,
     })
 }
 
