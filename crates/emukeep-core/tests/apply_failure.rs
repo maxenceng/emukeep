@@ -65,7 +65,7 @@ fn a_save_that_fails_midway_restores_the_files_saved_before_and_names_the_one_th
 }
 
 #[test]
-fn a_value_that_does_not_read_back_as_staged_is_a_silent_rejection_that_fails_and_restores() {
+fn a_value_that_does_not_read_back_as_staged_fails_and_restores() {
     let fixture = Fixture::new();
     fixture.intent_file(
         "emulators/rpcs3.toml",
@@ -92,7 +92,10 @@ fn a_value_that_does_not_read_back_as_staged_is_a_silent_rejection_that_fails_an
     let outcome = &report.targets[0];
     assert_eq!(outcome.status, Status::Failed, "{report:?}");
     let reason = outcome.reason.as_deref().expect("a reason");
-    assert!(reason.contains("silently rejected"), "{reason}");
+    assert!(
+        reason.contains("codec did not keep the value"),
+        "says what a mismatch means, not that the emulator refused: {reason}"
+    );
     assert!(reason.contains("PPU Threads"), "{reason}");
     assert_eq!(fixture.home.read(CONFIG), before, "put back");
 }
