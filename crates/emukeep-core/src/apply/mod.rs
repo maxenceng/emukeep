@@ -36,6 +36,8 @@
 //! - **The read-back compares each key with what the file held in memory when it was staged**,
 //!   so it needs no second idea of what a value reads as; what the emulator drops when it loads
 //!   the file is `check-update`'s probe.
+//!   A mismatch is therefore reported as what it can mean, a file changed under emukeep or a codec
+//!   that did not keep the value, and never as the emulator rejecting it, which this cannot see.
 //! - **A named target that the intent does not hold is refused as a target**, and the others
 //!   still run.
 

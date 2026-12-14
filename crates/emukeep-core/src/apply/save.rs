@@ -128,7 +128,7 @@ fn read_back(adapter: &dyn Adapter, install: &StagedInstall) -> Result<(), Strin
             let (wanted, found) = (read(staged)?, read(&reopened)?);
             if wanted != found {
                 return Err(format!(
-                    "{} was saved with {key} = {wanted:?} and reads {found:?}: it silently rejected the value",
+                    "{} reads {key} as {found:?} after saving, not {wanted:?}: the file changed under emukeep or its codec did not keep the value",
                     expected.path.display()
                 ));
             }
