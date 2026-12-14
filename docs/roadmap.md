@@ -10,10 +10,10 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
 - Design decisions #2–#25 and #52–#56: all closed, so map #1's frontier is empty.
 - Done: phase 1, the foundation: #26 project setup, #27 intent loading, #28 config codecs, #29
   adapter trait and generic file adapter, #64 `emukeep doctor`.
-- Done in phase 2: #30 Dolphin adapter, #34 PCSX2 adapter, #35 DuckStation adapter, #39
-  `emukeep apply`.
-- Nothing is ready to start: build tickets #31–#33, #36–#38, #40–#50, #58–#63, #70, #75 and #76
-  are drafts. Next in phase 2 is #38 the frontend adapters, to refine.
+- Done: phase 2, settings survive a reset: #30 Dolphin adapter, #34 PCSX2 adapter, #35
+  DuckStation adapter, #39 `emukeep apply`, #38 EmuDeck and ES-DE frontend adapters.
+- Nothing is ready to start: build tickets #31–#33, #36, #37, #40–#50, #58–#63, #70, #75 and
+  #76 are drafts. Next is phase 3: refine any of #31–#33, #36 or #37.
 
 ## Phase 0: import design (done)
 
@@ -29,13 +29,13 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
 
 **Done when** an intent dir loads, and every codec round-trips the fixture configs unchanged.
 
-## Phase 2: first win, settings survive a reset
+## Phase 2: first win, settings survive a reset (done)
 
 - [x] #30 Dolphin adapter
 - [x] #34 PCSX2 adapter
 - [x] #35 DuckStation adapter
 - [x] #39 `emukeep apply`
-- [ ] #38 EmuDeck and ES-DE frontend adapters
+- [x] #38 EmuDeck and ES-DE frontend adapters
 
 **Done when** `apply` replaces `install.sh --configure` for these emulators and the configs it
 touches diff clean against today's.
