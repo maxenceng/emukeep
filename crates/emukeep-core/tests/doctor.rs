@@ -3,6 +3,7 @@
 mod support;
 
 use emukeep_core::adapters::InstallKind;
+use emukeep_core::apply::Admission;
 use emukeep_core::doctor::{Feature, Gate, Status, Targets, Usage};
 use support::contract::FakeProcesses;
 use support::doctor::{Fixture, Unlistable, WithEden, eden_install, snapshot};
@@ -360,6 +361,61 @@ fn the_gate_of_one_target_is_not_stopped_by_another_target() {
         let names: Vec<_> = missing.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(names, ["install of eden"]);
     }
+}
+
+#[test]
+fn a_command_that_gates_each_target_itself_is_stopped_only_by_checks_of_no_target() {
+    let fixture = Fixture::new();
+    fixture.intent_file("emulators/eden.toml", EDEN);
+
+    let report = fixture.examine_with(&WithEden::new(fixture.home.path(), vec![]));
+
+    // The missing install of eden is the command's to read, target by target.
+    assert!(matches!(
+        report.gate(Feature::Apply, Targets::Each),
+        Gate::Go { .. }
+    ));
+    assert!(matches!(
+        report.gate(Feature::Apply, Targets::One("eden")),
+        Gate::Stop { .. }
+    ));
+    let no_intent = Fixture::new().examine();
+    assert!(matches!(
+        no_intent.gate(Feature::Apply, Targets::Each),
+        Gate::Stop { .. }
+    ));
+}
+
+#[test]
+fn a_report_admits_a_target_to_apply_with_the_checks_that_concern_it() {
+    let mut fixture = Fixture::new();
+    fixture.intent_file("emulators/eden.toml", EDEN);
+    fixture.intent_file("emulators/rpcs3.toml", RPCS3);
+    fixture.processes = Box::new(FakeProcesses {
+        names: vec!["rpcs3"],
+        flatpak: vec![],
+    });
+
+    let report = fixture.examine_with(&WithEden::new(fixture.home.path(), vec![]));
+
+    assert_eq!(
+        report.admission("eden"),
+        Admission::Stop {
+            missing: vec![
+                "install of eden: no install was found (fix: install eden, or start it once so it writes its config)"
+                    .to_owned()
+            ]
+        }
+    );
+    assert_eq!(
+        report.admission("rpcs3"),
+        Admission::Go {
+            warnings: vec![
+                "rpcs3 not running: rpcs3 is running (fix: close rpcs3 before apply, which never writes a running target)"
+                    .to_owned()
+            ]
+        }
+    );
 }
 
 #[test]

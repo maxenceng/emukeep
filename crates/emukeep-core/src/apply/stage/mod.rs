@@ -1,0 +1,201 @@
+//! Staging the intent in a target's files, in memory: nothing is written here.
+
+use std::path::PathBuf;
+
+use super::placements::{self, Placement};
+use super::{Change, games, translate};
+use crate::adapters::{Adapter, AdapterError, GameFiles, Install, OpenFile, stage_entries};
+use crate::intent::{Intent, NativeEntry, NativeKey, Scope};
+
+/// What a target's files hold once the intent is in them, in memory, for each install.
+pub(super) struct Staged {
+    pub installs: Vec<StagedInstall>,
+    /// Global content to place once the files are saved.
+    pub placements: Vec<Placement>,
+}
+
+pub(super) struct StagedInstall {
+    pub install: Install,
+    /// The target's own files whose bytes change.
+    pub own: Vec<OpenFile>,
+    /// Every own file the intent's entries are in, changed or not: a file that already holds what
+    /// this install needs still conflicts with another install that would change it.
+    pub touched: Vec<PathBuf>,
+    /// Each game with something to write, by native id.
+    pub games: Vec<(String, GameFiles)>,
+    /// The keys each staged settings file was staged with, to read back once it is saved.
+    pub expected: Vec<Expected>,
+    /// The content placed or enabled for games, which the settings keys do not say.
+    pub content: Vec<Change>,
+}
+
+/// How to reopen a settings file of an install after it is saved.
+pub(super) enum Reopen {
+    Own { file: String },
+    Game { id: String, file: String },
+}
+
+/// The keys of one settings file, which must read back as staged.
+pub(super) struct Expected {
+    pub reopen: Reopen,
+    pub path: PathBuf,
+    pub keys: Vec<NativeKey>,
+}
+
+impl StagedInstall {
+    /// The files of the install that are saved, in the order they are: the target's own, then
+    /// each game's.
+    pub fn changed(&self) -> impl Iterator<Item = &OpenFile> {
+        self.own
+            .iter()
+            .chain(self.games.iter().flat_map(|(_, files)| files.changed()))
+    }
+
+    /// The file `expected` is about, as it is staged, when it is one that is saved.
+    pub fn staged_file(&self, expected: &Expected) -> Option<&OpenFile> {
+        self.changed().find(|file| file.path == expected.path)
+    }
+
+    /// `expected`'s file opened again from disk.
+    pub fn reopen(&self, adapter: &dyn Adapter, expected: &Expected) -> Result<OpenFile, String> {
+        let reopened = match &expected.reopen {
+            Reopen::Own { file } => adapter.open(&self.install, file),
+            Reopen::Game { id, file } => adapter.open_game(&self.install, id, file),
+        };
+        reopened.map_err(|err| format!("{} could not be reopened: {err}", expected.path.display()))
+    }
+}
+
+impl Staged {
+    /// Whether the intent changes nothing.
+    pub fn is_empty(&self) -> bool {
+        self.placements.is_empty()
+            && self
+                .installs
+                .iter()
+                .all(|staged| staged.changed().next().is_none())
+    }
+}
+
+/// Stages the intent's entries for `name` in every install. The reason, when the adapter or a
+/// codec refuses; nothing is staged in part.
+pub(super) fn stage(
+    adapter: &dyn Adapter,
+    intent: &Intent,
+    name: &str,
+    installs: Vec<Install>,
+) -> Result<Staged, String> {
+    let global: Vec<&NativeEntry> = intent
+        .entries()
+        .iter()
+        .filter(|e| e.target == name && e.scope == Scope::Global)
+        .collect();
+    let mut staged = Vec::new();
+    for install in installs {
+        let entries = translate::entries(adapter, &install, &global)?;
+        let own = stage_entries(adapter, &install, &entries).map_err(describe)?;
+        let mut expected = Vec::new();
+        let mut touched = Vec::new();
+        for file in logical_files(&entries) {
+            let Some(path) = install.files.get(file) else {
+                continue;
+            };
+            touched.push(path.clone());
+            if own.iter().any(|staged| &staged.path == path) {
+                expected.push(Expected {
+                    reopen: Reopen::Own {
+                        file: file.to_owned(),
+                    },
+                    path: path.clone(),
+                    keys: entries
+                        .iter()
+                        .filter(|e| e.key.file == file)
+                        .map(|e| e.key.clone())
+                        .collect(),
+                });
+            }
+        }
+        let staged_games = games::stage(adapter, intent, name, &install, &own)?;
+        let games = staged_games.games;
+        expected.extend(staged_games.expected);
+        staged.push(StagedInstall {
+            install,
+            own,
+            touched,
+            games,
+            expected,
+            content: staged_games.content,
+        });
+    }
+    shared_files(&staged)?;
+    Ok(Staged {
+        installs: staged,
+        placements: placements::plan(adapter, intent, name)?,
+    })
+}
+
+/// Refuses installs that need different text in one file, which they may share: the last save
+/// would silently undo the first. An install that leaves the file as it is needs the text on disk,
+/// so another that changes it conflicts too. The reason names the file.
+fn shared_files(installs: &[StagedInstall]) -> Result<(), String> {
+    // Per install, each file it needs and the text it needs there: `None` for what is on disk.
+    let needs: Vec<Vec<(&PathBuf, Option<&str>)>> = installs.iter().map(needed).collect();
+    for (index, files) in needs.iter().enumerate() {
+        for (path, text) in files {
+            let clash = needs[index + 1..]
+                .iter()
+                .flatten()
+                .any(|(other, other_text)| other == path && other_text != text);
+            if clash {
+                return Err(format!(
+                    "two installs share {} and need different content in it",
+                    path.display()
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The files `install` needs, with the text it saves to each or `None` where it needs the file as
+/// it is.
+fn needed(install: &StagedInstall) -> Vec<(&PathBuf, Option<&str>)> {
+    let mut files: Vec<(&PathBuf, Option<&str>)> = install
+        .changed()
+        .map(|file| (&file.path, Some(file.codec.render())))
+        .collect();
+    let unchanged = install
+        .touched
+        .iter()
+        .chain(install.games.iter().map(|(_, files)| &files.settings.path));
+    for path in unchanged {
+        if !files.iter().any(|(saved, _)| *saved == path) {
+            files.push((path, None));
+        }
+    }
+    files
+}
+
+/// The logical files `entries` write, once each, in the order they first appear.
+fn logical_files(entries: &[NativeEntry]) -> Vec<&str> {
+    let mut files: Vec<&str> = Vec::new();
+    for entry in entries {
+        if !files.contains(&entry.key.file.as_str()) {
+            files.push(&entry.key.file);
+        }
+    }
+    files
+}
+
+/// What an adapter's refusal says, with a file that is there and could not be read said so.
+pub(super) fn describe(err: AdapterError) -> String {
+    match err {
+        AdapterError::Io { path, message } => {
+            format!("{} could not be read: {message}", path.display())
+        }
+        other => other.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -402,3 +402,28 @@ fn staging_edits_in_memory_and_writes_nothing() {
         "nothing is written"
     );
 }
+
+#[test]
+fn the_destination_of_a_content_file_is_known_without_placing_it() {
+    let home = Home::from_fixture("rpcs3");
+    let toml = format!("content_dir = \"~/patches\"\n{RPCS3}");
+    let adapter = adapter_for("rpcs3", &toml, home.path());
+    let files = files_dir(&[("sub/p.yml", "x\n")]);
+
+    let destination = adapter
+        .content_destination(files.path(), Path::new("./sub/p.yml"))
+        .expect("a destination");
+
+    assert_eq!(destination, home.path().join("patches/sub/p.yml"));
+    assert!(!home.path().join("patches").exists(), "nothing was placed");
+    // The refusals are the ones placing makes, so a dry run refuses what a run would.
+    for refused in ["missing.yml", "../p.yml"] {
+        assert!(
+            matches!(
+                adapter.content_destination(files.path(), Path::new(refused)),
+                Err(AdapterError::Io { .. })
+            ),
+            "{refused}"
+        );
+    }
+}

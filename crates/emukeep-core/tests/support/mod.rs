@@ -6,11 +6,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub mod appimage;
+pub mod apply;
 pub mod contract;
 pub mod doctor;
 pub mod duckstation;
 pub mod edits;
 pub mod homes;
+pub mod hooks;
 
 use emukeep_core::adapters::codec::Format;
 

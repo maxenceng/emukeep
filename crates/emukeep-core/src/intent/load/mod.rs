@@ -49,6 +49,7 @@ pub fn load(dir: &Path, catalog: &dyn TargetCatalog) -> Result<Intent, Vec<Probl
 
     if loader.problems.is_empty() {
         Ok(Intent {
+            dir: dir.to_owned(),
             targets: loader.targets,
             entries: loader.entries,
             profiles: loader.profiles,

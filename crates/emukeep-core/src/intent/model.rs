@@ -10,6 +10,7 @@ use super::problem::Place;
 /// Only [`super::load`] builds one, so an `Intent` never holds a refused conflict.
 #[derive(Debug, Clone)]
 pub struct Intent {
+    pub(super) dir: PathBuf,
     pub(super) targets: BTreeMap<String, Target>,
     pub(super) entries: Vec<NativeEntry>,
     pub(super) profiles: Vec<DisplayProfile>,
@@ -18,6 +19,11 @@ pub struct Intent {
 }
 
 impl Intent {
+    /// The folder content files are placed from: `files/` of the intent dir.
+    pub fn files_dir(&self) -> PathBuf {
+        self.dir.join("files")
+    }
+
     /// Every target the intent names, by name.
     pub fn targets(&self) -> &BTreeMap<String, Target> {
         &self.targets

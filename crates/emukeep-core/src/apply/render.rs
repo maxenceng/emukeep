@@ -1,0 +1,136 @@
+//! The apply report as a person reads it, and as `--json` writes it.
+
+use std::fmt::Write as _;
+
+use super::{Change, Report, Status, TargetOutcome};
+use crate::json::{optional, string};
+
+/// The version of the `--json` layout. Raised when a field changes meaning or goes away.
+pub const SCHEMA_VERSION: u32 = 1;
+
+/// One line per target with its outcome and reason, then its warnings and changes, then the
+/// counts.
+pub fn text(report: &Report) -> String {
+    // Wide enough for the longest label, so the lines under a target start in one column.
+    let width = if report.dry_run { 13 } else { 11 };
+    let indent = " ".repeat(width);
+    let mut out = String::new();
+    if report.dry_run {
+        out.push_str("dry run, nothing is written\n");
+    }
+    for target in &report.targets {
+        let head = format!(
+            "{:<width$}{}",
+            status_label(target.status, report.dry_run),
+            target.target
+        );
+        match &target.reason {
+            Some(reason) => {
+                let _ = writeln!(out, "{head}: {reason}");
+            }
+            None => {
+                let _ = writeln!(out, "{head}");
+            }
+        }
+        for warning in &target.warnings {
+            let _ = writeln!(out, "{indent}warning: {warning}");
+        }
+        for change in &target.changes {
+            let _ = writeln!(out, "{indent}{}", change_text(change));
+        }
+    }
+    let _ = writeln!(out, "\n{}", counts(report));
+    out
+}
+
+/// The whole report as one line of JSON.
+pub fn json(report: &Report) -> String {
+    let targets: Vec<String> = report.targets.iter().map(target_json).collect();
+    format!(
+        "{{\"schema_version\":{SCHEMA_VERSION},\"dry_run\":{},\"succeeded\":{},\"targets\":[{}]}}\n",
+        report.dry_run,
+        report.succeeded(),
+        targets.join(",")
+    )
+}
+
+fn status_label(status: Status, dry_run: bool) -> &'static str {
+    match status {
+        Status::Written if dry_run => "would write",
+        Status::Written => "written",
+        Status::Unchanged => "unchanged",
+        Status::Skipped => "skipped",
+        Status::Refused => "refused",
+        Status::Failed => "failed",
+    }
+}
+
+fn status_id(status: Status) -> &'static str {
+    match status {
+        Status::Written => "written",
+        Status::Unchanged => "unchanged",
+        Status::Skipped => "skipped",
+        Status::Refused => "refused",
+        Status::Failed => "failed",
+    }
+}
+
+fn change_text(change: &Change) -> String {
+    match change {
+        Change::Keys { path, keys } => format!("{}: {}", path.display(), keys.join(", ")),
+        Change::Placed { path } => format!("placed {}", path.display()),
+        Change::Enabled { game, name } => format!("enabled `{name}` for game {game}"),
+    }
+}
+
+fn counts(report: &Report) -> String {
+    let count = |status| report.targets.iter().filter(|t| t.status == status).count();
+    let written = if report.dry_run {
+        "would be written"
+    } else {
+        "written"
+    };
+    format!(
+        "{} {written}, {} unchanged, {} skipped, {} refused, {} failed",
+        count(Status::Written),
+        count(Status::Unchanged),
+        count(Status::Skipped),
+        count(Status::Refused),
+        count(Status::Failed)
+    )
+}
+
+fn target_json(target: &TargetOutcome) -> String {
+    let warnings: Vec<String> = target.warnings.iter().map(|w| string(w)).collect();
+    let changes: Vec<String> = target.changes.iter().map(change_json).collect();
+    format!(
+        r#"{{"target":{},"status":{},"reason":{},"warnings":[{}],"changes":[{}]}}"#,
+        string(&target.target),
+        string(status_id(target.status)),
+        optional(target.reason.as_deref()),
+        warnings.join(","),
+        changes.join(",")
+    )
+}
+
+fn change_json(change: &Change) -> String {
+    match change {
+        Change::Keys { path, keys } => {
+            let keys: Vec<String> = keys.iter().map(|k| string(k)).collect();
+            format!(
+                r#"{{"kind":"keys","path":{},"keys":[{}]}}"#,
+                string(&path.display().to_string()),
+                keys.join(",")
+            )
+        }
+        Change::Placed { path } => format!(
+            r#"{{"kind":"placed","path":{}}}"#,
+            string(&path.display().to_string())
+        ),
+        Change::Enabled { game, name } => format!(
+            r#"{{"kind":"enabled","game":{},"name":{}}}"#,
+            string(game),
+            string(name)
+        ),
+    }
+}

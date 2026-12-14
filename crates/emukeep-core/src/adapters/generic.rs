@@ -117,7 +117,7 @@ impl Adapter for GenericFileAdapter {
         Err(Unsupported { what: "id rules" })
     }
 
-    fn place_content(&self, files: &Path, relative: &Path) -> Result<PathBuf, AdapterError> {
+    fn content_destination(&self, files: &Path, relative: &Path) -> Result<PathBuf, AdapterError> {
         let Some(dir) = &self.target.content_dir else {
             return Err(Unsupported {
                 what: "placing content without a content_dir",
@@ -139,21 +139,12 @@ impl Adapter for GenericFileAdapter {
                 message: "a content file is a path inside files/".to_owned(),
             });
         }
-        let destination = self.expand(dir).join(&relative);
-        let io_error = |path: &Path, err: std::io::Error| AdapterError::Io {
-            path: path.to_owned(),
-            message: err.to_string(),
-        };
         if !source.is_file() {
             return Err(AdapterError::Io {
                 path: source,
                 message: "is not a file".to_owned(),
             });
         }
-        if let Some(parent) = destination.parent() {
-            std::fs::create_dir_all(parent).map_err(|err| io_error(parent, err))?;
-        }
-        std::fs::copy(&source, &destination).map_err(|err| io_error(&destination, err))?;
-        Ok(destination)
+        Ok(self.expand(dir).join(&relative))
     }
 }

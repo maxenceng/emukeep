@@ -89,6 +89,10 @@ impl Adapter for DolphinAdapter {
         })
     }
 
+    fn game_settings(&self) -> Option<&'static str> {
+        Some(GAME_FILE)
+    }
+
     fn open_game(
         &self,
         install: &Install,
@@ -177,7 +181,7 @@ impl Adapter for DolphinAdapter {
         Err(Unsupported { what: "id rules" })
     }
 
-    fn place_content(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {
+    fn content_destination(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {
         Err(Unsupported {
             what: "placing content",
         }

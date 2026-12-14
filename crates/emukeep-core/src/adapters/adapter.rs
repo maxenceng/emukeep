@@ -40,7 +40,7 @@ pub enum RunState {
     /// The target declares no process to look for. `apply` warns and goes on.
     Undeclared,
     /// A process is declared but the system would not list what runs, so whether it runs is
-    /// not known. What `apply` does then is its own call.
+    /// not known. `apply` refuses the target unless it is told to go on with `--force`.
     CannotList,
 }
 
@@ -408,6 +408,12 @@ pub trait Adapter {
         .into())
     }
 
+    /// The logical file a game's settings are in when the intent names none, such as a game with
+    /// only content to place. `None` for a target with no per-game files.
+    fn game_settings(&self) -> Option<&'static str> {
+        None
+    }
+
     /// Puts `content` into the files of one game, in memory: places a code or a patch the game
     /// lacks, or turns one on by name. A target that keeps content in the game's settings edits
     /// [`GameFiles::settings`]; one whose content is a file of its own adds it to
@@ -452,8 +458,26 @@ pub trait Adapter {
     /// How `install` writes controller and game ids.
     fn id_rules(&self, install: &Install) -> Result<IdRules, Unsupported>;
 
-    /// Copies `relative`, a path under `files` (the intent's `files/`), to where the target
-    /// reads content from, keeping `relative` as the path under it. Returns the copy's path.
-    /// This is global content; content scoped to a game goes to [`Adapter::stage_content`].
-    fn place_content(&self, files: &Path, relative: &Path) -> Result<PathBuf, AdapterError>;
+    /// Where `place_content` puts `relative`, a path under `files` (the intent's `files/`), once
+    /// it has checked what placing checks: that the target takes content without a game, that
+    /// `relative` is a file inside `files`. Nothing is written, so a caller can say what it would
+    /// place and refuse what placing would refuse before it writes anything. This is global
+    /// content; content scoped to a game goes to [`Adapter::stage_content`].
+    fn content_destination(&self, files: &Path, relative: &Path) -> Result<PathBuf, AdapterError>;
+
+    /// Copies `relative` to its [`content_destination`](Adapter::content_destination), making the
+    /// folders, and replaces a copy that is there. Returns the copy's path.
+    fn place_content(&self, files: &Path, relative: &Path) -> Result<PathBuf, AdapterError> {
+        let destination = self.content_destination(files, relative)?;
+        let io_error = |path: &Path, err: std::io::Error| AdapterError::Io {
+            path: path.to_owned(),
+            message: err.to_string(),
+        };
+        if let Some(parent) = destination.parent() {
+            std::fs::create_dir_all(parent).map_err(|err| io_error(parent, err))?;
+        }
+        let source = files.join(relative);
+        std::fs::copy(&source, &destination).map_err(|err| io_error(&destination, err))?;
+        Ok(destination)
+    }
 }
