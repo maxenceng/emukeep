@@ -16,6 +16,9 @@ use super::{Codec, qt, scalar};
 pub(super) enum Dialect {
     Ini,
     Qt,
+    /// Qt-INI as Eden writes a game's own file: each setting is `key\use_global`, `key\default`
+    /// and the key, and the game follows the global value unless `use_global` is `false`.
+    QtGame,
     RetroArch,
 }
 
@@ -23,7 +26,7 @@ impl Dialect {
     fn comment(self, first: char) -> bool {
         match self {
             Self::RetroArch => first == '#',
-            Self::Ini | Self::Qt => first == '#' || first == ';',
+            Self::Ini | Self::Qt | Self::QtGame => first == '#' || first == ';',
         }
     }
 
@@ -31,7 +34,7 @@ impl Dialect {
     fn default_separator(self) -> (&'static str, &'static str) {
         match self {
             Self::Ini | Self::RetroArch => (" ", " "),
-            Self::Qt => ("", ""),
+            Self::Qt | Self::QtGame => ("", ""),
         }
     }
 
@@ -39,7 +42,7 @@ impl Dialect {
     fn decode(self, raw: &str) -> String {
         match self {
             Self::Ini => raw.to_owned(),
-            Self::Qt => qt::decode(raw),
+            Self::Qt | Self::QtGame => qt::decode(raw),
             Self::RetroArch => raw
                 .strip_prefix('"')
                 .and_then(|r| r.strip_suffix('"'))
@@ -57,7 +60,7 @@ impl Dialect {
                 (Value::Boolean(b), Some(like)) => bool_like(*b, like),
                 _ => scalar::render(value),
             },
-            Self::Qt => qt::encode(value, quoted),
+            Self::Qt | Self::QtGame => qt::encode(value, quoted),
             Self::RetroArch => {
                 let text = scalar::render(value);
                 if quoted { format!("\"{text}\"") } else { text }
@@ -78,7 +81,7 @@ impl Dialect {
     fn is_quoted(self, raw: &str) -> bool {
         match self {
             Self::Ini => false,
-            Self::Qt => qt::is_quoted(raw),
+            Self::Qt | Self::QtGame => qt::is_quoted(raw),
             Self::RetroArch => raw.len() >= 2 && raw.starts_with('"') && raw.ends_with('"'),
         }
     }
@@ -525,6 +528,9 @@ fn scan(dialect: Dialect, file: &str, text: &str) -> Result<Vec<Line>, CodecErro
 
 impl Codec for KeyValueFile {
     fn get(&self, key: &NativeKey) -> Result<Option<Value>, CodecError> {
+        if self.dialect == Dialect::QtGame {
+            return self.get_game(key);
+        }
         self.check_section(key)?;
         let section = key.section.as_deref();
         let Some(ix) = self.find(section, &key.key)? else {
@@ -539,6 +545,9 @@ impl Codec for KeyValueFile {
     }
 
     fn set(&mut self, key: &NativeKey, value: &Value) -> Result<(), CodecError> {
+        if self.dialect == Dialect::QtGame {
+            return self.set_game(key, value);
+        }
         self.check_section(key)?;
         let section = key.section.as_deref();
         let pin = self.dialect == Dialect::Qt && !key.key.ends_with("\\default");
@@ -564,6 +573,9 @@ impl Codec for KeyValueFile {
     }
 
     fn unset(&mut self, key: &NativeKey) -> Result<(), CodecError> {
+        if self.dialect == Dialect::QtGame {
+            return self.unset_game(key);
+        }
         self.check_section(key)?;
         let section = key.section.as_deref();
         let Some(ix) = self.find(section, &key.key)? else {
@@ -591,5 +603,8 @@ impl Codec for KeyValueFile {
     }
 }
 
+mod game;
+#[cfg(test)]
+mod game_tests;
 #[cfg(test)]
 mod tests;
