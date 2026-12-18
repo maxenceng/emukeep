@@ -35,8 +35,10 @@ pub(super) const CONFIG: &str = super::CONFIG;
 /// The metainfo of an AppImage, and the pattern that unpacks it.
 const APPIMAGE_METAINFO: &str = "usr/share/metainfo/*.xml";
 
-/// The binary inside an AppImage, which holds the build's text.
-const APPIMAGE_BINARY: &str = "usr/bin/eden";
+/// The binary inside an AppImage, which holds the build's text, in the order tried: under `usr/`
+/// as a classic AppDir lays it out, then `shared/bin`, where a sharun bundle (Eden's official
+/// AppImages, 0.2.1 among them) keeps the build behind its `bin/eden` launcher.
+const APPIMAGE_BINARIES: [&str; 2] = ["usr/bin/eden", "shared/bin/eden"];
 
 /// Where an install is, which says where its version is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -187,8 +189,10 @@ impl Location {
                     .ok()
                     .and_then(|extracted| newest_in(&extracted.root().join("usr/share/metainfo")));
                 listed.or_else(|| {
-                    let extracted = appimage::extract(runtime, image, APPIMAGE_BINARY).ok()?;
-                    binary::version_of(&extracted.root().join(APPIMAGE_BINARY))
+                    APPIMAGE_BINARIES.iter().find_map(|inside| {
+                        let extracted = appimage::extract(runtime, image, inside).ok()?;
+                        binary::version_of(&extracted.root().join(inside))
+                    })
                 })
             }
             Origin::Flatpak(files) => newest_in(&files.join("share/metainfo")),

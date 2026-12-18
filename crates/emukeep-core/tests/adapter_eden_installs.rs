@@ -80,6 +80,30 @@ fn an_appimage_without_a_release_list_is_told_by_the_text_of_its_binary() {
 }
 
 #[test]
+fn a_sharun_appimage_is_told_by_the_text_of_its_shared_binary() {
+    // Eden's official AppImages (0.2.1) are sharun bundles: no `usr/`, no metainfo, `bin/eden`
+    // a launcher and the build itself at `shared/bin/eden`.
+    let home = Home::from_fixture("eden-appimage");
+    let runtime = StandIn::new()
+        .member("bin/eden", b"\0sharun launcher\0")
+        .member("shared/bin/eden", b"\0v0.2.1\0Eden v0.2.1 \x0058c1e20ee5\0");
+    let (adapter, runtime) = appimage_adapter(&home, runtime);
+
+    let installs = adapter.installs();
+
+    assert_eq!(installs[0].version, version("0.2.1"));
+    let patterns: Vec<String> = runtime.asked().into_iter().map(|(_, p)| p).collect();
+    assert_eq!(
+        patterns,
+        [
+            "usr/share/metainfo/*.xml",
+            "usr/bin/eden",
+            "shared/bin/eden"
+        ]
+    );
+}
+
+#[test]
 fn an_appimage_of_a_dev_build_or_that_cannot_be_run_is_an_install_of_unknown_version() {
     let home = Home::from_fixture("eden-appimage");
     let dev = StandIn::new().member("usr/bin/eden", b"\0Eden Nightly 3c303d6a1b-master \0");
