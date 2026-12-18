@@ -45,7 +45,7 @@ Limits:
 Eden writes each value plus a `key\default=true|false` flag ([frontend_common/config.cpp](https://git.eden-emu.dev/eden-emu/eden/src/branch/master/src/frontend_common/config.cpp)). Enums are serialized as their integer value (`ToString` → `std::to_string(underlying_type(value))` in `src/common/settings_setting.h`).
 
 - 2025-04-04: `enable_telemetry` removed (telemetry stripped).
-- 2025-05-29: `use_fast_gpu_time` replaced by `fast_gpu_time` ([#109](https://git.eden-emu.dev/eden-emu/eden/commit/b78089e978331c113a0fcf0ce9e71f592d52a242)).
+- 2025-05-29: `use_fast_gpu_time` replaced by `fast_gpu_time` ([#109](https://git.eden-emu.dev/eden-emu/eden/commit/b78089e978331c113a0fcf0ce9e71f592d52a242)). Read again against the tags for the Eden adapter: #109 added `fast_gpu_time` beside the old toggle, which v0.0.3-rc1 to v0.0.4 still hold and v0.1.0-rc1 (with #3233) no longer does.
 - 2025-07-01: `yuzu_username` / `yuzu_token` replaced by `eden_username` ([94c66f98](https://git.eden-emu.dev/eden-emu/eden/commit/94c66f98bfa69f71f5d0623cecac8444e383d34d)).
 - 2025-10-17: `cpu_debug_mode` bool replaced by a new `CpuAccuracy::Debugging` enum value ([#2640](https://git.eden-emu.dev/eden-emu/eden/commit/c0fb872d1a63bacca6cfc5528de140fa363191ba)).
 - 2025-12-09: `ENUM(GpuAccuracy, Normal, High, Extreme)` became `ENUM(GpuAccuracy, Low, Medium, High)` ([#3129](https://git.eden-emu.dev/eden-emu/eden/commit/9da38715fe3e84794e8f583d7706b72d13dfe2ce)). Because the value is stored as an integer, a saved `gpu_accuracy=1` (was "High") now means "Medium", and `2` (was "Extreme") now means "High". The key name did not change. This PR also removed the Early Release Fences toggle.
