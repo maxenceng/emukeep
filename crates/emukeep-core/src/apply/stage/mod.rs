@@ -4,7 +4,9 @@ use std::path::PathBuf;
 
 use super::placements::{self, Placement};
 use super::{Change, games, translate};
-use crate::adapters::{Adapter, AdapterError, GameFiles, Install, OpenFile, stage_entries};
+use crate::adapters::{
+    Adapter, AdapterError, GameFiles, Install, OpenFile, PlacedFolder, stage_entries,
+};
 use crate::intent::{Intent, NativeEntry, NativeKey, Scope};
 
 /// What a target's files hold once the intent is in them, in memory, for each install.
@@ -53,9 +55,17 @@ impl StagedInstall {
             .chain(self.games.iter().flat_map(|(_, files)| files.changed()))
     }
 
-    /// The file `expected` is about, as it is staged, when it is one that is saved.
+    /// The folders staged to be placed whole, for each game.
+    pub fn folders(&self) -> impl Iterator<Item = &PlacedFolder> {
+        self.games.iter().flat_map(|(_, files)| &files.folders)
+    }
+
+    /// The file `expected` is about, as it is staged, when it is one that is saved: the copy
+    /// saved last, when the file is staged more than once.
     pub fn staged_file(&self, expected: &Expected) -> Option<&OpenFile> {
-        self.changed().find(|file| file.path == expected.path)
+        self.changed()
+            .filter(|file| file.path == expected.path)
+            .last()
     }
 
     /// `expected`'s file opened again from disk.
@@ -72,10 +82,9 @@ impl Staged {
     /// Whether the intent changes nothing.
     pub fn is_empty(&self) -> bool {
         self.placements.is_empty()
-            && self
-                .installs
-                .iter()
-                .all(|staged| staged.changed().next().is_none())
+            && self.installs.iter().all(|staged| {
+                staged.changed().next().is_none() && staged.folders().next().is_none()
+            })
     }
 }
 

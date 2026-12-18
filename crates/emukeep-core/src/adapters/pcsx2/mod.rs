@@ -11,6 +11,7 @@ use super::appimage::{AppImageRuntime, RunsImage};
 use super::codec::{self, Format};
 use super::content::Resources;
 use super::host::Host;
+use super::locate;
 use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::version::{self, VersionTables};
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
@@ -52,14 +53,11 @@ impl Pcsx2Adapter {
     /// Where `install` is, with PCSX2's own folders. An AppImage is told from another by its
     /// version when their files are the same, which is one data root for all of them.
     fn location(&self, install: &Install) -> Option<installs::Location> {
-        let mut same: Vec<_> = installs::locations(&self.host)
-            .into_iter()
-            .filter(|location| location.kind() == install.kind && location.files() == install.files)
-            .collect();
-        if same.len() > 1 {
-            same.retain(|location| location.install(self.runtime.as_ref()) == *install);
-        }
-        same.into_iter().next()
+        locate::find(
+            installs::locations(&self.host),
+            install,
+            self.runtime.as_ref(),
+        )
     }
 
     /// An adapter that reads an AppImage with the AppImage's own runtime.
@@ -190,7 +188,7 @@ impl Adapter for Pcsx2Adapter {
         .fold(RunState::NotRunning, worse)
     }
 
-    fn probe_recipe(&self) -> Result<ProbeRecipe, Unsupported> {
+    fn probe_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
         // Observed on the v2.9.219 AppImage, on a scratch config: the Qt build starts in a nested
         // display and SIGTERM to its `pcsx2-qt` process ends it with exit 0. A config without
         // `SettingsVersion` equal to PCSX2's (`VMManager::Internal::CheckSettingsVersion`) is

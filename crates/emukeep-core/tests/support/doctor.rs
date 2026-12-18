@@ -197,7 +197,7 @@ impl Adapter for FakeEden {
         }
     }
 
-    fn probe_recipe(&self) -> Result<ProbeRecipe, Unsupported> {
+    fn probe_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
         Err(Unsupported { what: "probing" })
     }
 

@@ -132,3 +132,26 @@ fn an_image_whose_runtime_fails_is_an_error() {
     let err = extract(&RunsImage, &image, "*").expect_err("refused");
     assert!(err.to_string().contains("exited"), "{err}");
 }
+
+#[test]
+fn an_app_is_told_by_its_name_in_any_case_and_listed_in_name_order() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    for name in ["Eden-b.AppImage", "eden.appimage", "EDEN-a.APPIMAGE"] {
+        fs::write(dir.path().join(name), "").expect("write an image");
+    }
+    for name in ["eden.AppImage.zsync", "not-eden.AppImage", "eden-notes.txt"] {
+        fs::write(dir.path().join(name), "").expect("write another file");
+    }
+    fs::create_dir(dir.path().join("eden-dir.AppImage")).expect("a folder");
+
+    let found: Vec<String> = named(dir.path(), "eden")
+        .iter()
+        .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
+        .collect();
+
+    assert_eq!(
+        found,
+        ["EDEN-a.APPIMAGE", "Eden-b.AppImage", "eden.appimage"]
+    );
+    assert!(named(&dir.path().join("missing"), "eden").is_empty());
+}

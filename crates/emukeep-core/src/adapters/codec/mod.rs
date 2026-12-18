@@ -42,6 +42,10 @@ pub enum Format {
     /// Qt's `QSettings` INI: `\` groups keys, `key\default` marks a default, `@Variant(...)`
     /// holds numbers.
     QtIni,
+    /// Qt-INI as Eden writes a game's own file (`custom/<TITLEID>.ini`): a key counts only when
+    /// its `key\use_global` is `false` and its `key\default` is not `true`. Setting writes the
+    /// three lines in Eden's order; unsetting goes back to the global value.
+    QtIniGame,
     /// Plain `[section]` and `key = value` INI, such as Dolphin, PCSX2 and DuckStation write.
     Ini,
     /// RetroArch's `key = "value"` files, core option files included. No sections.
@@ -85,6 +89,11 @@ pub fn open(format: Format, file: &str, text: &str) -> Result<Box<dyn Codec>, Co
     Ok(match format {
         Format::QtIni => Box::new(keyvalue::KeyValueFile::open(
             keyvalue::Dialect::Qt,
+            file,
+            text,
+        )?),
+        Format::QtIniGame => Box::new(keyvalue::KeyValueFile::open(
+            keyvalue::Dialect::QtGame,
             file,
             text,
         )?),

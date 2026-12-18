@@ -9,6 +9,7 @@
 //!
 //! The runtime is a seam, [`AppImageRuntime`], so no test needs a real AppImage.
 
+use std::ffi::OsStr;
 use std::fmt;
 use std::fs;
 use std::io;
@@ -74,6 +75,27 @@ pub fn extract(
     // The runtime makes the folder only when something matched.
     fs::create_dir_all(scratch.path().join(EXTRACTED))?;
     Ok(Extracted { scratch })
+}
+
+/// The AppImages of an app in `dir`: files called `<prefix>*.AppImage`, in any case, in name
+/// order. A folder, a `.zsync` beside an image and a file of another name are not one.
+pub(super) fn named(dir: &Path, prefix: &str) -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut images: Vec<PathBuf> = entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.is_file())
+        .filter(|path| {
+            path.file_name()
+                .and_then(OsStr::to_str)
+                .map(str::to_ascii_lowercase)
+                .is_some_and(|name| name.starts_with(prefix) && name.ends_with(".appimage"))
+        })
+        .collect();
+    images.sort();
+    images
 }
 
 #[cfg(test)]

@@ -4,7 +4,7 @@
 //! whether the target runs and declines what it does not know. [`GenericFileAdapter`] handles
 //! any target the intent declares with `[paths]`; [`DolphinAdapter`] knows Dolphin's installs,
 //! files, per-game files and codes, and [`Pcsx2Adapter`] PCSX2's, with its patches and cheats, and [`DuckstationAdapter`]
-//! DuckStation's, with its `.cht` patches and cheats. The frontends have theirs: [`EmuDeckAdapter`]
+//! DuckStation's, with its `.cht` patches and cheats, and [`EdenAdapter`] Eden's, with its per-game files and mod folders. The frontends have theirs: [`EmuDeckAdapter`]
 //! keeps the app's `settings.json` and the `settings.sh` its launchers read in step, and reads
 //! AutoMap; [`EsDeAdapter`] places content files into ES-DE's `custom_systems/`.
 //! What an AppImage holds is read through [`AppImageRuntime`]. The [`AdapterRegistry`] hands out the adapter
@@ -19,12 +19,15 @@ pub mod codec;
 mod content;
 mod dolphin;
 mod duckstation;
+mod eden;
 mod emudeck;
 mod esde;
+mod files;
 mod flatpak;
 mod generic;
 mod host;
 mod inilines;
+mod locate;
 mod metainfo;
 mod pcsx2;
 mod process;
@@ -35,11 +38,13 @@ mod zip;
 
 pub use adapter::{
     Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, InstallKind, Mirrored,
-    OpenFile, OtherConfig, ProbeRecipe, Run, RunState, StartMode, Unsupported,
+    OpenFile, OtherConfig, ProbeLink, ProbeRecipe, Run, RunState, StartMode, Unsupported,
 };
 pub use appimage::{AppImageRuntime, Extracted, RunsImage, extract as extract_appimage};
+pub use content::{Placed, PlacedFolder};
 pub use dolphin::DolphinAdapter;
 pub use duckstation::DuckstationAdapter;
+pub use eden::EdenAdapter;
 pub use emudeck::{AutoMap, AutoMapEmulator, EmuDeckAdapter};
 pub use esde::EsDeAdapter;
 pub use generic::GenericFileAdapter;

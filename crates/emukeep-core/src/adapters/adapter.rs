@@ -5,6 +5,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 use super::codec::{Codec, CodecError};
+use super::content::PlacedFolder;
 use super::process::ProcessList;
 use super::version::{Version, VersionScheme, VersionTables};
 use crate::intent::{Content, NativeEntry, NativeKey, Value};
@@ -93,11 +94,53 @@ pub struct ProbeRecipe {
     /// Keys to write in the scratch config before the start, so a first-run prompt does not wait
     /// for an answer.
     pub seed: Vec<(NativeKey, Value)>,
+    /// Whether the scratch config folder is made before the start, so a target that asks about
+    /// importing from another emulator when its config folder is missing does not ask.
+    pub create_config_folder: bool,
+    /// Folders of the user's that the probe links into the scratch data folder: what the target
+    /// asks for on every start without them, such as keys.
+    pub link: Vec<ProbeLink>,
+}
+
+/// A folder of the user's that a probe links into its scratch data folder rather than copying,
+/// so the user's own files (Eden's keys) are never duplicated.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProbeLink {
+    /// The user's folder, absolute, as the install being probed reads it. It may not exist: the
+    /// probe then links nothing and the target asks as it would.
+    pub from: PathBuf,
+    /// Where the link goes, by path under the scratch data folder.
+    pub to: PathBuf,
 }
 
 impl ProbeRecipe {
     pub fn new(start: StartMode, close: CloseMethod, seed: Vec<(NativeKey, Value)>) -> Self {
-        Self { start, close, seed }
+        Self {
+            start,
+            close,
+            seed,
+            create_config_folder: false,
+            link: Vec::new(),
+        }
+    }
+
+    /// The same recipe, making the scratch config folder before the start.
+    #[must_use]
+    pub fn creating_config_folder(self) -> Self {
+        Self {
+            create_config_folder: true,
+            ..self
+        }
+    }
+
+    /// The same recipe, linking the user's folder `from` as `to` under the scratch data folder.
+    #[must_use]
+    pub fn linking(mut self, from: impl Into<PathBuf>, to: impl Into<PathBuf>) -> Self {
+        self.link.push(ProbeLink {
+            from: from.into(),
+            to: to.into(),
+        });
+        self
     }
 }
 
@@ -301,6 +344,10 @@ pub struct GameFiles {
     /// bytes change. Staging later content sees them, so a patch placed in a run can be enabled
     /// in the same run.
     pub beside: Vec<OpenFile>,
+    /// The folders of `files/` staged to be placed whole, such as an Eden mod. A folder that
+    /// already holds what `files/` holds is not staged. Staging later content sees them, so a
+    /// mod placed in a run can be enabled in the same run.
+    pub folders: Vec<PlacedFolder>,
 }
 
 impl GameFiles {
@@ -309,6 +356,7 @@ impl GameFiles {
         Self {
             settings,
             beside: Vec::new(),
+            folders: Vec::new(),
         }
     }
 
@@ -341,7 +389,9 @@ impl<'a> Run<'a> {
         }
     }
 
-    /// The text the run leaves at `path`, when it stages that file.
+    /// The text the run leaves at `path`, when it stages that file. A file staged more than once,
+    /// such as a config a game edits beside its own file, is saved in staging order, so the copy
+    /// staged last is the one left: each game's copy starts from the one before it.
     pub fn staged(&self, path: &Path) -> Option<&'a str> {
         self.own
             .iter()
@@ -350,7 +400,7 @@ impl<'a> Run<'a> {
                     .iter()
                     .flat_map(|(_, files)| std::iter::once(&files.settings).chain(&files.beside)),
             )
-            .find(|file| file.path == path)
+            .rfind(|file| file.path == path)
             .map(|file| file.codec.render())
     }
 
@@ -483,8 +533,9 @@ pub trait Adapter {
     /// Whether the target runs now.
     fn is_running(&self, processes: &dyn ProcessList) -> RunState;
 
-    /// How `check-update` probes the target.
-    fn probe_recipe(&self) -> Result<ProbeRecipe, Unsupported>;
+    /// How `check-update` probes the target, for the user's `install`: a folder the recipe links
+    /// is where that install keeps it, as the Flatpak's differs from the host's.
+    fn probe_recipe(&self, install: &Install) -> Result<ProbeRecipe, Unsupported>;
 
     /// How `install` writes controller and game ids.
     fn id_rules(&self, install: &Install) -> Result<IdRules, Unsupported>;

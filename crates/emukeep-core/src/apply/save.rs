@@ -69,6 +69,33 @@ pub(super) fn save(adapter: &dyn Adapter, staged: &Staged, files: &Path) -> Resu
                 Unsaved::Failed(failed(&backups[..=saved.len() + index], &err.to_string()))
             })?;
     }
+    place_folders(staged, &backups)
+}
+
+/// Places the folders staged for games, after everything else, and puts back every folder placed
+/// and every file written when one fails.
+fn place_folders(staged: &Staged, backups: &[Backup]) -> Result<(), Unsaved> {
+    let mut placed = Vec::new();
+    for folder in staged.installs.iter().flat_map(StagedInstall::folders) {
+        match folder.place() {
+            Ok(done) => placed.push(done),
+            Err(err) => {
+                let mut stuck = String::new();
+                for done in placed.into_iter().rev() {
+                    if let Err(undo) = done.undo() {
+                        stuck.push_str(&format!("; {undo} could not be put back"));
+                    }
+                }
+                return Err(Unsaved::Failed(format!(
+                    "{}{stuck}",
+                    failed(backups, &err.to_string())
+                )));
+            }
+        }
+    }
+    for done in placed {
+        done.commit();
+    }
     Ok(())
 }
 

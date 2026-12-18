@@ -29,6 +29,8 @@ fn there_is_a_fixture_for_every_format() {
         let required = match format {
             Format::Json => &from_each_source[..1],
             Format::Shell => &from_each_source[1..],
+            // Not in the list above: a game's file is Qt-INI, which the fixtures of `QtIni` cover.
+            Format::QtIniGame => &[],
             Format::QtIni
             | Format::Xml
             | Format::Ini

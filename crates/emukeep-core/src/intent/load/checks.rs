@@ -145,6 +145,34 @@ impl Loader<'_> {
         self.problems.extend(found);
     }
 
+    /// A native entry on a key enabling rewrites, in an intent that enables content for the same
+    /// target, is two inputs for one setting: keep one. Without an enabling, the native entry is
+    /// the only way to set the key and is kept.
+    pub(super) fn check_native_vs_enabling(&mut self) {
+        let mut found = Vec::new();
+        for entry in &self.entries {
+            if matches!(entry.scope, Scope::Game { .. })
+                || !self.catalog.enabling_owns(&entry.target, &entry.key)
+            {
+                continue;
+            }
+            let enabling = self.content.iter().find(|content| {
+                content.target == entry.target && matches!(content.content, Content::Enable(_))
+            });
+            if let Some(enabling) = enabling {
+                found.push(Problem {
+                    at: entry.at.clone(),
+                    message: format!(
+                        "`{}` of `{}` is set {} and also rewritten by enabling content: keep one of the two",
+                        entry.key, entry.target, entry.scope
+                    ),
+                    also: Some(enabling.at.clone()),
+                });
+            }
+        }
+        self.problems.extend(found);
+    }
+
     /// A key and the twin a write to it is copied to are two inputs for one setting: keep one.
     pub(super) fn check_mirrored_pairs(&mut self) {
         let mut found = Vec::new();

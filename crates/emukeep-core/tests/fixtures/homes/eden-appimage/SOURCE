@@ -1,0 +1,14 @@
+Fixture home for the Eden adapter: an AppImage in ~/Applications (an empty file; tests stand in for the AppImage's own runtime, which would unpack its metainfo and binary) with the config at ~/.config/eden and the data at ~/.local/share/eden.
+
+The configs and mods are the same as in ../eden-flatpak.
+
+Files:
+  .config/eden/custom/01007300020FA000.ini
+  .config/eden/input/Handheld.ini
+  .config/eden/qt-config.ini
+  .local/share/eden/load/0100000000010000/ModA/exefs/main.pchtxt
+  .local/share/eden/load/01007300020FA000/ModA/README.txt
+  .local/share/eden/load/01007300020FA000/ModA/exefs/main.pchtxt
+  .local/share/eden/load/01007300020FA000/ModB/README.txt
+  .local/share/eden/load/01007300020FA000/ModB/exefs/main.pchtxt
+  Applications/eden-0.2.1-linux-amd64-gcc-standard.AppImage

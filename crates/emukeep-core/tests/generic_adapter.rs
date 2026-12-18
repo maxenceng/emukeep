@@ -223,7 +223,7 @@ fn what_a_generic_target_has_no_knowledge_of_is_unsupported() {
             .game_file(install, "BLES00001", "config.yml")
             .is_err()
     );
-    assert!(adapter.probe_recipe().is_err());
+    assert!(adapter.probe_recipe(install).is_err());
     assert!(adapter.id_rules(install).is_err());
     let err = adapter
         .game_file(install, "BLES00001", "config.yml")
@@ -255,7 +255,7 @@ fn every_fixture_home_names_its_source() {
         }
         homes += 1;
     }
-    assert_eq!(homes, 19);
+    assert_eq!(homes, 23);
 }
 
 fn files_dir(files: &[(&str, &str)]) -> tempfile::TempDir {

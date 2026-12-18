@@ -46,6 +46,18 @@ impl StandIn {
         )
     }
 
+    /// Holds the metainfo Eden's AppImage carries, under the name its build gives it, listing one
+    /// release.
+    pub fn eden_release(self, version: &str) -> Self {
+        let xml = format!(
+            "<component><id>dev.eden_emu.eden</id><releases><release version=\"{version}\" date=\"2026-06-01\" /></releases></component>"
+        );
+        self.member(
+            "usr/share/metainfo/dev.eden_emu.eden.metainfo.xml",
+            xml.as_bytes(),
+        )
+    }
+
     /// The images and patterns the runtime was asked to extract, in order.
     pub fn asked(&self) -> Vec<(PathBuf, String)> {
         self.asked.lock().expect("lock").clone()

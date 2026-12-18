@@ -162,7 +162,7 @@ impl Adapter for DolphinAdapter {
             .fold(RunState::NotRunning, worse)
     }
 
-    fn probe_recipe(&self) -> Result<ProbeRecipe, Unsupported> {
+    fn probe_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
         // Observed on the Flatpak, which has no `dolphin-emu-nogui`: the Qt build starts in a
         // nested display, writes its configs, and SIGTERM makes it save and exit. Without the
         // seed it asks about analytics and waits.

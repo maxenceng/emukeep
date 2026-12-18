@@ -1,0 +1,4 @@
+Fixture home for the Eden adapter: an AppImage in ~/Applications that never ran, so there is no config or data folder.
+
+Files:
+  Applications/Eden.AppImage

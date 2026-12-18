@@ -7,6 +7,7 @@ use super::adapter::Adapter;
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::dolphin::{self, DolphinAdapter};
 use super::duckstation::{self, DuckstationAdapter};
+use super::eden::{self, EdenAdapter};
 use super::emudeck::EmuDeckAdapter;
 use super::esde::EsDeAdapter;
 use super::generic::GenericFileAdapter;
@@ -57,6 +58,11 @@ impl AdapterRegistry {
             (TargetKind::Emulator, Some(Named::Duckstation)) => Some(Box::new(
                 DuckstationAdapter::with_runtime(name, self.host.clone(), self.appimages.clone()),
             )),
+            (TargetKind::Emulator, Some(Named::Eden)) => Some(Box::new(EdenAdapter::with_runtime(
+                name,
+                self.host.clone(),
+                self.appimages.clone(),
+            ))),
             (TargetKind::Frontend, Some(Named::EmuDeck)) => {
                 Some(Box::new(EmuDeckAdapter::new(name, self.host.clone())))
             }
@@ -82,7 +88,9 @@ impl AdapterRegistry {
 impl TargetCatalog for AdapterRegistry {
     fn kind(&self, target: &str) -> Option<AdapterKind> {
         named(target).map(|named| match named {
-            Named::Dolphin | Named::Pcsx2 | Named::Duckstation => AdapterKind::Emulator,
+            Named::Dolphin | Named::Pcsx2 | Named::Duckstation | Named::Eden => {
+                AdapterKind::Emulator
+            }
             Named::EmuDeck | Named::EsDe => AdapterKind::Frontend,
         })
     }
@@ -105,6 +113,7 @@ impl TargetCatalog for AdapterRegistry {
             Some(Named::Dolphin) => dolphin::owned_keys(entry),
             Some(Named::Pcsx2) => pcsx2::owned_keys(entry),
             Some(Named::Duckstation) => duckstation::owned_keys(entry),
+            Some(Named::Eden) => eden::owned_keys(entry),
             Some(Named::EmuDeck | Named::EsDe) | None => Vec::new(),
         }
     }
@@ -114,8 +123,20 @@ impl TargetCatalog for AdapterRegistry {
             Named::Dolphin => dolphin::check_game_id(id).err(),
             Named::Pcsx2 => pcsx2::check_game_id(id).err(),
             Named::Duckstation => duckstation::check_game_id(id).err(),
+            Named::Eden => eden::check_game_id(id).err(),
             Named::EmuDeck | Named::EsDe => None,
         }
+    }
+
+    fn game_key_problem(&self, target: &str, key: &NativeKey) -> Option<String> {
+        match named(target)? {
+            Named::Eden => eden::game_key_problem(key),
+            _ => None,
+        }
+    }
+
+    fn enabling_owns(&self, target: &str, key: &NativeKey) -> bool {
+        matches!(named(target), Some(Named::Eden)) && eden::enabling_owns(key)
     }
 }
 
@@ -124,6 +145,7 @@ enum Named {
     Dolphin,
     Pcsx2,
     Duckstation,
+    Eden,
     EmuDeck,
     EsDe,
 }
@@ -133,6 +155,7 @@ fn named(target: &str) -> Option<Named> {
         "dolphin" => Some(Named::Dolphin),
         "pcsx2" => Some(Named::Pcsx2),
         "duckstation" => Some(Named::Duckstation),
+        "eden" => Some(Named::Eden),
         "emudeck" => Some(Named::EmuDeck),
         "esde" => Some(Named::EsDe),
         _ => None,

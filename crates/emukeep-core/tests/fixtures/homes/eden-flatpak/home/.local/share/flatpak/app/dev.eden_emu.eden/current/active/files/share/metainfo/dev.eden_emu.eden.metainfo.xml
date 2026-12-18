@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.eden_emu.eden</id>
+  <name>eden</name>
+  <releases>
+    <release version="v0.2.1" date="2026-06-01" />
+  </releases>
+</component>

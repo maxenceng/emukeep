@@ -158,6 +158,23 @@ Notes:
 4. **Scratch seeding:** copy the user's config, then force the keys in section 5. For Eden, also link `keys/`.
 5. **RetroArch:** appended values leak into whatever `retroarch.cfg` is active, so do this only on scratch copies and mask the appended keys in the diff.
 
+## Eden probe recipe
+
+The Eden adapter's `probe_recipe` is this document applied: a nested display, closed with SIGTERM, the config folder created before Eden starts (so the migration prompt does not show), `[UI] check_for_updates = false` seeded, and the user's `keys/` folder linked into the scratch data folder (so the missing-keys prompt does not show; the link is a step of the recipe, since a copy would duplicate the user's keys).
+
+Observed runs, 2026-12-18, on a CachyOS desktop with gamescope's `--backend headless` (not SteamOS). Each run followed the recipe by hand: no probe runner exists yet.
+
+- **AppImage** (official `Eden-Linux-v0.2.1-amd64-gcc-standard.AppImage` in `~/Applications`; `XDG_CONFIG_HOME` and `XDG_DATA_HOME` pointed at a scratch folder; config folder made first, `[UI] check_for_updates = false` seeded, `keys/` linked). The only window was the main one (`Eden | v0.2.1 | GNU 16.1.1`): no migration prompt, though `~/.config/yuzu` exists, and no missing-keys prompt. SIGTERM to the process closed it within a second with exit code 0, and Eden rewrote the scratch `qt-config.ini` on the way out, keeping `check_for_updates=false`. The process's executable was `/tmp/.mount_<random>/bin/eden`, and `emukeep doctor` reported Eden running while it ran.
+- **The AppImage is a sharun bundle.** It has no `usr/`, no metainfo and no release list. `bin/eden` is a launcher; the build is `shared/bin/eden`, whose text holds `Eden v0.2.1 ` right after a table of addresses, with no NUL before it. The adapter reads the version from there.
+- **Flatpak: `flatpak run --env=XDG_CONFIG_HOME=… --env=XDG_DATA_HOME=… --filesystem=<scratch>` does not redirect Eden.** It ran on the user's real `~/.var/app/dev.eden_emu.eden` config and data. The scratch data folder stayed empty but for the `keys` link, and the main window showed (`Eden | 58c1e20ee5-HEAD | Clang 22.1.8`). SIGTERM sent to the process `flatpak run` started (`bwrap`) ended it at once with exit code 143. Eden still saved on the way out:
+  - into the real `qt-config.ini`, flipping `\default=false` to `\default=true` on three `player_0_*` keys whose values equal the defaults;
+  - and into the real `window_state.ini`.
+
+  The real config was restored from a copy taken just before the run. So a Flatpak probe must first be shown to be isolated, without starting Eden (for example with `flatpak run --command=env`). And SIGTERM must reach `/app/bin/eden` inside the sandbox, not `bwrap`. Both remain open.
+- **Native:** not run yet (the AUR `eden` build had not been installed).
+
+Keys for a host install: this machine keeps them only in the Flatpak's data folder, so the recipe's link from `~/.local/share/eden/keys` would point at nothing, and a host install would show the missing-keys prompt. The AppImage run linked the Flatpak's `keys/` to observe the recipe working.
+
 ## Limits
 
 - Nothing was executed: no emulator, no Deck. Signal delivery into the Flatpak PID namespace, Qt/wx startup under headless gamescope, and the `WM_DELETE_WINDOW` close all need one on-device test.

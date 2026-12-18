@@ -49,3 +49,133 @@ key = "gpu_accuracy"
 from = "0.0.4"
 until = "0.2.2-rc0"
 values = { low = 0, medium = 1, high = 2 }
+
+# A game's own file (`custom.ini`) holds both keys as the same index, as Eden switches them per
+# game with the same enum, so each range is repeated for it.
+[[enum]]
+file = "custom.ini"
+section = "Renderer"
+key = "resolution_setup"
+from = "0.0.3-rc1"
+until = "0.0.4-rc1"
+values = { 1_4x = 0, 1_2x = 1, 3_4x = 2, 1x = 3, 3_2x = 4, 2x = 5, 3x = 6, 4x = 7, 5x = 8, 6x = 9, 7x = 10, 8x = 11 }
+
+[[enum]]
+file = "custom.ini"
+section = "Renderer"
+key = "resolution_setup"
+from = "0.0.4-rc1"
+until = "0.2.2-rc0"
+values = { 1_4x = 0, 1_2x = 1, 3_4x = 2, 1x = 3, 5_4x = 4, 3_2x = 5, 2x = 6, 3x = 7, 4x = 8, 5x = 9, 6x = 10, 7x = 11, 8x = 12 }
+
+[[enum]]
+file = "custom.ini"
+section = "Renderer"
+key = "gpu_accuracy"
+until = "0.0.4"
+values = { normal = 0, high = 1, extreme = 2 }
+
+[[enum]]
+file = "custom.ini"
+section = "Renderer"
+key = "gpu_accuracy"
+from = "0.0.4"
+until = "0.2.2-rc0"
+values = { low = 0, medium = 1, high = 2 }
+
+# Dropped keys, each from the first release whose source no longer has it (`git tag --contains` on
+# the commit). A per-game file (`custom.ini`, the logical name of `custom/<TITLEID>.ini`) holds
+# the settings Eden can switch per game, so those are written for both files; the rest only the
+# global file reads.
+#
+# `cpu_debug_mode` [Cpu]: `SwitchableSetting<bool> cpu_debug_mode` in `src/common/settings.h` is in
+# v0.0.3-rc1 to v0.0.3 and not in v0.0.4-rc1. c0fb872d1 "[arm] Add "debugging" cpu accuracy option to
+# replace CPU debug toggle (Eden pull request 2640)", 2025-10-17, removed it.
+#
+# `use_fast_cpu_time` [Cpu] and `use_fast_gpu_time` [Renderer]: both are `Paired` toggles beside
+# `fast_cpu_time` and `fast_gpu_time` in v0.0.3-rc1 to v0.0.4, and neither is in v0.1.0-rc1.
+# e4cbcec2f "[settings, frontend] Reorganize graphics/CPU settings, saner defaults (Eden pull
+# request 3233)", 2025-12-30, removed them. b78089e97 (Eden pull request 109) only added the
+# `fast_*_time` settings beside them, so the old toggles were still read after it.
+#
+# `shader_backend` [Renderer]: `SwitchableSetting<ShaderBackend, true> shader_backend` is in
+# v0.1.0-rc1 and not in v0.1.0. 291b5febe "[common] merge RenderBackend and ShaderBackend options
+# (Eden pull request 3313)", 2026-01-18, folded it into `renderer_backend` (saved as `backend`).
+
+[[dropped]]
+file = "qt-config.ini"
+section = "Cpu"
+key = "cpu_debug_mode"
+from = "0.0.4-rc1"
+
+[[dropped]]
+file = "custom.ini"
+section = "Cpu"
+key = "cpu_debug_mode"
+from = "0.0.4-rc1"
+
+[[dropped]]
+file = "qt-config.ini"
+section = "Cpu"
+key = "use_fast_cpu_time"
+from = "0.1.0-rc1"
+
+[[dropped]]
+file = "custom.ini"
+section = "Cpu"
+key = "use_fast_cpu_time"
+from = "0.1.0-rc1"
+
+[[dropped]]
+file = "qt-config.ini"
+section = "Renderer"
+key = "use_fast_gpu_time"
+from = "0.1.0-rc1"
+
+[[dropped]]
+file = "custom.ini"
+section = "Renderer"
+key = "use_fast_gpu_time"
+from = "0.1.0-rc1"
+
+[[dropped]]
+file = "qt-config.ini"
+section = "Renderer"
+key = "shader_backend"
+from = "0.1.0"
+
+[[dropped]]
+file = "custom.ini"
+section = "Renderer"
+key = "shader_backend"
+from = "0.1.0"
+
+# Dropped after v0.2.1, which is the newest tag checked: no tag holds these commits yet, so the first
+# release that does is written as 0.2.2-rc0, before every release candidate of 0.2.2. The settings
+# are saved by the global file only (`Setting`, not `SwitchableSetting`, and categories
+# `Settings::TranslateCategory` writes as `Debugging`, `UIGameList` and `UI`).
+# - `dump_shaders`: removed by 09b6b3b71 "xbzk/gpu-logging_qt-controls_android-fix (Eden pull
+#   request 4018)", 2026-06-27, which adds GPU-logging keys.
+# - `show_compat`: removed by 6295d235 "[qt] remove stale compat list setting (Eden pull request
+#   4202)", 2026-07-12.
+# - `disableControllerApplet`: removed by a82f31a31 "merge of "disable controller applet" toggle
+#   with "controller applet mode" picker (Eden pull request 4498)", 2026-09-30; it is
+#   `controller_applet_mode` since.
+
+[[dropped]]
+file = "qt-config.ini"
+section = "Debugging"
+key = "dump_shaders"
+from = "0.2.2-rc0"
+
+[[dropped]]
+file = "qt-config.ini"
+section = "UIGameList"
+key = "show_compat"
+from = "0.2.2-rc0"
+
+[[dropped]]
+file = "qt-config.ini"
+section = "UI"
+key = "disableControllerApplet"
+from = "0.2.2-rc0"

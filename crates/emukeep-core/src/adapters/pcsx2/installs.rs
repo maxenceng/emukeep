@@ -13,9 +13,10 @@ use std::path::{Path, PathBuf};
 
 use super::ini;
 use crate::adapters::content::Resource;
+use crate::adapters::locate::Located;
 use crate::adapters::version::{Version, VersionScheme};
 use crate::adapters::{
-    AdapterError, AppImageRuntime, Host, Install, InstallKind, appimage, flatpak, metainfo,
+    AdapterError, AppImageRuntime, Host, Install, InstallKind, appimage, files, flatpak, metainfo,
 };
 
 /// PCSX2's app id: the Flatpak's, and what its metainfo file is named after in every install.
@@ -64,7 +65,7 @@ pub(super) fn locations(host: &Host) -> Vec<Location> {
         .absolute_env("XDG_CONFIG_HOME")
         .unwrap_or_else(|| host.home.join(".config"))
         .join("PCSX2");
-    for image in appimages(&host.home.join("Applications")) {
+    for image in appimage::named(&host.home.join("Applications"), "pcsx2") {
         found.push(Location {
             origin: Origin::AppImage(image),
             data_root: xdg_root.clone(),
@@ -87,6 +88,20 @@ pub(super) fn locations(host: &Host) -> Vec<Location> {
         });
     }
     found
+}
+
+impl Located for Location {
+    fn kind(&self) -> InstallKind {
+        Location::kind(self)
+    }
+
+    fn files(&self) -> BTreeMap<String, PathBuf> {
+        Location::files(self)
+    }
+
+    fn install(&self, runtime: &dyn AppImageRuntime) -> Install {
+        Location::install(self, runtime)
+    }
 }
 
 impl Location {
@@ -115,7 +130,7 @@ impl Location {
         files.insert(CONFIG.to_owned(), self.data_root.join("inis").join(CONFIG));
         let profiles = self
             .folders()
-            .map(|folders| ini_files(&folders.input_profiles))
+            .map(|folders| files::ini_files(&folders.input_profiles))
             .unwrap_or_default();
         for path in profiles {
             if let Some(name) = path.file_name().and_then(OsStr::to_str) {
@@ -198,51 +213,14 @@ impl Location {
     }
 }
 
-/// The `.ini` files in `dir`, in name order; none when it is not there.
-fn ini_files(dir: &Path) -> Vec<PathBuf> {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    let mut files: Vec<PathBuf> = entries
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| path.is_file() && path.extension() == Some(OsStr::new("ini")))
-        .collect();
-    files.sort();
-    files
-}
-
 /// The newest release PCSX2's metainfo in `dir` lists.
 fn newest_in(dir: &Path, scheme: VersionScheme) -> Option<Version> {
     metainfo::newest_for_app(dir, FLATPAK_ID, scheme)
 }
 
-/// The AppImages of PCSX2 in `dir`: files called `pcsx2*.AppImage`, in any case, in name order.
-fn appimages(dir: &Path) -> Vec<PathBuf> {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    let mut images: Vec<PathBuf> = entries
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| path.is_file())
-        .filter(|path| {
-            path.file_name()
-                .and_then(OsStr::to_str)
-                .map(str::to_ascii_lowercase)
-                .is_some_and(|name| name.starts_with("pcsx2") && name.ends_with(".appimage"))
-        })
-        .collect();
-    images.sort();
-    images
-}
-
 /// The directory a native PCSX2 is installed under, found from the first directory of `PATH`
 /// that holds its binary.
 fn native_prefix(host: &Host) -> Option<PathBuf> {
-    host.path
-        .iter()
-        .find(|dir| dir.join(BINARY).is_file())
-        .and_then(|dir| dir.parent())
-        .map(Path::to_owned)
+    host.find_binary(&[BINARY])
+        .and_then(|binary| binary.parent()?.parent().map(Path::to_owned))
 }

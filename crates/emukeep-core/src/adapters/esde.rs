@@ -79,7 +79,7 @@ impl Adapter for EsDeAdapter {
             .fold(RunState::NotRunning, worse)
     }
 
-    fn probe_recipe(&self) -> Result<ProbeRecipe, Unsupported> {
+    fn probe_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
         Err(Unsupported {
             what: "probing a new build",
         })
