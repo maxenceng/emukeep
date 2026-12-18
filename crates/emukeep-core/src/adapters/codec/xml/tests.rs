@@ -270,3 +270,92 @@ fn a_broken_file_is_refused_with_name_and_line() {
         .unwrap();
     assert_eq!((err.file.as_str(), err.line), ("settings.xml", Some(3)));
 }
+
+#[test]
+fn a_number_one_past_the_last_sibling_adds_the_next_one_like_the_others() {
+    let mut f = xml(CEMU);
+    f.set(
+        &key(Some("content/GraphicPack/Entry/2"), "@filename"),
+        &Value::String("c.txt".into()),
+    )
+    .unwrap();
+    assert_eq!(
+        f.render(),
+        CEMU.replace(
+            "<Entry filename=\"b.txt\"/>\r\n",
+            "<Entry filename=\"b.txt\"/>\r\n        <Entry filename=\"c.txt\"/>\r\n"
+        )
+    );
+    assert_eq!(
+        f.get(&key(Some("content/GraphicPack/Entry/2"), "@filename"))
+            .unwrap(),
+        Some(Value::String("c.txt".into()))
+    );
+}
+
+#[test]
+fn a_new_sibling_takes_its_children_in_the_order_they_are_set() {
+    let mut f = xml("<a>\n  <e n=\"1\"/>\n</a>");
+    for (number, name, value) in [(0, "category", "Res"), (0, "preset", "1080p")] {
+        f.set(
+            &key(Some(&format!("a/e/0/p/{number}")), name),
+            &Value::String(value.into()),
+        )
+        .unwrap();
+    }
+    assert_eq!(
+        f.render(),
+        "<a>\n  <e n=\"1\">\n    <p>\n      <category>Res</category>\n      <preset>1080p</preset>\n    </p>\n  </e>\n</a>"
+    );
+}
+
+#[test]
+fn a_missing_section_with_a_numbered_element_is_created_with_its_attribute() {
+    let mut f = xml("<a>\n  <b>1</b>\n</a>\n");
+    f.set(
+        &key(Some("a/list/entry/0"), "@name"),
+        &Value::String("x".into()),
+    )
+    .unwrap();
+    assert_eq!(
+        f.render(),
+        "<a>\n  <b>1</b>\n  <list>\n    <entry name=\"x\"/>\n  </list>\n</a>\n"
+    );
+}
+
+#[test]
+fn a_number_past_the_next_one_is_refused() {
+    let mut f = xml(CEMU);
+    let err = f
+        .set(
+            &key(Some("content/GraphicPack/Entry/3"), "@filename"),
+            &Value::String("c.txt".into()),
+        )
+        .unwrap_err();
+    assert!(err.to_string().contains("no `Entry` number 3"), "{err}");
+    assert_eq!(f.render(), CEMU);
+}
+
+#[test]
+fn a_document_counts_same_named_elements_and_reads_text_as_written() {
+    let doc = XmlDocument::open(
+        "settings.xml",
+        "<a><e x=\"007\"><c>1.50</c></e><e><c>x</c></e><o/></a>",
+    )
+    .unwrap();
+    assert_eq!(doc.count(Some("a"), "e").unwrap(), 2);
+    assert_eq!(doc.count(Some("a"), "o").unwrap(), 1);
+    assert_eq!(doc.count(Some("a"), "none").unwrap(), 0);
+    assert_eq!(doc.count(Some("none/deeper"), "e").unwrap(), 0);
+    // `get` infers a number from its text, which loses how it was written.
+    assert_eq!(
+        doc.text(&key(Some("a/e/0"), "c")).unwrap(),
+        Some("1.50".to_owned())
+    );
+    assert_eq!(
+        doc.text(&key(Some("a/e/0"), "@x")).unwrap(),
+        Some("007".to_owned())
+    );
+    assert_eq!(doc.text(&key(Some("a/e/1"), "@x")).unwrap(), None);
+    assert_eq!(doc.text(&key(Some("a/none"), "c")).unwrap(), None);
+}

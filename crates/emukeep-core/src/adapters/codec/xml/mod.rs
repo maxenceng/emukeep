@@ -10,6 +10,9 @@
 //! - an attribute of the section's own element, written `@attribute`.
 //!
 //! The top level, `None`, is the document itself, where ES-DE keeps its settings.
+//!
+//! A number one past the last same-named sibling (`Entry/2` when there are two) names the one a
+//! `set` adds after them, so a list grows without a key for its length.
 
 mod tree;
 
@@ -23,7 +26,9 @@ use super::text::{eol_of, indent_of, line_next, line_of, line_start, only_blank_
 use super::{Codec, scalar};
 use tree::{Attr, Element};
 
-pub(super) struct XmlFile {
+/// An XML file in memory: a [`Codec`] for the entries a key names, and the counts and texts that
+/// keys cannot say.
+pub struct XmlDocument {
     file: String,
     text: String,
     roots: Vec<Element>,
@@ -63,8 +68,8 @@ enum Plan {
     Edit(Range<usize>, String),
 }
 
-impl XmlFile {
-    pub(super) fn open(file: &str, text: &str) -> Result<Self, CodecError> {
+impl XmlDocument {
+    pub fn open(file: &str, text: &str) -> Result<Self, CodecError> {
         Ok(Self {
             file: file.to_owned(),
             text: text.to_owned(),
@@ -100,6 +105,12 @@ impl XmlFile {
                 }
                 (_, Some(n)) => {
                     let Some(e) = same.get(n) else {
+                        if n == same.len() {
+                            return Ok(Located::Missing {
+                                scope,
+                                rest: &segments[i..],
+                            });
+                        }
                         return Err(CodecError::new(
                             &self.file,
                             format!("there is no `{name}` number {n}"),
@@ -197,12 +208,26 @@ impl XmlFile {
                 None => self.add(scope, key, value, &token),
             },
             Located::Missing { scope, rest } => {
-                let leaf = self.leaf(scope, &key.key, value, &token)?;
                 let unit = indent_unit(&self.text, &self.roots);
                 let eol = eol_of(&self.text);
                 let (_, child_indent) = self.indents(scope, &unit);
-                let nested = nest(rest, &leaf, &child_indent, &unit, eol)
-                    .map_err(|m| CodecError::new(&self.file, m))?;
+                let refuse = |m: String| CodecError::new(&self.file, m);
+                // The elements to make, without the numbers that picked a sibling among them.
+                let names = element_names(rest);
+                let nested = match key.key.strip_prefix('@') {
+                    // The attribute belongs to the innermost element made.
+                    Some(attr) => {
+                        let (own, outer) = names.split_last().ok_or_else(|| {
+                            refuse(format!("`{}` has no element to hold it", key.key))
+                        })?;
+                        let leaf = attribute_element(own, attr, &token).map_err(refuse)?;
+                        nest(outer, &leaf, &child_indent, &unit, eol).map_err(refuse)?
+                    }
+                    None => {
+                        let leaf = self.leaf(scope, &key.key, value, &token)?;
+                        nest(&names, &leaf, &child_indent, &unit, eol).map_err(refuse)?
+                    }
+                };
                 self.insert_child(scope, &nested, &unit)
             }
         }
@@ -403,6 +428,25 @@ fn escape(value: &str, quote: Option<char>) -> String {
     out
 }
 
+/// The names of the elements a missing path makes: the segments that are not numbers picking one
+/// of several same-named siblings.
+fn element_names(rest: &[String]) -> Vec<String> {
+    rest.iter()
+        .filter(|segment| path::index(segment).is_none())
+        .cloned()
+        .collect()
+}
+
+/// An element `name` with one attribute and nothing in it.
+fn attribute_element(name: &str, attr: &str, token: &str) -> Result<String, String> {
+    for part in [name, attr] {
+        if !valid_name(part) {
+            return Err(format!("`{part}` cannot be an element or attribute name"));
+        }
+    }
+    Ok(format!("<{name} {attr}=\"{}\"/>", escape(token, Some('"'))))
+}
+
 /// `leaf` wrapped in the elements of `rest`, each on lines of its own, from `indent`.
 fn nest(
     rest: &[String],
@@ -444,7 +488,40 @@ fn indent_unit(text: &str, roots: &[Element]) -> String {
         .unwrap_or_else(|| "  ".to_owned())
 }
 
-impl Codec for XmlFile {
+impl XmlDocument {
+    /// How many elements called `name` the section holds; none when the section is not there.
+    pub fn count(&self, section: Option<&str>, name: &str) -> Result<usize, CodecError> {
+        let segments = path::segments(section);
+        Ok(match self.locate(&segments)? {
+            Located::Found(scope) => scope.kids.iter().filter(|e| e.name == name).count(),
+            Located::Missing { .. } => 0,
+        })
+    }
+
+    /// The text of an entry as the file has it, where [`Codec::get`] reads a number or a boolean
+    /// out of it.
+    pub fn text(&self, key: &NativeKey) -> Result<Option<String>, CodecError> {
+        let segments = path::segments(key.section.as_deref());
+        let Located::Found(scope) = self.locate(&segments)? else {
+            return Ok(None);
+        };
+        let Some(slot) = self.slot(scope, &key.key)? else {
+            return Ok(None);
+        };
+        self.held(&slot)?.map_or_else(
+            || {
+                let at = if let Slot::Elem(e) = slot { e.start } else { 0 };
+                Err(self.refuse(
+                    at,
+                    format!("`{}` holds elements, not a plain value", key.key),
+                ))
+            },
+            |text| Ok(Some(text)),
+        )
+    }
+}
+
+impl Codec for XmlDocument {
     fn get(&self, key: &NativeKey) -> Result<Option<Value>, CodecError> {
         let segments = path::segments(key.section.as_deref());
         let Located::Found(scope) = self.locate(&segments)? else {

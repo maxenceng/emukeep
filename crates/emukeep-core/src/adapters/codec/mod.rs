@@ -33,6 +33,7 @@ mod xml;
 mod yaml;
 
 pub use error::CodecError;
+pub use xml::XmlDocument;
 
 use crate::intent::{NativeKey, Value};
 
@@ -109,7 +110,7 @@ pub fn open(format: Format, file: &str, text: &str) -> Result<Box<dyn Codec>, Co
         )?),
         Format::Json => Box::new(json::JsonFile::open(file, text)?),
         Format::Toml => Box::new(toml::TomlFile::open(file, text)?),
-        Format::Xml => Box::new(xml::XmlFile::open(file, text)?),
+        Format::Xml => Box::new(xml::XmlDocument::open(file, text)?),
         Format::Yaml => Box::new(yaml::YamlFile::open(file, text)?),
         Format::Shell => Box::new(shell::ShellFile::open(file, text)?),
     })
