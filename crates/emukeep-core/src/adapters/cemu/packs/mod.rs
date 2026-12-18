@@ -162,7 +162,6 @@ fn read_rules(path: &Path) -> Result<Option<String>, AdapterError> {
 /// The `rules.txt` of the pack `name` under `folder` (`graphicPacks` or its downloaded one),
 /// as the run leaves it: from a folder it places there, else from the disk.
 fn rules_in(
-    packs: &Packs<'_>,
     files: &GlobalFiles,
     folder: &Path,
     name: &Path,
@@ -176,10 +175,7 @@ fn rules_in(
     });
     match placed {
         Some(placed) => read_rules(&placed.source.join(rest).join("rules.txt")),
-        None => {
-            let _ = packs;
-            read_rules(&folder.join(name).join("rules.txt"))
-        }
+        None => read_rules(&folder.join(name).join("rules.txt")),
     }
 }
 
@@ -198,28 +194,10 @@ fn enable(
             "is not the name of a graphic pack: name the folder under graphicPacks/",
         ));
     };
-    if let Some(earlier) = files.enabled.iter().find(|earlier| earlier.name == *name) {
-        for (category, preset) in &enabling.presets {
-            if earlier
-                .presets
-                .get(category)
-                .is_some_and(|chosen| chosen != preset)
-            {
-                return Err(refused(
-                    packs,
-                    name,
-                    format!(
-                        "is enabled twice with different presets for `{category}`: `{}` and `{preset}`",
-                        earlier.presets[category]
-                    ),
-                ));
-            }
-        }
-    }
     let own = packs.data_folder.join("graphicPacks");
     let downloaded = own.join(DOWNLOADED);
-    let in_own = rules_in(packs, files, &own, &pack)?;
-    let in_downloaded = rules_in(packs, files, &downloaded, &pack)?;
+    let in_own = rules_in(files, &own, &pack)?;
+    let in_downloaded = rules_in(files, &downloaded, &pack)?;
     let (relative, text) = match (in_own, in_downloaded) {
         (Some(_), Some(_)) => {
             return Err(refused(
@@ -230,8 +208,11 @@ fn enable(
                 ),
             ));
         }
-        (Some(text), None) => (format!("graphicPacks/{name}/rules.txt"), text),
-        (None, Some(text)) => (format!("graphicPacks/{DOWNLOADED}/{name}/rules.txt"), text),
+        (Some(text), None) => (format!("graphicPacks/{}/rules.txt", pack.display()), text),
+        (None, Some(text)) => (
+            format!("graphicPacks/{DOWNLOADED}/{}/rules.txt", pack.display()),
+            text,
+        ),
         (None, None) => {
             return Err(refused(
                 packs,
@@ -240,6 +221,23 @@ fn enable(
             ));
         }
     };
+    // The pack is told by the file it resolves to: one pack can be named in several ways.
+    for (category, preset) in &enabling.presets {
+        let chosen = files
+            .enabled
+            .iter()
+            .filter(|earlier| earlier.name == relative)
+            .find_map(|earlier| earlier.presets.get(category));
+        if let Some(chosen) = chosen.filter(|chosen| *chosen != preset) {
+            return Err(refused(
+                packs,
+                name,
+                format!(
+                    "is enabled twice with different presets for `{category}`: `{chosen}` and `{preset}`"
+                ),
+            ));
+        }
+    }
     let rules = GraphicPackRules::parse(&text);
     for (category, preset) in &enabling.presets {
         let Some(found) = rules.preset(category, preset) else {
@@ -272,11 +270,14 @@ fn enable(
     };
     let held = files.own[at].codec.render().to_owned();
     let absolute = packs.data_folder.join(&relative).display().to_string();
-    let edited = settings::enable(&held, &[relative, absolute], &enabling.presets)?;
+    let edited = settings::enable(&held, &[relative.clone(), absolute], &enabling.presets)?;
     if edited != held {
         files.own[at].codec = codec::open(Format::Xml, logical, &edited)?;
     }
-    files.enabled.push(enabling.clone());
+    files.enabled.push(Enabling {
+        name: relative,
+        presets: enabling.presets.clone(),
+    });
     Ok(())
 }
 

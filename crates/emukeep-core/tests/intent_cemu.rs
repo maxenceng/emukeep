@@ -185,6 +185,13 @@ fn a_native_entry_on_the_pack_list_beside_an_enabling_is_refused_naming_both() {
 }
 
 #[test]
+fn a_numbered_spelling_of_the_pack_list_is_the_pack_list_too() {
+    let native = "[\"settings.xml\".\"content/0/GraphicPack/0/Entry/0\"]\n\"@disabled\" = true\n";
+    assert!(load_cemu(native).is_ok());
+    assert!(load_cemu(&format!("enable = [\"A\"]\n{native}")).is_err());
+}
+
+#[test]
 fn a_native_entry_on_the_pack_list_loads_when_nothing_is_enabled_and_so_do_other_keys() {
     let native = "[\"settings.xml\".\"content/GraphicPack/Entry/0\"]\n\"@filename\" = \"graphicPacks/A/rules.txt\"\n";
     assert!(load_cemu(native).is_ok());

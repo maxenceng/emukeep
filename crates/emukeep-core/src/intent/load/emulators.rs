@@ -452,16 +452,14 @@ impl Loader<'_> {
         kind: &str,
         item: &Spanned<DeValue<'_>>,
     ) -> Option<(String, BTreeMap<String, String>)> {
-        let DeValue::Table(table) = item.get_ref() else {
-            return self
-                .string(source, kind, item)
-                .map(|name| (name, BTreeMap::new()));
+        let table = match item.get_ref() {
+            DeValue::Table(table) if kind == "enable" => table,
+            _ => {
+                return self
+                    .string(source, kind, item)
+                    .map(|name| (name, BTreeMap::new()));
+            }
         };
-        if kind != "enable" {
-            return self
-                .string(source, kind, item)
-                .map(|name| (name, BTreeMap::new()));
-        }
         let (mut name, mut presets) = (None, BTreeMap::new());
         for (field, value) in table.iter() {
             match field.get_ref().as_ref() {

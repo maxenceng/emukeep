@@ -60,10 +60,13 @@ pub(super) fn game_content_problem(id: &str) -> String {
 
 /// Whether enabling a pack rewrites `key`: the list of packs in `settings.xml`.
 pub(super) fn enabling_owns(key: &NativeKey) -> bool {
+    // A number picks one of several same-named elements: `content/0` is `content`.
     let list = |section: &str| {
-        ["content/GraphicPack", "GraphicPack"]
-            .iter()
-            .any(|root| section == *root || section.starts_with(&format!("{root}/")))
+        let mut names = section
+            .split('/')
+            .filter(|part| part.parse::<usize>().is_err())
+            .skip_while(|part| *part == "content");
+        names.next() == Some("GraphicPack")
     };
     key.file == CONFIG && key.section.as_deref().is_some_and(list)
 }
@@ -222,13 +225,18 @@ impl Adapter for CemuAdapter {
     fn is_running(&self, processes: &dyn ProcessList) -> RunState {
         // A native install goes by its binary's name, the Flatpak by its app id, and an AppImage,
         // whose command name is `AppRun`, by the executable inside it, whatever it is called.
-        [
-            run_state(processes, Some(installs::BINARY), None),
-            run_state(processes, None, Some(installs::FLATPAK_ID)),
-            runs_executable(processes, installs::BINARY),
-        ]
-        .into_iter()
-        .fold(RunState::NotRunning, worse)
+        installs::NATIVE_NAMES
+            .into_iter()
+            .flat_map(|name| {
+                [
+                    run_state(processes, Some(name), None),
+                    runs_executable(processes, name),
+                ]
+            })
+            .fold(
+                run_state(processes, None, Some(installs::FLATPAK_ID)),
+                worse,
+            )
     }
 
     fn probe_recipe(&self, install: &Install) -> Result<ProbeRecipe, Unsupported> {

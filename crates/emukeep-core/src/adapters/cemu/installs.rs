@@ -25,7 +25,7 @@ pub(super) const FLATPAK_ID: &str = "info.cemu.Cemu";
 pub(super) const BINARY: &str = "Cemu";
 
 /// The names a native Cemu goes by on `PATH`, in the order tried.
-const NATIVE_NAMES: [&str; 2] = [BINARY, "cemu"];
+pub(super) const NATIVE_NAMES: [&str; 2] = [BINARY, "cemu"];
 
 /// The binary inside an AppImage, which holds the build's version.
 const APPIMAGE_BINARY: &str = "usr/bin/Cemu";

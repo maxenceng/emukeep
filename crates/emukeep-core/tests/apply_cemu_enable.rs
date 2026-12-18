@@ -208,6 +208,27 @@ fn the_same_pack_enabled_twice_with_different_presets_is_refused() {
 }
 
 #[test]
+fn a_third_enable_is_judged_against_every_earlier_one_of_the_pack() {
+    let reason = refused(
+        "enable = [{ name = \"Alpha\", presets = { \"Aspect Ratio\" = \"21:9\" } }, { name = \"Alpha\", presets = { Resolution = \"1280x720 (HD)\" } }, { name = \"Alpha\", presets = { Resolution = \"1920x1080 (Full HD)\" } }]\n",
+    );
+    assert!(
+        reason.contains("Alpha") && reason.contains("enabled twice"),
+        "{reason}"
+    );
+}
+
+#[test]
+fn another_spelling_of_the_name_is_the_same_pack() {
+    for other in ["downloadedGraphicPacks/Alpha", "./Alpha", "Alpha/"] {
+        let reason = refused(&format!(
+            "enable = [{{ name = \"Alpha\", presets = {{ \"Aspect Ratio\" = \"21:9\" }} }}, {{ name = \"{other}\", presets = {{ \"Aspect Ratio\" = \"16:9 (Default)\" }} }}]\n",
+        ));
+        assert!(reason.contains("enabled twice"), "{other}: {reason}");
+    }
+}
+
+#[test]
 fn the_same_pack_enabled_twice_with_other_categories_gets_both() {
     let fixture = cemu(
         "enable = [{ name = \"Alpha\", presets = { \"Aspect Ratio\" = \"21:9\" } }, { name = \"Alpha\", presets = { Resolution = \"1280x720 (HD)\" } }]\n",

@@ -153,6 +153,25 @@ fn a_renamed_appimage_is_running_by_the_executable_its_process_runs() {
 }
 
 #[test]
+fn a_native_install_started_as_cemu_in_lower_case_is_running() {
+    let home = Home::from_fixture("cemu-native");
+    let adapter = CemuAdapter::new("cemu", Host::at(home.path()));
+
+    for running in [
+        Running {
+            names: vec!["cemu"],
+            executables: vec![],
+        },
+        Running {
+            names: vec!["wrapper"],
+            executables: vec!["/usr/bin/cemu"],
+        },
+    ] {
+        assert_eq!(adapter.is_running(&running), RunState::Running);
+    }
+}
+
+#[test]
 fn a_system_that_will_not_list_processes_leaves_it_not_known() {
     struct Unlistable;
     impl ProcessList for Unlistable {

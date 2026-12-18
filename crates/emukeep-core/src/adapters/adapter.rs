@@ -396,7 +396,7 @@ pub struct GlobalFiles {
     /// already holds what `files/` holds is not staged. Staging later content sees them, so a
     /// pack placed in a run can be enabled in the same run.
     pub folders: Vec<PlacedFolder>,
-    /// What the run has turned on so far, to refuse the same thing turned on twice differently.
+    /// What the run has turned on so far, each by the name the adapter resolved it to, to refuse the same thing turned on twice differently.
     pub enabled: Vec<Enabling>,
     /// What was found and the run goes on despite, for a person to read.
     pub warnings: Vec<String>,
