@@ -141,8 +141,7 @@ impl Location {
             .join(format!("{id}.ini"))
     }
 
-    /// Cemu's data folder: it holds `graphicPacks/`, and is where a placed pack is staged, on the
-    /// same filesystem and outside the folder Cemu scans for packs.
+    /// Cemu's data folder, which holds `graphicPacks/`.
     pub fn data_folder(&self) -> &Path {
         &self.data_folder
     }
@@ -168,7 +167,9 @@ impl Location {
             }
             Origin::Flatpak(files) => read_shipped(&files.join(member)),
             Origin::Native(binary) => {
-                let prefix = binary.parent().and_then(Path::parent).unwrap_or(binary);
+                // A link on `PATH` is not beside what Cemu ships: the binary it leads to is.
+                let binary = fs::canonicalize(binary).map_err(|err| io_error(binary, &err))?;
+                let prefix = binary.parent().and_then(Path::parent).unwrap_or(&binary);
                 read_shipped(&prefix.join(member))
             }
         }
@@ -190,14 +191,19 @@ impl Location {
     }
 }
 
-/// The text of a file Cemu ships; `None` when it is not there.
+fn io_error(path: &Path, err: &std::io::Error) -> AdapterError {
+    AdapterError::Io {
+        path: path.to_owned(),
+        message: err.to_string(),
+    }
+}
+
+/// The text of a file Cemu ships; `None` when it is not there. Cemu reads bytes, and two profiles
+/// it ships have a comment that is not UTF-8: such a byte is replaced, as only a comment has one.
 fn read_shipped(path: &Path) -> Result<Option<String>, AdapterError> {
-    match fs::read_to_string(path) {
-        Ok(text) => Ok(Some(text)),
+    match fs::read(path) {
+        Ok(bytes) => Ok(Some(String::from_utf8_lossy(&bytes).into_owned())),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(err) => Err(AdapterError::Io {
-            path: path.to_owned(),
-            message: err.to_string(),
-        }),
+        Err(err) => Err(io_error(path, &err)),
     }
 }

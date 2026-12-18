@@ -396,7 +396,9 @@ pub struct GlobalFiles {
     /// already holds what `files/` holds is not staged. Staging later content sees them, so a
     /// pack placed in a run can be enabled in the same run.
     pub folders: Vec<PlacedFolder>,
-    /// What the run has turned on so far, each by the name the adapter resolved it to, to refuse the same thing turned on twice differently.
+    /// What the run has turned on so far, to refuse the same thing turned on twice differently.
+    /// Each is named by what the adapter resolved it to, not as the intent spells it: do not
+    /// compare it with a name of the intent.
     pub enabled: Vec<Enabling>,
     /// What was found and the run goes on despite, for a person to read.
     pub warnings: Vec<String>,
@@ -567,13 +569,18 @@ pub trait Adapter {
     /// Content scoped to a game goes to [`Adapter::stage_content`], and a single file to
     /// [`Adapter::place_content`]: the scope and what is placed route it, so a caller never tries
     /// one and falls back to another.
+    ///
+    /// By default the folder is refused for the reason [`Adapter::content_destination`] gives.
     fn stage_global_content(
         &self,
         _install: &Install,
         _files: &mut GlobalFiles,
-        _source: &Path,
+        source: &Path,
         content: &Content,
     ) -> Result<(), AdapterError> {
+        if let Content::Place(relative) = content {
+            self.content_destination(source, relative)?;
+        }
         Err(Unsupported {
             what: match content {
                 Content::Place(_) => "a folder without a game",

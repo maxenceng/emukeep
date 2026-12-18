@@ -96,6 +96,17 @@ pub(in crate::adapters::cemu) fn enable(
         {
             found.push(index);
         }
+        // The form older builds wrote, which Cemu still reads, and reads before a second entry.
+        let old = key(&format!("{LIST}/Entry/{index}"), "filename");
+        if doc
+            .text(&old)?
+            .is_some_and(|name| wanted.contains(&normal(&name)))
+        {
+            return Err(refuse(format!(
+                "lists the pack in the form older Cemu builds wrote (entry {} of its graphic packs): start and close Cemu once, so it saves the list in its current form",
+                index + 1
+            )));
+        }
     }
     if found.len() > 1 {
         return Err(refuse(format!(

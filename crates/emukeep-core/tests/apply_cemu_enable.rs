@@ -275,6 +275,12 @@ fn a_pack_placed_by_the_same_run_can_be_enabled_with_its_presets() {
 #[test]
 fn a_settings_file_that_is_not_there_refuses_enabling_and_creates_nothing() {
     let fixture = machine("cemu-never-run", "cemu", "enable = [\"Own\"]\n");
+    fixture
+        .home
+        .path()
+        .join(PACKS)
+        .join("Own")
+        .pipe_create("[Definition]\nversion = 7\n");
     let before = snapshot(fixture.home.path());
 
     let report = run(
@@ -285,7 +291,66 @@ fn a_settings_file_that_is_not_there_refuses_enabling_and_creates_nothing() {
     );
 
     assert_ne!(report.targets[0].status, Status::Written, "{report:?}");
+    assert!(
+        report.targets[0]
+            .reason
+            .as_deref()
+            .unwrap_or_default()
+            .contains("settings.xml"),
+        "{report:?}"
+    );
     assert_eq!(snapshot(fixture.home.path()), before);
+}
+
+#[test]
+fn a_preset_without_a_condition_has_no_warning() {
+    let fixture =
+        cemu("enable = [{ name = \"Alpha\", presets = { \"Aspect Ratio\" = \"21:9\" } }]\n");
+
+    let report = applied(&fixture);
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    assert!(report.targets[0].warnings.is_empty(), "{report:?}");
+}
+
+#[test]
+fn a_config_with_no_pack_list_gets_one() {
+    let fixture = cemu("enable = [\"Own\"]\n");
+    let config = fixture.home.path().join(CONFIG);
+    std::fs::write(&config, "<content>\n    <logflag>0</logflag>\n</content>\n").unwrap();
+
+    let report = applied(&fixture);
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    assert_eq!(
+        fixture.home.read(CONFIG),
+        "<content>\n    <logflag>0</logflag>\n    <GraphicPack>\n        <Entry filename=\"graphicPacks/Own/rules.txt\"/>\n    </GraphicPack>\n</content>\n"
+    );
+    assert_eq!(applied(&fixture).targets[0].status, Status::Unchanged);
+}
+
+#[test]
+fn a_name_that_leaves_the_packs_folder_is_refused() {
+    for name in ["../Own", "/Own", "Own/../Own", "."] {
+        let reason = refused(&format!("enable = [\"{name}\"]\n"));
+        assert!(
+            reason.contains("not the name of a graphic pack"),
+            "{reason}"
+        );
+    }
+}
+
+#[test]
+fn an_entry_in_the_form_older_builds_wrote_is_refused_and_not_doubled() {
+    let fixture = cemu("enable = [\"Own\"]\n");
+    let config = fixture.home.path().join(CONFIG);
+    let text = "<content>\n    <GraphicPack>\n        <Entry>\n            <filename>graphicPacks/Own/rules.txt</filename>\n        </Entry>\n    </GraphicPack>\n</content>\n";
+    std::fs::write(&config, text).unwrap();
+
+    let report = applied(&fixture);
+
+    assert_eq!(report.targets[0].status, Status::Refused, "{report:?}");
+    assert_eq!(fixture.home.read(CONFIG), text);
 }
 
 trait CreateRules {

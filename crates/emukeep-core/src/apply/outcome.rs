@@ -27,7 +27,7 @@ pub enum Change {
     Keys { path: PathBuf, keys: Vec<String> },
     /// A content file placed, or a settings file that gains content.
     Placed { path: PathBuf },
-    /// A code, patch or graphic pack turned on for a game.
+    /// A code, patch or mod turned on for a game.
     Enabled { game: String, name: String },
     /// Something no game owns, such as a Cemu graphic pack, turned on.
     EnabledGlobally { name: String },

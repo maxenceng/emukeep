@@ -209,6 +209,16 @@ fn a_native_entry_on_a_binding_a_layout_owns_is_refused_at_load_and_a_per_game_o
         refused[0].contains("written by layout `wiiu`"),
         "{refused:?}"
     );
+    // Neither may an entry of one display profile set it.
+    let scoped = files(
+        &format!(
+            "{LAYOUT}[profile.default]\n[profile.default.cemu.{}",
+            &binding[1..]
+        ),
+        "",
+    )
+    .expect_err("refused");
+    assert!(scoped[0].contains("written by layout `wiiu`"), "{scoped:?}");
     // Another system's layout does not own it.
     assert!(files("[layout.switch]\na = \"south\"\n", binding).is_ok());
     // A per-game entry on the profile selector wins over the layout.

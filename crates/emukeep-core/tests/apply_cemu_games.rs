@@ -174,3 +174,95 @@ fn an_appimage_that_cannot_be_unpacked_for_its_shipped_profile_is_an_error_not_n
     assert_eq!(report.targets[0].status, Status::Refused, "{report:?}");
     assert_eq!(snapshot(fixture.home.path()), before);
 }
+
+#[test]
+fn a_native_cemu_behind_a_link_still_starts_from_its_shipped_profile() {
+    use emukeep_core::adapters::{AdapterRegistry, Host};
+    let fixture = cemu(&format!(
+        "[game.{SHIPPED}.\"gameProfile.ini\".CPU]\ncpuMode = 4\n"
+    ));
+    let links = fixture.home.path().join("links/bin");
+    fs::create_dir_all(&links).expect("create");
+    std::os::unix::fs::symlink(fixture.home.path().join("usr/bin/Cemu"), links.join("cemu"))
+        .expect("link");
+    let source = AdapterRegistry::on(Host {
+        path: vec![links],
+        ..Host::at(fixture.home.path())
+    });
+
+    let report = run(&fixture, &source, &[], Flags::default());
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    assert!(
+        fixture
+            .home
+            .read(NEW_FILE)
+            .contains("loadSharedLibraries = true")
+    );
+}
+
+#[test]
+fn a_shipped_profile_whose_comment_is_not_utf_8_is_still_the_start() {
+    let fixture = cemu(&format!(
+        "[game.{SHIPPED}.\"gameProfile.ini\".CPU]\ncpuMode = 4\n"
+    ));
+    let shipped = fixture
+        .home
+        .path()
+        .join(format!("usr/share/Cemu/gameProfiles/default/{SHIPPED}.ini"));
+    fs::write(
+        &shipped,
+        b"# Deus Ex \x96 cut\n[General]\nstartWithPadView = true\n",
+    )
+    .unwrap();
+
+    let report = run(&fixture, &registry(&fixture), &[], Flags::default());
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    assert!(
+        fixture
+            .home
+            .read(NEW_FILE)
+            .ends_with("[General]\nstartWithPadView = true\n[CPU]\ncpuMode = 4\n")
+    );
+}
+
+#[test]
+fn the_flatpaks_shipped_profile_is_read_from_its_deployment() {
+    let fixture = machine(
+        "cemu-flatpak",
+        "cemu",
+        &format!("[game.{SHIPPED}.\"gameProfile.ini\".CPU]\ncpuMode = 4\n"),
+    );
+
+    let report = run(&fixture, &registry(&fixture), &[], Flags::default());
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    let written = fixture.home.read(&format!(
+        ".var/app/info.cemu.Cemu/config/Cemu/gameProfiles/{SHIPPED}.ini"
+    ));
+    assert!(written.contains("loadSharedLibraries = true"), "{written}");
+    assert!(written.contains("cpuMode = 4"), "{written}");
+}
+
+#[test]
+fn an_entry_on_a_controller_profile_changes_only_its_value() {
+    let path = ".config/Cemu/controllerProfiles/controller0.xml";
+    let fixture = cemu(
+        "[\"controllerProfiles/controller0.xml\".\"emulated_controller/controller/mappings/entry/1\"]\nbutton = 7\n",
+    );
+    let before = fixture.home.read(path);
+
+    let report = run(&fixture, &registry(&fixture), &[], Flags::default());
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    let after = fixture.home.read(path);
+    let changed: Vec<_> = before
+        .lines()
+        .zip(after.lines())
+        .filter(|(old, new)| old != new)
+        .collect();
+    assert_eq!(before.lines().count(), after.lines().count());
+    assert_eq!(changed.len(), 1, "{after}");
+    assert!(changed[0].1.contains("<button>7</button>"), "{after}");
+}

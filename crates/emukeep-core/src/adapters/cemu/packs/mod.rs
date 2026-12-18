@@ -89,6 +89,15 @@ pub(super) fn stage(
     }
 }
 
+/// Where a placed pack is staged: beside `graphicPacks/`, outside what Cemu scans for packs. When
+/// that folder is a link, beside what it leads to, which may be on another filesystem.
+fn scratch(data_folder: &Path) -> PathBuf {
+    fs::canonicalize(data_folder.join("graphicPacks"))
+        .ok()
+        .and_then(|packs| packs.parent().map(Path::to_path_buf))
+        .unwrap_or_else(|| data_folder.to_path_buf())
+}
+
 /// Stages the folder `relative` of `files/` as the pack of that name. A folder that holds the
 /// same files already is left alone.
 fn place(
@@ -98,11 +107,11 @@ fn place(
     relative: &Path,
 ) -> Result<(), AdapterError> {
     let shown = relative.display().to_string();
-    let Some(plain) = plain(relative).filter(|plain| plain.components().count() == 1) else {
+    let Some(plain) = plain(relative) else {
         return Err(refused(
             packs,
             &shown,
-            "a graphic pack is a folder directly inside files/",
+            "a graphic pack is a folder inside files/",
         ));
     };
     let from = source.join(&plain);
@@ -144,7 +153,7 @@ fn place(
         files.folders.push(PlacedFolder {
             source: from,
             destination,
-            scratch: packs.data_folder.to_path_buf(),
+            scratch: scratch(packs.data_folder),
         });
     }
     Ok(())

@@ -31,7 +31,12 @@ pub(super) fn of(adapter: &dyn Adapter, staged: &Staged) -> Result<Vec<Change>, 
                 });
             }
         }
-        changes.extend(install.content.iter().cloned());
+        // Installs that share a folder or a file each stage what one write does.
+        for change in &install.content {
+            if !changes.contains(change) {
+                changes.push(change.clone());
+            }
+        }
     }
     changes.extend(staged.placements.iter().map(|placement| Change::Placed {
         path: placement.destination.clone(),

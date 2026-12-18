@@ -26,46 +26,70 @@ impl GraphicPackPreset {
     /// The value the preset gives the variable `name` (written without its `$`), as text; the
     /// first line of that name when it is given twice.
     pub fn variable(&self, name: &str) -> Option<&str> {
-        self.variables
-            .iter()
-            .find(|(variable, _)| variable == name)
-            .map(|(_, value)| value.as_str())
+        first(&self.variables, name)
     }
+}
+
+fn first<'a>(variables: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    variables
+        .iter()
+        .find(|(variable, _)| variable == name)
+        .map(|(_, value)| value.as_str())
+}
+
+/// The variables `section` sets: its options whose name starts with `$`.
+fn variables(section: &ini::Section) -> Vec<(String, String)> {
+    section
+        .options
+        .iter()
+        .filter_map(|(name, value)| {
+            let name = name.strip_prefix('$')?;
+            let name = name.split_once(':').map_or(name, |(name, _)| name);
+            Some((name.trim().to_owned(), value.clone()))
+        })
+        .collect()
 }
 
 /// The presets of a graphic pack's `rules.txt`, in the order the file gives them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GraphicPackRules {
     presets: Vec<GraphicPackPreset>,
+    /// The variables of `[Default]`, which hold where no chosen preset sets them.
+    defaults: Vec<(String, String)>,
 }
 
 impl GraphicPackRules {
     /// The presets `text`, the content of a `rules.txt`, offers. A `[Preset]` with no `name`,
     /// which Cemu skips, is not one.
     pub fn parse(text: &str) -> Self {
-        let presets = ini::parse(text)
+        let sections = ini::parse(text);
+        let defaults = sections
+            .iter()
+            .filter(|section| section.is("Default"))
+            .flat_map(variables)
+            .collect();
+        let presets = sections
             .iter()
             .filter(|section| section.is("Preset"))
             .filter_map(|section| {
                 let value = |name: &str| section.find(name).map(|(_, value)| value.clone());
-                let variables = section
-                    .options
-                    .iter()
-                    .filter_map(|(name, value)| {
-                        let name = name.strip_prefix('$')?;
-                        let name = name.split_once(':').map_or(name, |(name, _)| name);
-                        Some((name.trim().to_owned(), value.clone()))
-                    })
-                    .collect();
                 Some(GraphicPackPreset {
                     category: value("category").unwrap_or_default(),
                     name: value("name")?,
                     condition: value("condition"),
-                    variables,
+                    variables: variables(section),
                 })
             })
             .collect();
-        Self { presets }
+        Self { presets, defaults }
+    }
+
+    /// The value of the variable `name` (written without its `$`) with `preset` chosen: the
+    /// preset's own, else the one `[Default]` gives.
+    pub fn variable<'a>(&'a self, preset: &'a GraphicPackPreset, name: &str) -> Option<&'a str> {
+        preset
+            .variable(name)
+            .or_else(|| first(&self.defaults, name))
     }
 
     pub fn presets(&self) -> &[GraphicPackPreset] {

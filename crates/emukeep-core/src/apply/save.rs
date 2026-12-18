@@ -1,6 +1,7 @@
 //! Saving what was staged, and putting every file back when one save fails or a value does not
 //! read back as staged.
 
+use std::collections::HashSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -72,11 +73,16 @@ pub(super) fn save(adapter: &dyn Adapter, staged: &Staged, files: &Path) -> Resu
     place_folders(staged, &backups)
 }
 
-/// Places the folders staged for games, after everything else, and puts back every folder placed
-/// and every file written when one fails.
+/// Places the folders staged, after everything else, and puts back every folder placed and every
+/// file written when one fails. Installs that share a data folder stage the same folder each: it is
+/// placed once, as a second placement would take the first one's for the user's own.
 fn place_folders(staged: &Staged, backups: &[Backup]) -> Result<(), Unsaved> {
     let mut placed = Vec::new();
+    let mut seen = HashSet::new();
     for folder in staged.installs.iter().flat_map(StagedInstall::folders) {
+        if !seen.insert(&folder.destination) {
+            continue;
+        }
         match folder.place() {
             Ok(done) => placed.push(done),
             Err(err) => {

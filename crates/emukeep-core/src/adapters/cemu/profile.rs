@@ -69,6 +69,25 @@ fn holds(value: &Value, held: &str) -> bool {
     }
 }
 
+/// `value` as the line must hold it for Cemu to read it whole: text that Cemu would cut at a `#`
+/// or a `;`, or trim, goes in double quotes, which Cemu drops. A quote has no escape, so text
+/// holding one is refused.
+fn written(key: &NativeKey, value: &Value) -> Result<Value, CodecError> {
+    let Value::String(text) = value else {
+        return Ok(value.clone());
+    };
+    if text.contains('"') {
+        return Err(CodecError::new(
+            &key.file,
+            format!("{key} holds a double quote, which Cemu cannot read in a value"),
+        ));
+    }
+    if text.contains(['#', ';']) || text.trim_matches([' ', '\t']) != text {
+        return Ok(Value::String(format!("\"{text}\"")));
+    }
+    Ok(value.clone())
+}
+
 impl Codec for GameProfile {
     fn get(&self, key: &NativeKey) -> Result<Option<Value>, CodecError> {
         Ok(self.effective(key).map(|(_, _, value)| infer_value(&value)))
@@ -82,7 +101,7 @@ impl Codec for GameProfile {
             return Ok(());
         }
         let spelled = self.spelled(key);
-        self.inner.set(&spelled, value)
+        self.inner.set(&spelled, &written(key, value)?)
     }
 
     fn unset(&mut self, key: &NativeKey) -> Result<(), CodecError> {
@@ -151,6 +170,49 @@ mod tests {
             .set(&key("Graphics", "other"), &Value::Boolean(false))
             .expect("set");
         assert_eq!(numeric.render(), "[Graphics]\nflag = 1\nother = FALSE\n");
+    }
+
+    #[test]
+    fn text_cemu_would_cut_or_trim_is_quoted_and_reads_back_whole() {
+        for text in ["Pad #1", "a;b", " padded "] {
+            let mut file = profile("[Controller]\n");
+            let controller = key("Controller", "controller1");
+            let value = Value::String(text.into());
+
+            file.set(&controller, &value).expect("set");
+
+            assert_eq!(
+                file.render(),
+                format!("[Controller]\ncontroller1 = \"{text}\"\n")
+            );
+            assert_eq!(file.get(&controller).expect("read"), Some(value.clone()));
+            let before = file.render().to_owned();
+            file.set(&controller, &value).expect("set again");
+            assert_eq!(file.render(), before);
+        }
+    }
+
+    #[test]
+    fn text_with_a_double_quote_is_refused_and_changes_nothing() {
+        let mut file = profile("[Controller]\n");
+
+        let refused = file.set(
+            &key("Controller", "controller1"),
+            &Value::String("my \"pad\"".into()),
+        );
+
+        assert!(refused.is_err());
+        assert_eq!(file.render(), "[Controller]\n");
+    }
+
+    #[test]
+    fn a_section_header_with_a_comment_after_it_is_the_section() {
+        let mut file = profile("[Graphics] # mine\nk = 1\n");
+
+        file.set(&key("graphics", "k"), &Value::Integer(2))
+            .expect("set");
+
+        assert_eq!(file.render(), "[Graphics] # mine\nk = 2\n");
     }
 
     #[test]

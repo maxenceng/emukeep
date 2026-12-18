@@ -359,3 +359,26 @@ fn a_document_counts_same_named_elements_and_reads_text_as_written() {
     assert_eq!(doc.text(&key(Some("a/e/1"), "@x")).unwrap(), None);
     assert_eq!(doc.text(&key(Some("a/none"), "c")).unwrap(), None);
 }
+
+#[test]
+fn a_number_that_names_no_element_is_refused_and_changes_nothing() {
+    for (text, section) in [
+        ("<content>\n  <List/>\n</content>\n", "content/List/Entry/1"),
+        ("<content>\n</content>\n", "content/List/Entry/5"),
+        ("<content>\n</content>\n", "content/List/1/Entry"),
+        ("<content>\n</content>\n", "content/0/0"),
+        ("<content>\n</content>\n", "content/List/0/0"),
+    ] {
+        for key in ["x", "@x"] {
+            let mut doc = XmlDocument::open("settings.xml", text).expect("an XML file");
+
+            let set = doc.set(
+                &NativeKey::new("settings.xml", Some(section), key),
+                &Value::String("y".into()),
+            );
+
+            assert!(set.is_err(), "{section} {key}");
+            assert_eq!(doc.render(), text, "{section} {key}");
+        }
+    }
+}

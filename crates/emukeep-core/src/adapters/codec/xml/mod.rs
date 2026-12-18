@@ -212,8 +212,8 @@ impl XmlDocument {
                 let eol = eol_of(&self.text);
                 let (_, child_indent) = self.indents(scope, &unit);
                 let refuse = |m: String| CodecError::new(&self.file, m);
-                // The elements to make, without the numbers that picked a sibling among them.
-                let names = element_names(rest);
+                let siblings = scope.kids.iter().filter(|e| e.name == rest[0]).count();
+                let names = element_names(rest, siblings).map_err(refuse)?;
                 let nested = match key.key.strip_prefix('@') {
                     // The attribute belongs to the innermost element made.
                     Some(attr) => {
@@ -428,13 +428,27 @@ fn escape(value: &str, quote: Option<char>) -> String {
     out
 }
 
-/// The names of the elements a missing path makes: the segments that are not numbers picking one
-/// of several same-named siblings.
-fn element_names(rest: &[String]) -> Vec<String> {
-    rest.iter()
-        .filter(|segment| path::index(segment).is_none())
-        .cloned()
-        .collect()
+/// The names of the elements a missing path makes, without the numbers that pick one of several
+/// same-named siblings. A number is refused unless it follows a name and is the next one free:
+/// `siblings` for the first name, which has that many already, and 0 inside an element being made.
+/// Dropping another number would write to an element the path does not name.
+fn element_names(rest: &[String], siblings: usize) -> Result<Vec<String>, String> {
+    let mut names = Vec::new();
+    let mut segments = rest.iter().peekable();
+    while let Some(name) = segments.next() {
+        if path::index(name).is_some() {
+            return Err(format!("the number {name} does not follow an element name"));
+        }
+        let next = if names.is_empty() { siblings } else { 0 };
+        if let Some(number) = segments.peek().and_then(|segment| path::index(segment)) {
+            if number != next {
+                return Err(format!("there is no `{name}` number {number}"));
+            }
+            segments.next();
+        }
+        names.push(name.clone());
+    }
+    Ok(names)
 }
 
 /// An element `name` with one attribute and nothing in it.

@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::adapter::{
-    Adapter, AdapterError, CloseMethod, GameFiles, GlobalFiles, IdRules, Install, OpenFile,
-    ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
+    Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, OpenFile, ProbeRecipe, Run,
+    RunState, StartMode, Unsupported, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::codec::{self, Format};
@@ -215,23 +215,6 @@ impl Adapter for EdenAdapter {
 
     fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {
         Err(Unsupported { what: "id rules" })
-    }
-
-    fn stage_global_content(
-        &self,
-        _: &Install,
-        _: &mut GlobalFiles,
-        _: &Path,
-        content: &Content,
-    ) -> Result<(), AdapterError> {
-        // A mod is a folder of a game's `load/<TITLEID>`, and a name to enable is a game's.
-        Err(Unsupported {
-            what: match content {
-                Content::Place(_) => "a mod without a game",
-                Content::Enable(_) => "enabling content without a game",
-            },
-        }
-        .into())
     }
 
     fn content_destination(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {

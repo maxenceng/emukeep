@@ -61,15 +61,17 @@ fn pick(preset: &GraphicPackPreset) -> PresetPick {
     }
 }
 
-/// The number a preset's variable `name` is, when it is one.
-fn number(preset: &GraphicPackPreset, name: &str) -> Option<f64> {
-    preset.variable(name)?.trim().parse().ok()
+/// The number the text of a variable is, when it is one.
+fn number(text: Option<&str>) -> Option<f64> {
+    text?.trim().parse().ok()
 }
 
 impl GraphicPackRules {
     /// The presets for rendering at `size` with `ratio`. The resolution is the first preset, in
     /// the order of the file, whose name starts with the size and whose `$width` and `$height`
-    /// are it: a heading such as `---- Ultra wide 21:9 ----` sets neither. The aspect ratio is
+    /// are it, taken from `[Default]` where the preset sets none, as packs leave them out of the
+    /// game's own size. The name keeps out a heading such as `---- Ultra wide 21:9 ----`. The
+    /// aspect ratio is
     /// the first preset of the category that sets `$aspectRatioWidth` and `$aspectRatioHeight`
     /// whose two numbers are in the proportion of `ratio`; a pack with no such category has none
     /// to choose.
@@ -77,16 +79,16 @@ impl GraphicPackRules {
         let label = format!("{}x{}", size.width, size.height);
         let resolution = self.presets().iter().find(|preset| {
             preset.name.starts_with(&label)
-                && number(preset, "width") == Some(f64::from(size.width))
-                && number(preset, "height") == Some(f64::from(size.height))
+                && number(self.variable(preset, "width")) == Some(f64::from(size.width))
+                && number(self.variable(preset, "height")) == Some(f64::from(size.height))
         });
         let Some(resolution) = resolution else {
             return PresetChoice::NoMatch;
         };
         let sides = |preset: &GraphicPackPreset| {
             Some((
-                number(preset, "aspectRatioWidth")?,
-                number(preset, "aspectRatioHeight")?,
+                number(preset.variable("aspectRatioWidth"))?,
+                number(preset.variable("aspectRatioHeight"))?,
             ))
         };
         let ratios: Vec<_> = self
@@ -207,6 +209,24 @@ mod tests {
             panic!("a match");
         };
         assert_eq!(chosen.resolution.name, "1920x1080 (real)");
+    }
+
+    #[test]
+    fn a_preset_that_sets_no_size_has_the_one_of_the_default_section() {
+        let pack = GraphicPackRules::parse(
+            "[Default]\n$width = 1280\n$height = 720\n\n[Preset]\nname = ---- 16:9 ----\n\n\
+             [Preset]\nname = 1280x720 (HD, Default)\n\n[Preset]\nname = 1920x1080\n",
+        );
+
+        let PresetChoice::Chosen(chosen) = choose(&pack, 1280, 720, (16, 9)) else {
+            panic!("a match");
+        };
+        assert_eq!(chosen.resolution.name, "1280x720 (HD, Default)");
+        assert_eq!(
+            choose(&pack, 1920, 1080, (16, 9)),
+            PresetChoice::NoMatch,
+            "its name is the size, and the size it gives is the default one"
+        );
     }
 
     #[test]
