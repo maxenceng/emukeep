@@ -15,6 +15,7 @@
 
 mod adapter;
 mod appimage;
+mod binary_version;
 pub mod codec;
 mod content;
 mod dolphin;
