@@ -1,0 +1,12 @@
+Fixture home for the Azahar adapter: an AppImage in ~/Applications (azahar.AppImage, empty: the tests give its runtime a stand-in), the config at ~/.config/azahar-emu and the data at ~/.local/share/azahar-emu.
+
+qt-config.ini is cut down from a real 2127.1.1 file to the sections the adapter tests touch, with every personal value replaced: the controller's guid is zeros, the paths are placeholders. It keeps what Qt writes: @Variant numbers, `key\default` lines, the `[UI] resolution_factor` that sits beside `screenshot_resolution_factor`, and `[Layout] layout_option` already hybrid (5). custom/0004000000033500.ini is a game's own file as Azahar writes it (`key\use_global`, then the value when the game has its own). cheats/0004000000033500.txt holds two cheats, one on. load/ holds a mod folder for two games and a texture folder for one, with placeholder text.
+
+Files:
+  Applications/azahar.AppImage
+  .config/azahar-emu/custom/0004000000033500.ini
+  .config/azahar-emu/qt-config.ini
+  .local/share/azahar-emu/cheats/0004000000033500.txt
+  .local/share/azahar-emu/load/mods/0004000000033500/romfs/data.txt
+  .local/share/azahar-emu/load/mods/00040000001B5000/romfs/data.txt
+  .local/share/azahar-emu/load/textures/0004000000033500/tex1_64x64_0000000000000000_9.png

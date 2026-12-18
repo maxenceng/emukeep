@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.azahar_emu.Azahar</id>
+  <name>Azahar</name>
+  <releases>
+    <release version="2127.1.1" date="2026-12-13" />
+  </releases>
+</component>

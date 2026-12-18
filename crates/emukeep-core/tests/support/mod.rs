@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 pub mod appimage;
 pub mod apply;
+pub mod azahar;
 pub mod contract;
 pub mod doctor;
 pub mod duckstation;
