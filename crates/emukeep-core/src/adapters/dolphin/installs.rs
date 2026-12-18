@@ -105,11 +105,8 @@ fn shipped_games(prefix: &Path) -> Option<PathBuf> {
 /// The directory a native Dolphin is installed under (`/usr` for `/usr/bin/dolphin-emu`), found
 /// from the first directory of `PATH` that holds one of its binaries.
 fn native_prefix(host: &Host) -> Option<PathBuf> {
-    host.path
-        .iter()
-        .find(|dir| BINARIES.iter().any(|binary| dir.join(binary).is_file()))
-        .and_then(|dir| dir.parent())
-        .map(Path::to_owned)
+    host.find_binary(&BINARIES)
+        .and_then(|binary| binary.parent()?.parent().map(Path::to_owned))
 }
 
 fn native_dirs(host: &Host) -> UserDirs {

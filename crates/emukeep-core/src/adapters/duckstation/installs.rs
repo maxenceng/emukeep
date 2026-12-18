@@ -15,7 +15,7 @@ use super::{binary, ini};
 use crate::adapters::content::Resource;
 use crate::adapters::version::{Version, VersionScheme};
 use crate::adapters::{
-    AdapterError, AppImageRuntime, Host, Install, InstallKind, appimage, flatpak, metainfo,
+    AdapterError, AppImageRuntime, Host, Install, InstallKind, appimage, files, flatpak, metainfo,
 };
 
 /// DuckStation's app id: the Flatpak's, and what its metainfo file is named after.
@@ -99,7 +99,7 @@ pub(super) fn locations(host: &Host) -> Vec<Location> {
         None => (local, host.home.join(".config/duckstation")),
     };
     let mut found = Vec::new();
-    for image in appimages(&host.home.join("Applications")) {
+    for image in appimage::named(&host.home.join("Applications"), "duckstation") {
         found.push(Location {
             origin: Origin::AppImage(image),
             data_root: root.clone(),
@@ -153,7 +153,7 @@ impl Location {
         files.insert(CONFIG.to_owned(), self.config());
         let profiles = self
             .folders()
-            .map(|folders| ini_files(&folders.input_profiles))
+            .map(|folders| files::ini_files(&folders.input_profiles))
             .unwrap_or_default();
         for path in profiles {
             if let Some(name) = path.file_name().and_then(OsStr::to_str) {
@@ -246,45 +246,7 @@ impl Location {
     }
 }
 
-/// The `.ini` files in `dir`, in name order; none when it is not there.
-fn ini_files(dir: &Path) -> Vec<PathBuf> {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    let mut files: Vec<PathBuf> = entries
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| path.is_file() && path.extension() == Some(OsStr::new("ini")))
-        .collect();
-    files.sort();
-    files
-}
-
-/// The AppImages of DuckStation in `dir`: files called `duckstation*.AppImage`, in any case, in
-/// name order.
-fn appimages(dir: &Path) -> Vec<PathBuf> {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    let mut images: Vec<PathBuf> = entries
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| path.is_file())
-        .filter(|path| {
-            path.file_name()
-                .and_then(OsStr::to_str)
-                .map(str::to_ascii_lowercase)
-                .is_some_and(|name| name.starts_with("duckstation") && name.ends_with(".appimage"))
-        })
-        .collect();
-    images.sort();
-    images
-}
-
 /// The binary of a native install, found in the first directory of `PATH` that holds it.
 fn native_binary(host: &Host) -> Option<PathBuf> {
-    host.path
-        .iter()
-        .map(|dir| dir.join(BINARY))
-        .find(|binary| binary.is_file())
+    host.find_binary(&[BINARY])
 }

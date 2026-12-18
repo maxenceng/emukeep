@@ -58,6 +58,15 @@ impl Host {
         }
     }
 
+    /// The first of `names` that a directory of `PATH` holds as a file, looked for directory by
+    /// directory in `PATH`'s order.
+    pub(super) fn find_binary(&self, names: &[&str]) -> Option<PathBuf> {
+        self.path
+            .iter()
+            .flat_map(|dir| names.iter().map(move |name| dir.join(name)))
+            .find(|binary| binary.is_file())
+    }
+
     /// `name` as a path, when it is set and absolute: the XDG rule, which ignores a relative one.
     pub fn absolute_env(&self, name: &str) -> Option<PathBuf> {
         let path = PathBuf::from(self.env.get(name)?);

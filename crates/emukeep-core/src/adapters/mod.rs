@@ -21,6 +21,7 @@ mod dolphin;
 mod duckstation;
 mod emudeck;
 mod esde;
+mod files;
 mod flatpak;
 mod generic;
 mod host;
