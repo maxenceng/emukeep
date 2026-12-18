@@ -1,0 +1,15 @@
+Fixture home for the Eden adapter: an eden binary on PATH (usr/bin/eden, a placeholder text) with its metainfo in usr/share/metainfo, the config at ~/.config/eden and the data at ~/.local/share/eden.
+
+The configs and mods are the same as in ../eden-flatpak.
+
+Files:
+  .config/eden/custom/01007300020FA000.ini
+  .config/eden/input/Handheld.ini
+  .config/eden/qt-config.ini
+  .local/share/eden/load/0100000000010000/ModA/exefs/main.pchtxt
+  .local/share/eden/load/01007300020FA000/ModA/README.txt
+  .local/share/eden/load/01007300020FA000/ModA/exefs/main.pchtxt
+  .local/share/eden/load/01007300020FA000/ModB/README.txt
+  .local/share/eden/load/01007300020FA000/ModB/exefs/main.pchtxt
+  usr/bin/eden
+  usr/share/metainfo/dev.eden_emu.eden.metainfo.xml

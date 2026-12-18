@@ -1,0 +1,14 @@
+Fixture home for the Eden adapter: the user Flatpak dev.eden_emu.eden, whose config and data folders are under ~/.var/app.
+
+qt-config.ini is cut down from the scrubbed machine fixture ../../codec/machine/eden/qt-config.ini to the sections the adapter tests touch, with [Data%20Storage] holding the defaults a fresh install writes (an empty load_directory with \default=true) and [DisabledAddOns] listing mods of two games. custom/01007300020FA000.ini is a game's own file as Eden writes it (use_global, default, value). input/Handheld.ini is a profile. load/ holds mod folders with placeholder patch text. The metainfo is cut down to its release list, as the Flathub build writes it.
+
+Files:
+  .local/share/flatpak/app/dev.eden_emu.eden/current/active/files/share/metainfo/dev.eden_emu.eden.metainfo.xml
+  .var/app/dev.eden_emu.eden/config/eden/custom/01007300020FA000.ini
+  .var/app/dev.eden_emu.eden/config/eden/input/Handheld.ini
+  .var/app/dev.eden_emu.eden/config/eden/qt-config.ini
+  .var/app/dev.eden_emu.eden/data/eden/load/0100000000010000/ModA/exefs/main.pchtxt
+  .var/app/dev.eden_emu.eden/data/eden/load/01007300020FA000/ModA/README.txt
+  .var/app/dev.eden_emu.eden/data/eden/load/01007300020FA000/ModA/exefs/main.pchtxt
+  .var/app/dev.eden_emu.eden/data/eden/load/01007300020FA000/ModB/README.txt
+  .var/app/dev.eden_emu.eden/data/eden/load/01007300020FA000/ModB/exefs/main.pchtxt
