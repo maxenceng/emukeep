@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use super::adapter::Adapter;
 use super::appimage::{AppImageRuntime, RunsImage};
+use super::cemu::{self, CemuAdapter};
 use super::dolphin::{self, DolphinAdapter};
 use super::duckstation::{self, DuckstationAdapter};
 use super::eden::{self, EdenAdapter};
@@ -63,6 +64,11 @@ impl AdapterRegistry {
                 self.host.clone(),
                 self.appimages.clone(),
             ))),
+            (TargetKind::Emulator, Some(Named::Cemu)) => Some(Box::new(CemuAdapter::with_runtime(
+                name,
+                self.host.clone(),
+                self.appimages.clone(),
+            ))),
             (TargetKind::Frontend, Some(Named::EmuDeck)) => {
                 Some(Box::new(EmuDeckAdapter::new(name, self.host.clone())))
             }
@@ -88,7 +94,7 @@ impl AdapterRegistry {
 impl TargetCatalog for AdapterRegistry {
     fn kind(&self, target: &str) -> Option<AdapterKind> {
         named(target).map(|named| match named {
-            Named::Dolphin | Named::Pcsx2 | Named::Duckstation | Named::Eden => {
+            Named::Dolphin | Named::Pcsx2 | Named::Duckstation | Named::Eden | Named::Cemu => {
                 AdapterKind::Emulator
             }
             Named::EmuDeck | Named::EsDe => AdapterKind::Frontend,
@@ -114,6 +120,7 @@ impl TargetCatalog for AdapterRegistry {
             Some(Named::Pcsx2) => pcsx2::owned_keys(entry),
             Some(Named::Duckstation) => duckstation::owned_keys(entry),
             Some(Named::Eden) => eden::owned_keys(entry),
+            Some(Named::Cemu) => cemu::owned_keys(entry),
             Some(Named::EmuDeck | Named::EsDe) | None => Vec::new(),
         }
     }
@@ -124,6 +131,7 @@ impl TargetCatalog for AdapterRegistry {
             Named::Pcsx2 => pcsx2::check_game_id(id).err(),
             Named::Duckstation => duckstation::check_game_id(id).err(),
             Named::Eden => eden::check_game_id(id).err(),
+            Named::Cemu => cemu::check_game_id(id).err(),
             Named::EmuDeck | Named::EsDe => None,
         }
     }
@@ -136,7 +144,19 @@ impl TargetCatalog for AdapterRegistry {
     }
 
     fn enabling_owns(&self, target: &str, key: &NativeKey) -> bool {
-        matches!(named(target), Some(Named::Eden)) && eden::enabling_owns(key)
+        match named(target) {
+            Some(Named::Eden) => eden::enabling_owns(key),
+            Some(Named::Cemu) => cemu::enabling_owns(key),
+            _ => false,
+        }
+    }
+
+    fn takes_presets(&self, target: &str) -> bool {
+        matches!(named(target), Some(Named::Cemu))
+    }
+
+    fn game_content_problem(&self, target: &str, id: &str) -> Option<String> {
+        matches!(named(target), Some(Named::Cemu)).then(|| cemu::game_content_problem(id))
     }
 }
 
@@ -146,6 +166,7 @@ enum Named {
     Pcsx2,
     Duckstation,
     Eden,
+    Cemu,
     EmuDeck,
     EsDe,
 }
@@ -156,6 +177,7 @@ fn named(target: &str) -> Option<Named> {
         "pcsx2" => Some(Named::Pcsx2),
         "duckstation" => Some(Named::Duckstation),
         "eden" => Some(Named::Eden),
+        "cemu" => Some(Named::Cemu),
         "emudeck" => Some(Named::EmuDeck),
         "esde" => Some(Named::EsDe),
         _ => None,

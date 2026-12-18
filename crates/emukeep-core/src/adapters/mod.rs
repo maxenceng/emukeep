@@ -4,7 +4,7 @@
 //! whether the target runs and declines what it does not know. [`GenericFileAdapter`] handles
 //! any target the intent declares with `[paths]`; [`DolphinAdapter`] knows Dolphin's installs,
 //! files, per-game files and codes, and [`Pcsx2Adapter`] PCSX2's, with its patches and cheats, and [`DuckstationAdapter`]
-//! DuckStation's, with its `.cht` patches and cheats, and [`EdenAdapter`] Eden's, with its per-game files and mod folders. The frontends have theirs: [`EmuDeckAdapter`]
+//! DuckStation's, with its `.cht` patches and cheats, and [`EdenAdapter`] Eden's, with its per-game files and mod folders, and [`CemuAdapter`] Cemu's, with its game profiles and graphic packs. The frontends have theirs: [`EmuDeckAdapter`]
 //! keeps the app's `settings.json` and the `settings.sh` its launchers read in step, and reads
 //! AutoMap; [`EsDeAdapter`] places content files into ES-DE's `custom_systems/`.
 //! What an AppImage holds is read through [`AppImageRuntime`]. The [`AdapterRegistry`] hands out the adapter
@@ -16,6 +16,7 @@
 mod adapter;
 mod appimage;
 mod binary_version;
+mod cemu;
 pub mod codec;
 mod content;
 mod dolphin;
@@ -42,6 +43,10 @@ pub use adapter::{
     Mirrored, OpenFile, OtherConfig, ProbeLink, ProbeRecipe, Run, RunState, StartMode, Unsupported,
 };
 pub use appimage::{AppImageRuntime, Extracted, RunsImage, extract as extract_appimage};
+pub use cemu::{
+    AspectRatio, CemuAdapter, ChosenPresets, GraphicPackPreset, GraphicPackRules, PixelSize,
+    PresetChoice, PresetPick,
+};
 pub use content::{Placed, PlacedFolder};
 pub use dolphin::DolphinAdapter;
 pub use duckstation::DuckstationAdapter;

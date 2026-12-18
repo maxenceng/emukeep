@@ -1,0 +1,203 @@
+//! Finding Cemu's installs and, for each, where its files are.
+//!
+//! Cemu keeps its config in `$XDG_CONFIG_HOME/Cemu` and its data (graphic packs, the MLC) in
+//! `$XDG_DATA_HOME/Cemu`, each variable when it is set and not empty, else `~/.config` and
+//! `~/.local/share` (`CemuApp::DeterminePaths`); the Flatpak has its own under `~/.var/app`.
+//! What Cemu ships (`gameProfiles/default`) is in `share/Cemu` of the install. Portable mode (a
+//! `portable` folder beside the executable) is not followed.
+
+use std::collections::BTreeMap;
+use std::ffi::OsStr;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use super::binary;
+use crate::adapters::locate::Located;
+use crate::adapters::version::{Version, VersionScheme};
+use crate::adapters::{
+    AdapterError, AppImageRuntime, Host, Install, InstallKind, appimage, files, flatpak, metainfo,
+};
+
+/// Cemu's app id: the Flatpak's, and what its metainfo file is named after in a Flathub build.
+pub(super) const FLATPAK_ID: &str = "info.cemu.Cemu";
+
+/// The binary of an AppImage and of a distribution's package, which names the process too.
+pub(super) const BINARY: &str = "Cemu";
+
+/// The names a native Cemu goes by on `PATH`, in the order tried.
+const NATIVE_NAMES: [&str; 2] = [BINARY, "cemu"];
+
+/// The binary inside an AppImage, which holds the build's version.
+const APPIMAGE_BINARY: &str = "usr/bin/Cemu";
+
+/// The logical file of the main config.
+pub(super) const CONFIG: &str = "settings.xml";
+
+/// The logical files of the controller profiles, in the folder of their name.
+const PROFILES: &str = "controllerProfiles";
+
+/// Where an install is, which says where its version and what it ships are.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Origin {
+    AppImage(PathBuf),
+    /// The `files` dir of the app's active deployment: its `/app`.
+    Flatpak(PathBuf),
+    /// The binary as found on `PATH`.
+    Native(PathBuf),
+}
+
+/// An install as far as it can be told without reading its version, which for an AppImage means
+/// running it.
+#[derive(Debug, Clone)]
+pub(super) struct Location {
+    pub origin: Origin,
+    config_root: PathBuf,
+    data_folder: PathBuf,
+}
+
+pub(super) fn locations(host: &Host) -> Vec<Location> {
+    let xdg = |variable: &str, fallback: &str| {
+        host.path_env(variable)
+            .unwrap_or_else(|| host.home.join(fallback))
+            .join("Cemu")
+    };
+    let (config_root, data_folder) = (
+        xdg("XDG_CONFIG_HOME", ".config"),
+        xdg("XDG_DATA_HOME", ".local/share"),
+    );
+    let on_host = |origin| Location {
+        origin,
+        config_root: config_root.clone(),
+        data_folder: data_folder.clone(),
+    };
+    let mut found: Vec<Location> = appimage::named(&host.home.join("Applications"), "cemu")
+        .into_iter()
+        .map(|image| on_host(Origin::AppImage(image)))
+        .collect();
+    let sandbox = host.home.join(".var/app").join(FLATPAK_ID);
+    for active in flatpak::active_deployments(host, FLATPAK_ID) {
+        found.push(Location {
+            origin: Origin::Flatpak(active.join("files")),
+            config_root: sandbox.join("config/Cemu"),
+            data_folder: sandbox.join("data/Cemu"),
+        });
+    }
+    if let Some(binary) = host.find_binary(&NATIVE_NAMES) {
+        found.push(on_host(Origin::Native(binary)));
+    }
+    found
+}
+
+impl Located for Location {
+    fn kind(&self) -> InstallKind {
+        Location::kind(self)
+    }
+
+    fn files(&self) -> BTreeMap<String, PathBuf> {
+        Location::files(self)
+    }
+
+    fn install(&self, runtime: &dyn AppImageRuntime) -> Install {
+        Location::install(self, runtime)
+    }
+}
+
+impl Location {
+    pub fn kind(&self) -> InstallKind {
+        match self.origin {
+            Origin::AppImage(_) => InstallKind::AppImage,
+            Origin::Flatpak(_) => InstallKind::Flatpak,
+            Origin::Native(_) => InstallKind::Native,
+        }
+    }
+
+    /// The install, with its version read: for an AppImage that runs its own runtime.
+    pub fn install(&self, runtime: &dyn AppImageRuntime) -> Install {
+        Install {
+            kind: self.kind(),
+            version: self.version(runtime),
+            files: self.files(),
+        }
+    }
+
+    /// The install as far as the files go, which is what tells one location's install from
+    /// another's without reading versions: `settings.xml` and the controller profiles there are.
+    pub fn files(&self) -> BTreeMap<String, PathBuf> {
+        let mut files = BTreeMap::new();
+        files.insert(CONFIG.to_owned(), self.config_root.join(CONFIG));
+        for path in files::with_extension(&self.config_root.join(PROFILES), "xml") {
+            if let Some(name) = path.file_name().and_then(OsStr::to_str) {
+                files.insert(format!("{PROFILES}/{name}"), path.clone());
+            }
+        }
+        files
+    }
+
+    /// Where Cemu reads a game's own profile from: `gameProfiles/<title id>.ini` of the config
+    /// folder.
+    pub fn game_file(&self, id: &str) -> PathBuf {
+        self.config_root
+            .join("gameProfiles")
+            .join(format!("{id}.ini"))
+    }
+
+    /// Cemu's data folder: it holds `graphicPacks/`, and is where a placed pack is staged, on the
+    /// same filesystem and outside the folder Cemu scans for packs.
+    pub fn data_folder(&self) -> &Path {
+        &self.data_folder
+    }
+
+    /// The profile Cemu ships for the title `id`: `gameProfiles/default/<id>.ini` of its share
+    /// folder. `None` when Cemu ships none for the title. A profile that is there and cannot be
+    /// read is an error: starting from nothing would drop the settings the title needs.
+    pub fn shipped_profile(
+        &self,
+        runtime: &dyn AppImageRuntime,
+        id: &str,
+    ) -> Result<Option<String>, AdapterError> {
+        let member = format!("share/Cemu/gameProfiles/default/{id}.ini");
+        match &self.origin {
+            Origin::AppImage(image) => {
+                let inside = format!("usr/{member}");
+                let extracted =
+                    appimage::extract(runtime, image, &inside).map_err(|err| AdapterError::Io {
+                        path: image.clone(),
+                        message: err.to_string(),
+                    })?;
+                read_shipped(&extracted.root().join(inside))
+            }
+            Origin::Flatpak(files) => read_shipped(&files.join(member)),
+            Origin::Native(binary) => {
+                let prefix = binary.parent().and_then(Path::parent).unwrap_or(binary);
+                read_shipped(&prefix.join(member))
+            }
+        }
+    }
+
+    fn version(&self, runtime: &dyn AppImageRuntime) -> Option<Version> {
+        match &self.origin {
+            Origin::AppImage(image) => {
+                let extracted = appimage::extract(runtime, image, APPIMAGE_BINARY).ok()?;
+                binary::version_of(&extracted.root().join(APPIMAGE_BINARY))
+            }
+            Origin::Flatpak(files) => metainfo::newest_for_app(
+                &files.join("share/metainfo"),
+                FLATPAK_ID,
+                VersionScheme::Dotted,
+            ),
+            Origin::Native(binary) => binary::version_of(binary),
+        }
+    }
+}
+
+/// The text of a file Cemu ships; `None` when it is not there.
+fn read_shipped(path: &Path) -> Result<Option<String>, AdapterError> {
+    match fs::read_to_string(path) {
+        Ok(text) => Ok(Some(text)),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(AdapterError::Io {
+            path: path.to_owned(),
+            message: err.to_string(),
+        }),
+    }
+}
