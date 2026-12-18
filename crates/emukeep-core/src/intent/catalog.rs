@@ -60,4 +60,12 @@ pub trait TargetCatalog {
     fn game_key_problem(&self, _target: &str, _key: &NativeKey) -> Option<String> {
         None
     }
+
+    /// Whether enabling content in `target` rewrites `key`, as Eden's enabling rewrites its
+    /// disabled add-ons. The loader refuses a native entry on such a key in an intent that also
+    /// enables content for the target: two inputs for one setting. `false` for a target that
+    /// does not say.
+    fn enabling_owns(&self, _target: &str, _key: &NativeKey) -> bool {
+        false
+    }
 }

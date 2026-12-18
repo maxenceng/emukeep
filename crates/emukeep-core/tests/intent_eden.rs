@@ -181,3 +181,25 @@ fn the_catalog_reports_the_keys_of_a_profile_and_a_layout_including_their_per_ga
             .is_empty()
     );
 }
+
+#[test]
+fn a_native_entry_on_the_disabled_add_ons_beside_an_enabling_is_refused_naming_both() {
+    let native = "[\"qt-config.ini\".DisabledAddOns]\nsize = 0\n";
+    let enabling = "[game.01007300020FA000]\nenable = [\"ModA\"]\n";
+
+    let refused = load_eden(&format!("{native}{enabling}")).expect_err("refused");
+
+    assert_eq!(refused.len(), 1, "{refused:?}");
+    assert!(
+        refused[0].starts_with("emulators/eden.toml:2:"),
+        "{refused:?}"
+    );
+    assert!(refused[0].contains("DisabledAddOns"), "{refused:?}");
+    assert!(refused[0].contains("emulators/eden.toml:4"), "{refused:?}");
+}
+
+#[test]
+fn a_native_entry_on_the_disabled_add_ons_loads_when_nothing_is_enabled() {
+    let intent = load_eden("[\"qt-config.ini\".DisabledAddOns]\nsize = 0\n").expect("loads");
+    assert_eq!(intent.entries().len(), 1);
+}

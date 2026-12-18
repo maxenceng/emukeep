@@ -20,7 +20,7 @@
 use crate::adapters::codec::{self, Codec, CodecError, Format};
 use crate::intent::{NativeKey, Value};
 
-const SECTION: &str = "DisabledAddOns";
+pub(super) const SECTION: &str = "DisabledAddOns";
 
 fn key(name: &str) -> NativeKey {
     NativeKey::new(super::CONFIG, Some(SECTION), name)

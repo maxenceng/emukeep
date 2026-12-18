@@ -134,6 +134,10 @@ impl TargetCatalog for AdapterRegistry {
             _ => None,
         }
     }
+
+    fn enabling_owns(&self, target: &str, key: &NativeKey) -> bool {
+        matches!(named(target), Some(Named::Eden)) && eden::enabling_owns(key)
+    }
 }
 
 /// The targets that have a named adapter, by the name the intent gives them.

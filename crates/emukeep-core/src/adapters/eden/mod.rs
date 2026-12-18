@@ -44,6 +44,11 @@ pub(super) fn game_key_problem(key: &NativeKey) -> Option<String> {
     sections::problem(key)
 }
 
+/// Whether enabling a mod rewrites `key`: every key of `qt-config.ini [DisabledAddOns]`.
+pub(super) fn enabling_owns(key: &NativeKey) -> bool {
+    key.file == CONFIG && key.section.as_deref() == Some(addons::SECTION)
+}
+
 /// The adapter of the target called `name` in the intent.
 #[derive(Debug, Clone)]
 pub struct EdenAdapter {
