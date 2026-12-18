@@ -158,6 +158,12 @@ Notes:
 4. **Scratch seeding:** copy the user's config, then force the keys in section 5. For Eden, also link `keys/`.
 5. **RetroArch:** appended values leak into whatever `retroarch.cfg` is active, so do this only on scratch copies and mask the appended keys in the diff.
 
+## Eden probe recipe
+
+The Eden adapter's `probe_recipe` is this document applied: a nested display, closed with SIGTERM, the config folder created before Eden starts (so the migration prompt does not show), `[UI] check_for_updates = false` seeded, and the user's `keys/` folder linked into the scratch data folder (so the missing-keys prompt does not show; the link is a step of the recipe, since a copy would duplicate the user's keys).
+
+Observed run: none. The recipe is derived from Eden's source and from sections 1 to 5 above, and the adapter's tests check the recipe it returns, not a run of Eden. The machine this was written on has no native Eden and no SteamOS, and a run would start the user's real Flatpak against their keys, so it was left for the probe ticket to do on a device with a scratch home. Until then it is unverified that Eden exits cleanly on SIGTERM without prompting under headless gamescope, and that it keeps `check_for_updates = false` from the seed.
+
 ## Limits
 
 - Nothing was executed: no emulator, no Deck. Signal delivery into the Flatpak PID namespace, Qt/wx startup under headless gamescope, and the `WM_DELETE_WINDOW` close all need one on-device test.
