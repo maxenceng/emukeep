@@ -1,0 +1,14 @@
+Fixture home for the Cemu adapter: an AppImage in ~/Applications (an empty file; tests stand in for the AppImage's own runtime, which would unpack its binary and the profiles it ships) with the config at ~/.config/Cemu and the data at ~/.local/share/Cemu.
+
+The configs and packs are the same as in ../cemu-flatpak and ../cemu-native. settings.xml is cut down to the keys the adapter tests touch and a list of packs: Alpha (with presets, one that has a condition) enabled with two presets, Beta (disabled) and Gamma (no presets). controllerProfiles/controller0.xml is a profile with a stand-in pad. gameProfiles/00050000101c9500.ini is a game's own profile. The packs are stand-in rules.txt files: Alpha has resolution and aspect ratio presets, Beta uncategorised ones and Gamma none, and Own is a pack placed by hand outside downloadedGraphicPacks.
+
+Files:
+  .config/Cemu/controllerProfiles/controller0.xml
+  .config/Cemu/gameProfiles/00050000101c9500.ini
+  .config/Cemu/settings.xml
+  .local/share/Cemu/graphicPacks/Own/README.txt
+  .local/share/Cemu/graphicPacks/Own/rules.txt
+  .local/share/Cemu/graphicPacks/downloadedGraphicPacks/Alpha/rules.txt
+  .local/share/Cemu/graphicPacks/downloadedGraphicPacks/Beta/rules.txt
+  .local/share/Cemu/graphicPacks/downloadedGraphicPacks/Gamma/rules.txt
+  Applications/Cemu-2.6.AppImage

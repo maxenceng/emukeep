@@ -68,4 +68,19 @@ pub trait TargetCatalog {
     fn enabling_owns(&self, _target: &str, _key: &NativeKey) -> bool {
         false
     }
+
+    /// Whether `target` turns content on with presets, which `enable` then names beside the
+    /// content (a Cemu graphic pack's). The loader refuses presets for a target that does not.
+    /// `false` for a target that does not say.
+    fn takes_presets(&self, _target: &str) -> bool {
+        false
+    }
+
+    /// Why `target` takes no content for one game, when what it turns on or places is not the
+    /// game's (a Cemu graphic pack is Cemu's, whichever titles its rules name). `id` is the
+    /// game's native id. The loader refuses the entry with it. `None` for a target whose content
+    /// belongs to games, and for a target that does not say.
+    fn game_content_problem(&self, _target: &str, _id: &str) -> Option<String> {
+        None
+    }
 }

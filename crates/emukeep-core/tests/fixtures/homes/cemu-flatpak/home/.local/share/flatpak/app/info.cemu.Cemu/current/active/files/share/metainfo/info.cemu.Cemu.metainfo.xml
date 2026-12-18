@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>info.cemu.Cemu</id>
+  <name>Cemu</name>
+  <releases>
+    <release version="2.6" date="2025-08-01" />
+    <release version="2.5" date="2025-06-01" />
+  </releases>
+</component>

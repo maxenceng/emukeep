@@ -22,6 +22,7 @@ fn writing(text: &str) -> StagedInstall {
         own: vec![file],
         games: Vec::new(),
         expected: Vec::new(),
+        global_folders: Vec::new(),
         content: Vec::new(),
     }
 }

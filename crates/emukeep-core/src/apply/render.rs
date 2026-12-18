@@ -80,6 +80,7 @@ fn change_text(change: &Change) -> String {
         Change::Keys { path, keys } => format!("{}: {}", path.display(), keys.join(", ")),
         Change::Placed { path } => format!("placed {}", path.display()),
         Change::Enabled { game, name } => format!("enabled `{name}` for game {game}"),
+        Change::EnabledGlobally { name } => format!("enabled `{name}`"),
     }
 }
 
@@ -132,5 +133,8 @@ fn change_json(change: &Change) -> String {
             string(game),
             string(name)
         ),
+        Change::EnabledGlobally { name } => {
+            format!(r#"{{"kind":"enabled","name":{}}}"#, string(name))
+        }
     }
 }

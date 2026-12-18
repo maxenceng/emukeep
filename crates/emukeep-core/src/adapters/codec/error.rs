@@ -15,7 +15,7 @@ pub struct CodecError {
 
 impl CodecError {
     /// A refusal that names no line, such as an edit asking for the wrong kind of value.
-    pub(super) fn new(file: &str, message: impl Into<String>) -> Self {
+    pub(in crate::adapters) fn new(file: &str, message: impl Into<String>) -> Self {
         Self {
             file: file.to_owned(),
             line: None,

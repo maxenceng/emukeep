@@ -3,80 +3,29 @@
 //! Eden's build writes `BUILD_FULLNAME` into `scm_rev.cpp` (`CMakeModules/GenerateSCMRev.cmake`):
 //! the repository's name, a space, the build's version and a space, `Eden v0.2.1 ` for a release
 //! tag. A dev or nightly build holds a commit hash and a branch instead (`Eden Nightly 3c303d6a1b-master `),
-//! which is not a version. A string literal ends in a NUL, and what comes before it is the end of
-//! another string (a NUL) or data that is not text: Eden 0.2.1's official AppImage puts the name
-//! right after a table of addresses. So a version is such a name ending at a NUL with no printable
-//! text glued to its front: text that only holds one (`xEden v0.2.1 `) is not.
+//! which is not a version.
 
-use std::collections::BTreeSet;
-use std::fs::File;
-use std::io::{self, BufReader, Read};
 use std::path::Path;
 
+use crate::adapters::binary_version::{self, BuildName};
 use crate::adapters::version::{Version, VersionScheme};
 
-/// The longest build name: `Eden v`, a version with a candidate and a space, with room. Only
-/// that many bytes before a NUL are kept, with the byte before them.
-const LONGEST: usize = 48;
+const NAME: BuildName = BuildName {
+    prefix: "Eden ",
+    suffix: " ",
+    scheme: VersionScheme::DottedRc,
+    dotted: true,
+};
 
 /// The release the binary at `path` is, when it holds one release's name and no other.
 pub(super) fn version_of(path: &Path) -> Option<Version> {
-    scan(BufReader::with_capacity(64 * 1024, File::open(path).ok()?))
+    binary_version::version_of(path, &NAME)
 }
 
-/// The release `reader` holds the name of. Two different releases are not one answer, so they
-/// are none.
-pub(super) fn scan(mut reader: impl Read) -> Option<Version> {
-    let mut found = BTreeSet::new();
-    let mut token: Vec<u8> = Vec::with_capacity(4 * LONGEST);
-    let mut chunk = [0_u8; 64 * 1024];
-    loop {
-        let read = match reader.read(&mut chunk) {
-            Ok(0) => break,
-            Ok(read) => read,
-            Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
-            Err(_) => return None,
-        };
-        for &byte in &chunk[..read] {
-            if byte == 0 {
-                if let Some(version) = release(&token) {
-                    found.insert(version);
-                }
-                token.clear();
-            } else {
-                if token.len() == 4 * LONGEST {
-                    // Only the tail can hold a name ending at the next NUL.
-                    token.drain(..3 * LONGEST);
-                }
-                token.push(byte);
-            }
-        }
-    }
-    // A string at the very end of the file has no NUL after it.
-    if let Some(version) = release(&token) {
-        found.insert(version);
-    }
-    let mut releases = found.into_iter();
-    match (releases.next(), releases.next()) {
-        (Some(version), None) => Some(version),
-        _ => None,
-    }
-}
-
-/// The release `text` ends with the name of, when it ends with `Eden <version> ` and what comes
-/// before the name, if anything, is not printable text.
-fn release(text: &[u8]) -> Option<Version> {
-    let start = text.windows(5).rposition(|window| window == b"Eden ")?;
-    if start
-        .checked_sub(1)
-        .is_some_and(|before| text[before].is_ascii_graphic() || text[before] == b' ')
-    {
-        return None;
-    }
-    let version = std::str::from_utf8(&text[start + 5..])
-        .ok()?
-        .strip_suffix(' ')?;
-    VersionScheme::DottedRc.parse(version)
+/// The release `reader` holds the name of.
+#[cfg(test)]
+pub(super) fn scan(reader: impl std::io::Read) -> Option<Version> {
+    binary_version::scan(reader, &NAME)
 }
 
 #[cfg(test)]

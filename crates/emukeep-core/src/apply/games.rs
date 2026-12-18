@@ -181,9 +181,9 @@ fn gained(
             .filter(|file| !before.contains(file))
             .map(|(path, _)| Change::Placed { path: path.clone() })
             .collect(),
-        Content::Enable(name) if before != after => vec![Change::Enabled {
+        Content::Enable(enabling) if before != after => vec![Change::Enabled {
             game: id.to_owned(),
-            name: name.clone(),
+            name: enabling.name.clone(),
         }],
         Content::Enable(_) => Vec::new(),
     }

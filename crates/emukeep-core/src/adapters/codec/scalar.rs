@@ -13,7 +13,7 @@ pub(super) fn render(value: &Value) -> String {
 }
 
 /// The value a bare token most plausibly is: a boolean, a number, else a string.
-pub(super) fn infer(text: &str) -> Value {
+pub(in crate::adapters) fn infer(text: &str) -> Value {
     match text {
         "true" => return Value::Boolean(true),
         "false" => return Value::Boolean(false),
@@ -36,7 +36,7 @@ pub(super) fn infer(text: &str) -> Value {
 
 /// Whether `text`, as a file holds it, already stands for `value`: `1` and `1.0` are the same
 /// number, but only `true` and `false` are booleans.
-pub(super) fn same_as_text(value: &Value, text: &str) -> bool {
+pub(in crate::adapters) fn same_as_text(value: &Value, text: &str) -> bool {
     match value {
         Value::String(s) => s == text,
         Value::Boolean(b) => text == if *b { "true" } else { "false" },

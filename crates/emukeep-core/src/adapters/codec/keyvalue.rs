@@ -456,6 +456,19 @@ fn bom_at(text: &str, line_start: usize) -> usize {
     if line_start == 0 { bom_len(text) } else { 0 }
 }
 
+/// The name in `line`, a section header; `None` when its `]` is missing. A plain INI header may
+/// have a comment after it.
+fn header_name(dialect: Dialect, line: &str) -> Option<&str> {
+    let inner = line.trim_end().strip_prefix('[')?;
+    if dialect == Dialect::Ini
+        && let Some((name, after)) = inner.split_once(']')
+        && after.trim_start().starts_with(|c| dialect.comment(c))
+    {
+        return Some(name);
+    }
+    inner.strip_suffix(']')
+}
+
 fn scan(dialect: Dialect, file: &str, text: &str) -> Result<Vec<Line>, CodecError> {
     let mut lines = Vec::new();
     let mut section: Option<String> = None;
@@ -479,13 +492,9 @@ fn scan(dialect: Dialect, file: &str, text: &str) -> Result<Vec<Line>, CodecErro
         } else if trimmed.chars().next().is_some_and(|c| dialect.comment(c)) {
             Kind::Comment
         } else if trimmed.starts_with('[') && dialect != Dialect::RetroArch {
-            let name = trimmed
-                .trim_end()
-                .strip_suffix(']')
-                .map(|inner| &inner[1..])
-                .ok_or_else(|| {
-                    CodecError::at(file, number(), "section header is missing its `]`")
-                })?;
+            let name = header_name(dialect, trimmed).ok_or_else(|| {
+                CodecError::at(file, number(), "section header is missing its `]`")
+            })?;
             section = Some(name.to_owned());
             Kind::Section(name.to_owned())
         } else if let Some(eq_rel) = trimmed.find('=') {

@@ -44,7 +44,7 @@ pub fn place(path: &str) -> Content {
 }
 
 pub fn enable(name: &str) -> Content {
-    Content::Enable(name.to_owned())
+    Content::Enable(name.into())
 }
 
 /// Stages `contents` in order into the game's files, as `apply` would, checks the run, and

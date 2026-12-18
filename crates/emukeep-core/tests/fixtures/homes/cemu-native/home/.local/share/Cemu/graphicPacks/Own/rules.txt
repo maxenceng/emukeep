@@ -1,0 +1,6 @@
+[Definition]
+titleIds = 00050000101c9500
+name = Own (stand-in)
+path = "Own"
+description = A pack the user placed by hand
+version = 7

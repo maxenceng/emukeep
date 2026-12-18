@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<content>
+    <logflag>0</logflag>
+    <mlc_path></mlc_path>
+    <check_update>true</check_update>
+    <fullscreen>false</fullscreen>
+    <vk_warning>false</vk_warning>
+    <GraphicPack>
+        <Entry filename="graphicPacks/downloadedGraphicPacks/Alpha/rules.txt">
+            <Preset>
+                <category>Resolution</category>
+                <preset>1280x720</preset>
+            </Preset>
+            <Preset>
+                <category>Aspect Ratio</category>
+                <preset>16:9 (Default)</preset>
+            </Preset>
+        </Entry>
+        <Entry filename="graphicPacks/downloadedGraphicPacks/Beta/rules.txt" disabled="true"/>
+        <Entry filename="graphicPacks/downloadedGraphicPacks/Gamma/rules.txt"/>
+    </GraphicPack>
+</content>

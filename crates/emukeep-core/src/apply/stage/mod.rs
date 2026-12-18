@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use super::placements::{self, Placement};
-use super::{Change, games, translate};
+use super::{Change, games, global, translate};
 use crate::adapters::{
     Adapter, AdapterError, GameFiles, Install, OpenFile, PlacedFolder, stage_entries,
 };
@@ -29,7 +29,9 @@ pub(super) struct StagedInstall {
     pub games: Vec<(String, GameFiles)>,
     /// The keys each staged settings file was staged with, to read back once it is saved.
     pub expected: Vec<Expected>,
-    /// The content placed or enabled for games, which the settings keys do not say.
+    /// The folders staged to be placed whole that no game owns, such as a Cemu graphic pack.
+    pub global_folders: Vec<PlacedFolder>,
+    /// The content placed or enabled, which the settings keys do not say.
     pub content: Vec<Change>,
 }
 
@@ -55,9 +57,11 @@ impl StagedInstall {
             .chain(self.games.iter().flat_map(|(_, files)| files.changed()))
     }
 
-    /// The folders staged to be placed whole, for each game.
+    /// The folders staged to be placed whole: the target's own, then each game's.
     pub fn folders(&self) -> impl Iterator<Item = &PlacedFolder> {
-        self.games.iter().flat_map(|(_, files)| &files.folders)
+        self.global_folders
+            .iter()
+            .chain(self.games.iter().flat_map(|(_, files)| &files.folders))
     }
 
     /// The file `expected` is about, as it is staged, when it is one that is saved: the copy
@@ -115,6 +119,13 @@ pub(super) fn stage(
             }
         }
         let own = stage_entries(adapter, &install, &entries).map_err(describe)?;
+        let global = global::stage(adapter, intent, name, &install, own)?;
+        for warning in global.warnings {
+            if !warnings.contains(&warning) {
+                warnings.push(warning);
+            }
+        }
+        let (own, global_folders) = (global.own, global.folders);
         let mut expected = Vec::new();
         let mut touched = Vec::new();
         for file in logical_files(&entries) {
@@ -139,13 +150,16 @@ pub(super) fn stage(
         let staged_games = games::stage(adapter, intent, name, &install, &own)?;
         let games = staged_games.games;
         expected.extend(staged_games.expected);
+        let mut content = global.changes;
+        content.extend(staged_games.content);
         staged.push(StagedInstall {
             install,
             own,
             touched,
             games,
             expected,
-            content: staged_games.content,
+            global_folders,
+            content,
         });
     }
     shared_files(&staged)?;

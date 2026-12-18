@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<emulated_controller>
+	<type>Wii U GamePad</type>
+	<toggle_display>0</toggle_display>
+	<controller>
+		<api>SDLController</api>
+		<uuid>0_00000000000000000000000000000000</uuid>
+		<display_name>Stand-in pad</display_name>
+		<mappings>
+			<entry>
+				<mapping>1</mapping>
+				<button>1</button>
+			</entry>
+			<entry>
+				<mapping>2</mapping>
+				<button>0</button>
+			</entry>
+		</mappings>
+	</controller>
+</emulated_controller>

@@ -1,0 +1,13 @@
+Fixture home for the Cemu adapter: the user Flatpak info.cemu.Cemu, whose config and data folders are under ~/.var/app. The configs and packs are those of ../cemu-appimage. The installed metainfo is cut down to its release list, and the profile Cemu ships for the title 0005000010101a00 is under the deployment's share/Cemu.
+
+Files:
+  .local/share/flatpak/app/info.cemu.Cemu/current/active/files/share/Cemu/gameProfiles/default/0005000010101a00.ini
+  .local/share/flatpak/app/info.cemu.Cemu/current/active/files/share/metainfo/info.cemu.Cemu.metainfo.xml
+  .var/app/info.cemu.Cemu/config/Cemu/controllerProfiles/controller0.xml
+  .var/app/info.cemu.Cemu/config/Cemu/gameProfiles/00050000101c9500.ini
+  .var/app/info.cemu.Cemu/config/Cemu/settings.xml
+  .var/app/info.cemu.Cemu/data/Cemu/graphicPacks/Own/README.txt
+  .var/app/info.cemu.Cemu/data/Cemu/graphicPacks/Own/rules.txt
+  .var/app/info.cemu.Cemu/data/Cemu/graphicPacks/downloadedGraphicPacks/Alpha/rules.txt
+  .var/app/info.cemu.Cemu/data/Cemu/graphicPacks/downloadedGraphicPacks/Beta/rules.txt
+  .var/app/info.cemu.Cemu/data/Cemu/graphicPacks/downloadedGraphicPacks/Gamma/rules.txt

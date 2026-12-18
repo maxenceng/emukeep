@@ -175,6 +175,20 @@ Observed runs, 2026-12-18, on a CachyOS desktop with gamescope's `--backend head
 
 Keys for a host install: this machine keeps them only in the Flatpak's data folder, so the recipe's link from `~/.local/share/eden/keys` would point at nothing, and a host install would show the missing-keys prompt. The AppImage run linked the Flatpak's `keys/` to observe the recipe working.
 
+## Cemu probe recipe
+
+The Cemu adapter's `probe_recipe` is this document applied: a nested display, closed with `WM_DELETE_WINDOW`, with `check_update = false` and an empty `mlc_path` seeded in the scratch `settings.xml`, so Cemu uses the MLC of its scratch data folder and never opens the user's saves.
+
+Observed run, 2026-12-18, on a CachyOS desktop with gamescope's `--backend headless` (not SteamOS), by hand: no probe runner exists yet. The official 2.6 AppImage was in `~/Applications`.
+
+- **Isolation, proven first.** The real config was copied aside. The build unpacked from the AppImage then ran under `bwrap` with the real home mounted read-only, and `HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` pointed at scratch folders. Every file it wrote was in the scratch folders. The AppImage's start-up hooks set no `XDG_*_HOME`. gamescope has to run outside `bwrap`: inside, it refuses `/tmp/.X11-unix`, which then has another owner.
+- **AppImage**, with the same variables and no `bwrap`, on a scratch copy of the user's config that `emukeep apply` had seeded. The only Cemu window with a title of its own was the main one (`Cemu 2.6`): no Getting Started dialog, no update prompt and no MLC error. GTK also has helper windows titled `AppRun.wrapped`, so a close must pick the main window by its title.
+- **`WM_DELETE_WINDOW`**, sent to that window with `XSendEvent`, closed Cemu in 0.3 seconds with exit code 0. It rewrote the scratch `settings.xml` on the way out, keeping both seeds (`mlc_path` as `<mlc_path />`).
+- **The graphic pack entries come back in another order**, with the same packs and presets. A diff of `settings.xml` before and after a probe must compare the pack list without its order.
+- **The process** has the executable `/tmp/.mount_Cemu.A<random>/usr/bin/Cemu` and the command name `cemu`, in lower case. `emukeep doctor` reported Cemu running while it ran.
+- **Afterwards** the real config, data folder and MLC were unchanged, by checksum or by size and modification time.
+- **Flatpak and native:** not run.
+
 ## Limits
 
 - Nothing was executed: no emulator, no Deck. Signal delivery into the Flatpak PID namespace, Qt/wx startup under headless gamescope, and the `WM_DELETE_WINDOW` close all need one on-device test.

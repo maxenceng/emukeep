@@ -1,0 +1,35 @@
+[Definition]
+titleIds = 00050000101c9500
+name = Alpha graphics (stand-in)
+path = "Alpha/Graphics"
+description = A stand-in for a graphic pack
+version = 7
+
+[Default]
+$width = 1280
+$height = 720
+
+[Preset]
+name = 1280x720 (HD)
+category = Resolution
+$width = 1280
+$height = 720
+
+[Preset]
+name = 1920x1080 (Full HD)
+category = Resolution
+condition = (($aspectRatioWidth - 16) == 0)
+$width = 1920
+$height = 1080
+
+[Preset]
+name = 16:9 (Default)
+category = Aspect Ratio
+$aspectRatioWidth = 16
+$aspectRatioHeight = 9
+
+[Preset]
+name = 21:9
+category = Aspect Ratio
+$aspectRatioWidth = 21
+$aspectRatioHeight = 9

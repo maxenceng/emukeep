@@ -70,7 +70,7 @@ fn placing_a_code_adds_it_to_the_games_gecko_and_action_replay_sections() {
 }
 
 fn enable(name: &str) -> Content {
-    Content::Enable(name.to_owned())
+    Content::Enable(name.into())
 }
 
 #[test]

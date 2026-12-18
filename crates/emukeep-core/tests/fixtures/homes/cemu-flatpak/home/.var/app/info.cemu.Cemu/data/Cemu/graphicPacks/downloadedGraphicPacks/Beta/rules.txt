@@ -1,0 +1,14 @@
+[Definition]
+titleIds = 00050000101c9500
+name = Beta (stand-in)
+path = "Beta"
+description = A stand-in with an uncategorised preset
+version = 7
+
+[Preset]
+name = Plain
+$mode = 1
+
+[Preset]
+name = Fancy
+$mode = 2
