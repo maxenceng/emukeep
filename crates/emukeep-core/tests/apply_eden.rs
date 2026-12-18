@@ -315,3 +315,98 @@ fn a_placement_that_fails_after_files_were_saved_puts_the_saved_files_back() {
     assert_eq!(report.targets[0].status, Status::Failed, "{report:?}");
     assert_eq!(snapshot(fixture.home.path()), before);
 }
+
+#[test]
+fn a_named_resolution_for_a_game_is_written_as_the_installs_index() {
+    let fixture = eden(&format!(
+        "[game.{GAME}.\"custom.ini\".Renderer]\nresolution_setup = \"3x\"\n"
+    ));
+    let before = fixture.home.read(CUSTOM);
+
+    let report = run(&fixture, &registry(&fixture), &[], Flags::default());
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    assert_eq!(
+        fixture.home.read(CUSTOM),
+        before.replace("resolution_setup=6\n", "resolution_setup=7\n")
+    );
+}
+
+#[test]
+fn an_unknown_version_refuses_a_games_tabled_key_too() {
+    let toml = format!("[game.{GAME}.\"custom.ini\".Renderer]\ngpu_accuracy = \"high\"\n");
+    let fixture = machine("eden-appimage", "eden", &toml);
+    let source = AdapterRegistry::on(Host::at(fixture.home.path()))
+        .with_appimage_runtime(Arc::new(StandIn::unrunnable()));
+
+    let report = run_admitted(&fixture, &source, Flags::default());
+
+    assert_eq!(report.targets[0].status, Status::Refused, "{report:?}");
+    let reason = report.targets[0].reason.as_deref().unwrap();
+    assert!(
+        reason.contains("version of eden could not be read"),
+        "{reason}"
+    );
+}
+
+#[test]
+fn two_games_enabling_beside_a_global_entry_keep_both_enablings() {
+    let fixture = eden(&format!(
+        "[\"qt-config.ini\".System]\nuse_docked_mode = 0\n[game.{GAME}]\nenable = [\"ModA\"]\n[game.0100000000010000]\nenable = [\"ModA\"]\n"
+    ));
+
+    let report = run(&fixture, &registry(&fixture), &[], Flags::default());
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    let text = fixture.home.read(CONFIG);
+    assert!(
+        text.contains("use_docked_mode\\default=false\nuse_docked_mode=0"),
+        "{text}"
+    );
+    assert!(!text.contains("=ModA"), "{text}");
+    assert!(text.contains("1\\disabled\\1\\d=ModB"), "{text}");
+    let again = run(&fixture, &registry(&fixture), &[], Flags::default());
+    assert_eq!(again.targets[0].status, Status::Unchanged, "{again:?}");
+}
+
+#[test]
+fn a_mod_goes_to_the_load_directory_the_same_run_sets() {
+    let moved = tempfile::tempdir().expect("a folder for the moved mods");
+    let fixture = with_mod(&format!(
+        "[\"qt-config.ini\".\"Data%20Storage\"]\nload_directory = \"{}\"\n[game.{GAME}]\nplace = [\"mods/Fresh\"]\n",
+        moved.path().display()
+    ));
+
+    let report = run(&fixture, &registry(&fixture), &[], Flags::default());
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    assert_eq!(
+        fs::read_to_string(moved.path().join(GAME).join("Fresh/README.txt")).unwrap(),
+        "hello"
+    );
+    assert!(!fixture.home.path().join(MODS).join("Fresh").exists());
+}
+
+#[test]
+fn a_failed_placement_puts_back_the_same_named_mods_of_two_games() {
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = eden(&format!(
+        "[game.{GAME}]\nplace = [\"mods/ModA\"]\n[game.0100000000010000]\nplace = [\"mods/ModA\"]\n[game.0100000000020000]\nplace = [\"mods/ModA\"]\n"
+    ));
+    fixture.intent_file("files/mods/ModA/README.txt", "the intent's");
+    let last = fixture
+        .home
+        .path()
+        .join(".local/share/eden/load/0100000000020000");
+    fs::create_dir_all(&last).unwrap();
+    let before = snapshot(fixture.home.path());
+    // The third game's mod folder cannot take a new folder, so the third placement fails
+    // after the first two replaced their game's ModA.
+    fs::set_permissions(&last, fs::Permissions::from_mode(0o555)).unwrap();
+
+    let report = run(&fixture, &registry(&fixture), &[], Flags::default());
+
+    fs::set_permissions(&last, fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(report.targets[0].status, Status::Failed, "{report:?}");
+    assert_eq!(snapshot(fixture.home.path()), before);
+}

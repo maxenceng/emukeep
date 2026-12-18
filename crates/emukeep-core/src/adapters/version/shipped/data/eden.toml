@@ -50,6 +50,39 @@ from = "0.0.4"
 until = "0.2.2-rc0"
 values = { low = 0, medium = 1, high = 2 }
 
+# A game's own file (`custom.ini`) holds both keys as the same index, as Eden switches them per
+# game with the same enum, so each range is repeated for it.
+[[enum]]
+file = "custom.ini"
+section = "Renderer"
+key = "resolution_setup"
+from = "0.0.3-rc1"
+until = "0.0.4-rc1"
+values = { 1_4x = 0, 1_2x = 1, 3_4x = 2, 1x = 3, 3_2x = 4, 2x = 5, 3x = 6, 4x = 7, 5x = 8, 6x = 9, 7x = 10, 8x = 11 }
+
+[[enum]]
+file = "custom.ini"
+section = "Renderer"
+key = "resolution_setup"
+from = "0.0.4-rc1"
+until = "0.2.2-rc0"
+values = { 1_4x = 0, 1_2x = 1, 3_4x = 2, 1x = 3, 5_4x = 4, 3_2x = 5, 2x = 6, 3x = 7, 4x = 8, 5x = 9, 6x = 10, 7x = 11, 8x = 12 }
+
+[[enum]]
+file = "custom.ini"
+section = "Renderer"
+key = "gpu_accuracy"
+until = "0.0.4"
+values = { normal = 0, high = 1, extreme = 2 }
+
+[[enum]]
+file = "custom.ini"
+section = "Renderer"
+key = "gpu_accuracy"
+from = "0.0.4"
+until = "0.2.2-rc0"
+values = { low = 0, medium = 1, high = 2 }
+
 # Dropped keys, each from the first release whose source no longer has it (`git tag --contains` on
 # the commit). A per-game file (`custom.ini`, the logical name of `custom/<TITLEID>.ini`) holds
 # the settings Eden can switch per game, so those are written for both files; the rest only the

@@ -156,7 +156,7 @@ impl Adapter for EdenAdapter {
         let game = mods::Game {
             target: &self.name,
             id: game,
-            load: location.load_folder()?,
+            load: location.load_folder(run.staged(&location.config()))?,
             config: location.config(),
         };
         mods::stage(&game, files, source, content, run)

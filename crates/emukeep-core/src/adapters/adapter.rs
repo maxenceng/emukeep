@@ -375,7 +375,9 @@ impl<'a> Run<'a> {
         }
     }
 
-    /// The text the run leaves at `path`, when it stages that file.
+    /// The text the run leaves at `path`, when it stages that file. A file staged more than once,
+    /// such as a config a game edits beside its own file, is saved in staging order, so the copy
+    /// staged last is the one left: each game's copy starts from the one before it.
     pub fn staged(&self, path: &Path) -> Option<&'a str> {
         self.own
             .iter()
@@ -384,7 +386,7 @@ impl<'a> Run<'a> {
                     .iter()
                     .flat_map(|(_, files)| std::iter::once(&files.settings).chain(&files.beside)),
             )
-            .find(|file| file.path == path)
+            .rfind(|file| file.path == path)
             .map(|file| file.codec.render())
     }
 

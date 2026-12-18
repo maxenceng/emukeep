@@ -54,7 +54,7 @@ pub(super) enum Origin {
 pub(super) struct Location {
     pub origin: Origin,
     config_root: PathBuf,
-    data_root: PathBuf,
+    data_folder: PathBuf,
 }
 
 pub(super) fn locations(host: &Host) -> Vec<Location> {
@@ -63,14 +63,14 @@ pub(super) fn locations(host: &Host) -> Vec<Location> {
             .unwrap_or_else(|| host.home.join(fallback))
             .join("eden")
     };
-    let (config_root, data_root) = (
+    let (config_root, data_folder) = (
         xdg("XDG_CONFIG_HOME", ".config"),
         xdg("XDG_DATA_HOME", ".local/share"),
     );
     let on_host = |origin| Location {
         origin,
         config_root: config_root.clone(),
-        data_root: data_root.clone(),
+        data_folder: data_folder.clone(),
     };
     let mut found: Vec<Location> = appimage::named(&host.home.join("Applications"), "eden")
         .into_iter()
@@ -81,7 +81,7 @@ pub(super) fn locations(host: &Host) -> Vec<Location> {
         found.push(Location {
             origin: Origin::Flatpak(active.join("files")),
             config_root: sandbox.join("config/eden"),
-            data_root: sandbox.join("data/eden"),
+            data_folder: sandbox.join("data/eden"),
         });
     }
     if let Some(binary) = host.find_binary(&[BINARY]) {
@@ -149,10 +149,14 @@ impl Location {
     /// `qt-config.ini [Data%20Storage] load_directory` moves it. A key or a file that is not there
     /// means the default, and so does an empty value or a value Eden ignores (`\default=true`).
     /// A file that is there and cannot be read is an error: guessing the default would put mods
-    /// where Eden does not look.
-    pub fn load_folder(&self) -> Result<PathBuf, AdapterError> {
+    /// where Eden does not look. `staged` is the config as the run leaves it, when the run stages
+    /// it, so a run that moves the folder places its mods in the new one.
+    pub fn load_folder(&self, staged: Option<&str>) -> Result<PathBuf, AdapterError> {
         let path = self.config();
-        let text = match fs::read_to_string(&path) {
+        let text = match staged
+            .map(str::to_owned)
+            .map_or_else(|| fs::read_to_string(&path), Ok)
+        {
             Ok(text) => text,
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => String::new(),
             Err(err) => {
@@ -165,8 +169,8 @@ impl Location {
         let key = NativeKey::new(CONFIG, Some("Data%20Storage"), "load_directory");
         let moved = codec::open(Format::QtIni, CONFIG, &text)?.get(&key)?;
         Ok(match moved {
-            Some(Value::String(moved)) if !moved.is_empty() => self.data_root.join(moved),
-            _ => self.data_root.join("load"),
+            Some(Value::String(moved)) if !moved.is_empty() => self.data_folder.join(moved),
+            _ => self.data_folder.join("load"),
         })
     }
 

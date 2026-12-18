@@ -60,9 +60,12 @@ impl StagedInstall {
         self.games.iter().flat_map(|(_, files)| &files.folders)
     }
 
-    /// The file `expected` is about, as it is staged, when it is one that is saved.
+    /// The file `expected` is about, as it is staged, when it is one that is saved: the copy
+    /// saved last, when the file is staged more than once.
     pub fn staged_file(&self, expected: &Expected) -> Option<&OpenFile> {
-        self.changed().find(|file| file.path == expected.path)
+        self.changed()
+            .filter(|file| file.path == expected.path)
+            .last()
     }
 
     /// `expected`'s file opened again from disk.

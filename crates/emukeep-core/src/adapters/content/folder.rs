@@ -20,8 +20,9 @@ pub struct PlacedFolder {
     pub source: PathBuf,
     /// Where the target reads it from. A folder that is there is replaced.
     pub destination: PathBuf,
-    /// A folder on the same filesystem, outside every folder the target reads, for the copy and
-    /// for the folder it replaces until the run is done.
+    /// A folder on the same filesystem, for the copy and for the folder it replaces until the
+    /// run is done. The target must not read a dot-folder there as content: Eden's `load` is
+    /// one, as Eden reads only the folders named by a title id in it.
     pub scratch: PathBuf,
 }
 
@@ -116,8 +117,17 @@ impl PlacedFolder {
             .destination
             .file_name()
             .ok_or_else(|| io_error(&self.destination, &io::Error::other("not a folder")))?;
+        // Named after the folder holding the destination too, so two placements of folders of
+        // the same name in one run (one mod in two games) never share a name in the scratch.
+        let holder = self
+            .destination
+            .parent()
+            .and_then(Path::file_name)
+            .unwrap_or_default();
         let tagged = |tag: &str| {
             let mut tagged = std::ffi::OsString::from(".");
+            tagged.push(holder);
+            tagged.push("-");
             tagged.push(name);
             tagged.push(tag);
             self.scratch.join(tagged)
