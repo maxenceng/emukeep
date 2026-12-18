@@ -139,8 +139,8 @@ impl Adapter for Hooked {
         self.inner.is_running(processes)
     }
 
-    fn probe_recipe(&self) -> Result<ProbeRecipe, Unsupported> {
-        self.inner.probe_recipe()
+    fn probe_recipe(&self, install: &Install) -> Result<ProbeRecipe, Unsupported> {
+        self.inner.probe_recipe(install)
     }
 
     fn id_rules(&self, install: &Install) -> Result<IdRules, Unsupported> {

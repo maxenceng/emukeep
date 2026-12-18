@@ -188,11 +188,14 @@ impl Adapter for EdenAdapter {
         .fold(RunState::NotRunning, worse)
     }
 
-    fn probe_recipe(&self) -> Result<ProbeRecipe, Unsupported> {
+    fn probe_recipe(&self, install: &Install) -> Result<ProbeRecipe, Unsupported> {
         // Read from Eden's source, as its research records: the Qt build starts in a nested
         // display and SIGTERM closes it. Without its config folder it offers to import another
         // emulator's (`user_data_migration.cpp`), without `keys/` it asks to install them on
         // every start (`main_window.cpp`) and `check_for_updates` defaults to true.
+        let location = self.location(install).ok_or(Unsupported {
+            what: "probing an install that is gone",
+        })?;
         Ok(ProbeRecipe::new(
             StartMode::NestedDisplay,
             CloseMethod::Sigterm,
@@ -202,7 +205,7 @@ impl Adapter for EdenAdapter {
             )],
         )
         .creating_config_folder()
-        .linking("keys"))
+        .linking(location.keys(), "keys"))
     }
 
     fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {

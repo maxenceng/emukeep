@@ -185,8 +185,13 @@ fn the_probe_recipe_is_what_the_probe_observed() {
     use emukeep_core::adapters::{CloseMethod, StartMode};
     let home = Home::from_fixture("pcsx2-native");
 
-    let recipe = Pcsx2Adapter::new("pcsx2", Host::at(home.path()))
-        .probe_recipe()
+    let host = Host {
+        path: vec![home.path().join("usr/bin")],
+        ..Host::at(home.path())
+    };
+    let adapter = Pcsx2Adapter::new("pcsx2", host);
+    let recipe = adapter
+        .probe_recipe(&adapter.installs()[0])
         .expect("a recipe");
 
     // Observed on the v2.9.219 AppImage, on a scratch config: with these three keys it starts in a

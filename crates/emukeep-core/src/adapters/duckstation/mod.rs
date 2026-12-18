@@ -267,7 +267,7 @@ impl Adapter for DuckstationAdapter {
         .fold(RunState::NotRunning, worse)
     }
 
-    fn probe_recipe(&self) -> Result<ProbeRecipe, Unsupported> {
+    fn probe_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
         // Observed on the 0.1-13119 AppImage, on a scratch config and home under a headless
         // gamescope: SIGTERM to `duckstation-qt` ended it in about 0.1 s, and the main window's
         // geometry was saved on exit only with `NoDesktopFile` set, which keeps it from asking

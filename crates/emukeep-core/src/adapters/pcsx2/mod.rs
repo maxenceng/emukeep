@@ -188,7 +188,7 @@ impl Adapter for Pcsx2Adapter {
         .fold(RunState::NotRunning, worse)
     }
 
-    fn probe_recipe(&self) -> Result<ProbeRecipe, Unsupported> {
+    fn probe_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
         // Observed on the v2.9.219 AppImage, on a scratch config: the Qt build starts in a nested
         // display and SIGTERM to its `pcsx2-qt` process ends it with exit 0. A config without
         // `SettingsVersion` equal to PCSX2's (`VMManager::Internal::CheckSettingsVersion`) is

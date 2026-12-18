@@ -203,8 +203,13 @@ fn the_probe_recipe_is_what_the_probe_observed() {
     use emukeep_core::adapters::{CloseMethod, StartMode};
     let home = Home::from_fixture("duckstation-native");
 
-    let recipe = DuckstationAdapter::new("duckstation", Host::at(home.path()))
-        .probe_recipe()
+    let host = Host {
+        path: vec![home.path().join("usr/bin")],
+        ..Host::at(home.path())
+    };
+    let adapter = DuckstationAdapter::new("duckstation", host);
+    let recipe = adapter
+        .probe_recipe(&adapter.installs()[0])
         .expect("a recipe");
 
     // Observed on the 0.1-13119 AppImage, on a scratch config and home under a headless gamescope:

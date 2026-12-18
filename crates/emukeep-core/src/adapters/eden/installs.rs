@@ -140,6 +140,12 @@ impl Location {
         self.config_root.join(CONFIG)
     }
 
+    /// The user's keys, which Eden asks for on every start without them: `keys` of the data
+    /// folder.
+    pub fn keys(&self) -> PathBuf {
+        self.data_folder.join("keys")
+    }
+
     /// Where Eden reads a game's own settings from: `custom/<TITLEID>.ini`.
     pub fn game_file(&self, id: &str) -> PathBuf {
         self.config_root.join("custom").join(format!("{id}.ini"))

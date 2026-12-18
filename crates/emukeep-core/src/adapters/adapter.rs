@@ -97,9 +97,20 @@ pub struct ProbeRecipe {
     /// Whether the scratch config folder is made before the start, so a target that asks about
     /// importing from another emulator when its config folder is missing does not ask.
     pub create_config_folder: bool,
-    /// Folders of the user's data folder, by path under it, that the probe links into the scratch
-    /// data folder: what the target asks for on every start without them, such as keys.
-    pub link: Vec<PathBuf>,
+    /// Folders of the user's that the probe links into the scratch data folder: what the target
+    /// asks for on every start without them, such as keys.
+    pub link: Vec<ProbeLink>,
+}
+
+/// A folder of the user's that a probe links into its scratch data folder rather than copying,
+/// so the user's own files (Eden's keys) are never duplicated.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProbeLink {
+    /// The user's folder, absolute, as the install being probed reads it. It may not exist: the
+    /// probe then links nothing and the target asks as it would.
+    pub from: PathBuf,
+    /// Where the link goes, by path under the scratch data folder.
+    pub to: PathBuf,
 }
 
 impl ProbeRecipe {
@@ -122,10 +133,13 @@ impl ProbeRecipe {
         }
     }
 
-    /// The same recipe, linking `folder` of the user's data folder into the scratch one.
+    /// The same recipe, linking the user's folder `from` as `to` under the scratch data folder.
     #[must_use]
-    pub fn linking(mut self, folder: impl Into<PathBuf>) -> Self {
-        self.link.push(folder.into());
+    pub fn linking(mut self, from: impl Into<PathBuf>, to: impl Into<PathBuf>) -> Self {
+        self.link.push(ProbeLink {
+            from: from.into(),
+            to: to.into(),
+        });
         self
     }
 }
@@ -519,8 +533,9 @@ pub trait Adapter {
     /// Whether the target runs now.
     fn is_running(&self, processes: &dyn ProcessList) -> RunState;
 
-    /// How `check-update` probes the target.
-    fn probe_recipe(&self) -> Result<ProbeRecipe, Unsupported>;
+    /// How `check-update` probes the target, for the user's `install`: a folder the recipe links
+    /// is where that install keeps it, as the Flatpak's differs from the host's.
+    fn probe_recipe(&self, install: &Install) -> Result<ProbeRecipe, Unsupported>;
 
     /// How `install` writes controller and game ids.
     fn id_rules(&self, install: &Install) -> Result<IdRules, Unsupported>;

@@ -108,7 +108,7 @@ impl Adapter for GenericFileAdapter {
         run_state(processes, spec.name.as_deref(), spec.flatpak.as_deref())
     }
 
-    fn probe_recipe(&self) -> Result<ProbeRecipe, Unsupported> {
+    fn probe_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
         Err(Unsupported {
             what: "probing a new build",
         })

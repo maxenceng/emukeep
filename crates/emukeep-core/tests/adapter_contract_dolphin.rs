@@ -127,7 +127,10 @@ fn the_probe_recipe_is_what_the_probe_observed() {
     use emukeep_core::adapters::{CloseMethod, StartMode};
     let home = Home::from_fixture("dolphin-flatpak");
 
-    let recipe = flatpak_adapter(&home).probe_recipe().expect("a recipe");
+    let adapter = flatpak_adapter(&home);
+    let recipe = adapter
+        .probe_recipe(&adapter.installs()[0])
+        .expect("a recipe");
 
     // The Flatpak has no `dolphin-emu-nogui`: the Qt build runs in a nested display and
     // SIGTERM makes it save its config and exit.

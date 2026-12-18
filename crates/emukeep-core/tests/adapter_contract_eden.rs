@@ -128,26 +128,41 @@ fn a_system_that_will_not_list_processes_leaves_it_not_known() {
 
 #[test]
 fn the_probe_recipe_is_the_nested_display_the_config_folder_the_seed_and_the_keys_link() {
-    use emukeep_core::adapters::{CloseMethod, StartMode};
-    let home = Home::from_fixture("eden-native");
+    use emukeep_core::adapters::{CloseMethod, ProbeLink, StartMode};
+    // The keys are linked from where the probed install keeps them: the Flatpak's sandbox, or
+    // the host's data folder.
+    for (fixture, keys) in [
+        ("eden-flatpak", ".var/app/dev.eden_emu.eden/data/eden/keys"),
+        ("eden-native", ".local/share/eden/keys"),
+    ] {
+        let home = Home::from_fixture(fixture);
+        let host = Host {
+            path: vec![home.path().join("usr/bin")],
+            ..Host::at(home.path())
+        };
+        let adapter = EdenAdapter::new("eden", host);
+        let installs = adapter.installs();
+        assert_eq!(installs.len(), 1, "{fixture}");
 
-    let recipe = EdenAdapter::new("eden", Host::at(home.path()))
-        .probe_recipe()
-        .expect("a recipe");
+        let recipe = adapter.probe_recipe(&installs[0]).expect("a recipe");
 
-    assert_eq!(recipe.start, StartMode::NestedDisplay);
-    assert_eq!(recipe.close, CloseMethod::Sigterm);
-    assert!(
-        recipe.create_config_folder,
-        "so the migration prompt does not show"
-    );
-    assert_eq!(
-        recipe.seed,
-        [(key("UI", "check_for_updates"), Value::Boolean(false))]
-    );
-    assert_eq!(
-        recipe.link,
-        [std::path::PathBuf::from("keys")],
-        "so the missing-keys prompt does not show"
-    );
+        assert_eq!(recipe.start, StartMode::NestedDisplay);
+        assert_eq!(recipe.close, CloseMethod::Sigterm);
+        assert!(
+            recipe.create_config_folder,
+            "so the migration prompt does not show"
+        );
+        assert_eq!(
+            recipe.seed,
+            [(key("UI", "check_for_updates"), Value::Boolean(false))]
+        );
+        assert_eq!(
+            recipe.link,
+            [ProbeLink {
+                from: home.path().join(keys),
+                to: "keys".into(),
+            }],
+            "so the missing-keys prompt does not show"
+        );
+    }
 }
