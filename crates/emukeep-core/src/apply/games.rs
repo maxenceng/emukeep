@@ -16,6 +16,8 @@ pub(super) struct StagedGames {
     pub expected: Vec<Expected>,
     /// The content each game gained.
     pub content: Vec<Change>,
+    /// What the games' content found and the run goes on despite.
+    pub warnings: Vec<String>,
 }
 
 /// The games of `name` staged in `install`, by native id in the order the intent first names
@@ -32,6 +34,7 @@ pub(super) fn stage(
     let mut games: Vec<(String, GameFiles)> = Vec::new();
     let mut expected = Vec::new();
     let mut changes = Vec::new();
+    let mut warnings: Vec<String> = Vec::new();
     for id in game_ids(intent, name) {
         let entries: Vec<&NativeEntry> = intent
             .entries()
@@ -68,6 +71,11 @@ pub(super) fn stage(
                 keys: entries.iter().map(|e| e.key.clone()).collect(),
             });
         }
+        for warning in std::mem::take(&mut files.warnings) {
+            if !warnings.contains(&warning) {
+                warnings.push(warning);
+            }
+        }
         games.push((id, files));
     }
     adapter
@@ -77,6 +85,7 @@ pub(super) fn stage(
         games,
         expected,
         content: changes,
+        warnings,
     })
 }
 

@@ -8,9 +8,9 @@
 
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
-use crate::adapters::AdapterError;
+use crate::adapters::{AdapterError, GameFiles, Unsupported};
 
 /// A folder of the intent's `files/` to place as a folder, staged: nothing is copied until
 /// [`PlacedFolder::place`].
@@ -91,6 +91,84 @@ pub fn holds(source: &Path, destination: &Path) -> io::Result<bool> {
         }
     }
     Ok(true)
+}
+
+/// The folder `relative` of `source` (the intent's `files/`), once it is known to be a folder
+/// inside it, and `relative` without its `./`. A path that climbs out is refused with `outside`
+/// as the reason, and what is there but is not a folder with `not_a_folder`.
+pub(in crate::adapters) fn source_folder(
+    source: &Path,
+    relative: &Path,
+    outside: &str,
+    not_a_folder: &'static str,
+) -> Result<(PathBuf, PathBuf), AdapterError> {
+    let relative: PathBuf = relative
+        .components()
+        .filter(|c| !matches!(c, Component::CurDir))
+        .collect();
+    let from = source.join(&relative);
+    let inside = relative
+        .components()
+        .all(|c| matches!(c, Component::Normal(_)));
+    if !inside || relative.as_os_str().is_empty() {
+        return Err(AdapterError::Io {
+            path: from,
+            message: outside.to_owned(),
+        });
+    }
+    if !from.is_dir() {
+        return Err(if from.exists() {
+            Unsupported { what: not_a_folder }.into()
+        } else {
+            AdapterError::Io {
+                path: from,
+                message: "is not a folder".to_owned(),
+            }
+        });
+    }
+    Ok((from, relative))
+}
+
+/// Stages the folder `from` to be placed as `destination`, which `scratch` is on the filesystem
+/// of. A folder the destination already holds in full is left alone, and one that the run already
+/// stages for `destination` is the same when it holds the same files. The error is what another
+/// folder staged there already is, the folder in `files/` that it came from: only one of them
+/// could be kept.
+pub(in crate::adapters) fn stage_folder(
+    files: &mut GameFiles,
+    from: PathBuf,
+    destination: PathBuf,
+    scratch: &Path,
+) -> Result<Result<(), PathBuf>, AdapterError> {
+    let io_error = |path: &Path, err: io::Error| AdapterError::Io {
+        path: path.to_owned(),
+        message: err.to_string(),
+    };
+    if let Some(known) = files
+        .folders
+        .iter()
+        .chain(&files.held)
+        .find(|f| f.destination == destination)
+    {
+        let same = holds(&known.source, &from).map_err(|err| io_error(&from, err))?;
+        return Ok(if same {
+            Ok(())
+        } else {
+            Err(known.source.clone())
+        });
+    }
+    let held = holds(&from, &destination).map_err(|err| io_error(&destination, err))?;
+    let staged = PlacedFolder {
+        source: from,
+        destination,
+        scratch: scratch.to_owned(),
+    };
+    if held {
+        files.held.push(staged);
+    } else {
+        files.folders.push(staged);
+    }
+    Ok(Ok(()))
 }
 
 /// Copies the files and folders of `from` into `to`, which is made. A link in `from` is copied as

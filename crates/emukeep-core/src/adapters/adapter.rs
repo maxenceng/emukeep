@@ -101,6 +101,10 @@ pub struct ProbeRecipe {
     /// Whether the scratch config folder is made before the start, so a target that asks about
     /// importing from another emulator when its config folder is missing does not ask.
     pub create_config_folder: bool,
+    /// Whether the scratch data folder is made before the start, so a target that offers to
+    /// migrate another emulator's data when its own folder is missing (Azahar's, from Citra or
+    /// Lime3DS) does not offer.
+    pub create_data_folder: bool,
     /// Folders of the user's that the probe links into the scratch data folder: what the target
     /// asks for on every start without them, such as keys.
     pub link: Vec<ProbeLink>,
@@ -124,6 +128,7 @@ impl ProbeRecipe {
             close,
             seed,
             create_config_folder: false,
+            create_data_folder: false,
             link: Vec::new(),
         }
     }
@@ -133,6 +138,15 @@ impl ProbeRecipe {
     pub fn creating_config_folder(self) -> Self {
         Self {
             create_config_folder: true,
+            ..self
+        }
+    }
+
+    /// The same recipe, making the scratch data folder before the start.
+    #[must_use]
+    pub fn creating_data_folder(self) -> Self {
+        Self {
+            create_data_folder: true,
             ..self
         }
     }
@@ -364,6 +378,13 @@ pub struct GameFiles {
     /// already holds what `files/` holds is not staged. Staging later content sees them, so a
     /// mod placed in a run can be enabled in the same run.
     pub folders: Vec<PlacedFolder>,
+    /// The folders of `files/` the destination holds already, so nothing is placed: kept so that
+    /// a different folder staged for the same destination is a conflict, not a replacement of
+    /// what the first one stands for.
+    pub held: Vec<PlacedFolder>,
+    /// What was found and the run goes on despite, for a person to read: content placed that the
+    /// target will not use as things stand, such as a texture pack with custom textures off.
+    pub warnings: Vec<String>,
 }
 
 impl GameFiles {
@@ -373,6 +394,8 @@ impl GameFiles {
             settings,
             beside: Vec::new(),
             folders: Vec::new(),
+            held: Vec::new(),
+            warnings: Vec::new(),
         }
     }
 

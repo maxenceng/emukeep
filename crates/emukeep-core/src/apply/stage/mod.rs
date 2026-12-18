@@ -148,6 +148,11 @@ pub(super) fn stage(
             }
         }
         let staged_games = games::stage(adapter, intent, name, &install, &own)?;
+        for warning in staged_games.warnings {
+            if !warnings.contains(&warning) {
+                warnings.push(warning);
+            }
+        }
         let games = staged_games.games;
         expected.extend(staged_games.expected);
         let mut content = global.changes;

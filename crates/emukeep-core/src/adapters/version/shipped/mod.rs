@@ -14,6 +14,11 @@ pub struct ShippedTable {
 /// Every table file shipped.
 pub const SHIPPED: &[ShippedTable] = &[
     ShippedTable {
+        name: "azahar",
+        scheme: VersionScheme::Dotted,
+        text: include_str!("data/azahar.toml"),
+    },
+    ShippedTable {
         name: "eden",
         scheme: VersionScheme::DottedRc,
         text: include_str!("data/eden.toml"),
@@ -39,6 +44,12 @@ pub const SHIPPED: &[ShippedTable] = &[
         text: include_str!("data/pcsx2.toml"),
     },
 ];
+
+/// Azahar's tables.
+pub fn azahar() -> &'static VersionTables {
+    static AZAHAR: OnceLock<VersionTables> = OnceLock::new();
+    AZAHAR.get_or_init(|| shipped("azahar"))
+}
 
 /// Eden's tables.
 pub fn eden() -> &'static VersionTables {
@@ -79,6 +90,8 @@ fn shipped(name: &str) -> VersionTables {
         .expect("the shipped tables parse; a test checks it")
 }
 
+#[cfg(test)]
+mod azahar_tests;
 #[cfg(test)]
 mod dolphin_tests;
 #[cfg(test)]

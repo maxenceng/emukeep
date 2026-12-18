@@ -15,6 +15,7 @@ const NAME: BuildName = BuildName {
     suffix: " ",
     scheme: VersionScheme::DottedRc,
     dotted: true,
+    accepts: binary_version::any,
 };
 
 /// The release the binary at `path` is, when it holds one release's name and no other.

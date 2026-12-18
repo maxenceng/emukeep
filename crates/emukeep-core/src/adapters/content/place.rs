@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 
 use super::TextFile;
 use crate::adapters::{AdapterError, GameFiles, OpenFile, Unsupported};
@@ -63,7 +63,26 @@ pub(in crate::adapters) fn place(
     } else {
         placement.patches
     };
-    let destination = folder.join(placement.file_name);
+    stage_text(
+        placement.target,
+        placement.game,
+        files,
+        path,
+        &text,
+        folder.join(placement.file_name),
+    )
+}
+
+/// Stages `text`, read from `source` in the intent's `files/`, as the file at `destination`. A
+/// file the run already stages there with other text is a conflict: only one could be kept.
+pub(in crate::adapters) fn stage_text(
+    target: &str,
+    game: &str,
+    files: &mut GameFiles,
+    source: PathBuf,
+    text: &str,
+    destination: PathBuf,
+) -> Result<(), AdapterError> {
     // Only compared with what replaces it, so a file that is not UTF-8 is still replaced.
     let original = match fs::read(&destination) {
         Ok(existing) => String::from_utf8_lossy(&existing).into_owned(),
@@ -73,15 +92,15 @@ pub(in crate::adapters) fn place(
     match files.beside.iter().find(|file| file.path == destination) {
         Some(known) if known.codec.render() == text => Ok(()),
         Some(_) => Err(AdapterError::ContentConflict {
-            target: placement.target.to_owned(),
-            game: placement.game.to_owned(),
-            source: path,
+            target: target.to_owned(),
+            game: game.to_owned(),
+            source,
             destination,
         }),
         None => {
             files.beside.push(OpenFile {
                 original,
-                codec: Box::new(TextFile::new(&destination.display().to_string(), &text)),
+                codec: Box::new(TextFile::new(&destination.display().to_string(), text)),
                 path: destination,
             });
             Ok(())

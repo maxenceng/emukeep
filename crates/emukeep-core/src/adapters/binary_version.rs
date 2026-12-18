@@ -24,6 +24,14 @@ pub(super) struct BuildName {
     /// Whether a version has a dot in it, so a build that names its commit by digits alone is
     /// not taken for a release.
     pub dotted: bool,
+    /// Whether the version text has the shape this target's releases have. With no prefix the
+    /// name is a string of only a version, which many libraries hold too: Azahar's `2127.1.1`.
+    pub accepts: fn(&str) -> bool,
+}
+
+/// Any version text: for a name whose prefix already says whose it is.
+pub(super) fn any(_: &str) -> bool {
+    true
 }
 
 /// The longest string kept before a NUL, with room for the longest build name. Only that many
@@ -81,9 +89,13 @@ pub(super) fn scan(mut reader: impl Read, name: &BuildName) -> Option<Version> {
 /// what comes before the name, if anything, is not printable text.
 fn release(text: &[u8], name: &BuildName) -> Option<Version> {
     let prefix = name.prefix.as_bytes();
-    let start = text
-        .windows(prefix.len())
-        .rposition(|window| window == prefix)?;
+    // Without a prefix the name is the whole string, which starts where the last NUL ended.
+    let start = if prefix.is_empty() {
+        0
+    } else {
+        text.windows(prefix.len())
+            .rposition(|window| window == prefix)?
+    };
     if start
         .checked_sub(1)
         .is_some_and(|before| text[before].is_ascii_graphic() || text[before] == b' ')
@@ -93,7 +105,7 @@ fn release(text: &[u8], name: &BuildName) -> Option<Version> {
     let version = std::str::from_utf8(&text[start + prefix.len()..])
         .ok()?
         .strip_suffix(name.suffix)?;
-    if name.dotted && !version.contains('.') {
+    if (name.dotted && !version.contains('.')) || !(name.accepts)(version) {
         return None;
     }
     name.scheme.parse(version)

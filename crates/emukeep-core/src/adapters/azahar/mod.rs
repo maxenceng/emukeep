@@ -1,0 +1,230 @@
+//! The Azahar adapter: Nintendo 3DS, as an AppImage, the Flatpak and a native install keep it.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use super::adapter::{
+    Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, OpenFile, ProbeRecipe, Run,
+    RunState, StartMode, Unsupported, read_file,
+};
+use super::appimage::{AppImageRuntime, RunsImage};
+use super::codec::{self, Format};
+use super::host::Host;
+use super::locate;
+use super::process::{ProcessList, run_state, runs_executable, worse};
+use super::version::{self, VersionTables};
+use crate::intent::{Content, NativeKey, SemanticEntry, Value};
+
+mod binary;
+mod cheats;
+mod content;
+mod folders;
+mod game;
+mod installs;
+mod keys;
+mod sections;
+
+/// The logical file of a game's own settings, which is `custom/<TITLEID>.ini` of the game.
+const GAME_FILE: &str = "custom.ini";
+
+/// The logical file of the main config.
+const CONFIG: &str = "qt-config.ini";
+
+/// The native keys a semantic entry of Azahar writes.
+pub(super) fn owned_keys(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
+    keys::owned(entry)
+}
+
+/// Why `id` is not an Azahar title id, when it is not.
+pub(super) fn check_game_id(id: &str) -> Result<(), String> {
+    game::check(id)
+}
+
+/// Why `key` cannot be set for one game, when Azahar reads its section only from the global file.
+pub(super) fn game_key_problem(key: &NativeKey) -> Option<String> {
+    sections::problem(key)
+}
+
+/// The adapter of the target called `name` in the intent.
+#[derive(Debug, Clone)]
+pub struct AzaharAdapter {
+    name: String,
+    host: Host,
+    runtime: Arc<dyn AppImageRuntime>,
+}
+
+impl AzaharAdapter {
+    /// An adapter that reads an AppImage with the AppImage's own runtime.
+    pub fn new(name: &str, host: Host) -> Self {
+        Self::with_runtime(name, host, Arc::new(RunsImage))
+    }
+
+    /// An adapter that reads an AppImage with `runtime`.
+    pub fn with_runtime(name: &str, host: Host, runtime: Arc<dyn AppImageRuntime>) -> Self {
+        Self {
+            name: name.to_owned(),
+            host,
+            runtime,
+        }
+    }
+
+    /// Where `install` is, with Azahar's own folders.
+    fn location(&self, install: &Install) -> Option<installs::Location> {
+        locate::find(
+            installs::locations(&self.host),
+            install,
+            self.runtime.as_ref(),
+        )
+    }
+}
+
+fn not_a_title_id() -> Unsupported {
+    Unsupported {
+        what: "a game id other than an application's title id",
+    }
+}
+
+impl Adapter for AzaharAdapter {
+    fn target(&self) -> &str {
+        &self.name
+    }
+
+    fn version_tables(&self) -> Option<&VersionTables> {
+        Some(version::azahar())
+    }
+
+    fn installs(&self) -> Vec<Install> {
+        installs::locations(&self.host)
+            .iter()
+            .map(|location| location.install(self.runtime.as_ref()))
+            .collect()
+    }
+
+    fn open(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError> {
+        let path = install
+            .files
+            .get(file)
+            .ok_or_else(|| AdapterError::UnknownFile {
+                target: self.name.clone(),
+                file: file.to_owned(),
+            })?;
+        let original = read_file(&self.name, file, path)?;
+        let codec = codec::open(Format::QtIni, file, &original)?;
+        Ok(OpenFile {
+            path: path.clone(),
+            original,
+            codec,
+        })
+    }
+
+    fn game_settings(&self) -> Option<&'static str> {
+        Some(GAME_FILE)
+    }
+
+    fn open_game(
+        &self,
+        install: &Install,
+        game: &str,
+        file: &str,
+    ) -> Result<OpenFile, AdapterError> {
+        let path = self.game_file(install, game, file)?;
+        let original = match read_file(&self.name, file, &path) {
+            Ok(text) => text,
+            Err(AdapterError::NotFound { .. }) => String::new(),
+            Err(err) => return Err(err),
+        };
+        let codec = codec::open(Format::QtIniGame, file, &original)?;
+        Ok(OpenFile {
+            path,
+            original,
+            codec,
+        })
+    }
+
+    fn stage_content(
+        &self,
+        install: &Install,
+        game: &str,
+        files: &mut GameFiles,
+        source: &Path,
+        content: &Content,
+        run: &Run<'_>,
+    ) -> Result<(), AdapterError> {
+        game::check(game).map_err(|_| not_a_title_id())?;
+        let location = self.location(install).ok_or(Unsupported {
+            what: "per-game content of an install that is gone",
+        })?;
+        let game = content::Game {
+            target: &self.name,
+            id: game,
+            location: &location,
+        };
+        content::stage(&game, files, source, content, run)
+    }
+
+    fn game_file(&self, install: &Install, game: &str, file: &str) -> Result<PathBuf, Unsupported> {
+        if file != GAME_FILE {
+            return Err(Unsupported {
+                what: "a per-game file other than custom.ini",
+            });
+        }
+        game::check(game).map_err(|_| not_a_title_id())?;
+        let location = self.location(install).ok_or(Unsupported {
+            what: "per-game files of an install that is gone",
+        })?;
+        Ok(location.game_file(game))
+    }
+
+    fn is_running(&self, processes: &dyn ProcessList) -> RunState {
+        // A native install goes by its binary's name, the Flatpak by its app id, and an
+        // AppImage, whose command name is `AppRun.wrapped`, by the executable inside its mount,
+        // whatever the AppImage is called.
+        [
+            run_state(processes, Some(installs::BINARY), None),
+            run_state(processes, None, Some(installs::FLATPAK_ID)),
+            runs_executable(processes, installs::BINARY),
+        ]
+        .into_iter()
+        .fold(RunState::NotRunning, worse)
+    }
+
+    fn probe_recipe(&self, install: &Install) -> Result<ProbeRecipe, Unsupported> {
+        // Azahar starts in a nested display and closes as its window does, on
+        // `WM_DELETE_WINDOW`. Without its data folder it offers to migrate from a Citra or Lime3DS
+        // one (`user_data_migration.cpp`), `check_for_update_on_start` defaults to true under
+        // `[Miscellaneous]` (`config.cpp`), and a copied config that holds
+        // `[Data%20Storage] use_custom_storage = true` would open the user's own NAND and SD card
+        // (`ReadDataStorageValues`), so the probe turns it off.
+        self.location(install).ok_or(Unsupported {
+            what: "probing an install that is gone",
+        })?;
+        Ok(ProbeRecipe::new(
+            StartMode::NestedDisplay,
+            CloseMethod::WmDeleteWindow,
+            vec![
+                (
+                    NativeKey::new(CONFIG, Some("Miscellaneous"), "check_for_update_on_start"),
+                    Value::Boolean(false),
+                ),
+                (
+                    NativeKey::new(CONFIG, Some("Data%20Storage"), "use_custom_storage"),
+                    Value::Boolean(false),
+                ),
+            ],
+        )
+        .creating_data_folder())
+    }
+
+    fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {
+        Err(Unsupported { what: "id rules" })
+    }
+
+    fn content_destination(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {
+        // A cheat file is named after its game, and a mod or textures folder is a game's: there is
+        // none without a game.
+        Err(Unsupported {
+            what: "content without a game",
+        }
+        .into())
+    }
+}

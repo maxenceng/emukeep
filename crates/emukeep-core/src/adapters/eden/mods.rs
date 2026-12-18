@@ -8,8 +8,8 @@ use std::path::{Component, Path, PathBuf};
 use super::{CONFIG, addons, game};
 use crate::adapters::adapter::read_file;
 use crate::adapters::codec::{self, Format};
-use crate::adapters::content::folder_holds;
-use crate::adapters::{AdapterError, GameFiles, OpenFile, PlacedFolder, Run, Unsupported};
+use crate::adapters::content::{source_folder, stage_folder};
+use crate::adapters::{AdapterError, GameFiles, OpenFile, Run, Unsupported};
 use crate::intent::{Content, Enabling};
 
 /// What staging a game's mods needs of the install.
@@ -41,13 +41,6 @@ pub(super) fn stage(
     }
 }
 
-fn io_error(path: &Path, message: &str) -> AdapterError {
-    AdapterError::Io {
-        path: path.to_owned(),
-        message: message.to_owned(),
-    }
-}
-
 /// Stages the folder `relative` of `files/` as a mod of the game, named as the folder is. A
 /// folder the game has by that name that holds the same files is left alone.
 fn place(
@@ -56,53 +49,23 @@ fn place(
     source: &Path,
     relative: &Path,
 ) -> Result<(), AdapterError> {
-    let relative: PathBuf = relative
-        .components()
-        .filter(|c| !matches!(c, Component::CurDir))
-        .collect();
-    let from = source.join(&relative);
-    let inside = relative
-        .components()
-        .all(|c| matches!(c, Component::Normal(_)));
-    if !inside || relative.as_os_str().is_empty() {
-        return Err(io_error(&from, "a mod is a folder inside files/"));
-    }
-    if !from.is_dir() {
-        return Err(if from.exists() {
-            Unsupported {
-                what: "a mod that is not a folder",
-            }
-            .into()
-        } else {
-            io_error(&from, "is not a folder")
-        });
-    }
+    let (from, relative) = source_folder(
+        source,
+        relative,
+        "a mod is a folder inside files/",
+        "a mod that is not a folder",
+    )?;
     let name = relative.file_name().unwrap_or_default();
     let destination = game.folder().join(name);
-    if let Some(known) = files.folders.iter().find(|f| f.destination == destination) {
-        let same =
-            folder_holds(&known.source, &from).map_err(|err| io_error(&from, &err.to_string()))?;
-        return if same {
-            Ok(())
-        } else {
-            Err(AdapterError::ContentConflict {
-                target: game.target.to_owned(),
-                game: game.id.to_owned(),
-                source: from,
-                destination,
-            })
-        };
-    }
-    let held = folder_holds(&from, &destination)
-        .map_err(|err| io_error(&destination, &err.to_string()))?;
-    if !held {
-        files.folders.push(PlacedFolder {
+    match stage_folder(files, from.clone(), destination.clone(), &game.load)? {
+        Ok(()) => Ok(()),
+        Err(_) => Err(AdapterError::ContentConflict {
+            target: game.target.to_owned(),
+            game: game.id.to_owned(),
             source: from,
             destination,
-            scratch: game.load.clone(),
-        });
+        }),
     }
-    Ok(())
 }
 
 /// Whether the game has a mod called `name`: one staged in this run, or a folder of that name.
