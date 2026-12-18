@@ -7,7 +7,7 @@ use super::codes;
 use super::installs::Found;
 use crate::adapters::codec::{self, Format};
 use crate::adapters::{AdapterError, OpenFile};
-use crate::intent::Content;
+use crate::intent::{Content, Enabling};
 
 /// Applies `content` to the game's open `file`. `game` has been checked to be a Game ID.
 pub(super) fn stage(
@@ -22,7 +22,7 @@ pub(super) fn stage(
         Content::Place(relative) => {
             codes::place(file.codec.render(), &content_file(files, relative)?)
         }
-        Content::Enable(name) => {
+        Content::Enable(Enabling { name, .. }) => {
             let own = file.codec.render().to_owned();
             let kind = codes::code_section(&own, name)
                 .or_else(|| shipped_section(found, game, name))

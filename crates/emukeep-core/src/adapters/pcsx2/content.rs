@@ -15,7 +15,7 @@ use crate::adapters::content::{
 };
 use crate::adapters::inilines::remove_lines;
 use crate::adapters::{AdapterError, GameFiles};
-use crate::intent::{Content, NativeKey, Value};
+use crate::intent::{Content, Enabling, NativeKey, Value};
 
 /// What staging a game's content needs of the install: its folders, and the patches it ships.
 pub(super) struct Game<'a> {
@@ -35,7 +35,7 @@ pub(super) fn stage(
 ) -> Result<(), AdapterError> {
     match content {
         Content::Place(relative) => place(game, files, source, relative),
-        Content::Enable(name) => enable(game, files, name),
+        Content::Enable(Enabling { name, .. }) => enable(game, files, name),
     }
 }
 

@@ -4,7 +4,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use super::stage::describe;
-use crate::adapters::{Adapter, AdapterError, Unsupported};
+use crate::adapters::{Adapter, AdapterError};
 use crate::intent::{Content, Intent, Scope};
 
 /// One content file to copy, which the destination does not hold yet.
@@ -31,16 +31,12 @@ pub(super) fn plan(
         .iter()
         .filter(|c| c.target == name && c.scope == Scope::Global)
     {
-        let relative = match &item.content {
-            Content::Place(relative) => relative,
-            Content::Enable(_) => {
-                return Err(describe(
-                    Unsupported {
-                        what: "enabling content without a game",
-                    }
-                    .into(),
-                ));
-            }
+        // A name to turn on and a folder are staged in memory with the files, not copied here.
+        if super::global::is_staged(&item.content, &files) {
+            continue;
+        }
+        let Content::Place(relative) = &item.content else {
+            continue;
         };
         let destination = adapter
             .content_destination(&files, relative)

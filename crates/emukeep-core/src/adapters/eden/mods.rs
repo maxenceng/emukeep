@@ -10,7 +10,7 @@ use crate::adapters::adapter::read_file;
 use crate::adapters::codec::{self, Format};
 use crate::adapters::content::folder_holds;
 use crate::adapters::{AdapterError, GameFiles, OpenFile, PlacedFolder, Run, Unsupported};
-use crate::intent::Content;
+use crate::intent::{Content, Enabling};
 
 /// What staging a game's mods needs of the install.
 pub(super) struct Game<'a> {
@@ -37,7 +37,7 @@ pub(super) fn stage(
 ) -> Result<(), AdapterError> {
     match content {
         Content::Place(relative) => place(game, files, source, relative),
-        Content::Enable(name) => enable(game, files, name, run),
+        Content::Enable(Enabling { name, .. }) => enable(game, files, name, run),
     }
 }
 

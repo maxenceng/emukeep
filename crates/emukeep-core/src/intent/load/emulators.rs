@@ -8,8 +8,8 @@ use toml::de::{DeTable, DeValue};
 
 use super::super::catalog::AdapterKind;
 use super::super::model::{
-    Content, ContentRef, FileFormat, GenericFile, NativeEntry, NativeKey, Scope, Setting, Target,
-    TargetKind,
+    Content, ContentRef, Enabling, FileFormat, GenericFile, NativeEntry, NativeKey, Scope, Setting,
+    Target, TargetKind,
 };
 use super::super::problem::Place;
 use super::fields::{is_unset_marker, scalar};
@@ -354,12 +354,30 @@ impl Loader<'_> {
             return;
         };
         for item in items.iter() {
-            let Some(text) = self.string(source, &kind, item) else {
+            let Some((text, presets)) = self.content_name(source, &kind, item) else {
                 continue;
             };
             let at = source.place(item.span());
             if text.is_empty() {
                 self.problem(at, format!("`{kind}` entries must not be empty"));
+                continue;
+            }
+            if !presets.is_empty() && !self.catalog.takes_presets(target) {
+                self.problem(
+                    at,
+                    format!(
+                        "`{text}` names presets, which `{target}` has none to choose: leave `presets` out"
+                    ),
+                );
+                continue;
+            }
+            if let Scope::Game { id, .. } = scope
+                && let Some(reason) = self.catalog.game_content_problem(target, id)
+            {
+                self.problem(
+                    at,
+                    format!("`{kind}` of `{text}` for game `{id}` of `{target}`: {reason}"),
+                );
                 continue;
             }
             let generic = self
@@ -412,7 +430,10 @@ impl Loader<'_> {
                 }
                 Content::Place(path)
             } else {
-                Content::Enable(text)
+                Content::Enable(Enabling {
+                    name: text,
+                    presets,
+                })
             };
             self.content.push(ContentRef {
                 target: target.to_owned(),
@@ -421,5 +442,71 @@ impl Loader<'_> {
                 at,
             });
         }
+    }
+
+    /// The name an `enable` or a `place` item gives, and the presets an `enable` table gives with
+    /// it: `{ name = "...", presets = { <category> = "<preset>" } }` beside the plain string.
+    fn content_name(
+        &mut self,
+        source: &Source,
+        kind: &str,
+        item: &Spanned<DeValue<'_>>,
+    ) -> Option<(String, BTreeMap<String, String>)> {
+        let DeValue::Table(table) = item.get_ref() else {
+            return self
+                .string(source, kind, item)
+                .map(|name| (name, BTreeMap::new()));
+        };
+        if kind != "enable" {
+            return self
+                .string(source, kind, item)
+                .map(|name| (name, BTreeMap::new()));
+        }
+        let (mut name, mut presets) = (None, BTreeMap::new());
+        for (field, value) in table.iter() {
+            match field.get_ref().as_ref() {
+                "name" => name = self.string(source, "name", value),
+                "presets" => presets = self.presets(source, value),
+                other => self.problem(
+                    source.place(field.span()),
+                    format!(
+                        "unknown key `{other}` in an `enable` table: expected name and presets"
+                    ),
+                ),
+            }
+        }
+        if !table.iter().any(|(field, _)| field.get_ref() == "name") {
+            self.problem(
+                source.place(item.span()),
+                "an `enable` table needs a `name`",
+            );
+        }
+        name.map(|name| (name, presets))
+    }
+
+    /// The category → preset table of an `enable` table.
+    fn presets(
+        &mut self,
+        source: &Source,
+        value: &Spanned<DeValue<'_>>,
+    ) -> BTreeMap<String, String> {
+        let mut presets = BTreeMap::new();
+        let Some(table) = self.table(source, "presets", value) else {
+            return presets;
+        };
+        for (category, preset) in table.iter() {
+            let label = format!("presets.\"{}\"", category.get_ref());
+            match self.string(source, &label, preset) {
+                Some(text) if text.is_empty() => self.problem(
+                    source.place(preset.span()),
+                    format!("`{label}` must not be empty: name the preset to choose"),
+                ),
+                Some(text) => {
+                    presets.insert(category.get_ref().to_string(), text);
+                }
+                None => {}
+            }
+        }
+        presets
     }
 }

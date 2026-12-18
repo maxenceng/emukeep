@@ -8,7 +8,7 @@ use super::codec::{Codec, CodecError};
 use super::content::PlacedFolder;
 use super::process::ProcessList;
 use super::version::{Version, VersionScheme, VersionTables};
-use crate::intent::{Content, NativeEntry, NativeKey, Value};
+use crate::intent::{Content, Enabling, NativeEntry, NativeKey, Value};
 
 /// How a target is installed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,6 +82,10 @@ pub enum StartMode {
 pub enum CloseMethod {
     /// SIGTERM to the emulator's own process, which closes it as the user would.
     Sigterm,
+    /// A `WM_DELETE_WINDOW` message to the emulator's main window, over the nested display: the
+    /// window is closed as its close button closes it. For an emulator that saves its config when
+    /// its window closes and loses it to a signal (Cemu's handler exits without saving).
+    WmDeleteWindow,
 }
 
 /// How `check-update` starts, closes and pre-seeds a target. The other adapters fill it in with
@@ -222,6 +226,13 @@ pub enum AdapterError {
         key: String,
         twin: String,
     },
+    /// Content `name` of `target`, which no game owns, cannot be placed or turned on, for the
+    /// reason given.
+    ContentRefused {
+        target: String,
+        name: String,
+        reason: String,
+    },
     Unsupported(Unsupported),
 }
 
@@ -287,6 +298,11 @@ impl fmt::Display for AdapterError {
                 f,
                 "{key} of `{target}` is also written to {twin}, which the intent sets too: set only {key}"
             ),
+            Self::ContentRefused {
+                target,
+                name,
+                reason,
+            } => write!(f, "`{name}` of `{target}`: {reason}"),
             Self::Unsupported(err) => err.fmt(f),
         }
     }
@@ -365,6 +381,36 @@ impl GameFiles {
         std::iter::once(&self.settings)
             .chain(&self.beside)
             .filter(|file| file.changed())
+    }
+}
+
+/// What `apply` has staged of a target's own files while it turns on and places content that no
+/// game owns, such as a Cemu graphic pack. All of it is in memory: saving is the caller's, and a
+/// caller that saves only on success never writes part of it.
+pub struct GlobalFiles {
+    /// The target's own files the run changes, as [`stage_entries`](super::stage_entries) staged
+    /// them. A file the content changes is edited here, or added when it is not here yet, so a
+    /// file the entries also write is edited once and not twice.
+    pub own: Vec<OpenFile>,
+    /// The folders of `files/` staged to be placed whole, such as a graphic pack. A folder that
+    /// already holds what `files/` holds is not staged. Staging later content sees them, so a
+    /// pack placed in a run can be enabled in the same run.
+    pub folders: Vec<PlacedFolder>,
+    /// What the run has turned on so far, to refuse the same thing turned on twice differently.
+    pub enabled: Vec<Enabling>,
+    /// What was found and the run goes on despite, for a person to read.
+    pub warnings: Vec<String>,
+}
+
+impl GlobalFiles {
+    /// Nothing staged beyond the target's own files `own`.
+    pub fn new(own: Vec<OpenFile>) -> Self {
+        Self {
+            own,
+            folders: Vec::new(),
+            enabled: Vec::new(),
+            warnings: Vec::new(),
+        }
     }
 }
 
@@ -509,6 +555,30 @@ pub trait Adapter {
     ) -> Result<(), AdapterError> {
         Err(Unsupported {
             what: "per-game content",
+        }
+        .into())
+    }
+
+    /// Puts content that no game owns into the target's files, in memory: places a folder from
+    /// `source` (the intent's `files/`) or turns something on by name, with its presets. Nothing
+    /// is written: saving [`GlobalFiles`] is the caller's. A caller stages a run's folders before
+    /// it stages any name to turn on, so a name may be in a folder placed in the same run.
+    ///
+    /// Content scoped to a game goes to [`Adapter::stage_content`], and a single file to
+    /// [`Adapter::place_content`]: the scope and what is placed route it, so a caller never tries
+    /// one and falls back to another.
+    fn stage_global_content(
+        &self,
+        _install: &Install,
+        _files: &mut GlobalFiles,
+        _source: &Path,
+        content: &Content,
+    ) -> Result<(), AdapterError> {
+        Err(Unsupported {
+            what: match content {
+                Content::Place(_) => "a folder without a game",
+                Content::Enable(_) => "enabling content without a game",
+            },
         }
         .into())
     }

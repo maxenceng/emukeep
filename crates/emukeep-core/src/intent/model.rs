@@ -309,6 +309,32 @@ pub struct ContentRef {
 pub enum Content {
     /// A path under `files/`, copied where the target reads it.
     Place(PathBuf),
-    /// The name of a code, patch or graphic pack to turn on.
-    Enable(String),
+    /// A code, patch or graphic pack to turn on.
+    Enable(Enabling),
+}
+
+/// What `enable` names: a code, a patch, a mod or a graphic pack, and for a pack the presets to
+/// choose in it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Enabling {
+    pub name: String,
+    /// The preset to choose in each category of the pack, by category; the category `""` is the
+    /// pack's uncategorised presets. Empty for a target that has no presets, which the loader
+    /// refuses to have any, and for a pack whose presets are left as they are.
+    pub presets: BTreeMap<String, String>,
+}
+
+impl From<&str> for Enabling {
+    fn from(name: &str) -> Self {
+        Self::from(name.to_owned())
+    }
+}
+
+impl From<String> for Enabling {
+    fn from(name: String) -> Self {
+        Self {
+            name,
+            presets: BTreeMap::new(),
+        }
+    }
 }
