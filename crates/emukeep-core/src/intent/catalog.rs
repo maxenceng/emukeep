@@ -53,4 +53,11 @@ pub trait TargetCatalog {
     fn game_id_problem(&self, _target: &str, _id: &str) -> Option<String> {
         None
     }
+
+    /// Why `key` cannot be set for a game of `target`, when it cannot: the target reads it only
+    /// from its global file. The loader refuses the entry with it. `None` for a key a game's
+    /// file can hold, and for a target that does not say.
+    fn game_key_problem(&self, _target: &str, _key: &NativeKey) -> Option<String> {
+        None
+    }
 }

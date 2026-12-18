@@ -39,6 +39,7 @@ pub use adapter::{
     OpenFile, OtherConfig, ProbeRecipe, Run, RunState, StartMode, Unsupported,
 };
 pub use appimage::{AppImageRuntime, Extracted, RunsImage, extract as extract_appimage};
+pub use content::{Placed, PlacedFolder};
 pub use dolphin::DolphinAdapter;
 pub use duckstation::DuckstationAdapter;
 pub use emudeck::{AutoMap, AutoMapEmulator, EmuDeckAdapter};

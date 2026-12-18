@@ -303,6 +303,12 @@ impl Loader<'_> {
             );
             return;
         }
+        if matches!(scope, Scope::Game { .. })
+            && let Some(reason) = self.catalog.game_key_problem(target, &key)
+        {
+            self.problem(source.place(name.span()), reason);
+            return;
+        }
         let setting = match value.get_ref() {
             DeValue::Table(table) if is_unset_marker(table) => Setting::Unset,
             DeValue::Table(_) => {

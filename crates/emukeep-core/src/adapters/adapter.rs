@@ -5,6 +5,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 use super::codec::{Codec, CodecError};
+use super::content::PlacedFolder;
 use super::process::ProcessList;
 use super::version::{Version, VersionScheme, VersionTables};
 use crate::intent::{Content, NativeEntry, NativeKey, Value};
@@ -93,11 +94,39 @@ pub struct ProbeRecipe {
     /// Keys to write in the scratch config before the start, so a first-run prompt does not wait
     /// for an answer.
     pub seed: Vec<(NativeKey, Value)>,
+    /// Whether the scratch config folder is made before the start, so a target that asks about
+    /// importing from another emulator when its config folder is missing does not ask.
+    pub create_config_folder: bool,
+    /// Folders of the user's data folder, by path under it, that the probe links into the scratch
+    /// data folder: what the target asks for on every start without them, such as keys.
+    pub link: Vec<PathBuf>,
 }
 
 impl ProbeRecipe {
     pub fn new(start: StartMode, close: CloseMethod, seed: Vec<(NativeKey, Value)>) -> Self {
-        Self { start, close, seed }
+        Self {
+            start,
+            close,
+            seed,
+            create_config_folder: false,
+            link: Vec::new(),
+        }
+    }
+
+    /// The same recipe, making the scratch config folder before the start.
+    #[must_use]
+    pub fn creating_config_folder(self) -> Self {
+        Self {
+            create_config_folder: true,
+            ..self
+        }
+    }
+
+    /// The same recipe, linking `folder` of the user's data folder into the scratch one.
+    #[must_use]
+    pub fn linking(mut self, folder: impl Into<PathBuf>) -> Self {
+        self.link.push(folder.into());
+        self
     }
 }
 
@@ -301,6 +330,10 @@ pub struct GameFiles {
     /// bytes change. Staging later content sees them, so a patch placed in a run can be enabled
     /// in the same run.
     pub beside: Vec<OpenFile>,
+    /// The folders of `files/` staged to be placed whole, such as an Eden mod. A folder that
+    /// already holds what `files/` holds is not staged. Staging later content sees them, so a
+    /// mod placed in a run can be enabled in the same run.
+    pub folders: Vec<PlacedFolder>,
 }
 
 impl GameFiles {
@@ -309,6 +342,7 @@ impl GameFiles {
         Self {
             settings,
             beside: Vec::new(),
+            folders: Vec::new(),
         }
     }
 

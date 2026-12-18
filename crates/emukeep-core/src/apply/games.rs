@@ -52,11 +52,11 @@ pub(super) fn stage(
         }
         for content in contents(intent, name, &id) {
             let run = Run { own, games: &games };
-            let before = changed_texts(&files);
+            let before = snapshot(&files);
             adapter
                 .stage_content(install, &id, &mut files, &intent.files_dir(), content, &run)
                 .map_err(describe)?;
-            changes.extend(gained(&id, content, &before, &changed_texts(&files)));
+            changes.extend(gained(&id, content, &before, &snapshot(&files)));
         }
         if !entries.is_empty() {
             expected.push(Expected {
@@ -152,11 +152,18 @@ fn settings_file(
     }
 }
 
-/// Each file of a game that is saved, with the text it will hold.
-fn changed_texts(files: &GameFiles) -> Vec<(PathBuf, String)> {
+/// What a game's files will hold: each file that is saved with its text, and each folder
+/// placed, which has no text.
+fn snapshot(files: &GameFiles) -> Vec<(PathBuf, String)> {
     files
         .changed()
         .map(|file| (file.path.clone(), file.codec.render().to_owned()))
+        .chain(
+            files
+                .folders
+                .iter()
+                .map(|folder| (folder.destination.clone(), String::new())),
+        )
         .collect()
 }
 
