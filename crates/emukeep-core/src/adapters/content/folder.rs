@@ -163,8 +163,9 @@ impl Placed {
     pub fn undo(self) -> Result<(), AdapterError> {
         remove(&self.destination).map_err(|err| io_error(&self.destination, &err))?;
         match self.aside {
-            Some(old) => fs::rename(&old, &self.destination)
-                .map_err(|err| io_error(&self.destination, &err)),
+            Some(old) => {
+                fs::rename(&old, &self.destination).map_err(|err| io_error(&self.destination, &err))
+            }
             None => Ok(()),
         }
     }

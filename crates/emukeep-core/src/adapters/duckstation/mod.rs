@@ -11,6 +11,7 @@ use super::appimage::{AppImageRuntime, RunsImage};
 use super::codec::{self, Format};
 use super::content::{Resources, Unreadable};
 use super::host::Host;
+use super::locate;
 use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::version::{self, VersionTables};
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
@@ -70,14 +71,11 @@ impl DuckstationAdapter {
     /// Where `install` is, with DuckStation's own folders. An AppImage is told from another by
     /// its version when their files are the same, which is one data root for all of them.
     fn location(&self, install: &Install) -> Option<installs::Location> {
-        let mut same: Vec<_> = installs::locations(&self.host)
-            .into_iter()
-            .filter(|location| location.kind() == install.kind && location.files() == install.files)
-            .collect();
-        if same.len() > 1 {
-            same.retain(|location| location.install(self.runtime.as_ref()) == *install);
-        }
-        same.into_iter().next()
+        locate::find(
+            installs::locations(&self.host),
+            install,
+            self.runtime.as_ref(),
+        )
     }
 
     /// The folder of the games' settings files of `install`, for `game`'s `file`, once both are

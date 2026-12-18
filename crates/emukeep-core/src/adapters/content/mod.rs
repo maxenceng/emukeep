@@ -12,9 +12,9 @@ mod shipped;
 mod text;
 
 pub(super) use destination::{copy_over, inside};
-pub use folder::{Placed, PlacedFolder};
-pub(super) use folder::holds as folder_holds;
 pub(super) use enable::{IniDialect, reopen, with_enable_line};
+pub(super) use folder::holds as folder_holds;
+pub use folder::{Placed, PlacedFolder};
 pub(super) use game::{Kind, not_found, texts_in};
 pub(super) use place::{Placement, place};
 pub(super) use shipped::{Resource, Resources, Shipped, Unreadable, entry_text};

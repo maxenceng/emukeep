@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 
 use super::ini;
 use crate::adapters::content::Resource;
+use crate::adapters::locate::Located;
 use crate::adapters::version::{Version, VersionScheme};
 use crate::adapters::{
     AdapterError, AppImageRuntime, Host, Install, InstallKind, appimage, files, flatpak, metainfo,
@@ -87,6 +88,20 @@ pub(super) fn locations(host: &Host) -> Vec<Location> {
         });
     }
     found
+}
+
+impl Located for Location {
+    fn kind(&self) -> InstallKind {
+        Location::kind(self)
+    }
+
+    fn files(&self) -> BTreeMap<String, PathBuf> {
+        Location::files(self)
+    }
+
+    fn install(&self, runtime: &dyn AppImageRuntime) -> Install {
+        Location::install(self, runtime)
+    }
 }
 
 impl Location {

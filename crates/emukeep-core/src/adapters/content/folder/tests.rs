@@ -28,18 +28,30 @@ fn setup() -> (tempfile::TempDir, PlacedFolder) {
 #[test]
 fn a_folder_holds_what_the_source_holds_and_nothing_else() {
     let (dir, folder) = setup();
-    assert!(!holds(&folder.source, &folder.destination).unwrap(), "not there");
+    assert!(
+        !holds(&folder.source, &folder.destination).unwrap(),
+        "not there"
+    );
 
     folder.place().unwrap().commit();
     assert!(holds(&folder.source, &folder.destination).unwrap());
 
     write(dir.path(), "load/ID/mod/extra.txt", "x");
-    assert!(!holds(&folder.source, &folder.destination).unwrap(), "an extra file");
+    assert!(
+        !holds(&folder.source, &folder.destination).unwrap(),
+        "an extra file"
+    );
     fs::remove_file(dir.path().join("load/ID/mod/extra.txt")).unwrap();
     write(dir.path(), "load/ID/mod/readme.txt", "changed");
-    assert!(!holds(&folder.source, &folder.destination).unwrap(), "other bytes");
+    assert!(
+        !holds(&folder.source, &folder.destination).unwrap(),
+        "other bytes"
+    );
     fs::remove_file(dir.path().join("load/ID/mod/readme.txt")).unwrap();
-    assert!(!holds(&folder.source, &folder.destination).unwrap(), "a missing file");
+    assert!(
+        !holds(&folder.source, &folder.destination).unwrap(),
+        "a missing file"
+    );
 }
 
 #[test]
@@ -76,7 +88,11 @@ fn a_symlink_at_the_destination_is_replaced_and_what_it_points_at_is_never_writt
 
     folder.place().unwrap().commit();
 
-    assert!(!fs::symlink_metadata(&folder.destination).unwrap().is_symlink());
+    assert!(
+        !fs::symlink_metadata(&folder.destination)
+            .unwrap()
+            .is_symlink()
+    );
     assert_eq!(read(dir.path(), "load/ID/mod/readme.txt"), "hello");
     assert_eq!(read(dir.path(), "elsewhere/keep.txt"), "mine");
     assert!(!dir.path().join("elsewhere/readme.txt").exists());
@@ -94,7 +110,11 @@ fn an_undo_puts_back_the_folder_or_the_link_that_was_there() {
     write(dir.path(), "elsewhere/keep.txt", "mine");
     symlink(dir.path().join("elsewhere"), &folder.destination).unwrap();
     folder.place().unwrap().undo().unwrap();
-    assert!(fs::symlink_metadata(&folder.destination).unwrap().is_symlink());
+    assert!(
+        fs::symlink_metadata(&folder.destination)
+            .unwrap()
+            .is_symlink()
+    );
     assert_eq!(read(dir.path(), "load/ID/mod/keep.txt"), "mine");
 }
 
