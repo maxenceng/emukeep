@@ -132,7 +132,8 @@ fn with_no_named_adapter_for_it_every_target_with_paths_is_generic() {
 
 #[test]
 fn a_target_with_no_paths_and_no_named_adapter_is_refused() {
-    let (_dir, loaded) = load_files(&[("emulators/ppsspp.toml", "[\"GFX.ini\".Settings]\nx = 1\n")]);
+    let (_dir, loaded) =
+        load_files(&[("emulators/ppsspp.toml", "[\"GFX.ini\".Settings]\nx = 1\n")]);
     assert_eq!(
         loaded.expect_err("refused"),
         [

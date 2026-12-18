@@ -48,7 +48,8 @@ pub(super) fn stage(
         changes.extend(gained(&item.content, &before, &snapshot(&staged)));
     }
     Ok(StagedGlobal {
-        own: staged.own,
+        // A file opened to be edited and left as it is is not saved.
+        own: staged.own.into_iter().filter(OpenFile::changed).collect(),
         folders: staged.folders,
         warnings: staged.warnings,
         changes,
@@ -66,12 +67,13 @@ fn contents<'a>(intent: &'a Intent, name: &str, files: &Path) -> Vec<&'a Content
     places.into_iter().chain(enables).collect()
 }
 
-/// What the staged files will hold: each own file with its text, and each folder placed, which
-/// has no text.
+/// What the run changes so far: each own file that differs from the disk, with its text, and
+/// each folder placed, which has no text. A file opened and left as it is changes nothing.
 fn snapshot(staged: &GlobalFiles) -> Vec<(PathBuf, String)> {
     staged
         .own
         .iter()
+        .filter(|file| file.changed())
         .map(|file| (file.path.clone(), file.codec.render().to_owned()))
         .chain(
             staged

@@ -1,0 +1,6 @@
+[Definition]
+titleIds = 00050000101c9500
+name = Gamma (stand-in)
+path = "Gamma"
+description = A stand-in with no presets
+version = 7

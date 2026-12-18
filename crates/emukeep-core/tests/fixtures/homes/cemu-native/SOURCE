@@ -1,0 +1,7 @@
+Fixture home for the Cemu adapter: a native install, a stand-in binary at ~/usr/bin/Cemu (the tests put ~/usr/bin on PATH) whose text holds the build's name, Cemu 2.6, and the profile Cemu ships for the title 0005000010101a00 at ~/usr/share/Cemu. The configs and packs are those of ../cemu-appimage.
+
+Files:
+  usr/bin/Cemu
+  usr/share/Cemu/gameProfiles/default/0005000010101a00.ini
+  .config/Cemu/...
+  .local/share/Cemu/...
