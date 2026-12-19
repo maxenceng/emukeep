@@ -215,7 +215,7 @@ fn a_value_on_the_old_vsync_name_is_refused_from_2124_and_unset_passes() {
 }
 
 #[test]
-fn an_unknown_version_refuses_the_tabled_keys_and_still_writes_every_other_entry() {
+fn an_unknown_version_refuses_a_name_and_still_writes_every_other_entry() {
     let tabled = "[\"qt-config.ini\".Layout]\nlayout_option = \"hybrid\"\n";
     let other = "[\"qt-config.ini\".Renderer]\nframe_limit = 50\n";
     for (toml, status) in [(tabled, Status::Refused), (other, Status::Written)] {
@@ -230,6 +230,51 @@ fn an_unknown_version_refuses_the_tabled_keys_and_still_writes_every_other_entry
                 "{reason}"
             );
         }
+    }
+}
+
+#[test]
+fn an_unknown_version_writes_a_number_with_a_warning_and_unsets_globally_and_for_a_game() {
+    let fixture = azahar(&format!(
+        "[\"qt-config.ini\".Layout]\nlayout_option = 2\n\
+         [\"qt-config.ini\".Renderer]\ngraphics_api = {{ unset = true }}\n\
+         [game.{GAME}.\"custom.ini\".Renderer]\ntexture_filter = 4\n"
+    ));
+    fs::write(fixture.home.path().join("usr/bin/azahar"), "no build name").unwrap();
+
+    let report = run_admitted(&fixture, &registry(&fixture), Flags::default());
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    let config = fixture.home.read(CONFIG);
+    assert!(config.contains("\nlayout_option=2"), "{config}");
+    assert!(!config.contains("\ngraphics_api="), "{config}");
+    assert!(fixture.home.read(CUSTOM).contains("\ntexture_filter=4"));
+    let warnings = &report.targets[0].warnings;
+    for key in ["layout_option` = 2", "texture_filter` = 4"] {
+        assert!(
+            warnings
+                .iter()
+                .any(|w| w.contains(key) && w.contains("is written as it is")),
+            "{warnings:?}"
+        );
+    }
+}
+
+#[test]
+fn an_unknown_version_refuses_a_key_whose_name_or_presence_depends_on_it() {
+    for entry in [
+        "use_vsync = true",
+        "use_vsync = { unset = true }",
+        "use_vsync_new = true",
+    ] {
+        let fixture = azahar(&format!("[\"qt-config.ini\".Renderer]\n{entry}\n"));
+        fs::write(fixture.home.path().join("usr/bin/azahar"), "no build name").unwrap();
+        let before = fixture.home.read(CONFIG);
+
+        let report = run_admitted(&fixture, &registry(&fixture), Flags::default());
+
+        assert_eq!(report.targets[0].status, Status::Refused, "{entry}");
+        assert_eq!(fixture.home.read(CONFIG), before, "{entry}");
     }
 }
 

@@ -91,3 +91,18 @@ fn a_name_is_translated_at_every_install_and_the_old_vsync_name_is_reported_with
         translations.detail
     );
 }
+
+#[test]
+fn an_unknown_version_is_a_gap_for_a_name_and_not_for_a_number() {
+    let with = |value: &str| {
+        let toml = format!("[\"qt-config.ini\".Layout]\nlayout_option = {value}\n");
+        let report = examine_with("azahar-appimage", &toml, StandIn::unrunnable());
+        check(&report, "translations of azahar")
+    };
+    let name = with("\"hybrid\"");
+    assert_ne!(name.status, Status::Ready);
+    assert!(name.detail.contains("so 1 translated"), "{}", name.detail);
+    let number = with("5");
+    assert_eq!(number.status, Status::Ready, "apply writes it");
+    assert_eq!(number.detail, "no entry needs a translation");
+}

@@ -1,11 +1,11 @@
 //! Whether each entry that needs a translation (an enum name, a renamed key) has one at the
 //! version of each install. What needs one is the version tables' call, made by
-//! [`VersionTables::translate`]; this only reports its gaps.
+//! [`VersionTables::needs_version`]; this only reports its gaps.
 
 use super::{Check, Status};
 use crate::adapters::version::{Version, VersionTables};
 use crate::adapters::{Adapter, Install};
-use crate::intent::{Intent, NativeEntry, Setting};
+use crate::intent::{Intent, NativeEntry, Setting, Value};
 
 /// The check for target `name`; `None` for a target with no version tables, whose entries are
 /// written as they are.
@@ -19,7 +19,7 @@ pub(super) fn check(
     let entries: Vec<&NativeEntry> = intent
         .entries()
         .iter()
-        .filter(|entry| entry.target == name && tables.is_tabled(&entry.key))
+        .filter(|entry| entry.target == name && tables.needs_version(&entry.key, set(entry)))
         .collect();
     let check = format!("translations of {name}");
     if entries.is_empty() {
@@ -69,9 +69,13 @@ pub(super) fn check(
 
 /// What `entry` lacks at `version`, if anything.
 fn gap(tables: &VersionTables, version: &Version, entry: &NativeEntry) -> Option<String> {
-    let value = match &entry.setting {
+    tables.refusal(&entry.key, set(entry), version)
+}
+
+/// The value `entry` sets; `None` when it unsets its key.
+fn set(entry: &NativeEntry) -> Option<&Value> {
+    match &entry.setting {
         Setting::Set(value) => Some(value),
         Setting::Unset => None,
-    };
-    tables.refusal(&entry.key, value, version)
+    }
 }

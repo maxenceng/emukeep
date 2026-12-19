@@ -34,21 +34,24 @@ pub(super) fn entries(
             if !tables.is_tabled(&entry.key) {
                 return Ok(entry);
             }
+            let value = match &entry.setting {
+                Setting::Set(value) => Some(value),
+                Setting::Unset => None,
+            };
+            warnings.extend(tables.number_warning(&entry.key, value, install.version.as_ref()));
             let Some(version) = &install.version else {
+                if !tables.needs_version(&entry.key, value) {
+                    return Ok(entry);
+                }
                 return Err(format!(
                     "the version of {} could not be read, so {} cannot be translated",
                     adapter.target(),
                     entry.key
                 ));
             };
-            let value = match &entry.setting {
-                Setting::Set(value) => Some(value),
-                Setting::Unset => None,
-            };
             if let Some(refusal) = tables.refusal(&entry.key, value, version) {
                 return Err(refusal);
             }
-            warnings.extend(tables.number_warning(&entry.key, value, version));
             if let Ok(Translation::Named(native)) = tables.translate(&entry.key, value, version) {
                 entry.setting = Setting::Set(native.clone());
             }

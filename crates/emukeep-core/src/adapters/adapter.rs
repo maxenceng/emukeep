@@ -434,6 +434,9 @@ pub struct GlobalFiles {
     /// already holds what `files/` holds is not staged. Staging later content sees them, so a
     /// pack placed in a run can be enabled in the same run.
     pub folders: Vec<PlacedFolder>,
+    /// The folders of `files/` the destination holds already, so nothing is placed, as in
+    /// [`GameFiles::held`].
+    pub held: Vec<PlacedFolder>,
     /// What the run has turned on so far, to refuse the same thing turned on twice differently.
     /// Each is named by what the adapter resolved it to, not as the intent spells it: do not
     /// compare it with a name of the intent.
@@ -448,6 +451,7 @@ impl GlobalFiles {
         Self {
             own,
             folders: Vec::new(),
+            held: Vec::new(),
             enabled: Vec::new(),
             warnings: Vec::new(),
         }

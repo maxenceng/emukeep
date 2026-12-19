@@ -140,6 +140,16 @@ impl VersionTables {
             || self.dropped.iter().any(|dropped| &dropped.key == key)
     }
 
+    /// Whether writing `value` on `key` takes knowing the version: a name is translated by it, and
+    /// a key renamed or dropped in some version is called, or is there at all, according to it. A
+    /// number, or the key unset (`None`), on a key that only has names is written as it is.
+    pub fn needs_version(&self, key: &NativeKey, value: Option<&Value>) -> bool {
+        self.renames.iter().any(|rename| &rename.key == key)
+            || self.dropped.iter().any(|dropped| &dropped.key == key)
+            || (matches!(value, Some(Value::String(_)))
+                && self.enums.iter().any(|table| &table.key == key))
+    }
+
     /// What `value`, written on `key`, becomes at `version`; `None` is the key unset, which still
     /// needs the key's name. `apply` writes what this returns and `doctor` reports its gaps, so
     /// the two never disagree on what needs a translation.
@@ -207,12 +217,12 @@ impl VersionTables {
 
     /// The warning for a number written on a key whose names these tables translate: it is
     /// written as it is, whatever the number means in the version it lands in. Names the one to
-    /// write instead when `version` has one for the number.
+    /// write instead when `version` is known and has one for the number.
     pub fn number_warning(
         &self,
         key: &NativeKey,
         value: Option<&Value>,
-        version: &Version,
+        version: Option<&Version>,
     ) -> Option<String> {
         let value @ Value::Integer(number) = value? else {
             return None;
@@ -220,9 +230,9 @@ impl VersionTables {
         if !self.enums.iter().any(|table| &table.key == key) {
             return None;
         }
-        let name = match self.enum_table(key, version) {
-            Lookup::Found(table) => table.values.iter().find(|(_, native)| *native == value),
-            Lookup::Unknown | Lookup::NotTabled => None,
+        let name = match version.map(|version| self.enum_table(key, version)) {
+            Some(Lookup::Found(table)) => table.values.iter().find(|(_, native)| *native == value),
+            Some(Lookup::Unknown | Lookup::NotTabled) | None => None,
         };
         let instead = name.map_or_else(String::new, |(name, _)| format!("; write `{name}`"));
         Some(format!(

@@ -88,15 +88,14 @@ fn an_install_with_no_readable_version_still_writes_native_values_but_not_names(
     );
     let refused = check(&examine("dolphin-legacy", named), "translations of dolphin");
 
-    // A tabled key cannot be vouched for at an unknown version, as a number or as a name; the
-    // entry itself is still written as it is.
+    // A name cannot be translated at an unknown version; a number is written as it is.
     assert!(
         refused.detail.contains("could not be read"),
         "{}",
         refused.detail
     );
     assert_eq!(refused.status, Status::Missing);
-    assert!(ok.detail.contains("could not be read"), "{}", ok.detail);
+    assert_eq!(ok.status, Status::Ready, "{}", ok.detail);
 }
 
 #[test]

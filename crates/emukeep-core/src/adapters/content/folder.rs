@@ -129,10 +129,8 @@ pub(in crate::adapters) fn source_folder(
     Ok((from, relative))
 }
 
-/// Stages the folder `from` to be placed as `destination`, which `scratch` is on the filesystem
-/// of. A folder the destination already holds in full is left alone, and one that the run already
-/// stages for `destination` is the same when it holds the same files. Another folder there is a
-/// conflict naming both: only one of them could be kept.
+/// Stages the folder `from` to be placed for `game` as `destination`, as [`stage_once`] does.
+/// Another folder there is a conflict naming both: only one of them could be kept.
 pub(in crate::adapters) fn stage_folder(
     target: &str,
     game: &str,
@@ -141,41 +139,52 @@ pub(in crate::adapters) fn stage_folder(
     destination: PathBuf,
     scratch: &Path,
 ) -> Result<(), AdapterError> {
+    let staged = PlacedFolder {
+        source: from.clone(),
+        destination: destination.clone(),
+        scratch: scratch.to_owned(),
+    };
+    match stage_once(&mut files.folders, &mut files.held, staged)? {
+        None => Ok(()),
+        Some(known) => Err(AdapterError::ContentConflict {
+            target: target.to_owned(),
+            game: game.to_owned(),
+            source: from,
+            known: Some(known.into()),
+            destination,
+        }),
+    }
+}
+
+/// Adds `folder` to `folders`, the ones to place, or to `held` when its destination holds the same
+/// files already. One the run already has for that destination is the same when it holds the same
+/// files. Otherwise nothing is added, and the source of the folder that is there is returned.
+pub(in crate::adapters) fn stage_once(
+    folders: &mut Vec<PlacedFolder>,
+    held: &mut Vec<PlacedFolder>,
+    folder: PlacedFolder,
+) -> Result<Option<PathBuf>, AdapterError> {
     let io_error = |path: &Path, err: io::Error| AdapterError::Io {
         path: path.to_owned(),
         message: err.to_string(),
     };
-    if let Some(known) = files
-        .folders
+    if let Some(known) = folders
         .iter()
-        .chain(&files.held)
-        .find(|f| f.destination == destination)
+        .chain(held.iter())
+        .find(|known| known.destination == folder.destination)
     {
-        let same = holds(&known.source, &from).map_err(|err| io_error(&from, err))?;
-        return if same {
-            Ok(())
-        } else {
-            Err(AdapterError::ContentConflict {
-                target: target.to_owned(),
-                game: game.to_owned(),
-                source: from,
-                known: Some(known.source.as_path().into()),
-                destination,
-            })
-        };
+        let same =
+            holds(&known.source, &folder.source).map_err(|err| io_error(&folder.source, err))?;
+        return Ok((!same).then(|| known.source.clone()));
     }
-    let held = holds(&from, &destination).map_err(|err| io_error(&destination, err))?;
-    let staged = PlacedFolder {
-        source: from,
-        destination,
-        scratch: scratch.to_owned(),
-    };
-    if held {
-        files.held.push(staged);
+    if holds(&folder.source, &folder.destination)
+        .map_err(|err| io_error(&folder.destination, err))?
+    {
+        held.push(folder);
     } else {
-        files.folders.push(staged);
+        folders.push(folder);
     }
-    Ok(())
+    Ok(None)
 }
 
 /// Copies the files and folders of `from` into `to`, which is made. A link in `from` is copied as
