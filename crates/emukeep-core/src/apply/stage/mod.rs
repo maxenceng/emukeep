@@ -108,12 +108,13 @@ pub(super) fn stage(
     let mut staged = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
     for install in installs {
-        let mut entries = translate::entries(adapter, &install, &global)?;
+        let translated = translate::entries(adapter, &install, &global)?;
+        let mut entries = translated.entries;
         // What the target keeps in two files is written to both in this one run, which is saved
         // and put back as one.
         let mirrored = adapter.mirror(&entries).map_err(describe)?;
         entries.extend(mirrored.entries);
-        for warning in mirrored.warnings {
+        for warning in translated.warnings.into_iter().chain(mirrored.warnings) {
             if !warnings.contains(&warning) {
                 warnings.push(warning);
             }

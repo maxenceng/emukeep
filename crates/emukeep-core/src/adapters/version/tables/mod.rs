@@ -205,6 +205,31 @@ impl VersionTables {
         })
     }
 
+    /// The warning for a number written on a key whose names these tables translate: it is
+    /// written as it is, whatever the number means in the version it lands in. Names the one to
+    /// write instead when `version` has one for the number.
+    pub fn number_warning(
+        &self,
+        key: &NativeKey,
+        value: Option<&Value>,
+        version: &Version,
+    ) -> Option<String> {
+        let value @ Value::Integer(number) = value? else {
+            return None;
+        };
+        if !self.enums.iter().any(|table| &table.key == key) {
+            return None;
+        }
+        let name = match self.enum_table(key, version) {
+            Lookup::Found(table) => table.values.iter().find(|(_, native)| *native == value),
+            Lookup::Unknown | Lookup::NotTabled => None,
+        };
+        let instead = name.map_or_else(String::new, |(name, _)| format!("; write `{name}`"));
+        Some(format!(
+            "`{key}` = {number} is written as it is: another version can give the number another meaning{instead}"
+        ))
+    }
+
     /// The enum table for `key` that holds `version`.
     pub fn enum_table(&self, key: &NativeKey, version: &Version) -> Lookup<&EnumTable> {
         lookup(

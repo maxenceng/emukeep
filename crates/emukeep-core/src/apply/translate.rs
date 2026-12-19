@@ -6,17 +6,28 @@ use crate::adapters::version::{Lookup, Translation};
 use crate::adapters::{Adapter, Install};
 use crate::intent::{NativeEntry, Setting};
 
+/// Entries as an install reads them, and what is worth saying about those written as they are.
+#[derive(Default)]
+pub(super) struct Translated {
+    pub entries: Vec<NativeEntry>,
+    pub warnings: Vec<String>,
+}
+
 /// `entries` as `install` reads them. The reason, when one cannot be written there: the target is
 /// refused whole, so nothing of it is written in part.
 pub(super) fn entries(
     adapter: &dyn Adapter,
     install: &Install,
     entries: &[&NativeEntry],
-) -> Result<Vec<NativeEntry>, String> {
+) -> Result<Translated, String> {
     let Some(tables) = adapter.version_tables() else {
-        return Ok(entries.iter().map(|&entry| entry.clone()).collect());
+        return Ok(Translated {
+            entries: entries.iter().map(|&entry| entry.clone()).collect(),
+            ..Translated::default()
+        });
     };
-    entries
+    let mut warnings = Vec::new();
+    let entries = entries
         .iter()
         .map(|&entry| {
             let mut entry = entry.clone();
@@ -37,6 +48,7 @@ pub(super) fn entries(
             if let Some(refusal) = tables.refusal(&entry.key, value, version) {
                 return Err(refusal);
             }
+            warnings.extend(tables.number_warning(&entry.key, value, version));
             if let Ok(Translation::Named(native)) = tables.translate(&entry.key, value, version) {
                 entry.setting = Setting::Set(native.clone());
             }
@@ -45,5 +57,6 @@ pub(super) fn entries(
             }
             Ok(entry)
         })
-        .collect()
+        .collect::<Result<_, String>>()?;
+    Ok(Translated { entries, warnings })
 }

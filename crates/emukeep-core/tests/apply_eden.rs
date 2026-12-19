@@ -106,6 +106,12 @@ fn a_name_past_the_tables_is_refused_and_a_native_integer_is_written() {
     .unwrap();
     let written = run_admitted(&integer, &registry(&integer), Flags::default());
     assert_eq!(written.targets[0].status, Status::Written, "{written:?}");
+    let warnings = &written.targets[0].warnings;
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(
+        warnings[0].contains("resolution_setup` = 9 is written as it is"),
+        "{warnings:?}"
+    );
 }
 
 #[test]

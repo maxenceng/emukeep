@@ -90,7 +90,7 @@ fn setting_resolution_factor_never_touches_screenshot_resolution_factor_or_the_o
 }
 
 #[test]
-fn a_name_past_the_tables_is_refused_and_a_native_integer_is_written() {
+fn a_name_past_the_tables_is_refused_and_a_native_integer_is_written_with_a_warning() {
     let toml = "[\"qt-config.ini\".Layout]\nlayout_option = \"hybrid\"\n";
     let past = at_version(toml, "2127.1.2");
     let before = past.home.read(CONFIG);
@@ -114,6 +114,35 @@ fn a_name_past_the_tables_is_refused_and_a_native_integer_is_written() {
     );
     let written = run_admitted(&integer, &registry(&integer), Flags::default());
     assert_eq!(written.targets[0].status, Status::Written, "{written:?}");
+    assert_eq!(
+        written.targets[0].warnings,
+        [
+            "`qt-config.ini › Layout › layout_option` = 3 is written as it is: another version can give the number another meaning"
+        ]
+    );
+}
+
+#[test]
+fn a_native_integer_the_version_has_a_name_for_warns_with_the_name_globally_and_for_a_game() {
+    let fixture = azahar(&format!(
+        "[\"qt-config.ini\".Layout]\nlayout_option = 3\n\
+         [\"qt-config.ini\".Renderer]\nframe_limit = 50\nuse_vsync = false\n\
+         [game.{GAME}.\"custom.ini\".Renderer]\ntexture_filter = 4\n"
+    ));
+
+    let report = run(&fixture, &registry(&fixture), &[], Flags::default());
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    let warnings = &report.targets[0].warnings;
+    assert_eq!(warnings.len(), 2, "{warnings:?}");
+    assert!(
+        warnings[0].contains("layout_option` = 3") && warnings[0].ends_with("write `side_by_side`"),
+        "{warnings:?}"
+    );
+    assert!(
+        warnings[1].contains("texture_filter` = 4") && warnings[1].ends_with("write `xbrz`"),
+        "{warnings:?}"
+    );
 }
 
 #[test]

@@ -44,7 +44,8 @@ pub(super) fn stage(
             })
             .collect();
         let file = settings_file(adapter, &id, &entries)?;
-        let entries = translate::entries(adapter, install, &entries)?;
+        let translated = translate::entries(adapter, install, &entries)?;
+        let entries = translated.entries;
         let mut files = GameFiles::new(adapter.open_game(install, &id, &file).map_err(describe)?);
         for entry in &entries {
             let edited = match &entry.setting {
@@ -71,7 +72,8 @@ pub(super) fn stage(
                 keys: entries.iter().map(|e| e.key.clone()).collect(),
             });
         }
-        for warning in std::mem::take(&mut files.warnings) {
+        let found = std::mem::take(&mut files.warnings);
+        for warning in translated.warnings.into_iter().chain(found) {
             if !warnings.contains(&warning) {
                 warnings.push(warning);
             }
