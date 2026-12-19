@@ -376,15 +376,19 @@ impl OpenFile {
     }
 }
 
-/// A game's own settings file together with the files staged beside it, such as PCSX2's `.pnach`
-/// patches, which are files of their own and not a part of the settings. All of them are in
-/// memory: saving is the caller's, and a caller that saves only on success never writes part of
-/// a game.
+/// A game's own settings files together with the files staged beside them, such as PCSX2's
+/// `.pnach` patches, which are files of their own and not a part of the settings. All of them are
+/// in memory: saving is the caller's, and a caller that saves only on success never writes part
+/// of a game.
 pub struct GameFiles {
-    /// The game's settings file, as [`Adapter::open_game`] opened it. A game with only content
-    /// to place, such as a later disc of a DuckStation set, may hold it unchanged: placing never
-    /// edits it, so it is never saved, and [`Adapter::check_run`] judges only one that changes.
-    pub settings: OpenFile,
+    /// The game's settings files, as [`Adapter::open_game`] opened them, in the order the intent
+    /// names them. A target keeps one (see [`Adapter::several_game_files`]), which
+    /// [`GameFiles::settings_file`] gives; one that keeps a game's settings in several, such as
+    /// a RetroArch core's options and its overrides, has each here. A game with only content to
+    /// place, such as a later disc of a DuckStation set, may hold its file unchanged: placing
+    /// never edits it, so it is never saved, and [`Adapter::check_run`] judges only one that
+    /// changes. A target whose content never edits settings may hold none for such a game.
+    pub settings: Vec<OpenFile>,
     /// The files content was staged into beside `settings`: new ones, and existing ones whose
     /// bytes change. Staging later content sees them, so a patch placed in a run can be enabled
     /// in the same run.
@@ -403,8 +407,13 @@ pub struct GameFiles {
 }
 
 impl GameFiles {
-    /// A game with nothing staged beside its settings file.
+    /// A game with one settings file and nothing staged beside it.
     pub fn new(settings: OpenFile) -> Self {
+        Self::of(vec![settings])
+    }
+
+    /// A game with these settings files, possibly none, and nothing staged beside them.
+    pub fn of(settings: Vec<OpenFile>) -> Self {
         Self {
             settings,
             beside: Vec::new(),
@@ -414,9 +423,39 @@ impl GameFiles {
         }
     }
 
-    /// The files whose bytes changed, the settings file first: the ones to save.
+    /// The game's one settings file, for a target whose games have exactly one: every target but
+    /// one that keeps a game's settings in several files.
+    ///
+    /// # Panics
+    ///
+    /// When the game has none or several: the adapter built it with [`GameFiles::new`].
+    pub fn settings_file(&self) -> &OpenFile {
+        match self.settings.as_slice() {
+            [file] => file,
+            other => panic!(
+                "a game of this target has one settings file, not {}",
+                other.len()
+            ),
+        }
+    }
+
+    /// [`GameFiles::settings_file`], to edit.
+    ///
+    /// # Panics
+    ///
+    /// As [`GameFiles::settings_file`] does.
+    pub fn settings_file_mut(&mut self) -> &mut OpenFile {
+        let count = self.settings.len();
+        match self.settings.as_mut_slice() {
+            [file] => file,
+            _ => panic!("a game of this target has one settings file, not {count}"),
+        }
+    }
+
+    /// The files whose bytes changed, the settings files first: the ones to save.
     pub fn changed(&self) -> impl Iterator<Item = &OpenFile> {
-        std::iter::once(&self.settings)
+        self.settings
+            .iter()
             .chain(&self.beside)
             .filter(|file| file.changed())
     }
@@ -488,7 +527,7 @@ impl<'a> Run<'a> {
             .chain(
                 self.games
                     .iter()
-                    .flat_map(|(_, files)| std::iter::once(&files.settings).chain(&files.beside)),
+                    .flat_map(|(_, files)| files.settings.iter().chain(&files.beside)),
             )
             .rfind(|file| file.path == path)
             .map(|file| file.codec.render())
@@ -574,6 +613,13 @@ pub trait Adapter {
     /// only content to place. `None` for a target with no per-game files.
     fn game_settings(&self) -> Option<&'static str> {
         None
+    }
+
+    /// Whether a game's settings may be in several logical files, each opened by
+    /// [`Adapter::open_game`] and staged together, all saved or none. `false` for a target whose
+    /// game has one settings file: entries in two of them are refused.
+    fn several_game_files(&self) -> bool {
+        false
     }
 
     /// Puts `content` into the files of one game, in memory: places a code or a patch the game

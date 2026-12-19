@@ -77,7 +77,7 @@ pub fn stage_run(
         let mut game_files = GameFiles::new(adapter.open_game(install, game, FILE)?);
         for (section, key, value) in entries.iter() {
             game_files
-                .settings
+                .settings_file_mut()
                 .codec
                 .set(&NativeKey::new(FILE, Some(section), key), value)?;
         }
@@ -115,5 +115,5 @@ pub fn save(files: &GameFiles) {
 }
 
 pub fn settings(files: &GameFiles) -> &str {
-    files.settings.codec.render()
+    files.settings_file().codec.render()
 }

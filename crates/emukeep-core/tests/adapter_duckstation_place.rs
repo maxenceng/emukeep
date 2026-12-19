@@ -29,7 +29,7 @@ fn a_placed_file_is_written_as_the_games_cht_in_the_patches_folder() {
     assert_eq!(staged.beside[0].path, destination);
     assert_eq!(staged.beside[0].codec.render(), CHT);
     assert!(
-        !staged.settings.changed(),
+        !staged.settings_file().changed(),
         "the settings are only touched by an enable"
     );
     save(&staged);
@@ -268,5 +268,5 @@ fn a_cht_is_placed_for_a_later_disc_since_duckstation_reads_it_by_the_running_di
         game.beside[0].path,
         root(&home).join("patches/SCUS-94164.cht")
     );
-    assert!(!game.settings.changed());
+    assert!(!game.settings_file().changed());
 }

@@ -247,7 +247,7 @@ impl Adapter for DuckstationAdapter {
     /// does not change, one with only a `.cht` placed, is fine.
     fn check_run(&self, install: &Install, run: &Run<'_>) -> Result<(), AdapterError> {
         for (game, files) in run.games {
-            if files.settings.changed() {
+            if files.settings_file().changed() {
                 self.settings_file(install, game, &|path| run.text(path))?;
             }
         }

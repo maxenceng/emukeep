@@ -68,7 +68,7 @@ fn place(
 /// name, else under `[Cheats]`, which also turns cheats on for the game.
 fn enable(game: &Game<'_>, files: &mut GameFiles, name: &str) -> Result<(), AdapterError> {
     let kind = find(game, files, name)?;
-    let text = files.settings.codec.render().to_owned();
+    let text = files.settings_file_mut().codec.render().to_owned();
     let text = with_enable_line(
         &ini::Dialect,
         &text,
@@ -76,10 +76,13 @@ fn enable(game: &Game<'_>, files: &mut GameFiles, name: &str) -> Result<(), Adap
         name,
         &ini::written(name),
     );
-    reopen(&mut files.settings, &text)?;
+    reopen(files.settings_file_mut(), &text)?;
     if kind == Kind::Cheat {
         let key = NativeKey::new(GAME_FILE, Some("Cheats"), "EnableCheats");
-        files.settings.codec.set(&key, &Value::Boolean(true))?;
+        files
+            .settings_file_mut()
+            .codec
+            .set(&key, &Value::Boolean(true))?;
     }
     Ok(())
 }
@@ -117,7 +120,7 @@ fn has(game: &Game<'_>, files: &GameFiles, kind: Kind, name: &str) -> Result<boo
     }
     // DuckStation reads the cheats it ships unless told not to; the game's settings come first.
     let database = ini::first(
-        files.settings.codec.render(),
+        files.settings_file().codec.render(),
         "Cheats",
         "LoadCheatsFromDatabase",
     )

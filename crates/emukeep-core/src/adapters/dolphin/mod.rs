@@ -132,7 +132,7 @@ impl Adapter for DolphinAdapter {
             &self.name,
             &found,
             game,
-            &mut files.settings,
+            files.settings_file_mut(),
             source,
             content,
         )

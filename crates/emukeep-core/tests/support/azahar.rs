@@ -40,7 +40,7 @@ pub fn stage_with(
     let mut game_files = GameFiles::new(adapter.open_game(install, game, FILE)?);
     for (section, key, value) in entries {
         game_files
-            .settings
+            .settings_file_mut()
             .codec
             .set(&NativeKey::new(FILE, Some(section), key), value)?;
     }

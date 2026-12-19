@@ -206,10 +206,12 @@ fn needed(install: &StagedInstall) -> Vec<(&PathBuf, Option<&str>)> {
         .changed()
         .map(|file| (&file.path, Some(file.codec.render())))
         .collect();
-    let unchanged = install
-        .touched
-        .iter()
-        .chain(install.games.iter().map(|(_, files)| &files.settings.path));
+    let unchanged = install.touched.iter().chain(
+        install
+            .games
+            .iter()
+            .flat_map(|(_, files)| files.settings.iter().map(|file| &file.path)),
+    );
     for path in unchanged {
         if !files.iter().any(|(saved, _)| *saved == path) {
             files.push((path, None));

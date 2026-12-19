@@ -49,7 +49,7 @@ fn stage(
         &Run::empty(),
     )?;
     assert!(game_files.beside.is_empty(), "codes live in the settings");
-    Ok(game_files.settings)
+    Ok(game_files.settings.remove(0))
 }
 
 fn place() -> Content {
@@ -112,14 +112,14 @@ fn a_code_in_the_users_own_game_settings_is_enabled_once() {
             .expect("staged");
     };
     on(&mut open);
-    let once = open.settings.codec.render().to_owned();
+    let once = open.settings_file().codec.render().to_owned();
     assert_eq!(
         once,
         "[Gecko]\n$My code\n04000000 00000001\n[Gecko_Enabled]\n$My code\n"
     );
     on(&mut open);
     assert_eq!(
-        open.settings.codec.render(),
+        open.settings_file().codec.render(),
         once,
         "enabling twice changes nothing"
     );
@@ -147,7 +147,7 @@ fn a_code_placed_in_the_same_run_can_be_enabled() {
     }
 
     assert!(
-        open.settings
+        open.settings_file()
             .codec
             .render()
             .ends_with("[ActionReplay_Enabled]\n$Infinite health\n")
