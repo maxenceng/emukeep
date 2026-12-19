@@ -6,7 +6,7 @@ The early drafts that were here have been replaced by GitHub issues:
 - **Build tickets #26–#50** turn those decisions into work, with dependencies between them. Each ticket's Notes name the decisions it comes from.
 
 #26 (project setup), #27 (intent loading), #28 (codecs), #29 (adapter trait and generic file
-adapter), #30 (Dolphin adapter), #31 (Eden adapter), #32 (Cemu adapter), #34 (PCSX2 adapter),
-#35 (DuckStation adapter), #38 (EmuDeck and ES-DE frontend adapters), #39 (`emukeep apply`) and
-#64 (`emukeep doctor`) are done;
+adapter), #30 (Dolphin adapter), #31 (Eden adapter), #32 (Cemu adapter), #33 (Azahar adapter),
+#34 (PCSX2 adapter), #35 (DuckStation adapter), #38 (EmuDeck and ES-DE frontend adapters), #39
+(`emukeep apply`) and #64 (`emukeep doctor`) are done;
 [the roadmap](roadmap.md) says what comes next.
