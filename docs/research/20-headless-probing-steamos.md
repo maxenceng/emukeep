@@ -129,7 +129,8 @@ All of these modals block a scripted start. Seed them in the scratch config befo
 | Eden | Update-available dialog | `[UI] check_for_updates` default true (`main_window.cpp:860-866`, `qt_common/config/uisettings.h:141`) | `[UI] check_for_updates=false` |
 | Cemu | Getting Started dialog | `settings.xml` missing (`src/gui/wxgui/CemuApp.cpp:280,316-324`) | Copy the user's `settings.xml`. Its `mlc_path` must be writable, or Cemu shows an mlc error dialog (`CemuApp.cpp:330`, `InitializeExistingMLCOrFail`) |
 | Cemu | Update check | `check_update` default true (`wxCemuConfig.h:97`, `MainWindow.cpp:875,1309`) | `<check_update>false</check_update>` in `settings.xml` |
-| Azahar | Update check | `[UI] check_for_update_on_start` default true (`citra_qt.cpp:529`, `uisettings.h:98`) | `[UI] check_for_update_on_start=false` |
+| Azahar | Update check | `check_for_update_on_start` default true (`citra_qt.cpp:529`, `uisettings.h:98`) | `[Miscellaneous] check_for_update_on_start=false` (the section 2127.1.1 writes it in, seen in its `qt-config.ini` on 2026-12-19) |
+| Azahar | Migration prompt (import from Citra or Lime3DS) | Azahar's data folder does not exist **and** a Citra folder does (observed 2026-12-19, below) | Create the scratch data folder before launch |
 
 Notes:
 - Copying the user's real config into the scratch dir clears most of these at once, since the user has already dismissed them. The table lists the keys emukeep should **force** in the copy anyway, because the user may never have dismissed some of them (e.g. an update prompt).
@@ -187,6 +188,20 @@ Observed run, 2026-12-18, on a CachyOS desktop with gamescope's `--backend headl
 - **The graphic pack entries come back in another order**, with the same packs and presets. A diff of `settings.xml` before and after a probe must compare the pack list without its order.
 - **The process** has the executable `/tmp/.mount_Cemu.A<random>/usr/bin/Cemu` and the command name `cemu`, in lower case. `emukeep doctor` reported Cemu running while it ran.
 - **Afterwards** the real config, data folder and MLC were unchanged, by checksum or by size and modification time.
+- **Flatpak and native:** not run.
+
+## Azahar probe recipe
+
+The Azahar adapter's `probe_recipe` is this document applied: a nested display, closed with `WM_DELETE_WINDOW`, the scratch data folder created before Azahar starts (so the migration prompt does not show), and two seeds in the scratch `qt-config.ini`: `[Miscellaneous] check_for_update_on_start = false`, and `[Data%20Storage] use_custom_storage = false`. The second one matters because a copied config can name the user's real NAND and SD card folders, which a probe would then open.
+
+Observed runs, 2026-12-19, on a CachyOS desktop with gamescope's `--backend headless` (not SteamOS), by hand: no probe runner exists yet. The official 2127.1.1 AppImage was in `~/Applications`. Every run used a scratch copy of the user's config, scratch `HOME` and `XDG_*_HOME` folders, `QT_QPA_PLATFORM=xcb`, no session D-Bus, and a stand-in Citra folder to invite the migration prompt.
+
+- **Isolation, proven first.** The real config was copied aside. The build unpacked from the AppImage ran under `bwrap` with an empty writable folder mounted at the real home's path, so that a write there would be caught; a test write was. Azahar wrote nothing to it: everything went to the scratch folders.
+- **AppImage**, with the same variables and no `bwrap`. The only visible window was the main one (`Azahar 2127.1.1`): no migration prompt and no update prompt. Hidden helper windows are titled `Azahar` too, so a close must pick the visible one.
+- **`WM_DELETE_WINDOW`**, sent to that window with `XSendEvent`, closed Azahar in 0.3 seconds with exit code 0. It rewrote the scratch `qt-config.ini` on the way out, keeping both seeded values, and pointed `nand_directory` and `sdmc_directory` at the scratch data folder.
+- **Without the scratch data folder**, under `bwrap`, the only visible window was the `Migration` prompt, and the close request found no main window.
+- **The process** has the executable `/tmp/.mount_azahar<random>/usr/bin/azahar` and the command name `AppRun.wrapped`, so it must be recognised by its executable. A second process, the AppImage's own runtime, runs beside it. `emukeep doctor` reported Azahar running while a renamed copy of the AppImage ran, and not running once it had closed.
+- **Afterwards** the real config was unchanged by checksum, and the real data, NAND and SD card folders by size and modification time.
 - **Flatpak and native:** not run.
 
 ## Limits

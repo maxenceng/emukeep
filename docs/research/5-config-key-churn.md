@@ -106,7 +106,7 @@ Each change below replaced the old key's read and write outright in `src/core/se
 ### Azahar (3DS)
 
 - 2025-03-09: one-time data and config migration prompt from Citra or Lime3DS directories ([ac7671e](https://github.com/azahar-emu/azahar/commit/ac7671e24733dd3325b0e3b2945a9dff50c1b0dc)).
-- 2025-04-23: `turbo_speed` renamed to `turbo_limit` on desktop and Android ([975ad17](https://github.com/azahar-emu/azahar/commit/975ad174427cfb5760fd7a0385269728e28ac5ca)).
+- 2025-04-23: `turbo_speed` renamed to `turbo_limit` on desktop and Android ([975ad17](https://github.com/azahar-emu/azahar/commit/975ad174427cfb5760fd7a0385269728e28ac5ca)). No desktop release ever had `turbo_speed`: the rename came before 2121-rc1, and the 2120 tags hold neither name.
 - 2025-09-10: Android-only renames of the performance-overlay keys ([72c924a](https://github.com/azahar-emu/azahar/commit/72c924a4568c264c845fa6ad5921df38e5fab5a0)).
 - 2026-11-05: Android-only move of input settings into the INI ([e75e4c6](https://github.com/azahar-emu/azahar/commit/e75e4c63a110eca2740824378537e434d7be43ae)).
 
