@@ -325,6 +325,28 @@ fn two_different_folders_of_one_name_are_refused_and_nothing_is_written() {
 }
 
 #[test]
+fn a_second_folder_of_one_name_is_refused_even_when_the_first_is_already_there() {
+    let fixture = with_pack("place = [\"a/Fresh\"]\n", "a/Fresh");
+    assert_eq!(applied(&fixture).targets[0].status, Status::Written);
+    fixture.intent_file("files/b/Fresh/rules.txt", "[Definition]\nversion = 6\n");
+    fixture.intent_file(
+        "emulators/cemu.toml",
+        "place = [\"a/Fresh\", \"b/Fresh\"]\n",
+    );
+    let before = snapshot(fixture.home.path());
+
+    let report = applied(&fixture);
+
+    assert_eq!(report.targets[0].status, Status::Refused, "{report:?}");
+    let reason = report.targets[0].reason.as_deref().unwrap();
+    assert!(
+        reason.contains("a/Fresh") && reason.contains("b/Fresh"),
+        "{reason}"
+    );
+    assert_eq!(snapshot(fixture.home.path()), before);
+}
+
+#[test]
 fn a_linked_graphic_packs_folder_is_staged_beside_what_it_leads_to() {
     let fixture = with_pack("place = [\"Fresh\"]\n", "Fresh");
     let packs = fixture.home.path().join(PACKS);

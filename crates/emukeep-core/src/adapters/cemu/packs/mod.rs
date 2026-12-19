@@ -18,7 +18,7 @@ use std::path::{Component, Path, PathBuf};
 use super::rules::GraphicPackRules;
 use crate::adapters::adapter::read_file;
 use crate::adapters::codec::{self, Format};
-use crate::adapters::content::folder_holds;
+use crate::adapters::content::stage_once;
 use crate::adapters::{AdapterError, GlobalFiles, OpenFile, PlacedFolder};
 use crate::intent::{Content, Enabling};
 
@@ -134,29 +134,23 @@ fn place(
         ));
     }
     let destination = packs.data_folder.join("graphicPacks").join(name);
-    if let Some(known) = files.folders.iter().find(|f| f.destination == destination) {
-        let same = folder_holds(&known.source, &from).map_err(|err| io_error(&from, &err))?;
-        return if same {
-            Ok(())
-        } else {
-            Err(refused(
-                packs,
-                &shown,
-                format!(
-                    "is a second folder for {}, which another folder of files/ already places there with other files",
-                    destination.display()
-                ),
-            ))
-        };
+    let staged = PlacedFolder {
+        source: from,
+        destination: destination.clone(),
+        scratch: scratch(packs.data_folder),
+    };
+    match stage_once(&mut files.folders, &mut files.held, staged)? {
+        None => Ok(()),
+        Some(known) => Err(refused(
+            packs,
+            &shown,
+            format!(
+                "is a second folder for {}, where {} is already placed with other files",
+                destination.display(),
+                known.display()
+            ),
+        )),
     }
-    if !folder_holds(&from, &destination).map_err(|err| io_error(&destination, &err))? {
-        files.folders.push(PlacedFolder {
-            source: from,
-            destination,
-            scratch: scratch(packs.data_folder),
-        });
-    }
-    Ok(())
 }
 
 /// The text of the `rules.txt` at `path`; `None` when it is not there.

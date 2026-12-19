@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use super::adapter::Adapter;
 use super::appimage::{AppImageRuntime, RunsImage};
+use super::azahar::{self, AzaharAdapter};
 use super::cemu::{self, CemuAdapter};
 use super::dolphin::{self, DolphinAdapter};
 use super::duckstation::{self, DuckstationAdapter};
@@ -69,6 +70,9 @@ impl AdapterRegistry {
                 self.host.clone(),
                 self.appimages.clone(),
             ))),
+            (TargetKind::Emulator, Some(Named::Azahar)) => Some(Box::new(
+                AzaharAdapter::with_runtime(name, self.host.clone(), self.appimages.clone()),
+            )),
             (TargetKind::Frontend, Some(Named::EmuDeck)) => {
                 Some(Box::new(EmuDeckAdapter::new(name, self.host.clone())))
             }
@@ -94,9 +98,12 @@ impl AdapterRegistry {
 impl TargetCatalog for AdapterRegistry {
     fn kind(&self, target: &str) -> Option<AdapterKind> {
         named(target).map(|named| match named {
-            Named::Dolphin | Named::Pcsx2 | Named::Duckstation | Named::Eden | Named::Cemu => {
-                AdapterKind::Emulator
-            }
+            Named::Dolphin
+            | Named::Pcsx2
+            | Named::Duckstation
+            | Named::Eden
+            | Named::Cemu
+            | Named::Azahar => AdapterKind::Emulator,
             Named::EmuDeck | Named::EsDe => AdapterKind::Frontend,
         })
     }
@@ -121,6 +128,7 @@ impl TargetCatalog for AdapterRegistry {
             Some(Named::Duckstation) => duckstation::owned_keys(entry),
             Some(Named::Eden) => eden::owned_keys(entry),
             Some(Named::Cemu) => cemu::owned_keys(entry),
+            Some(Named::Azahar) => azahar::owned_keys(entry),
             Some(Named::EmuDeck | Named::EsDe) | None => Vec::new(),
         }
     }
@@ -132,6 +140,7 @@ impl TargetCatalog for AdapterRegistry {
             Named::Duckstation => duckstation::check_game_id(id).err(),
             Named::Eden => eden::check_game_id(id).err(),
             Named::Cemu => cemu::check_game_id(id).err(),
+            Named::Azahar => azahar::check_game_id(id).err(),
             Named::EmuDeck | Named::EsDe => None,
         }
     }
@@ -139,6 +148,7 @@ impl TargetCatalog for AdapterRegistry {
     fn game_key_problem(&self, target: &str, key: &NativeKey) -> Option<String> {
         match named(target)? {
             Named::Eden => eden::game_key_problem(key),
+            Named::Azahar => azahar::game_key_problem(key),
             _ => None,
         }
     }
@@ -167,6 +177,7 @@ enum Named {
     Duckstation,
     Eden,
     Cemu,
+    Azahar,
     EmuDeck,
     EsDe,
 }
@@ -178,6 +189,7 @@ fn named(target: &str) -> Option<Named> {
         "duckstation" => Some(Named::Duckstation),
         "eden" => Some(Named::Eden),
         "cemu" => Some(Named::Cemu),
+        "azahar" => Some(Named::Azahar),
         "emudeck" => Some(Named::EmuDeck),
         "esde" => Some(Named::EsDe),
         _ => None,

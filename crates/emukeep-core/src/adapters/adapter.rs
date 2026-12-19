@@ -101,6 +101,10 @@ pub struct ProbeRecipe {
     /// Whether the scratch config folder is made before the start, so a target that asks about
     /// importing from another emulator when its config folder is missing does not ask.
     pub create_config_folder: bool,
+    /// Whether the scratch data folder is made before the start, so a target that offers to
+    /// migrate another emulator's data when its own folder is missing (Azahar's, from Citra or
+    /// Lime3DS) does not offer.
+    pub create_data_folder: bool,
     /// Folders of the user's that the probe links into the scratch data folder: what the target
     /// asks for on every start without them, such as keys.
     pub link: Vec<ProbeLink>,
@@ -124,6 +128,7 @@ impl ProbeRecipe {
             close,
             seed,
             create_config_folder: false,
+            create_data_folder: false,
             link: Vec::new(),
         }
     }
@@ -133,6 +138,15 @@ impl ProbeRecipe {
     pub fn creating_config_folder(self) -> Self {
         Self {
             create_config_folder: true,
+            ..self
+        }
+    }
+
+    /// The same recipe, making the scratch data folder before the start.
+    #[must_use]
+    pub fn creating_data_folder(self) -> Self {
+        Self {
+            create_data_folder: true,
             ..self
         }
     }
@@ -201,6 +215,8 @@ pub enum AdapterError {
         target: String,
         game: String,
         source: PathBuf,
+        /// The folder of `files/` placed there first, when what clashes is folders.
+        known: Option<Box<Path>>,
         destination: PathBuf,
     },
     /// The game is a later disc of a set, and the target keeps a set's settings in its first
@@ -226,8 +242,7 @@ pub enum AdapterError {
         key: String,
         twin: String,
     },
-    /// Content `name` of `target`, which no game owns, cannot be placed or turned on, for the
-    /// reason given.
+    /// Content `name` of `target` cannot be placed or turned on, for the reason given.
     ContentRefused {
         target: String,
         name: String,
@@ -269,6 +284,20 @@ impl fmt::Display for AdapterError {
                 target,
                 game,
                 source,
+                known: Some(known),
+                destination,
+            } => write!(
+                f,
+                "{} cannot be placed for game `{game}` of `{target}`: {} is already placed at {}, which holds one folder; merge them into one",
+                source.display(),
+                known.display(),
+                destination.display()
+            ),
+            Self::ContentConflict {
+                target,
+                game,
+                source,
+                known: None,
                 destination,
             } => write!(
                 f,
@@ -364,6 +393,13 @@ pub struct GameFiles {
     /// already holds what `files/` holds is not staged. Staging later content sees them, so a
     /// mod placed in a run can be enabled in the same run.
     pub folders: Vec<PlacedFolder>,
+    /// The folders of `files/` the destination holds already, so nothing is placed: kept so that
+    /// a different folder staged for the same destination is a conflict, not a replacement of
+    /// what the first one stands for.
+    pub held: Vec<PlacedFolder>,
+    /// What was found and the run goes on despite, for a person to read: content placed that the
+    /// target will not use as things stand, such as a texture pack with custom textures off.
+    pub warnings: Vec<String>,
 }
 
 impl GameFiles {
@@ -373,6 +409,8 @@ impl GameFiles {
             settings,
             beside: Vec::new(),
             folders: Vec::new(),
+            held: Vec::new(),
+            warnings: Vec::new(),
         }
     }
 
@@ -396,6 +434,9 @@ pub struct GlobalFiles {
     /// already holds what `files/` holds is not staged. Staging later content sees them, so a
     /// pack placed in a run can be enabled in the same run.
     pub folders: Vec<PlacedFolder>,
+    /// The folders of `files/` the destination holds already, so nothing is placed, as in
+    /// [`GameFiles::held`].
+    pub held: Vec<PlacedFolder>,
     /// What the run has turned on so far, to refuse the same thing turned on twice differently.
     /// Each is named by what the adapter resolved it to, not as the intent spells it: do not
     /// compare it with a name of the intent.
@@ -410,6 +451,7 @@ impl GlobalFiles {
         Self {
             own,
             folders: Vec::new(),
+            held: Vec::new(),
             enabled: Vec::new(),
             warnings: Vec::new(),
         }

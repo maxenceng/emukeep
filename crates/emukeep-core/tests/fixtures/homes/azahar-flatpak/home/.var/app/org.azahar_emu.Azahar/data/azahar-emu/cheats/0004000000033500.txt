@@ -1,0 +1,8 @@
+[Infinite health]
+*Keeps the hearts full
+00000000 00000000
+11111111 22222222
+
+[Moon jump]
+*citra_enabled
+33333333 44444444

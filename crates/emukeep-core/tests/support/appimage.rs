@@ -58,6 +58,13 @@ impl StandIn {
         )
     }
 
+    /// Holds the binary of an Azahar AppImage, with the text a release build carries: its bare
+    /// version between NULs, twice. An Azahar AppImage has no metainfo.
+    pub fn azahar_release(self, version: &str) -> Self {
+        let bytes = format!("\0HEAD\0abcdef0\0\0\0{version}\0{version}\0\0");
+        self.member("usr/bin/azahar", bytes.as_bytes())
+    }
+
     /// The images and patterns the runtime was asked to extract, in order.
     pub fn asked(&self) -> Vec<(PathBuf, String)> {
         self.asked.lock().expect("lock").clone()

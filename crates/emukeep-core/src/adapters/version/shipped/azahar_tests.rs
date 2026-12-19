@@ -1,0 +1,147 @@
+//! Azahar's tables: each enum's names, the renamed vsync key and the dropped one, with a version
+//! on both sides of every boundary.
+
+use super::*;
+use crate::adapters::version::{Lookup, Version};
+use crate::intent::{NativeKey, Value};
+
+const FILES: [&str; 2] = ["qt-config.ini", "custom.ini"];
+
+fn version(text: &str) -> Version {
+    azahar().version(text).expect("an Azahar version")
+}
+
+fn key(file: &str, section: &str, key: &str) -> NativeKey {
+    NativeKey::new(file, Some(section), key)
+}
+
+fn value(file: &str, section: &str, name: &str, at: &str, word: &str) -> Value {
+    match azahar().enum_table(&key(file, section, name), &version(at)) {
+        Lookup::Found(table) => table.values[word].clone(),
+        other => panic!("{name} at {at}: {other:?}"),
+    }
+}
+
+fn found(file: &str, section: &str, name: &str, at: &str) -> bool {
+    matches!(
+        azahar().enum_table(&key(file, section, name), &version(at)),
+        Lookup::Found(_)
+    )
+}
+
+#[test]
+fn a_layout_name_is_the_index_the_desktop_build_reads() {
+    for file in FILES {
+        for (word, index) in [("default", 0), ("single", 1), ("separate_windows", 4)] {
+            assert_eq!(
+                value(file, "Layout", "layout_option", "2127.1.1", word),
+                Value::Integer(index),
+                "{file} {word}"
+            );
+        }
+        assert_eq!(
+            value(file, "Layout", "layout_option", "2127.1.1", "hybrid"),
+            Value::Integer(5)
+        );
+        assert_eq!(
+            value(file, "Layout", "layout_option", "2120", "custom"),
+            Value::Integer(6)
+        );
+    }
+}
+
+#[test]
+fn the_graphics_api_and_the_texture_filter_keep_their_indexes_from_2120_to_2127_1_1() {
+    for file in FILES {
+        for at in ["2120", "2124", "2127.1.1"] {
+            assert_eq!(
+                value(file, "Renderer", "graphics_api", at, "vulkan"),
+                Value::Integer(2)
+            );
+            assert_eq!(
+                value(file, "Renderer", "texture_filter", at, "mmpx"),
+                Value::Integer(5)
+            );
+        }
+    }
+}
+
+#[test]
+fn antialiasing_has_names_from_2127_0_and_none_before() {
+    for file in FILES {
+        assert!(!found(file, "Renderer", "antialiasing", "2126.2"), "{file}");
+        assert!(
+            !found(file, "Renderer", "antialiasing", "2126.1.2"),
+            "{file}"
+        );
+        assert_eq!(
+            value(file, "Renderer", "antialiasing", "2127.0", "msaa_4x"),
+            Value::Integer(2)
+        );
+        assert_eq!(
+            value(file, "Renderer", "antialiasing", "2127.1.1", "msaa_16x"),
+            Value::Integer(4)
+        );
+    }
+}
+
+#[test]
+fn names_end_after_2127_1_1_the_newest_release_read() {
+    for file in FILES {
+        for (section, name) in [
+            ("Layout", "layout_option"),
+            ("Renderer", "graphics_api"),
+            ("Renderer", "texture_filter"),
+            ("Renderer", "antialiasing"),
+        ] {
+            assert!(found(file, section, name, "2127.1.1"), "{file} {name}");
+            assert!(!found(file, section, name, "2127.1.2"), "{file} {name}");
+            assert!(!found(file, section, name, "2128"), "{file} {name}");
+        }
+    }
+    assert!(!found("qt-config.ini", "Layout", "layout_option", "2119"));
+}
+
+fn written_as(file: &str, at: &str) -> String {
+    match azahar().rename(&key(file, "Renderer", "use_vsync"), &version(at)) {
+        Lookup::Found(rename) => rename.written_as.clone(),
+        other => panic!("{file} at {at}: {other:?}"),
+    }
+}
+
+#[test]
+fn vsync_is_written_as_use_vsync_new_through_2123_4_1_and_use_vsync_from_2124() {
+    for file in FILES {
+        assert_eq!(written_as(file, "2120"), "use_vsync_new", "{file}");
+        assert_eq!(written_as(file, "2123.4.1"), "use_vsync_new", "{file}");
+        assert_eq!(written_as(file, "2124"), "use_vsync", "{file}");
+        assert_eq!(written_as(file, "2127.1.1"), "use_vsync", "{file}");
+        assert!(matches!(
+            azahar().rename(&key(file, "Renderer", "use_vsync"), &version("2127.1.2")),
+            Lookup::Unknown
+        ));
+    }
+}
+
+#[test]
+fn the_old_vsync_name_is_a_dropped_key_from_2124() {
+    for file in FILES {
+        let old = key(file, "Renderer", "use_vsync_new");
+        assert!(azahar().dropped(&old, &version("2123.4.1")).is_none());
+        assert!(azahar().dropped(&old, &version("2124")).is_some());
+    }
+}
+
+#[test]
+fn turbo_speed_is_not_a_desktop_key() {
+    for file in FILES {
+        assert!(!azahar().is_tabled(&key(file, "Renderer", "turbo_speed")));
+    }
+}
+
+#[test]
+fn azahar_versions_are_dotted_numbers_and_a_pre_release_is_none() {
+    assert!(version("2127.0") == version("2127"));
+    assert!(version("2127.1.1") > version("2127.1"));
+    assert!(azahar().version("2127.0-rc1").is_none());
+}
