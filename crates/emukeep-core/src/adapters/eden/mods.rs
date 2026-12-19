@@ -57,15 +57,7 @@ fn place(
     )?;
     let name = relative.file_name().unwrap_or_default();
     let destination = game.folder().join(name);
-    match stage_folder(files, from.clone(), destination.clone(), &game.load)? {
-        Ok(()) => Ok(()),
-        Err(_) => Err(AdapterError::ContentConflict {
-            target: game.target.to_owned(),
-            game: game.id.to_owned(),
-            source: from,
-            destination,
-        }),
-    }
+    stage_folder(game.target, game.id, files, from, destination, &game.load)
 }
 
 /// Whether the game has a mod called `name`: one staged in this run, or a folder of that name.

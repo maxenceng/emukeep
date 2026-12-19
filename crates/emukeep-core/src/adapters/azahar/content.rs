@@ -80,6 +80,10 @@ fn place_cheats(
     if !inside {
         return Err(io_error(&path, "a cheat file is a path inside files/"));
     }
+    // Whether a cheat file or a folder was meant: a missing one is no folder, so it ends up here.
+    if !path.exists() {
+        return Err(io_error(&path, "is not in files/"));
+    }
     if !path
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("txt"))
@@ -104,34 +108,31 @@ fn place_cheats(
 /// disk. A file with no such cheat, or none, is refused and nothing is staged.
 fn enable(game: &Game<'_>, files: &mut GameFiles, name: &str) -> Result<(), AdapterError> {
     let path = game.location.cheats(game.id);
-    let staged = files.beside.iter().position(|file| file.path == path);
-    let on_disk = match read_file(game.target, "cheats", &path) {
-        Ok(text) => Some(text),
-        Err(AdapterError::NotFound { .. }) => None,
-        Err(err) => return Err(err),
-    };
-    let base = match staged {
-        Some(at) => Some(files.beside[at].codec.render().to_owned()),
-        None => on_disk.clone(),
-    };
     let not_found = || AdapterError::ContentNotFound {
         target: game.target.to_owned(),
         game: game.id.to_owned(),
         name: name.to_owned(),
     };
-    let text = base
-        .as_deref()
-        .and_then(|text| cheats::enable(text, name))
-        .ok_or_else(not_found)?;
-    let codec = Box::new(TextFile::new(&path.display().to_string(), &text));
-    match staged {
-        Some(at) => files.beside[at].codec = codec,
-        None if on_disk.as_deref() == Some(text.as_str()) => {}
-        None => files.beside.push(OpenFile {
+    let turned_on = |text: &str| cheats::enable(text, name).ok_or_else(not_found);
+    let codec = |text: &str| Box::new(TextFile::new(&path.display().to_string(), text));
+    // A staged file replaces the one on disk, which may then be anything, so it is not read.
+    if let Some(staged) = files.beside.iter_mut().find(|file| file.path == path) {
+        staged.codec = codec(&turned_on(staged.codec.render())?);
+        return Ok(());
+    }
+    let original = match read_file(game.target, "cheats", &path) {
+        Ok(text) => text,
+        Err(AdapterError::NotFound { .. }) => return Err(not_found()),
+        Err(err) => return Err(err),
+    };
+    let text = turned_on(&original)?;
+    if text != original {
+        let codec = codec(&text);
+        files.beside.push(OpenFile {
             path,
-            original: on_disk.unwrap_or_default(),
+            original,
             codec,
-        }),
+        });
     }
     Ok(())
 }

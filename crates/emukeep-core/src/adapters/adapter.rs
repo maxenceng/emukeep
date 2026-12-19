@@ -215,6 +215,8 @@ pub enum AdapterError {
         target: String,
         game: String,
         source: PathBuf,
+        /// The folder of `files/` placed there first, when what clashes is folders.
+        known: Option<Box<Path>>,
         destination: PathBuf,
     },
     /// The game is a later disc of a set, and the target keeps a set's settings in its first
@@ -240,8 +242,7 @@ pub enum AdapterError {
         key: String,
         twin: String,
     },
-    /// Content `name` of `target`, which no game owns, cannot be placed or turned on, for the
-    /// reason given.
+    /// Content `name` of `target` cannot be placed or turned on, for the reason given.
     ContentRefused {
         target: String,
         name: String,
@@ -283,6 +284,20 @@ impl fmt::Display for AdapterError {
                 target,
                 game,
                 source,
+                known: Some(known),
+                destination,
+            } => write!(
+                f,
+                "{} cannot be placed for game `{game}` of `{target}`: {} is already placed at {}, which holds one folder; merge them into one",
+                source.display(),
+                known.display(),
+                destination.display()
+            ),
+            Self::ContentConflict {
+                target,
+                game,
+                source,
+                known: None,
                 destination,
             } => write!(
                 f,

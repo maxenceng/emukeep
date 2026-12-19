@@ -61,19 +61,7 @@ pub(super) fn place(
     // across filesystems fails.
     let parent = destination.parent().unwrap_or(Path::new(""));
     let scratch = fs::canonicalize(parent).unwrap_or_else(|_| parent.to_owned());
-    if let Err(known) = stage_folder(files, from.clone(), destination.clone(), &scratch)? {
-        return Err(AdapterError::ContentRefused {
-            target: game.target.to_owned(),
-            name: relative.display().to_string(),
-            reason: format!(
-                "game `{}` has one folder of {}, and {} is already placed for it: {} is a second, different one",
-                game.id,
-                kind.folder(),
-                known.display(),
-                from.display()
-            ),
-        });
-    }
+    stage_folder(game.target, game.id, files, from, destination, &scratch)?;
     if kind == Kind::Textures
         && let Some(warning) = textures_off(game, files, run)?
     {
@@ -92,20 +80,33 @@ fn textures_off(
 ) -> Result<Option<String>, AdapterError> {
     let key = |file| NativeKey::new(file, Some("Utility"), "custom_textures");
     let own = files.settings.codec.get(&key(GAME_FILE))?;
-    let config = game.location.config();
-    let setting = match own {
-        Some(value) => Some(value),
-        None => codec::open(Format::QtIni, CONFIG, &run.text(&config))?.get(&key(CONFIG))?,
+    let for_the_game = format!("[game.{}.\"{GAME_FILE}\".Utility]", game.id);
+    let (setting, place) = match own {
+        Some(value) => (Some(value), for_the_game),
+        None => {
+            let config = run.text(&game.location.config());
+            (
+                codec::open(Format::QtIni, CONFIG, &config)?.get(&key(CONFIG))?,
+                format!("[\"{CONFIG}\".Utility], or under {for_the_game}"),
+            )
+        }
     };
-    let on = match setting {
-        Some(Value::Boolean(on)) => on,
-        Some(Value::String(text)) => text.eq_ignore_ascii_case("true"),
-        _ => false,
-    };
-    Ok((!on).then(|| {
+    Ok((!setting.as_ref().is_some_and(is_on)).then(|| {
         format!(
-            "textures placed for game `{}` are not loaded while [Utility] custom_textures is off for it: set `custom_textures = true` under [\"qt-config.ini\".Utility], or for the game",
+            "textures placed for game `{}` are not loaded while [Utility] custom_textures is off for it: set `custom_textures = true` under {place}",
             game.id
         )
     }))
+}
+
+/// Whether Azahar reads `value` as on: Qt takes any text but an empty one, `0` and `false` so.
+fn is_on(value: &Value) -> bool {
+    match value {
+        Value::Boolean(on) => *on,
+        Value::Integer(number) => *number != 0,
+        Value::String(text) => {
+            !(text.is_empty() || text == "0" || text.eq_ignore_ascii_case("false"))
+        }
+        _ => false,
+    }
 }

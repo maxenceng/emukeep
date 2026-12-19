@@ -54,14 +54,23 @@ pub(super) fn stage(
             };
             edited.map_err(|err| describe(err.into()))?;
         }
+        let mut gains = Vec::new();
         for content in contents(intent, name, &id) {
             let run = Run { own, games: &games };
             let before = snapshot(&files);
             adapter
                 .stage_content(install, &id, &mut files, &intent.files_dir(), content, &run)
                 .map_err(describe)?;
-            changes.extend(gained(&id, content, &before, &snapshot(&files)));
+            gains.extend(gained(&id, content, &before, &snapshot(&files)));
         }
+        // Placing may change a file that enabling then brings back to what the disk holds.
+        let saved = snapshot(&files);
+        changes.extend(
+            gains
+                .into_iter()
+                .filter(|gain| saved.iter().any(|(path, _)| gain.paths.contains(path)))
+                .map(|gain| gain.change),
+        );
         if !entries.is_empty() {
             expected.push(Expected {
                 reopen: Reopen::Game {
@@ -178,6 +187,12 @@ fn snapshot(files: &GameFiles) -> Vec<(PathBuf, String)> {
         .collect()
 }
 
+/// A change one content made, and the files and folders it made it in.
+struct Gain {
+    change: Change,
+    paths: Vec<PathBuf>,
+}
+
 /// What staging `content` added to a game's files: each file placed that is new or differs, or the
 /// name turned on when the settings changed.
 fn gained(
@@ -185,16 +200,27 @@ fn gained(
     content: &Content,
     before: &[(PathBuf, String)],
     after: &[(PathBuf, String)],
-) -> Vec<Change> {
+) -> Vec<Gain> {
     match content {
         Content::Place(_) => after
             .iter()
             .filter(|file| !before.contains(file))
-            .map(|(path, _)| Change::Placed { path: path.clone() })
+            .map(|(path, _)| Gain {
+                change: Change::Placed { path: path.clone() },
+                paths: vec![path.clone()],
+            })
             .collect(),
-        Content::Enable(enabling) if before != after => vec![Change::Enabled {
-            game: id.to_owned(),
-            name: enabling.name.clone(),
+        Content::Enable(enabling) if before != after => vec![Gain {
+            change: Change::Enabled {
+                game: id.to_owned(),
+                name: enabling.name.clone(),
+            },
+            paths: before
+                .iter()
+                .filter(|file| !after.contains(file))
+                .chain(after.iter().filter(|file| !before.contains(file)))
+                .map(|(path, _)| path.clone())
+                .collect(),
         }],
         Content::Enable(_) => Vec::new(),
     }

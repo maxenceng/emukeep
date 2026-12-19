@@ -7,7 +7,7 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
-use emukeep_core::adapters::{Adapter, GameFiles};
+use emukeep_core::adapters::{Adapter, AdapterError, GameFiles};
 use emukeep_core::intent::Value;
 use support::azahar::{GAME, data, native, save, stage, stage_with};
 use support::duckstation::{files, place};
@@ -141,6 +141,10 @@ fn two_different_folders_of_one_kind_are_refused_naming_both_and_one_of_each_kin
     )
     .err()
     .expect("refused");
+    assert!(
+        matches!(err, AdapterError::ContentConflict { ref game, .. } if game == GAME),
+        "{err}"
+    );
     let text = err.to_string();
     assert!(
         text.contains("mods/One") && text.contains("mods/Two"),
@@ -190,7 +194,11 @@ fn two_different_folders_are_refused_even_when_the_first_is_already_there() {
 #[test]
 fn a_folder_under_any_other_parent_or_that_is_a_file_is_refused() {
     let home = Home::from_fixture("azahar-native");
-    let source = files(&[("misc/Pack/a.txt", "x"), ("mods/file.bin", "x")]);
+    let source = files(&[
+        ("misc/Pack/a.txt", "x"),
+        ("Pack/a.txt", "x"),
+        ("mods/file.bin", "x"),
+    ]);
     let adapter = native(&home);
 
     let other = stage(&adapter, GAME, source.path(), &[place("misc/Pack")])
@@ -198,8 +206,10 @@ fn a_folder_under_any_other_parent_or_that_is_a_file_is_refused() {
         .expect("refused");
     assert!(other.to_string().contains("misc/Pack"), "{other}");
     assert!(other.to_string().contains("mods or textures"), "{other}");
-    let top = stage(&adapter, GAME, source.path(), &[place("Pack")]);
-    assert!(top.is_err());
+    let top = stage(&adapter, GAME, source.path(), &[place("Pack")])
+        .err()
+        .expect("refused");
+    assert!(top.to_string().contains("mods or textures"), "{top}");
     let file = stage(&adapter, GAME, source.path(), &[place("mods/file.bin")]);
     assert!(file.is_err(), "a file that is not .txt is no cheat file");
 }
@@ -292,7 +302,30 @@ fn a_game_that_turns_textures_off_beside_a_global_on_is_warned() {
     )
     .expect("staged");
 
-    assert_eq!(staged.warnings.len(), 1);
+    let warnings = &staged.warnings;
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(
+        warnings[0].contains(&format!("[game.{GAME}.\"custom.ini\".Utility]"))
+            && !warnings[0].contains("qt-config.ini"),
+        "the global setting is on already, so it is not the one to change: {warnings:?}"
+    );
+}
+
+#[test]
+fn a_number_turns_textures_on_or_off_as_qt_reads_it() {
+    let home = Home::from_fixture("azahar-native");
+    let source = files(&[("textures/Pack/t.png", "t")]);
+    for (number, warned) in [(1, 0), (0, 1)] {
+        let staged = stage_with(
+            &native(&home),
+            GAME,
+            &[("Utility", "custom_textures", Value::Integer(number))],
+            source.path(),
+            &[place("textures/Pack")],
+        )
+        .expect("staged");
+        assert_eq!(staged.warnings.len(), warned, "{number}");
+    }
 }
 
 #[test]

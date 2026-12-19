@@ -95,6 +95,7 @@ pub(in crate::adapters) fn stage_text(
             target: target.to_owned(),
             game: game.to_owned(),
             source,
+            known: None,
             destination,
         }),
         None => {

@@ -37,8 +37,8 @@ const BINDINGS: &[&str] = &[
 ];
 
 /// The input profiles whose bindings a layout owns, counted from 1 as Qt numbers an array. Azahar
-/// keeps as many as the user makes (`[Controls] profiles\size`); the first eight are what its
-/// profile list holds in practice.
+/// keeps as many as the user makes (`[Controls] profiles\size`), so a native entry on a ninth one
+/// is not refused next to a layout.
 const PROFILES: std::ops::RangeInclusive<u8> = 1..=8;
 
 /// The native keys `entry` writes. A profile owns the resolution it has a target for, in

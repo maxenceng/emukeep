@@ -131,15 +131,16 @@ pub(in crate::adapters) fn source_folder(
 
 /// Stages the folder `from` to be placed as `destination`, which `scratch` is on the filesystem
 /// of. A folder the destination already holds in full is left alone, and one that the run already
-/// stages for `destination` is the same when it holds the same files. The error is what another
-/// folder staged there already is, the folder in `files/` that it came from: only one of them
-/// could be kept.
+/// stages for `destination` is the same when it holds the same files. Another folder there is a
+/// conflict naming both: only one of them could be kept.
 pub(in crate::adapters) fn stage_folder(
+    target: &str,
+    game: &str,
     files: &mut GameFiles,
     from: PathBuf,
     destination: PathBuf,
     scratch: &Path,
-) -> Result<Result<(), PathBuf>, AdapterError> {
+) -> Result<(), AdapterError> {
     let io_error = |path: &Path, err: io::Error| AdapterError::Io {
         path: path.to_owned(),
         message: err.to_string(),
@@ -151,11 +152,17 @@ pub(in crate::adapters) fn stage_folder(
         .find(|f| f.destination == destination)
     {
         let same = holds(&known.source, &from).map_err(|err| io_error(&from, err))?;
-        return Ok(if same {
+        return if same {
             Ok(())
         } else {
-            Err(known.source.clone())
-        });
+            Err(AdapterError::ContentConflict {
+                target: target.to_owned(),
+                game: game.to_owned(),
+                source: from,
+                known: Some(known.source.as_path().into()),
+                destination,
+            })
+        };
     }
     let held = holds(&from, &destination).map_err(|err| io_error(&destination, err))?;
     let staged = PlacedFolder {
@@ -168,7 +175,7 @@ pub(in crate::adapters) fn stage_folder(
     } else {
         files.folders.push(staged);
     }
-    Ok(Ok(()))
+    Ok(())
 }
 
 /// Copies the files and folders of `from` into `to`, which is made. A link in `from` is copied as

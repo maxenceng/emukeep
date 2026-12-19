@@ -68,6 +68,27 @@ fn cheats_and_a_mod_are_placed_and_a_cheat_enabled_in_one_run_and_the_second_run
 }
 
 #[test]
+fn a_cheat_file_that_ends_as_it_was_is_not_listed_beside_a_setting_that_changes() {
+    let content = format!("[game.{GAME}]\nplace = [\"cheats/new.txt\"]\nenable = [\"Fly\"]\n");
+    let fixture = with_files(&content);
+    run(&fixture, &registry(&fixture), &[], Flags::default());
+    fixture.intent_file(
+        "emulators/azahar.toml",
+        &format!("[\"qt-config.ini\".Renderer]\nframe_limit = 50\n{content}"),
+    );
+
+    let report = run(&fixture, &registry(&fixture), &[], Flags::default());
+
+    let outcome = &report.targets[0];
+    assert_eq!(outcome.status, Status::Written, "{report:?}");
+    assert!(
+        matches!(outcome.changes.as_slice(), [Change::Keys { .. }]),
+        "{:?}",
+        outcome.changes
+    );
+}
+
+#[test]
 fn textures_left_off_are_placed_with_a_warning_and_a_run_that_turns_them_on_has_none() {
     let off = with_files(&format!("[game.{GAME}]\nplace = [\"textures/Pack\"]\n"));
     let report = run(&off, &registry(&off), &[], Flags::default());

@@ -113,15 +113,22 @@ fn two_different_files_for_one_game_are_refused_and_the_same_one_twice_is_not() 
 }
 
 #[test]
-fn a_file_that_is_not_txt_or_climbs_out_of_files_is_refused() {
+fn a_file_that_is_not_txt_climbs_out_of_files_or_is_not_there_is_refused() {
     let home = Home::from_fixture("azahar-native");
-    let source = files(&[("a.pnach", "[A]\n1\n")]);
+    let root = files(&[("files/a.pnach", "[A]\n1\n"), ("a.txt", CHEATS)]);
+    let source = root.path().join("files");
     let adapter = native(&home);
 
-    let wrong = stage(&adapter, GAME, source.path(), &[place("a.pnach")]);
-    assert!(wrong.is_err());
-    let outside = stage(&adapter, GAME, source.path(), &[place("../a.txt")]);
-    assert!(outside.is_err());
+    for (content, reason) in [
+        ("a.pnach", "not a .txt cheat file"),
+        ("../a.txt", "inside files/"),
+        ("mods/Mistyped", "mods/Mistyped: is not in files/"),
+    ] {
+        let err = stage(&adapter, GAME, &source, &[place(content)])
+            .err()
+            .expect(content);
+        assert!(err.to_string().contains(reason), "{err}");
+    }
 }
 
 #[test]
@@ -162,6 +169,27 @@ fn enabling_one_that_is_on_changes_nothing() {
 #[test]
 fn a_cheat_may_be_enabled_in_the_file_the_same_run_places() {
     let home = Home::from_fixture("azahar-native");
+    let source = files(&[("a.txt", CHEATS)]);
+
+    let staged = stage(
+        &native(&home),
+        GAME,
+        source.path(),
+        &[place("a.txt"), enable("Fly")],
+    )
+    .expect("staged");
+    save(&staged);
+
+    assert_eq!(
+        fs::read_to_string(cheats(&home)).unwrap(),
+        enable_text(CHEATS, "Fly")
+    );
+}
+
+#[test]
+fn a_cheat_is_enabled_in_a_placed_file_that_replaces_one_that_is_not_utf_8() {
+    let home = Home::from_fixture("azahar-native");
+    fs::write(cheats(&home), b"[Caf\xe9]\n1\n").unwrap();
     let source = files(&[("a.txt", CHEATS)]);
 
     let staged = stage(
