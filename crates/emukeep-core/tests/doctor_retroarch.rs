@@ -139,3 +139,30 @@ fn an_unknown_version_is_a_gap_for_a_name_and_not_for_a_number() {
     let number = with("1");
     assert_eq!(number.status, Status::Ready, "apply writes it");
 }
+
+#[test]
+fn a_cores_file_on_an_install_that_never_ran_is_a_gap_naming_the_missing_retroarch_cfg() {
+    let report = examine_with(
+        "retroarch-never-run",
+        "[\"Flycast.opt\"]\nreicast_texupscale = \"2\"\n",
+        StandIn::new().retroarch_release("1.22.2"),
+    );
+    let files = check(&report, "files of retroarch");
+    assert_eq!(files.status, Status::Missing);
+    assert!(files.detail.contains("retroarch.cfg"), "{}", files.detail);
+}
+
+#[test]
+fn a_name_a_core_override_cannot_have_is_reported_by_that_cores_file() {
+    let toml = "[\"Flycast.cfg\"]\naspect_ratio_index = \"banana\"\n";
+    let translations = check(
+        &examine("retroarch-native", toml),
+        "translations of retroarch",
+    );
+    assert_eq!(translations.status, Status::Missing);
+    assert!(
+        translations.detail.contains("Flycast.cfg"),
+        "{}",
+        translations.detail
+    );
+}

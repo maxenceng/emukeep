@@ -114,10 +114,15 @@ fn enable(game: &Game<'_>, files: &mut GameFiles, name: &str) -> Result<(), Adap
         name: name.to_owned(),
     };
     let turned_on = |text: &str| cheats::enable(text, name).ok_or_else(not_found);
-    let codec = |text: &str| Box::new(TextFile::new(&path.display().to_string(), text));
+    let label = path.display().to_string();
     // A staged file replaces the one on disk, which may then be anything, so it is not read.
     if let Some(staged) = files.beside.iter_mut().find(|file| file.path == path) {
-        staged.codec = codec(&turned_on(staged.codec.render())?);
+        let text = turned_on(staged.codec.render())?;
+        staged.codec = Box::new(if staged.codec.is_content() {
+            TextFile::new(&label, &text)
+        } else {
+            TextFile::edited(&label, &text)
+        });
         return Ok(());
     }
     let original = match read_file(game.target, "cheats", &path) {
@@ -127,7 +132,7 @@ fn enable(game: &Game<'_>, files: &mut GameFiles, name: &str) -> Result<(), Adap
     };
     let text = turned_on(&original)?;
     if text != original {
-        let codec = codec(&text);
+        let codec = Box::new(TextFile::edited(&label, &text));
         files.beside.push(OpenFile {
             path,
             original,

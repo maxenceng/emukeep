@@ -31,17 +31,16 @@ pub(super) fn entries(
         .iter()
         .map(|&entry| {
             let mut entry = entry.clone();
-            let known = adapter.table_key(&entry.key);
-            if !tables.is_tabled(&known) {
+            if !tables.is_tabled(&entry.key) {
                 return Ok(entry);
             }
             let value = match &entry.setting {
                 Setting::Set(value) => Some(value),
                 Setting::Unset => None,
             };
-            warnings.extend(tables.number_warning(&known, value, install.version.as_ref()));
+            warnings.extend(tables.number_warning(&entry.key, value, install.version.as_ref()));
             let Some(version) = &install.version else {
-                if !tables.needs_version(&known, value) {
+                if !tables.needs_version(&entry.key, value) {
                     return Ok(entry);
                 }
                 return Err(format!(
@@ -50,13 +49,13 @@ pub(super) fn entries(
                     entry.key
                 ));
             };
-            if let Some(refusal) = tables.refusal(&known, value, version) {
+            if let Some(refusal) = tables.refusal(&entry.key, value, version) {
                 return Err(refusal);
             }
-            if let Ok(Translation::Named(native)) = tables.translate(&known, value, version) {
+            if let Ok(Translation::Named(native)) = tables.translate(&entry.key, value, version) {
                 entry.setting = Setting::Set(native.clone());
             }
-            if let Lookup::Found(rename) = tables.rename(&known, version) {
+            if let Lookup::Found(rename) = tables.rename(&entry.key, version) {
                 entry.key.key.clone_from(&rename.written_as);
             }
             Ok(entry)

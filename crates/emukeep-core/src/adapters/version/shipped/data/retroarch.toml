@@ -6,9 +6,8 @@
 # including, 1.23.
 #
 # Two kinds of file hold these keys: `retroarch.cfg` and the override files RetroArch loads over
-# it, `<Core>.cfg`, `<Core>/<folder>.cfg` and a game's `<Core>.cfg`. An override file's name is
-# the core's or the game's, so the tables list them once, as `*.cfg`, and the adapter files each
-# override under it.
+# it, `<Core>.cfg`, `<Core>/<folder>.cfg` and a game's `<Core>.cfg`. They read the same keys, so
+# each row is on `*.cfg`, which is every one of them.
 #
 # `aspect_ratio_index` is the number of `enum aspect_ratio` (`gfx/video_defines.h`), which is the
 # same at all four tags; 20 (`config`) and 23 (`custom`) are the two the menu does not list as a
@@ -24,32 +23,11 @@
 # 1.21.0, which does not read them.
 
 [[enum]]
-file = "retroarch.cfg"
-key = "aspect_ratio_index"
-from = "1.19.1"
-until = "1.23"
-values = { 4_3 = 0, 16_9 = 1, 16_10 = 2, 16_15 = 3, 21_9 = 4, 1_1 = 5, 2_1 = 6, 3_2 = 7, 3_4 = 8, 4_1 = 9, 4_4 = 10, 5_4 = 11, 6_5 = 12, 7_9 = 13, 8_3 = 14, 8_7 = 15, 19_12 = 16, 19_14 = 17, 30_17 = 18, 32_9 = 19, config = 20, square = 21, core = 22, custom = 23, full = 24 }
-
-[[enum]]
 file = "*.cfg"
 key = "aspect_ratio_index"
 from = "1.19.1"
 until = "1.23"
 values = { 4_3 = 0, 16_9 = 1, 16_10 = 2, 16_15 = 3, 21_9 = 4, 1_1 = 5, 2_1 = 6, 3_2 = 7, 3_4 = 8, 4_1 = 9, 4_4 = 10, 5_4 = 11, 6_5 = 12, 7_9 = 13, 8_3 = 14, 8_7 = 15, 19_12 = 16, 19_14 = 17, 30_17 = 18, 32_9 = 19, config = 20, square = 21, core = 22, custom = 23, full = 24 }
-
-[[rename]]
-file = "retroarch.cfg"
-key = "input_turbo_duty_cycle"
-written_as = "input_duty_cycle"
-from = "1.19.1"
-until = "1.21.0"
-
-[[rename]]
-file = "retroarch.cfg"
-key = "input_turbo_duty_cycle"
-written_as = "input_turbo_duty_cycle"
-from = "1.21.0"
-until = "1.23"
 
 [[rename]]
 file = "*.cfg"
@@ -62,20 +40,6 @@ until = "1.21.0"
 file = "*.cfg"
 key = "input_turbo_duty_cycle"
 written_as = "input_turbo_duty_cycle"
-from = "1.21.0"
-until = "1.23"
-
-[[rename]]
-file = "retroarch.cfg"
-key = "input_turbo_allow_dpad"
-written_as = "input_allow_turbo_dpad"
-from = "1.19.1"
-until = "1.21.0"
-
-[[rename]]
-file = "retroarch.cfg"
-key = "input_turbo_allow_dpad"
-written_as = "input_turbo_allow_dpad"
 from = "1.21.0"
 until = "1.23"
 
@@ -94,20 +58,6 @@ from = "1.21.0"
 until = "1.23"
 
 [[rename]]
-file = "retroarch.cfg"
-key = "input_turbo_button"
-written_as = "input_turbo_default_button"
-from = "1.19.1"
-until = "1.21.0"
-
-[[rename]]
-file = "retroarch.cfg"
-key = "input_turbo_button"
-written_as = "input_turbo_button"
-from = "1.21.0"
-until = "1.23"
-
-[[rename]]
 file = "*.cfg"
 key = "input_turbo_button"
 written_as = "input_turbo_default_button"
@@ -122,28 +72,13 @@ from = "1.21.0"
 until = "1.23"
 
 [[dropped]]
-file = "retroarch.cfg"
-key = "input_duty_cycle"
-from = "1.21.0"
-
-[[dropped]]
 file = "*.cfg"
 key = "input_duty_cycle"
 from = "1.21.0"
 
 [[dropped]]
-file = "retroarch.cfg"
-key = "input_allow_turbo_dpad"
-from = "1.21.0"
-
-[[dropped]]
 file = "*.cfg"
 key = "input_allow_turbo_dpad"
-from = "1.21.0"
-
-[[dropped]]
-file = "retroarch.cfg"
-key = "input_turbo_default_button"
 from = "1.21.0"
 
 [[dropped]]

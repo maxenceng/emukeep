@@ -628,28 +628,31 @@ pub trait Adapter {
         None
     }
 
-    /// Where logical file `file` of `install` is, when the target says so; by default the one
+    /// Where logical file `file` of `install` is, or why that cannot be said; by default the one
     /// [`Install::files`] holds. A target whose logical files are named after what is on disk,
     /// such as one per core, overrides it, and `apply` and `doctor` ask it and not the map.
-    fn file_path(&self, install: &Install, file: &str) -> Option<PathBuf> {
-        install.files.get(file).cloned()
+    fn file_path(&self, install: &Install, file: &str) -> Result<PathBuf, AdapterError> {
+        install
+            .files
+            .get(file)
+            .cloned()
+            .ok_or_else(|| AdapterError::UnknownFile {
+                target: self.target().to_owned(),
+                file: file.to_owned(),
+            })
     }
 
-    /// The key the version tables know `key` as: itself by default. A target whose files are
-    /// named after what they belong to (one file per core) names each kind once in its tables,
-    /// and says here which kind a key is in.
-    fn table_key(&self, key: &NativeKey) -> NativeKey {
-        key.clone()
-    }
-
-    /// Reads logical file `file` of `install` and opens it with its codec.
+    /// Reads logical file `file` of `install` and opens it with its codec. A file that is not there
+    /// is an error, unless the target reads one that emukeep makes: that one opens, and is created
+    /// when saved.
     fn open(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError>;
 
     /// Where `file` lives for one game, by its native id.
     fn game_file(&self, install: &Install, game: &str, file: &str) -> Result<PathBuf, Unsupported>;
 
     /// Opens `file` of one game, by its native id, with its codec. A game's file
-    /// that does not exist yet opens empty and is created when saved, holding only what was set.
+    /// that does not exist yet is created when saved. It opens empty, or as a copy of the file the
+    /// emulator reads for the game until then, when the new one replaces that file whole.
     fn open_game(&self, _: &Install, _: &str, _: &str) -> Result<OpenFile, AdapterError> {
         Err(Unsupported {
             what: "per-game files",

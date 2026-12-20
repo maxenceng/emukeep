@@ -61,10 +61,10 @@ impl OpenFile {
 }
 
 fn write(path: &Path, text: &str, replace_link: bool) -> io::Result<()> {
-    if replace_link && fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink()) {
-        fs::remove_file(path)?;
-    }
-    let existing = path.exists();
+    // The rename below replaces a link itself, so one that fails before it leaves the link there.
+    let replaced =
+        replace_link && fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink());
+    let existing = path.exists() && !replaced;
     let path = &if existing {
         fs::canonicalize(path)?
     } else {

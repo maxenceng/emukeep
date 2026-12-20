@@ -78,7 +78,8 @@ pub(super) enum Logical {
     Named(Named),
 }
 
-/// Whether `part` is one path component of a file name: not empty, not `.` or `..`, no `/`.
+/// Whether `part` is one path component of a file name: not empty, not `.` or `..`, no `/`,
+/// `\` or NUL.
 pub(super) fn is_part(part: &str) -> bool {
     !part.is_empty() && part != "." && part != ".." && !part.contains(['/', '\\', '\0'])
 }

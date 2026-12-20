@@ -44,16 +44,16 @@ fn a_cores_override_options_and_remaps_are_where_retroarch_reads_them() {
         ("Flycast/New Folder.cfg", "config/Flycast/New Folder.cfg"),
     ] {
         assert_eq!(
-            adapter.file_path(install, file),
+            adapter.file_path(install, file).ok(),
             Some(home.path().join(CONFIG).join(relative)),
             "{file}"
         );
     }
     assert_eq!(
-        adapter.file_path(install, "retroarch.cfg"),
+        adapter.file_path(install, "retroarch.cfg").ok(),
         Some(home.path().join(CONFIG).join("retroarch.cfg"))
     );
-    assert_eq!(adapter.file_path(install, "qt-config.ini"), None);
+    assert_eq!(adapter.file_path(install, "qt-config.ini").ok(), None);
 }
 
 #[test]
@@ -63,7 +63,7 @@ fn the_flatpak_keeps_them_under_its_own_config_folder() {
     let install = &adapter.installs()[0];
 
     assert_eq!(
-        adapter.file_path(install, "Flycast.opt"),
+        adapter.file_path(install, "Flycast.opt").ok(),
         Some(
             home.path().join(
                 ".var/app/org.libretro.RetroArch/config/retroarch/config/Flycast/Flycast.opt"
@@ -91,11 +91,11 @@ fn the_settings_for_the_folders_are_followed_and_an_empty_config_folder_is_the_f
     let adapter = native(&home);
     let install = &adapter.installs()[0];
     assert_eq!(
-        adapter.file_path(install, "Flycast.opt"),
+        adapter.file_path(install, "Flycast.opt").ok(),
         Some(elsewhere.join("cfg/Flycast/Flycast.opt"))
     );
     assert_eq!(
-        adapter.file_path(install, "Flycast.rmp"),
+        adapter.file_path(install, "Flycast.rmp").ok(),
         Some(elsewhere.join("rm/Flycast/Flycast.rmp"))
     );
     assert_eq!(text(&adapter, "Flycast.opt"), "a = \"1\"\n");
@@ -106,7 +106,9 @@ fn the_settings_for_the_folders_are_followed_and_an_empty_config_folder_is_the_f
     fs::create_dir_all(home.path().join(CONFIG).join("Flycast")).expect("create");
     let adapter = native(&home);
     assert_eq!(
-        adapter.file_path(&adapter.installs()[0], "Flycast.cfg"),
+        adapter
+            .file_path(&adapter.installs()[0], "Flycast.cfg")
+            .ok(),
         Some(home.path().join(CONFIG).join("Flycast/Flycast.cfg"))
     );
 }
@@ -338,4 +340,40 @@ fn retroarch_cfg_is_opened_with_its_codec_and_is_never_a_game_file() {
         open.codec.get(&key("retroarch.cfg", "video_driver")),
         Ok(Some(Value::String("vulkan".into())))
     );
+}
+
+#[test]
+fn every_file_of_every_fixture_home_opens_and_renders_byte_for_byte() {
+    let check = |adapter: &dyn Adapter, home: &str| {
+        for file in [
+            "retroarch.cfg",
+            "Beetle PSX HW.opt",
+            "Flycast.cfg",
+            "Flycast.opt",
+            "Flycast.rmp",
+            "Flycast/Dreamcast Racing.opt",
+            "dolphin_emu.opt",
+        ] {
+            let open = adapter.open(&adapter.installs()[0], file).expect(file);
+            assert!(!open.original.is_empty(), "{home}: {file} is there");
+            assert_eq!(open.codec.render(), open.original, "{home}: {file}");
+        }
+        for (game, file) in [
+            ("Crazy Taxi", "Flycast.opt"),
+            ("Crash Bandicoot", "Beetle PSX HW.cfg"),
+        ] {
+            let open = adapter
+                .open_game(&adapter.installs()[0], game, file)
+                .expect(file);
+            assert!(!open.original.is_empty(), "{home}: {game} is there");
+            assert_eq!(open.codec.render(), open.original, "{home}: {game}");
+        }
+    };
+    let home = Home::from_fixture("retroarch-native");
+    check(&native(&home), "native");
+    let home = Home::from_fixture("retroarch-flatpak");
+    check(&flatpak(&home), "flatpak");
+    let home = Home::from_fixture("retroarch-appimage");
+    let runtime = support::appimage::StandIn::new().retroarch_release("1.22.2");
+    check(&support::retroarch::appimage(&home, runtime).0, "appimage");
 }

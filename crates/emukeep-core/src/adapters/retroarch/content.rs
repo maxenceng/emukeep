@@ -14,6 +14,7 @@ use std::path::Path;
 use super::Setup;
 use super::cores;
 use super::kv;
+use super::names::CONFIG;
 use crate::adapters::content::{inside, stage_text};
 use crate::adapters::{AdapterError, GameFiles, Run};
 use crate::intent::Content;
@@ -119,11 +120,17 @@ impl Stage<'_> {
     }
 
     /// Says what RetroArch would not do with the file, judged by the game's own `.cfg` of this
-    /// run, then the core's, then `retroarch.cfg`'s: the first that sets the key decides.
+    /// run, then the core's, then `retroarch.cfg`'s: the first that sets the key decides. With
+    /// `auto_overrides_enable` off RetroArch loads no override, so only `retroarch.cfg` counts.
     fn warn(&self, files: &mut GameFiles, run: &Run<'_>, core: &str, kind: Kind, config: &Path) {
         let game_cfg = config.join(core).join(format!("{}.cfg", self.game));
         let core_cfg = config.join(core).join(format!("{core}.cfg"));
+        let config_text = run.text(&self.setup.location.cfg);
+        let overrides = kv::flag(&config_text, "auto_overrides_enable").unwrap_or(true);
         let value = |key: &str, default: bool| {
+            if !overrides {
+                return kv::flag(&config_text, key).unwrap_or(default);
+            }
             let game = files
                 .settings
                 .iter()
@@ -132,23 +139,28 @@ impl Stage<'_> {
                     || run.text(&game_cfg),
                     |file| file.codec.render().to_owned(),
                 );
-            [
-                game,
-                run.text(&core_cfg),
-                run.text(&self.setup.location.cfg),
-            ]
-            .iter()
-            .find_map(|text| kv::flag(text, key))
-            .unwrap_or(default)
+            [game, run.text(&core_cfg), config_text.clone()]
+                .iter()
+                .find_map(|text| kv::flag(text, key))
+                .unwrap_or(default)
         };
         let game = self.game;
         let mut found = Vec::new();
         let mut needs = |key: &str, default: bool, why: &str| {
             if !value(key, default) {
+                let add = if overrides {
+                    format!(
+                        "`[game.\"{game}\".\"{core}.cfg\"] {key} = true` to the intent (or set it \
+                         in retroarch.cfg)"
+                    )
+                } else {
+                    format!(
+                        "`[\"{CONFIG}\"] {key} = true` to the intent (auto_overrides_enable is \
+                         off, so RetroArch loads no override)"
+                    )
+                };
                 found.push(format!(
-                    "{why} for game `{game}` only when {key} is true, and it is not: add \
-                     `[game.\"{game}\".\"{core}.cfg\"] {key} = true` to the intent (or set it in \
-                     retroarch.cfg)"
+                    "{why} for game `{game}` only when {key} is true, and it is not: add {add}"
                 ));
             }
         };

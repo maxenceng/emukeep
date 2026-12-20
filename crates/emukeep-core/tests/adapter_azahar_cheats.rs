@@ -152,6 +152,30 @@ fn enabling_a_cheat_adds_the_marker_to_the_file_already_there_and_leaves_the_oth
 }
 
 #[test]
+fn enabling_a_cheat_in_a_linked_file_edits_what_the_link_points_at() {
+    let home = Home::from_fixture("azahar-native");
+    let target = home.path().join("elsewhere.txt");
+    fs::rename(cheats(&home), &target).unwrap();
+    std::os::unix::fs::symlink(&target, cheats(&home)).unwrap();
+
+    let staged = stage(
+        &native(&home),
+        GAME,
+        Path::new("/nonexistent"),
+        &[enable("Infinite health")],
+    )
+    .expect("staged");
+    save(&staged);
+
+    assert_eq!(fs::read_link(cheats(&home)).unwrap(), target);
+    assert!(
+        fs::read_to_string(&target)
+            .unwrap()
+            .contains("[Infinite health]\n*citra_enabled\n")
+    );
+}
+
+#[test]
 fn enabling_one_that_is_on_changes_nothing() {
     let home = Home::from_fixture("azahar-native");
 

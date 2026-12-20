@@ -37,7 +37,7 @@ mod paths;
 mod refuse;
 mod shadow;
 
-use names::{CONFIG, Kind, Logical};
+use names::{CONFIG, Logical};
 use paths::Setup;
 
 /// The native keys a semantic entry of RetroArch writes.
@@ -83,17 +83,6 @@ impl Adapter for RetroArchAdapter {
         Some(version::retroarch())
     }
 
-    /// The tables list `retroarch.cfg` and, once, every override file as `*.cfg`.
-    fn table_key(&self, key: &NativeKey) -> NativeKey {
-        match names::parse(&key.file) {
-            Ok(Logical::Named(named)) if named.kind == Kind::Cfg => NativeKey {
-                file: "*.cfg".to_owned(),
-                ..key.clone()
-            },
-            _ => key.clone(),
-        }
-    }
-
     fn installs(&self) -> Vec<Install> {
         installs::locations(&self.host)
             .iter()
@@ -101,12 +90,16 @@ impl Adapter for RetroArchAdapter {
             .collect()
     }
 
-    fn file_path(&self, install: &Install, file: &str) -> Option<PathBuf> {
-        match names::parse(file).ok()? {
-            Logical::Config => install.files.get(CONFIG).cloned(),
+    fn file_path(&self, install: &Install, file: &str) -> Result<PathBuf, AdapterError> {
+        let unknown = || AdapterError::UnknownFile {
+            target: self.name.clone(),
+            file: file.to_owned(),
+        };
+        match names::parse(file).map_err(|_| unknown())? {
+            Logical::Config => install.files.get(CONFIG).cloned().ok_or_else(unknown),
             Logical::Named(named) => {
-                let setup = self.setup(install).ok()?;
-                self.path_of(&setup, &named, named.stem()).ok()
+                let setup = self.setup(install)?;
+                self.path_of(&setup, &named, named.stem())
             }
         }
     }
@@ -210,7 +203,8 @@ impl Adapter for RetroArchAdapter {
                 ),
             ));
         }
-        checks::ignored_files(&self.name, &config, run)
+        checks::ignored_files(&self.name, &config, run)?;
+        self.one_name_per_file(&setup, run)
     }
 
     fn run_warnings(&self, install: &Install, run: &Run<'_>) -> Vec<String> {
@@ -221,7 +215,7 @@ impl Adapter for RetroArchAdapter {
             .entries
             .iter()
             .filter_map(|entry| match names::parse(&entry.key.file) {
-                Ok(Logical::Named(named)) if named.kind != Kind::Cfg => {
+                Ok(Logical::Named(named)) => {
                     let path = self.path_of(&setup, &named, named.stem()).ok()?;
                     Some(shadow::Placed { named, path, entry })
                 }

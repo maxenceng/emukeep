@@ -259,3 +259,44 @@ fn a_cheat_for_an_empty_cheat_folder_is_refused() {
         "{report:?}"
     );
 }
+
+#[test]
+fn a_placement_that_cannot_be_saved_leaves_the_link_at_its_destination() {
+    // The name is one a file can have, and the sibling file a save goes through cannot.
+    let game = "g".repeat(241);
+    let fixture = with_files(&format!(
+        "[game.\"{game}\"]\nplace = [\"Flycast/fly.cht\"]\n"
+    ));
+    let target = fixture.home.path().join("elsewhere.cht");
+    fs::write(&target, "mine").expect("write");
+    let folder = fixture.home.path().join(CONFIG).join("cheats/Flycast");
+    let placed = folder.join(format!("{game}.cht"));
+    std::os::unix::fs::symlink(&target, &placed).expect("link");
+
+    let report = apply(&fixture);
+
+    assert_eq!(report.targets[0].status, Status::Failed, "{report:?}");
+    assert_eq!(fs::read_link(&placed).expect("still a link"), target);
+    assert_eq!(fs::read_to_string(&target).expect("read"), "mine");
+}
+
+#[test]
+fn an_override_retroarch_does_not_load_does_not_count_as_turning_cheats_on() {
+    let fixture = with_files("[game.\"Jet Set\"]\nplace = [\"Flycast/fly.cht\"]\n");
+    set_in_config(&fixture.home, "auto_overrides_enable", "false");
+    let core = fixture
+        .home
+        .path()
+        .join(CONFIG)
+        .join("config/Flycast/Flycast.cfg");
+    fs::write(core, "apply_cheats_after_load = \"true\"\n").expect("write");
+
+    let report = apply(&fixture);
+
+    let warnings = &report.targets[0].warnings;
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(
+        warnings[0].contains("[\"retroarch.cfg\"] apply_cheats_after_load = true"),
+        "names an entry that would work: {warnings:?}"
+    );
+}

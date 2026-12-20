@@ -2,8 +2,8 @@
 //! `<Core>/<name>.cfg`, `.opt`, `.rmp`, `.cht` and `.slangp` (`path_basename` of the content
 //! path in `config_load_override`, `config_load_remap`, `runloop_init_core_options_path`,
 //! `cheat_manager_get_game_specific_filename` and the shader auto-presets). RetroArch builds
-//! those paths by joining, so an id with a `/` would name a folder, and one that is empty or
-//! `.` or `..` names no file at all.
+//! those paths by joining, so an id with a `/` would name a folder (a `\` is refused with it), and
+//! one that is empty or `.` or `..` names no file at all.
 
 use super::names::is_part;
 
@@ -15,7 +15,7 @@ pub(super) fn check(id: &str) -> Result<(), String> {
     Err(format!(
         "`{id}` cannot be RetroArch's native id: it is the content file's name without its \
          extension (`Sonic Adventure` for `Sonic Adventure.cue`), so it is not empty, `.` or \
-         `..`, and holds no `/`"
+         `..`, and holds no `/` or `\\`"
     ))
 }
 

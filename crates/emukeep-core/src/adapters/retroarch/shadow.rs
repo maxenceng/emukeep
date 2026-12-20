@@ -3,7 +3,8 @@
 //!
 //! RetroArch reads a game's or a folder's file instead of the core's, so for that game the key has
 //! the value that file holds, or the core's default when it holds none, whatever the core's file
-//! says. emukeep writes only the files the intent names, and says which others stand in the way,
+//! says. Overrides stack instead: a narrower `.cfg` stands in the way only of the keys it holds.
+//! emukeep writes only the files the intent names, and says which others stand in the way,
 //! on every run: the one that wrote the core's file and each one after it.
 
 use std::collections::BTreeMap;
@@ -11,12 +12,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::kv;
-use super::names::Named;
+use super::names::{Kind, Named};
 use super::refuse::{self, Level};
 use crate::adapters::Run;
 use crate::intent::NativeEntry;
 
-/// A global entry on a core's or a folder's options or remaps, and where that file is.
+/// A global entry on a core's or a folder's file, and where that file is.
 pub(super) struct Placed<'a> {
     pub named: Named,
     pub path: PathBuf,
@@ -45,12 +46,14 @@ pub(super) fn warnings(config: &str, placed: &[Placed<'_>], run: &Run<'_>) -> Ve
     let mut warnings = Vec::new();
     for (path, entries) in core_wide {
         let wanted = kv::pairs(&run.text(path));
+        let stacks = entries[0].named.kind == Kind::Cfg;
+        let reads = if stacks { "over" } else { "instead of" };
         for other in files_like(path, &named) {
             let held = match fs::read(&other) {
                 Ok(bytes) => kv::pairs(&String::from_utf8_lossy(&bytes)),
                 Err(err) => {
                     warnings.push(format!(
-                        "{} could not be read ({err}): RetroArch reads it instead of {} for its \
+                        "{} could not be read ({err}): RetroArch reads it {reads} {} for its \
                          game or folder, so the intent's entries may not apply there",
                         other.display(),
                         entries[0].named
@@ -62,14 +65,15 @@ pub(super) fn warnings(config: &str, placed: &[Placed<'_>], run: &Run<'_>) -> Ve
                 .iter()
                 .map(|p| p.entry.key.key.as_str())
                 .filter(|key| held.get(*key) != wanted.get(*key))
+                .filter(|key| !stacks || held.contains_key(*key))
                 .collect();
             if !kept.is_empty() {
                 warnings.push(format!(
-                    "{} keeps {} of {} from applying: RetroArch reads that file instead for its \
-                     game or folder; name it in the intent, or change it by hand",
+                    "{} keeps {} of {core} from applying: RetroArch reads that file {reads} {core} \
+                     for its game or folder; name it in the intent, or change it by hand",
                     other.display(),
                     kept.join(", "),
-                    entries[0].named
+                    core = entries[0].named
                 ));
             }
         }

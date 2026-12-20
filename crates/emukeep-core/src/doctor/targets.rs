@@ -3,7 +3,6 @@
 //! targets' configs, so each of them lists these.
 
 use std::collections::BTreeSet;
-use std::path::Path;
 
 use super::{Check, Machine, Status, translations};
 use crate::adapters::{Adapter, AdapterError, Install, InstallKind, RunState};
@@ -66,22 +65,22 @@ fn files_check(
     let mut gaps = Vec::new();
     for install in installs {
         for file in &files {
-            let gap = match adapter.file_path(install, file).as_ref() {
-                None => match adapter.open(install, file) {
-                    Err(err @ AdapterError::FileRefused { .. }) => err.to_string(),
-                    _ => format!("emukeep does not know where {file} is"),
-                },
-                Some(path) if !path.is_absolute() => format!(
+            let gap = match adapter.file_path(install, file) {
+                Err(AdapterError::UnknownFile { .. }) => {
+                    format!("emukeep does not know where {file} is")
+                }
+                Err(err) => err.to_string(),
+                Ok(path) if !path.is_absolute() => format!(
                     "{file} is at {}, which is relative: a `~` path needs HOME",
                     path.display()
                 ),
-                Some(path) if !Path::new(path).is_file() => match adapter.open(install, file) {
+                Ok(path) if !path.is_file() => match adapter.open(install, file) {
                     // A file the target makes when it is written needs not be there.
                     Ok(_) => continue,
                     Err(err @ AdapterError::FileRefused { .. }) => err.to_string(),
                     Err(_) => format!("{file} is not at {}", path.display()),
                 },
-                Some(_) => continue,
+                Ok(_) => continue,
             };
             if !gaps.contains(&gap) {
                 gaps.push(gap);

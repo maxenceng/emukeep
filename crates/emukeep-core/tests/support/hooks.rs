@@ -106,12 +106,8 @@ impl Adapter for Hooked {
         self.inner.several_game_files()
     }
 
-    fn file_path(&self, install: &Install, file: &str) -> Option<PathBuf> {
+    fn file_path(&self, install: &Install, file: &str) -> Result<PathBuf, AdapterError> {
         self.inner.file_path(install, file)
-    }
-
-    fn table_key(&self, key: &NativeKey) -> NativeKey {
-        self.inner.table_key(key)
     }
 
     fn inherited(

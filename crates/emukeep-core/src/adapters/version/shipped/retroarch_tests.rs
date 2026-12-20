@@ -5,7 +5,7 @@ use super::*;
 use crate::adapters::version::{Lookup, Version};
 use crate::intent::{NativeKey, Value};
 
-const FILES: [&str; 2] = ["retroarch.cfg", "*.cfg"];
+const FILES: [&str; 2] = ["retroarch.cfg", "Flycast.cfg"];
 
 fn version(text: &str) -> Version {
     retroarch().version(text).expect("a RetroArch version")

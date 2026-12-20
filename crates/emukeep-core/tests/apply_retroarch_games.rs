@@ -3,11 +3,12 @@
 
 mod support;
 
-use emukeep_core::adapters::AdapterRegistry;
+use emukeep_core::adapters::{AdapterRegistry, OpenFile};
 use emukeep_core::apply::Status;
+use emukeep_core::intent::NativeKey;
 use support::apply::{Flags, machine, registry, run, run_admitted};
 use support::doctor::{Fixture, snapshot};
-use support::hooks::{Hooking, unsavable};
+use support::hooks::{Forgetting, Hooking, unsavable};
 use support::retroarch::CONFIG;
 
 const FLYCAST: &str = "config/Flycast";
@@ -332,4 +333,105 @@ fn a_new_file_does_not_warn_of_the_intents_other_games_or_for_an_override() {
 
     assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
     assert!(report.targets[0].warnings.is_empty(), "{report:?}");
+}
+
+#[test]
+fn a_game_called_like_a_folder_or_its_core_is_refused_when_both_name_the_file() {
+    for (toml, both) in [
+        (
+            "[\"Flycast/Jet Set.cfg\"]\nvideo_fullscreen = \"false\"\n\
+             [game.\"Jet Set\".\"Flycast.cfg\"]\nvideo_vsync = \"true\"\n",
+            ["`Flycast/Jet Set.cfg`", "game `Jet Set`"],
+        ),
+        (
+            "[\"Flycast.opt\"]\nreicast_texupscale = \"4\"\n\
+             [game.Flycast.\"Flycast.opt\"]\nreicast_texupscale = \"2\"\n",
+            ["`Flycast.opt`", "game `Flycast`"],
+        ),
+    ] {
+        let fixture = retroarch(toml);
+        let before = snapshot(fixture.home.path());
+
+        let report = apply(&fixture);
+
+        let outcome = &report.targets[0];
+        assert_eq!(outcome.status, Status::Refused, "{report:?}");
+        let reason = outcome.reason.as_deref().expect("a reason");
+        for name in both {
+            assert!(reason.contains(name), "{name}: {reason}");
+        }
+        assert_eq!(snapshot(fixture.home.path()), before);
+    }
+}
+
+#[test]
+fn a_games_override_blocks_a_core_wide_one_only_for_a_key_it_holds_with_another_value() {
+    let fixture = retroarch("[\"Flycast.cfg\"]\nvideo_vsync = \"true\"\n");
+    let folder = fixture.home.path().join(CONFIG).join(FLYCAST);
+    for (name, text) in [
+        ("Differs", "video_vsync = \"false\"\n"),
+        ("Same", "video_vsync = \"true\"\n"),
+        ("Silent", "video_smooth = \"true\"\n"),
+    ] {
+        std::fs::write(folder.join(format!("{name}.cfg")), text).expect("write");
+    }
+
+    let report = apply(&fixture);
+
+    let warnings = &report.targets[0].warnings;
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(warnings[0].contains("Differs.cfg"), "{warnings:?}");
+    assert!(warnings[0].contains("video_vsync"), "{warnings:?}");
+}
+
+#[test]
+fn a_core_wide_unset_follows_into_the_game_file() {
+    let fixture = retroarch(
+        "[\"Flycast.opt\"]\nreicast_threaded_rendering = { unset = true }\n\
+         [game.\"Crazy Taxi\".\"Flycast.opt\"]\nreicast_texupscale = \"2\"\n",
+    );
+
+    let report = apply(&fixture);
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    for file in ["Flycast.opt", "Crazy Taxi.opt"] {
+        let text = read(&fixture, &format!("{FLYCAST}/{file}"));
+        assert!(!text.contains("reicast_threaded_rendering"), "{text}");
+    }
+    assert_eq!(apply(&fixture).targets[0].status, Status::Unchanged);
+}
+
+#[test]
+fn a_value_that_does_not_read_back_puts_back_a_games_old_file_and_deletes_its_new_one() {
+    let fixture = retroarch(
+        "[game.\"Crazy Taxi\".\"Flycast.cfg\"]\nvideo_vsync = \"true\"\n\
+         [game.\"Crazy Taxi\".\"Flycast.opt\"]\nreicast_texupscale = \"3\"\n",
+    );
+    let before = snapshot(fixture.home.path());
+    let source = Hooking::new(registry(&fixture), |file, open| {
+        if file == "Flycast.opt" && open.original.contains("reicast_texupscale = \"3\"") {
+            OpenFile {
+                codec: Box::new(Forgetting {
+                    inner: open.codec,
+                    key: NativeKey::new("Flycast.opt", None, "reicast_texupscale"),
+                }),
+                ..open
+            }
+        } else {
+            open
+        }
+    });
+
+    let report = run_admitted(&fixture, &source, Flags::default());
+
+    let outcome = &report.targets[0];
+    assert_eq!(outcome.status, Status::Failed, "{report:?}");
+    assert!(
+        outcome
+            .reason
+            .as_deref()
+            .is_some_and(|r| r.contains("reicast_texupscale") && r.contains("restored")),
+        "{outcome:?}"
+    );
+    assert_eq!(snapshot(fixture.home.path()), before);
 }

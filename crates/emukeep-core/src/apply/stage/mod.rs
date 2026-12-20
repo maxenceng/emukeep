@@ -130,7 +130,7 @@ pub(super) fn stage(
         let mut expected = Vec::new();
         let mut touched = Vec::new();
         for file in logical_files(&entries) {
-            let Some(path) = adapter.file_path(&install, file) else {
+            let Ok(path) = adapter.file_path(&install, file) else {
                 continue;
             };
             touched.push(path.clone());

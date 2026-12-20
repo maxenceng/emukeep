@@ -6,13 +6,24 @@ use crate::intent::{NativeKey, Value};
 pub(in crate::adapters) struct TextFile {
     file: String,
     text: String,
+    placed: bool,
 }
 
 impl TextFile {
+    /// A file placed whole from `files/`.
     pub fn new(file: &str, text: &str) -> Self {
         Self {
             file: file.to_owned(),
             text: text.to_owned(),
+            placed: true,
+        }
+    }
+
+    /// A file the user already has, edited in place: saving it writes through a symlink.
+    pub fn edited(file: &str, text: &str) -> Self {
+        Self {
+            placed: false,
+            ..Self::new(file, text)
         }
     }
 
@@ -44,7 +55,7 @@ impl Codec for TextFile {
     }
 
     fn is_content(&self) -> bool {
-        true
+        self.placed
     }
 }
 

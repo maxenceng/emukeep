@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use super::folders::Folders;
 use super::names::{self, CONFIG, Kind, Logical, Named};
 use super::{RetroArchAdapter, cores, game, installs};
-use crate::adapters::adapter::{AdapterError, Install, OpenFile, Unsupported, read_file};
+use crate::adapters::adapter::{AdapterError, Install, OpenFile, Run, Unsupported, read_file};
 use crate::adapters::codec::{self, Format};
 use crate::adapters::locate;
 
@@ -125,6 +125,39 @@ impl RetroArchAdapter {
             ..named.clone()
         };
         self.path_of(setup, &own, &own.core).ok()
+    }
+
+    /// Refuses a run that names one file twice, as a game's and as its core's or a folder's: a game
+    /// called like its folder, or like its core, has the same file. Each would be edited without
+    /// the other's entries, and the last one saved would drop them.
+    pub(super) fn one_name_per_file(
+        &self,
+        setup: &Setup,
+        run: &Run<'_>,
+    ) -> Result<(), AdapterError> {
+        for entry in run.entries {
+            let file = &entry.key.file;
+            let Ok(Logical::Named(named)) = names::parse(file) else {
+                continue;
+            };
+            let path = self.path_of(setup, &named, named.stem())?;
+            let twice = run
+                .games
+                .iter()
+                .find(|(_, files)| files.settings.iter().any(|open| open.path == path));
+            if let Some((game, _)) = twice {
+                let own = format!("{}.{}", named.core, named.kind.extension());
+                return Err(self.refused(
+                    file,
+                    format!(
+                        "it is the same file as `{own}` of game `{game}`, {}: RetroArch tells them \
+                         apart by name only, so set the keys of both under one of the two",
+                        path.display()
+                    ),
+                ));
+            }
+        }
+        Ok(())
     }
 
     /// A game's file of `file`, by the game's native id.

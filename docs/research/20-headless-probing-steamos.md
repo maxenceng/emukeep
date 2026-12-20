@@ -223,7 +223,7 @@ Observed runs, 2026-12-20, on a CachyOS desktop (not SteamOS), by hand: no probe
 
 ## Limits
 
-- Nothing was executed: no emulator, no Deck. Signal delivery into the Flatpak PID namespace, Qt/wx startup under headless gamescope, and the `WM_DELETE_WINDOW` close all need one on-device test.
+- Apart from the RetroArch runs above, nothing was executed: no emulator, no Deck. Signal delivery into the Flatpak PID namespace, Qt/wx startup under headless gamescope, and the `WM_DELETE_WINDOW` close all need one on-device test.
 - The SteamOS package list comes from one user's `pacman -Q` on 3.9.5 (a third-party gist), not from a Valve manifest. A user could have added packages; packages missing from that list are still very likely missing from the image. Valve publishes no image manifest that I found.
 - Not checked: the Ryubing Flatpak wrapper (Flathub repo returned 403), Eden's AppImage AppRun (built in a separate CI repo), and the PCSX2 Flatpak's current manifest (the Flathub repo has not changed since 2024; it may be built elsewhere).
 - The first-run table covers the dialogs named in the ticket plus the ones I found next to them (update checks, Eden keys). It is not an exhaustive audit of every modal each emulator can show.
