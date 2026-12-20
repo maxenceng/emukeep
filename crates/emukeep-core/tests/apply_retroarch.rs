@@ -305,3 +305,17 @@ fn a_core_with_only_an_info_file_and_a_folder_with_no_info_file_are_written_to()
     );
     assert!(read(&fixture, "config/dolphin_emu/dolphin_emu.opt").contains("x2 (1280 x 1056)"));
 }
+
+#[test]
+fn a_name_on_a_release_past_the_table_is_refused_and_a_number_is_not() {
+    let named = retroarch("[\"retroarch.cfg\"]\naspect_ratio_index = \"16_9\"\n");
+    build(&named.home, "1.23.0");
+    let before = read(&named, "retroarch.cfg");
+    let report = apply(&named);
+    assert_eq!(report.targets[0].status, Status::Refused, "{report:?}");
+    assert_eq!(read(&named, "retroarch.cfg"), before);
+
+    let number = retroarch("[\"retroarch.cfg\"]\naspect_ratio_index = 1\n");
+    build(&number.home, "1.23.0");
+    assert_eq!(apply(&number).targets[0].status, Status::Written);
+}
