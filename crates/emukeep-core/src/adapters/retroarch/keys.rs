@@ -6,10 +6,15 @@
 //! is refused at load, and a per-game one is not: it wins over the profile.
 //!
 //! The options are read from each core's source (`libretro_core_options.h` and where the core
-//! reads it), at the commit named in `docs/research`: Beetle PSX HW `beetle_psx_hw_internal_resolution`,
-//! SwanStation `swanstation_GPU_ResolutionScale`, Flycast `reicast_internal_resolution`,
-//! Mupen64Plus-Next `mupen64plus-43screensize`, `mupen64plus-169screensize` and
-//! `mupen64plus-parallel-rdp-upscaling`, melonDS and melonDS DS `melonds_opengl_resolution`.
+//! reads the option), at the commits named here: Beetle PSX HW (`beetle-psx-libretro`
+//! `fe45fdf94b`) `beetle_psx_hw_internal_resolution`, SwanStation (`swanstation` `c79458aa0b`)
+//! `swanstation_GPU_ResolutionScale`, Flycast (`flycast` `ec8e714899`)
+//! `reicast_internal_resolution`, Mupen64Plus-Next (`mupen64plus-libretro-nx` `8623e490a8`)
+//! `mupen64plus-43screensize`, `mupen64plus-169screensize` and
+//! `mupen64plus-parallel-rdp-upscaling`, melonDS (`melonDS` `4081e8358e`) and melonDS DS
+//! (`melonds-ds` `f394adbacb`) `melonds_opengl_resolution`. SwanStation renamed its option from
+//! `duckstation_GPU.ResolutionScale` in commit `bc5f6c8d` (2023-02-24); a `SwanStation.opt` that
+//! still holds the old key is ignored by the core.
 
 use crate::intent::{NativeKey, SemanticEntry};
 

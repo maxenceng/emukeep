@@ -36,10 +36,10 @@ pub(super) fn save(adapter: &dyn Adapter, staged: &Staged, files: &Path) -> Resu
         .iter()
         .flat_map(StagedInstall::changed)
         .collect();
-    // A saved file is written through a symlink; a placement replaces one.
+    // A saved config is written through a symlink; a placement, and a content file, replace one.
     let paths: Vec<(&Path, bool)> = saved
         .iter()
-        .map(|file| (file.path.as_path(), false))
+        .map(|file| (file.path.as_path(), file.codec.is_content()))
         .chain(
             staged
                 .placements

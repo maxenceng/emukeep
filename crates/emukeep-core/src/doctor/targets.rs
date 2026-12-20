@@ -67,7 +67,10 @@ fn files_check(
     for install in installs {
         for file in &files {
             let gap = match adapter.file_path(install, file).as_ref() {
-                None => format!("emukeep does not know where {file} is"),
+                None => match adapter.open(install, file) {
+                    Err(err @ AdapterError::FileRefused { .. }) => err.to_string(),
+                    _ => format!("emukeep does not know where {file} is"),
+                },
                 Some(path) if !path.is_absolute() => format!(
                     "{file} is at {}, which is relative: a `~` path needs HOME",
                     path.display()

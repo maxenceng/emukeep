@@ -33,14 +33,21 @@ fn refused_naming(toml: &str, switches: &[(&str, &str)], setting: &str) {
     let outcome = &report.targets[0];
     assert_eq!(outcome.status, Status::Refused, "{toml}: {report:?}");
     assert!(
-        outcome.reason.as_deref().is_some_and(|r| r.contains(setting)),
+        outcome
+            .reason
+            .as_deref()
+            .is_some_and(|r| r.contains(setting)),
         "{setting}: {outcome:?}"
     );
 }
 
 fn accepted(toml: &str, switches: &[(&str, &str)]) {
     let (_, report) = apply(toml, switches);
-    assert_eq!(report.targets[0].status, Status::Written, "{toml}: {report:?}");
+    assert_eq!(
+        report.targets[0].status,
+        Status::Written,
+        "{toml}: {report:?}"
+    );
 }
 
 #[test]

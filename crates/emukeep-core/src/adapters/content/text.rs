@@ -42,6 +42,10 @@ impl Codec for TextFile {
     fn render(&self) -> &str {
         &self.text
     }
+
+    fn is_content(&self) -> bool {
+        true
+    }
 }
 
 #[cfg(test)]

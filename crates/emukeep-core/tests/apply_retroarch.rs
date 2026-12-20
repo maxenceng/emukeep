@@ -8,7 +8,7 @@ use std::fs;
 use emukeep_core::apply::Status;
 use support::apply::{Flags, machine, registry, run, run_admitted};
 use support::doctor::Fixture;
-use support::retroarch::{build, CONFIG};
+use support::retroarch::{CONFIG, build};
 
 fn retroarch(toml: &str) -> Fixture {
     machine("retroarch-native", "retroarch", toml)
@@ -63,7 +63,10 @@ fn a_name_the_table_does_not_have_is_refused_and_nothing_is_written() {
     let outcome = &report.targets[0];
     assert_eq!(outcome.status, Status::Refused, "{report:?}");
     assert!(
-        outcome.reason.as_deref().is_some_and(|r| r.contains("widescreen")),
+        outcome
+            .reason
+            .as_deref()
+            .is_some_and(|r| r.contains("widescreen")),
         "{outcome:?}"
     );
     assert_eq!(read(&fixture, "retroarch.cfg"), before);
@@ -79,7 +82,10 @@ fn a_native_integer_on_a_named_key_is_written_and_warned_about() {
     assert_eq!(outcome.status, Status::Written, "{report:?}");
     assert!(read(&fixture, "retroarch.cfg").contains("aspect_ratio_index = \"3\""));
     assert!(
-        outcome.warnings.iter().any(|w| w.contains("aspect_ratio_index")),
+        outcome
+            .warnings
+            .iter()
+            .any(|w| w.contains("aspect_ratio_index")),
         "{:?}",
         outcome.warnings
     );
@@ -92,11 +98,19 @@ fn the_turbo_keys_are_written_by_their_old_names_before_1_21_0_and_their_new_fro
     for (at, names) in [
         (
             "1.20.0",
-            ["input_duty_cycle", "input_allow_turbo_dpad", "input_turbo_default_button"],
+            [
+                "input_duty_cycle",
+                "input_allow_turbo_dpad",
+                "input_turbo_default_button",
+            ],
         ),
         (
             "1.21.0",
-            ["input_turbo_duty_cycle", "input_turbo_allow_dpad", "input_turbo_button"],
+            [
+                "input_turbo_duty_cycle",
+                "input_turbo_allow_dpad",
+                "input_turbo_button",
+            ],
         ),
     ] {
         let fixture = retroarch(TURBO);
@@ -104,10 +118,17 @@ fn the_turbo_keys_are_written_by_their_old_names_before_1_21_0_and_their_new_fro
 
         let report = apply(&fixture);
 
-        assert_eq!(report.targets[0].status, Status::Written, "{at}: {report:?}");
+        assert_eq!(
+            report.targets[0].status,
+            Status::Written,
+            "{at}: {report:?}"
+        );
         let text = read(&fixture, "retroarch.cfg");
         for name in names {
-            assert!(text.contains(&format!("{name} = ")), "{at}: {name} in {text}");
+            assert!(
+                text.contains(&format!("{name} = ")),
+                "{at}: {name} in {text}"
+            );
         }
         let other: &[&str] = if at == "1.20.0" {
             &["input_turbo_duty_cycle"]
@@ -148,7 +169,10 @@ fn when_the_version_cannot_be_read_names_are_refused_and_other_native_entries_ar
     let outcome = &report.targets[0];
     assert_eq!(outcome.status, Status::Refused, "{report:?}");
     assert!(
-        outcome.reason.as_deref().is_some_and(|r| r.contains("version")),
+        outcome
+            .reason
+            .as_deref()
+            .is_some_and(|r| r.contains("version")),
         "{outcome:?}"
     );
     assert_eq!(read(&named, "retroarch.cfg"), before);
@@ -191,12 +215,24 @@ fn a_core_wide_option_follows_into_the_folder_file_the_intent_names_unless_it_se
 
     assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
     let core = read(&fixture, "config/Flycast/Flycast.opt");
-    assert!(core.contains("reicast_internal_resolution = \"1920x1440\""), "{core}");
+    assert!(
+        core.contains("reicast_internal_resolution = \"1920x1440\""),
+        "{core}"
+    );
     assert!(core.contains("reicast_texupscale = \"4\""), "{core}");
     let folder = read(&fixture, "config/Flycast/Dreamcast Racing.opt");
-    assert!(folder.contains("reicast_internal_resolution = \"1920x1440\""), "follows: {folder}");
-    assert!(folder.contains("reicast_texupscale = \"2\""), "the folder's own wins: {folder}");
-    assert!(folder.contains("reicast_threaded_rendering = \"disabled\""), "kept: {folder}");
+    assert!(
+        folder.contains("reicast_internal_resolution = \"1920x1440\""),
+        "follows: {folder}"
+    );
+    assert!(
+        folder.contains("reicast_texupscale = \"2\""),
+        "the folder's own wins: {folder}"
+    );
+    assert!(
+        folder.contains("reicast_threaded_rendering = \"disabled\""),
+        "kept: {folder}"
+    );
 }
 
 #[test]
@@ -244,7 +280,10 @@ fn a_typo_in_a_core_is_refused_naming_it_and_nothing_is_written() {
     let outcome = &report.targets[0];
     assert_eq!(outcome.status, Status::Refused, "{report:?}");
     assert!(
-        outcome.reason.as_deref().is_some_and(|r| r.contains("`Flycats`")),
+        outcome
+            .reason
+            .as_deref()
+            .is_some_and(|r| r.contains("`Flycats`")),
         "{outcome:?}"
     );
     assert_eq!(support::doctor::snapshot(fixture.home.path()), before);

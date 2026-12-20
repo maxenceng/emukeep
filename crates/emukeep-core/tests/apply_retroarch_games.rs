@@ -46,10 +46,8 @@ fn a_game_with_entries_in_two_files_has_both_written_in_one_run() {
     let options = read(&fixture, &format!("{FLYCAST}/Jet Set.opt"));
     assert_eq!(
         options,
-        read(&fixture, &format!("{FLYCAST}/Flycast.opt")).replace(
-            "reicast_texupscale = \"1\"",
-            "reicast_texupscale = \"4\""
-        ),
+        read(&fixture, &format!("{FLYCAST}/Flycast.opt"))
+            .replace("reicast_texupscale = \"1\"", "reicast_texupscale = \"4\""),
         "a new options file is the core's with the entry on top"
     );
 }
@@ -104,8 +102,14 @@ fn a_core_wide_entry_follows_into_the_game_file_unless_the_game_sets_the_key() {
 
     assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
     let game = read(&fixture, &format!("{FLYCAST}/Crazy Taxi.opt"));
-    assert!(game.contains("reicast_internal_resolution = \"1920x1440\""), "follows: {game}");
-    assert!(game.contains("reicast_texupscale = \"2\""), "the game's own wins: {game}");
+    assert!(
+        game.contains("reicast_internal_resolution = \"1920x1440\""),
+        "follows: {game}"
+    );
+    assert!(
+        game.contains("reicast_texupscale = \"2\""),
+        "the game's own wins: {game}"
+    );
     assert!(game.contains("reicast_threaded_rendering"), "kept: {game}");
     let core = read(&fixture, &format!("{FLYCAST}/Flycast.opt"));
     assert!(core.contains("reicast_texupscale = \"4\""), "{core}");
@@ -135,7 +139,10 @@ fn other_games_files_are_never_written_and_one_that_blocks_a_core_wide_entry_is_
     let outcome = &report.targets[0];
     assert_eq!(outcome.status, Status::Written, "{report:?}");
     assert_eq!(read(&fixture, &format!("{FLYCAST}/Crazy Taxi.opt")), taxi);
-    assert_eq!(read(&fixture, &format!("{FLYCAST}/Dreamcast Racing.opt")), racing);
+    assert_eq!(
+        read(&fixture, &format!("{FLYCAST}/Dreamcast Racing.opt")),
+        racing
+    );
     let named: Vec<&String> = outcome
         .warnings
         .iter()
@@ -160,7 +167,10 @@ fn a_file_the_run_writes_is_not_warned_about() {
         !warnings.iter().any(|w| w.contains("Crazy Taxi.opt")),
         "{warnings:?}"
     );
-    assert!(warnings.iter().any(|w| w.contains("Dreamcast Racing.opt")), "{warnings:?}");
+    assert!(
+        warnings.iter().any(|w| w.contains("Dreamcast Racing.opt")),
+        "{warnings:?}"
+    );
 }
 
 #[test]
@@ -192,10 +202,16 @@ fn a_save_that_fails_restores_the_games_other_files_and_deletes_the_ones_the_run
     let outcome = &report.targets[0];
     assert_eq!(outcome.status, Status::Failed, "{report:?}");
     assert!(
-        outcome.reason.as_deref().is_some_and(|r| r.contains("restored")),
+        outcome
+            .reason
+            .as_deref()
+            .is_some_and(|r| r.contains("restored")),
         "{outcome:?}"
     );
-    assert!(!exists(&fixture, &format!("{FLYCAST}/Jet Set.cfg")), "created, so deleted");
+    assert!(
+        !exists(&fixture, &format!("{FLYCAST}/Jet Set.cfg")),
+        "created, so deleted"
+    );
     assert!(!exists(&fixture, &format!("{FLYCAST}/Jet Set.opt")));
     let after: Vec<_> = snapshot(fixture.home.path())
         .into_iter()

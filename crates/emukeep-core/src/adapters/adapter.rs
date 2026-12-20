@@ -172,6 +172,15 @@ impl ProbeRecipe {
 #[non_exhaustive]
 pub struct IdRules {}
 
+/// What a content placement clashes with: what the same run placed at the destination first.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Earlier {
+    /// The folder of `files/` placed there.
+    Folder(Box<Path>),
+    /// The file of `files/` placed there, when it is known.
+    File(Option<Box<Path>>),
+}
+
 /// Why an adapter could not reach or edit a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdapterError {
@@ -218,10 +227,8 @@ pub enum AdapterError {
         target: String,
         game: String,
         source: PathBuf,
-        /// The folder of `files/` placed there first, when what clashes is folders.
-        known: Option<Box<Path>>,
-        /// The file of `files/` placed there first, when what clashes is files and it is known.
-        first: Option<PathBuf>,
+        /// What was placed there first.
+        with: Box<Earlier>,
         destination: PathBuf,
     },
     /// The game is a later disc of a set, and the target keeps a set's settings in its first
@@ -295,35 +302,29 @@ impl fmt::Display for AdapterError {
                 target,
                 game,
                 source,
-                known: Some(known),
+                with,
                 destination,
-                ..
-            } => write!(
-                f,
-                "{} cannot be placed for game `{game}` of `{target}`: {} is already placed at {}, which holds one folder; merge them into one",
-                source.display(),
-                known.display(),
-                destination.display()
-            ),
-            Self::ContentConflict {
-                target,
-                game,
-                source,
-                known: None,
-                first,
-                destination,
-            } => {
-                write!(
+            } => match &**with {
+                Earlier::Folder(known) => write!(
                     f,
-                    "{} cannot be placed for game `{game}` of `{target}`: another content file is already placed at {}",
+                    "{} cannot be placed for game `{game}` of `{target}`: {} is already placed at {}, which holds one folder; merge them into one",
                     source.display(),
+                    known.display(),
                     destination.display()
-                )?;
-                if let Some(first) = first {
-                    write!(f, " ({})", first.display())?;
+                ),
+                Earlier::File(first) => {
+                    write!(
+                        f,
+                        "{} cannot be placed for game `{game}` of `{target}`: another content file is already placed at {}",
+                        source.display(),
+                        destination.display()
+                    )?;
+                    if let Some(first) = first {
+                        write!(f, " ({})", first.display())?;
+                    }
+                    write!(f, ", which holds one file; merge them into one")
                 }
-                write!(f, ", which holds one file; merge them into one")
-            }
+            },
             Self::LaterDisc {
                 target,
                 game,

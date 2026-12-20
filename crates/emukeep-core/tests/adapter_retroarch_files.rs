@@ -33,8 +33,14 @@ fn a_cores_override_options_and_remaps_are_where_retroarch_reads_them() {
         ("Flycast.cfg", "config/Flycast/Flycast.cfg"),
         ("Flycast.opt", "config/Flycast/Flycast.opt"),
         ("Flycast.rmp", "config/remaps/Flycast/Flycast.rmp"),
-        ("Flycast/Dreamcast Racing.opt", "config/Flycast/Dreamcast Racing.opt"),
-        ("Flycast/New Folder.rmp", "config/remaps/Flycast/New Folder.rmp"),
+        (
+            "Flycast/Dreamcast Racing.opt",
+            "config/Flycast/Dreamcast Racing.opt",
+        ),
+        (
+            "Flycast/New Folder.rmp",
+            "config/remaps/Flycast/New Folder.rmp",
+        ),
         ("Flycast/New Folder.cfg", "config/Flycast/New Folder.cfg"),
     ] {
         assert_eq!(
@@ -58,9 +64,11 @@ fn the_flatpak_keeps_them_under_its_own_config_folder() {
 
     assert_eq!(
         adapter.file_path(install, "Flycast.opt"),
-        Some(home.path().join(
-            ".var/app/org.libretro.RetroArch/config/retroarch/config/Flycast/Flycast.opt"
-        ))
+        Some(
+            home.path().join(
+                ".var/app/org.libretro.RetroArch/config/retroarch/config/Flycast/Flycast.opt"
+            )
+        )
     );
     assert!(text(&adapter, "Flycast.opt").contains("reicast_internal_resolution"));
 }
@@ -123,7 +131,10 @@ fn a_file_that_is_not_there_opens_empty_for_an_override_and_is_not_made_until_sa
     let home = Home::from_fixture("retroarch-native");
     let adapter = native(&home);
     let install = &adapter.installs()[0];
-    let path = home.path().join(CONFIG).join("config/Beetle PSX HW/New Folder.cfg");
+    let path = home
+        .path()
+        .join(CONFIG)
+        .join("config/Beetle PSX HW/New Folder.cfg");
 
     let open = adapter
         .open(install, "Beetle PSX HW/New Folder.cfg")
@@ -153,9 +164,14 @@ fn a_new_folders_options_or_remaps_file_starts_as_a_copy_of_the_cores_and_an_ove
     assert_eq!(text(&adapter, "Beetle PSX HW/New Folder.rmp"), "");
 
     let install = &adapter.installs()[0];
-    let copy = adapter.open(install, "Flycast/New Folder.opt").expect("opened");
+    let copy = adapter
+        .open(install, "Flycast/New Folder.opt")
+        .expect("opened");
     assert_eq!(copy.original, "");
-    assert!(copy.changed(), "the copy is saved when the folder's file is staged");
+    assert!(
+        copy.changed(),
+        "the copy is saved when the folder's file is staged"
+    );
 }
 
 #[test]
@@ -179,11 +195,17 @@ fn a_games_file_is_named_after_the_game_and_a_new_options_file_starts_as_the_cor
 
     assert_eq!(
         adapter.game_file(install, "Crazy Taxi", "Flycast.opt"),
-        Ok(home.path().join(CONFIG).join("config/Flycast/Crazy Taxi.opt"))
+        Ok(home
+            .path()
+            .join(CONFIG)
+            .join("config/Flycast/Crazy Taxi.opt"))
     );
     assert_eq!(
         adapter.game_file(install, "Crazy Taxi", "Flycast.rmp"),
-        Ok(home.path().join(CONFIG).join("config/remaps/Flycast/Crazy Taxi.rmp"))
+        Ok(home
+            .path()
+            .join(CONFIG)
+            .join("config/remaps/Flycast/Crazy Taxi.rmp"))
     );
     let existing = adapter
         .open_game(install, "Crazy Taxi", "Flycast.opt")
@@ -191,10 +213,14 @@ fn a_games_file_is_named_after_the_game_and_a_new_options_file_starts_as_the_cor
     assert!(existing.codec.render().contains("1280x960"));
     assert!(!existing.changed());
 
-    let new_options = adapter.open_game(install, "Jet Set", "Flycast.opt").expect("opened");
+    let new_options = adapter
+        .open_game(install, "Jet Set", "Flycast.opt")
+        .expect("opened");
     assert_eq!(new_options.codec.render(), text(&adapter, "Flycast.opt"));
     assert!(new_options.changed());
-    let new_override = adapter.open_game(install, "Jet Set", "Flycast.cfg").expect("opened");
+    let new_override = adapter
+        .open_game(install, "Jet Set", "Flycast.cfg")
+        .expect("opened");
     assert_eq!(new_override.codec.render(), "");
     assert!(!new_override.changed());
     let no_core_file = adapter
@@ -210,11 +236,20 @@ fn a_game_has_only_the_cores_own_names_and_an_id_with_a_slash_or_none_is_refused
     let install = &adapter.installs()[0];
 
     for file in ["retroarch.cfg", "Flycast/Folder.opt", "config.yml"] {
-        assert!(adapter.game_file(install, "Crazy Taxi", file).is_err(), "{file}");
-        assert!(adapter.open_game(install, "Crazy Taxi", file).is_err(), "{file}");
+        assert!(
+            adapter.game_file(install, "Crazy Taxi", file).is_err(),
+            "{file}"
+        );
+        assert!(
+            adapter.open_game(install, "Crazy Taxi", file).is_err(),
+            "{file}"
+        );
     }
     for id in ["", "a/b", ".."] {
-        assert!(adapter.open_game(install, id, "Flycast.opt").is_err(), "{id:?}");
+        assert!(
+            adapter.open_game(install, id, "Flycast.opt").is_err(),
+            "{id:?}"
+        );
     }
 }
 
@@ -248,7 +283,9 @@ fn a_core_with_only_an_info_file_or_only_a_folder_is_known() {
     let install = &adapter.installs()[0];
 
     // Info only: `Mupen64Plus-Next` has an info file and no folder.
-    let info_only = adapter.open(install, "Mupen64Plus-Next.opt").expect("opened");
+    let info_only = adapter
+        .open(install, "Mupen64Plus-Next.opt")
+        .expect("opened");
     assert_eq!(info_only.codec.render(), "");
     // Folder only: `dolphin_emu` is the folder the Dolphin core makes, named by no info file.
     let folder_only = adapter.open(install, "dolphin_emu.opt").expect("opened");
@@ -260,12 +297,20 @@ fn the_info_files_are_read_from_the_cfgs_info_folder_and_from_what_the_install_s
     let home = Home::from_fixture("retroarch-flatpak");
     let adapter = flatpak(&home);
     // `Mupen64Plus-Next`: only the Flatpak's shipped info names it.
-    assert!(adapter.open(&adapter.installs()[0], "Mupen64Plus-Next.opt").is_ok());
+    assert!(
+        adapter
+            .open(&adapter.installs()[0], "Mupen64Plus-Next.opt")
+            .is_ok()
+    );
 
     let home = Home::from_fixture("retroarch-appimage");
     let (adapter, _) = support::retroarch::appimage(&home, support::appimage::StandIn::new());
     // Named by `libretro_info_path = "~/.config/retroarch/info"` in the fixture's cfg.
-    assert!(adapter.open(&adapter.installs()[0], "Mupen64Plus-Next.opt").is_ok());
+    assert!(
+        adapter
+            .open(&adapter.installs()[0], "Mupen64Plus-Next.opt")
+            .is_ok()
+    );
 }
 
 #[test]
