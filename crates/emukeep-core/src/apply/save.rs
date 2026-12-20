@@ -31,11 +31,18 @@ pub(super) enum Unsaved {
 /// then places the global content from `files`. When a save, a read-back or a placement fails,
 /// everything written is put back first, from the bytes taken before the first write.
 pub(super) fn save(adapter: &dyn Adapter, staged: &Staged, files: &Path) -> Result<(), Unsaved> {
-    let saved: Vec<&OpenFile> = staged
-        .installs
-        .iter()
-        .flat_map(StagedInstall::changed)
-        .collect();
+    // Installs that share a file each stage it: a copy that repeats the one saved last at its path
+    // is saved once, so a shared config is written once and not once per install.
+    let mut saved: Vec<&OpenFile> = Vec::new();
+    for file in staged.installs.iter().flat_map(StagedInstall::changed) {
+        let repeats = saved
+            .iter()
+            .rfind(|done| done.path == file.path)
+            .is_some_and(|done| done.codec.render() == file.codec.render());
+        if !repeats {
+            saved.push(file);
+        }
+    }
     // A saved config is written through a symlink; a placement, and a content file, replace one.
     let paths: Vec<(&Path, bool)> = saved
         .iter()

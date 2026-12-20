@@ -106,6 +106,14 @@ impl Adapter for Hooked {
         self.inner.file_path(install, file)
     }
 
+    fn check_entries(
+        &self,
+        install: &Install,
+        entries: &[&NativeEntry],
+    ) -> Result<Vec<String>, AdapterError> {
+        self.inner.check_entries(install, entries)
+    }
+
     fn inherited(
         &self,
         global: &[NativeEntry],

@@ -179,5 +179,6 @@ fn kind_name(kind: InstallKind) -> &'static str {
         InstallKind::Flatpak => "Flatpak",
         InstallKind::Native => "native",
         InstallKind::Portable => "portable",
+        InstallKind::Tarball => "tarball",
     }
 }
