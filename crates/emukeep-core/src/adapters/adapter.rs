@@ -532,6 +532,10 @@ impl GlobalFiles {
 /// judged by what it is about to write and not by what the previous run left.
 #[derive(Clone, Copy)]
 pub struct Run<'a> {
+    /// The target's global entries as this install is given them, whether or not they change a
+    /// file: `own` holds only the files that change, so a rule on what the intent asks for is
+    /// judged from these.
+    pub entries: &'a [NativeEntry],
     /// The target's own files, as [`stage_entries`](super::stage_entries) staged them.
     pub own: &'a [OpenFile],
     /// Each game staged so far, by native id.
@@ -542,6 +546,7 @@ impl<'a> Run<'a> {
     /// A run that stages nothing yet, so every config is read from disk.
     pub fn empty() -> Self {
         Self {
+            entries: &[],
             own: &[],
             games: &[],
         }

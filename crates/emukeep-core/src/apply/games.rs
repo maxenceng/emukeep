@@ -70,7 +70,11 @@ pub(super) fn stage(
         }
         let mut gains = Vec::new();
         for content in contents(intent, name, &id) {
-            let run = Run { own, games: &games };
+            let run = Run {
+                entries: global,
+                own,
+                games: &games,
+            };
             let before = snapshot(&files);
             adapter
                 .stage_content(install, &id, &mut files, &intent.files_dir(), content, &run)
@@ -111,7 +115,14 @@ pub(super) fn stage(
         games.push((id, files));
     }
     adapter
-        .check_run(install, &Run { own, games: &games })
+        .check_run(
+            install,
+            &Run {
+                entries: global,
+                own,
+                games: &games,
+            },
+        )
         .map_err(describe)?;
     Ok(StagedGames {
         games,

@@ -41,35 +41,31 @@ enum Folder {
 impl Folders {
     /// The folders `text`, the `retroarch.cfg` at `cfg`, sets. `base` is RetroArch's own folder,
     /// which the defaults are under, and `home` is what `~` is.
-    pub fn read(cfg: &Path, text: &str, base: &Path, home: &Path) -> Result<Self, String> {
+    pub fn read(cfg: &Path, text: &str, base: &Path, home: &Path) -> Self {
         let held = kv::pairs(text);
-        let setting = |name: &str| Ok::<_, String>(held.get(name).cloned());
-        let folder =
-            |name: &'static str, default: PathBuf, empty: Folder| -> Result<Folder, String> {
-                Ok(match setting(name)? {
-                    None => Folder::At(default),
-                    Some(value) if value.is_empty() => empty,
-                    Some(value) => resolve(name, &value, home),
-                })
-            };
+        let folder = |name: &str, default: PathBuf, empty: Folder| match held.get(name) {
+            None => Folder::At(default),
+            Some(value) if value.is_empty() => empty,
+            Some(value) => resolve(name, value, home),
+        };
         let in_cfg_folder = cfg.parent().unwrap_or(cfg).to_owned();
-        let config = match setting(CONFIG_FOLDER)? {
+        let config = match held.get(CONFIG_FOLDER) {
             None => Folder::At(base.join("config")),
             Some(value) if value.is_empty() || value == "default" => {
                 Folder::At(in_cfg_folder.clone())
             }
-            Some(value) => resolve(CONFIG_FOLDER, &value, home),
+            Some(value) => resolve(CONFIG_FOLDER, value, home),
         };
         let mut info = Vec::new();
-        if let Some(value) = setting("libretro_info_path")?
+        if let Some(value) = held.get("libretro_info_path")
             && !value.is_empty()
             && value != "default"
-            && let Folder::At(path) = resolve("libretro_info_path", &value, home)
+            && let Folder::At(path) = resolve("libretro_info_path", value, home)
         {
             info.push(path);
         }
         info.push(base.join("cores"));
-        Ok(Self {
+        Self {
             info,
             config,
             remaps: folder(
@@ -78,15 +74,26 @@ impl Folders {
                 Folder::None(
                     "input_remapping_directory is empty, so RetroArch loads no remaps".to_owned(),
                 ),
-            )?,
+            ),
             cheats: folder(
                 CHEATS_FOLDER,
                 base.join("cheats"),
                 Folder::None(
                     "cheat_database_path is empty, so RetroArch loads no cheats".to_owned(),
                 ),
-            )?,
-        })
+            ),
+        }
+    }
+
+    /// The setting that puts files named after a core somewhere else in `other`, if one does.
+    pub fn moved(&self, other: &Self) -> Option<&'static str> {
+        [
+            (CONFIG_FOLDER, &self.config, &other.config),
+            (REMAPS_FOLDER, &self.remaps, &other.remaps),
+            (CHEATS_FOLDER, &self.cheats, &other.cheats),
+        ]
+        .into_iter()
+        .find_map(|(setting, here, there)| (here != there).then_some(setting))
     }
 
     /// The folder of the files named after a core: overrides, options, and shader presets.
@@ -149,7 +156,7 @@ fn resolve(setting: &str, value: &str, home: &Path) -> Folder {
 mod tests {
     use super::*;
 
-    fn read(text: &str) -> Result<Folders, String> {
+    fn read(text: &str) -> Folders {
         Folders::read(
             Path::new("/c/retroarch/retroarch.cfg"),
             text,
@@ -160,7 +167,7 @@ mod tests {
 
     #[test]
     fn without_the_settings_the_folders_are_under_retroarchs_own() {
-        let folders = read("video_driver = \"vulkan\"\n").expect("read");
+        let folders = read("video_driver = \"vulkan\"\n");
         assert_eq!(folders.config(), Ok(Path::new("/c/retroarch/config")));
         assert_eq!(
             folders.of("Flycast", Kind::Rmp),
@@ -173,8 +180,7 @@ mod tests {
     fn the_settings_are_followed_and_a_tilde_is_the_home() {
         let folders = read(
             "rgui_config_directory = \"/x/cfg\"\ninput_remapping_directory = \"~/remaps\"\ncheat_database_path = \"/x/cheats\"\n",
-        )
-        .expect("read");
+        );
         assert_eq!(
             folders.of("Flycast", Kind::Opt),
             Ok(PathBuf::from("/x/cfg/Flycast"))
@@ -189,15 +195,14 @@ mod tests {
     #[test]
     fn an_empty_or_default_config_folder_is_the_folder_of_retroarch_cfg() {
         for value in ["", "default"] {
-            let folders = read(&format!("rgui_config_directory = \"{value}\"\n")).expect("read");
+            let folders = read(&format!("rgui_config_directory = \"{value}\"\n"));
             assert_eq!(folders.config(), Ok(Path::new("/c/retroarch")), "{value:?}");
         }
     }
 
     #[test]
     fn an_empty_remaps_or_cheats_folder_means_none_is_read() {
-        let folders =
-            read("input_remapping_directory = \"\"\ncheat_database_path = \"\"\n").expect("read");
+        let folders = read("input_remapping_directory = \"\"\ncheat_database_path = \"\"\n");
         assert!(
             folders
                 .of("Flycast", Kind::Rmp)
@@ -211,8 +216,7 @@ mod tests {
     #[test]
     fn a_path_relative_to_the_application_or_the_working_directory_is_refused_when_used() {
         let folders =
-            read("rgui_config_directory = \":/config\"\ncheat_database_path = \"cheats\"\n")
-                .expect("read");
+            read("rgui_config_directory = \":/config\"\ncheat_database_path = \"cheats\"\n");
         assert!(folders.config().expect_err("refused").contains(":/config"));
         assert!(
             folders

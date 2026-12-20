@@ -83,6 +83,7 @@ pub fn stage_run(
         }
         for content in contents.iter() {
             let run = Run {
+                entries: &[],
                 own,
                 games: &staged,
             };
@@ -93,6 +94,7 @@ pub fn stage_run(
     adapter.check_run(
         install,
         &Run {
+            entries: &[],
             own,
             games: &staged,
         },

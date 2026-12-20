@@ -19,7 +19,6 @@ use super::adapter::{
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::codec::{self, Format};
 use super::host::Host;
-use super::locate;
 use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::version::{self, VersionTables};
 use crate::intent::{Content, NativeEntry, NativeKey, Scope, SemanticEntry, Value};
@@ -34,11 +33,12 @@ mod installs;
 mod keys;
 mod kv;
 mod names;
+mod paths;
 mod refuse;
 mod shadow;
 
-use folders::Folders;
-use names::{CONFIG, Kind, Logical, Named};
+use names::{CONFIG, Kind, Logical};
+use paths::Setup;
 
 /// The native keys a semantic entry of RetroArch writes.
 pub(super) fn owned_keys(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
@@ -58,14 +58,6 @@ pub struct RetroArchAdapter {
     runtime: Arc<dyn AppImageRuntime>,
 }
 
-/// What an install's `retroarch.cfg` says of where things are.
-struct Setup {
-    location: installs::Location,
-    folders: Folders,
-    /// Where the core info files are.
-    info: Vec<PathBuf>,
-}
-
 impl RetroArchAdapter {
     /// An adapter that reads an AppImage with the AppImage's own runtime.
     pub fn new(name: &str, host: Host) -> Self {
@@ -79,137 +71,6 @@ impl RetroArchAdapter {
             host,
             runtime,
         }
-    }
-
-    /// Where `install` is, with RetroArch's own folders.
-    fn location(&self, install: &Install) -> Option<installs::Location> {
-        locate::find(
-            installs::locations(&self.host),
-            install,
-            self.runtime.as_ref(),
-        )
-    }
-
-    /// The folders `install`'s `retroarch.cfg` names. A `retroarch.cfg` that is not there is not
-    /// found: RetroArch makes it and its folders when it first runs, and nothing is made before.
-    fn setup(&self, install: &Install) -> Result<Setup, AdapterError> {
-        let location = self.location(install).ok_or(Unsupported {
-            what: "files of an install that is gone",
-        })?;
-        let text = read_file(&self.name, CONFIG, &location.cfg)?;
-        let folders = Folders::read(&location.cfg, &text, &location.base, &location.home).map_err(
-            |message| AdapterError::Io {
-                path: location.cfg.clone(),
-                message,
-            },
-        )?;
-        let mut info = folders.info().to_vec();
-        info.extend(location.shipped_info());
-        Ok(Setup {
-            location,
-            folders,
-            info,
-        })
-    }
-
-    fn refused(&self, file: impl ToString, reason: impl ToString) -> AdapterError {
-        AdapterError::FileRefused {
-            target: self.name.clone(),
-            file: file.to_string(),
-            reason: reason.to_string(),
-        }
-    }
-
-    /// Where the file `stem` of `named`'s core and kind is, once the core is known to be one.
-    fn path_of(&self, setup: &Setup, named: &Named, stem: &str) -> Result<PathBuf, AdapterError> {
-        let label = named.to_string();
-        let config = setup
-            .folders
-            .config()
-            .map_err(|why| self.refused(&label, why))?;
-        if !cores::known(&named.core, config, &setup.info) {
-            return Err(self.refused(
-                &label,
-                format!(
-                    "`{}` is not a core RetroArch knows: it has no folder in {} and no info file \
-                     names it; check the spelling",
-                    named.core,
-                    config.display()
-                ),
-            ));
-        }
-        let folder = setup
-            .folders
-            .of(&named.core, named.kind)
-            .map_err(|why| self.refused(&label, why))?;
-        Ok(folder.join(named.with_stem(stem)))
-    }
-
-    /// Opens the file at `path`, which is made when it is saved. A new options or remaps file for
-    /// a narrower level starts as a copy of the core's own, which RetroArch would read in its
-    /// place (`seed`): RetroArch reads one such file and does not merge them, so one holding only
-    /// the intent's entries would drop the rest.
-    fn open_at(
-        &self,
-        label: &str,
-        path: PathBuf,
-        seed: Option<PathBuf>,
-    ) -> Result<OpenFile, AdapterError> {
-        let (original, text) = match read_file(&self.name, label, &path) {
-            Ok(text) => (text.clone(), text),
-            Err(AdapterError::NotFound { .. }) => {
-                let text = match seed {
-                    Some(seed) => match read_file(&self.name, label, &seed) {
-                        Ok(text) => text,
-                        Err(AdapterError::NotFound { .. }) => String::new(),
-                        Err(err) => return Err(err),
-                    },
-                    None => String::new(),
-                };
-                (String::new(), text)
-            }
-            Err(err) => return Err(err),
-        };
-        let codec = codec::open(Format::RetroArchCfg, label, &text)?;
-        Ok(OpenFile {
-            path,
-            original,
-            codec,
-        })
-    }
-
-    /// The core's own file of `named`'s kind, which a narrower new file is a copy of.
-    fn core_file(&self, setup: &Setup, named: &Named) -> Option<PathBuf> {
-        if named.kind == Kind::Cfg {
-            return None;
-        }
-        let own = Named {
-            folder: None,
-            ..named.clone()
-        };
-        self.path_of(setup, &own, &own.core).ok()
-    }
-
-    /// A game's file of `file`, by the game's native id.
-    fn game_path(
-        &self,
-        install: &Install,
-        game: &str,
-        file: &str,
-    ) -> Result<(Setup, Named, PathBuf), AdapterError> {
-        let named = match names::parse(file) {
-            Ok(Logical::Named(named)) if named.folder.is_none() => named,
-            _ => {
-                return Err(Unsupported {
-                    what: "a per-game file other than <Core>.cfg, <Core>.opt or <Core>.rmp",
-                }
-                .into());
-            }
-        };
-        game::check(game).map_err(|reason| self.refused(file, reason))?;
-        let setup = self.setup(install)?;
-        let path = self.path_of(&setup, &named, game)?;
-        Ok((setup, named, path))
     }
 }
 
@@ -334,18 +195,40 @@ impl Adapter for RetroArchAdapter {
     }
 
     fn check_run(&self, install: &Install, run: &Run<'_>) -> Result<(), AdapterError> {
-        if run.own.is_empty() && run.games.iter().all(|(_, files)| files.settings.is_empty()) {
+        if run.games.is_empty() && !run.entries.iter().any(|e| e.key.file != CONFIG) {
             return Ok(());
         }
         let setup = self.setup(install)?;
-        checks::ignored_files(&self.name, &setup.location.cfg, run)
+        let config = run.text(&setup.location.cfg);
+        if let Some(setting) = setup.folders.moved(&setup.location.folders(&config)) {
+            return Err(self.refused(
+                CONFIG,
+                format!(
+                    "the intent changes {setting}, which says where RetroArch keeps the files of \
+                     its cores and games, and writes such files in the same run: set {setting} \
+                     in retroarch.cfg first, then apply again"
+                ),
+            ));
+        }
+        checks::ignored_files(&self.name, &config, run)
     }
 
     fn run_warnings(&self, install: &Install, run: &Run<'_>) -> Vec<String> {
         let Ok(setup) = self.setup(install) else {
             return Vec::new();
         };
-        shadow::warnings(&setup.location.cfg, run)
+        let wide: Vec<_> = run
+            .entries
+            .iter()
+            .filter_map(|entry| match names::parse(&entry.key.file) {
+                Ok(Logical::Named(named)) if named.kind != Kind::Cfg => {
+                    let path = self.path_of(&setup, &named, named.stem()).ok()?;
+                    Some(shadow::Placed { named, path, entry })
+                }
+                _ => None,
+            })
+            .collect();
+        shadow::warnings(&run.text(&setup.location.cfg), &wide, run)
     }
 
     fn is_running(&self, processes: &dyn ProcessList) -> RunState {
@@ -364,7 +247,10 @@ impl Adapter for RetroArchAdapter {
         // Started with no content, RetroArch opens its menu and saves `retroarch.cfg` when it
         // quits (`config_save_on_exit`), which is all a probe asks of it. With the null video and
         // audio drivers it needs no display and makes no sound, and SIGTERM quits it as the
-        // menu's Quit does, saving first. It writes no per-core file without content.
+        // menu's Quit does, saving first. It writes no per-core file without content. A build with
+        // the Qt desktop menu aborts without a display unless that menu is off. A copied config
+        // names the user's own folders by absolute path, and RetroArch writes its history lists
+        // and its log file there, so both are off.
         self.location(install).ok_or(Unsupported {
             what: "probing an install that is gone",
         })?;
@@ -376,6 +262,9 @@ impl Adapter for RetroArchAdapter {
                 seed("video_driver", Value::String("null".into())),
                 seed("audio_driver", Value::String("null".into())),
                 seed("config_save_on_exit", Value::Boolean(true)),
+                seed("desktop_menu_enable", Value::Boolean(false)),
+                seed("history_list_enable", Value::Boolean(false)),
+                seed("log_to_file", Value::Boolean(false)),
             ],
         ))
     }

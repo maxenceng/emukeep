@@ -115,3 +115,34 @@ fn the_reason_says_which_file_and_which_game() {
     assert!(reason.contains("Flycast/Jet Set.cfg"), "{reason}");
     assert!(reason.contains("Jet Set"), "{reason}");
 }
+
+#[test]
+fn an_entry_the_ignored_file_already_holds_is_refused_too() {
+    for (toml, setting, value) in [
+        (CORE_CFG, "auto_overrides_enable", "false"),
+        (CORE_OPT, "global_core_options", "true"),
+        (FOLDER_OPT, "game_specific_options", "false"),
+        (CORE_RMP, "auto_remaps_enable", "false"),
+    ] {
+        let (fixture, report) = apply(toml, &[]);
+        assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+        set_in_config(&fixture.home, setting, value);
+
+        let report = run_admitted(&fixture, &registry(&fixture), Flags::default());
+
+        assert_eq!(
+            report.targets[0].status,
+            Status::Refused,
+            "{toml}: {report:?}"
+        );
+    }
+}
+
+#[test]
+fn a_run_that_moves_the_folder_its_per_core_files_are_in_is_refused() {
+    let moved = "[\"retroarch.cfg\"]\nrgui_config_directory = \"/elsewhere\"\n";
+    for toml in [CORE_OPT, GAME_OPT] {
+        refused_naming(&format!("{toml}{moved}"), &[], "rgui_config_directory");
+    }
+    accepted(moved, &[]);
+}

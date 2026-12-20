@@ -235,3 +235,66 @@ fn a_game_whose_override_is_ignored_refuses_the_whole_target_and_writes_nothing(
     assert_eq!(report.targets[0].status, Status::Refused, "{report:?}");
     assert_eq!(snapshot(fixture.home.path()), before);
 }
+
+#[test]
+fn a_file_that_blocks_a_core_wide_entry_is_named_on_every_run() {
+    let fixture = retroarch("[\"Flycast.opt\"]\nreicast_internal_resolution = \"1920x1440\"\n");
+    let first = apply(&fixture).targets[0].warnings.clone();
+
+    let report = apply(&fixture);
+
+    assert_eq!(report.targets[0].status, Status::Unchanged, "{report:?}");
+    assert!(!first.is_empty());
+    assert_eq!(report.targets[0].warnings, first);
+}
+
+#[test]
+fn a_file_without_the_key_blocks_a_core_wide_entry_and_one_with_the_same_value_does_not() {
+    let fixture = retroarch("[\"Flycast.opt\"]\nreicast_internal_resolution = \"1920x1440\"\n");
+    let folder = fixture.home.path().join(CONFIG).join(FLYCAST);
+    std::fs::write(folder.join("Crazy Taxi.opt"), "other = \"1\"\n").expect("write");
+    std::fs::write(
+        folder.join("Dreamcast Racing.opt"),
+        "reicast_internal_resolution = \"1920x1440\"\n",
+    )
+    .expect("write");
+
+    let report = apply(&fixture);
+
+    let warnings = &report.targets[0].warnings;
+    assert!(
+        warnings.iter().any(|w| w.contains("Crazy Taxi.opt")),
+        "{warnings:?}"
+    );
+    assert!(
+        !warnings.iter().any(|w| w.contains("Dreamcast Racing.opt")),
+        "{warnings:?}"
+    );
+}
+
+#[test]
+fn a_folder_file_the_intent_names_is_not_warned_about_once_it_holds_its_own_value() {
+    let fixture = retroarch(
+        "[\"Flycast.opt\"]\nreicast_internal_resolution = \"1920x1440\"\n\
+         [\"Flycast/Dreamcast Racing.opt\"]\nreicast_internal_resolution = \"640x480\"\n",
+    );
+    apply(&fixture);
+
+    let report = apply(&fixture);
+
+    let warnings = &report.targets[0].warnings;
+    assert!(
+        !warnings.iter().any(|w| w.contains("Dreamcast Racing.opt")),
+        "{warnings:?}"
+    );
+}
+
+#[test]
+fn a_game_file_retroarch_does_not_read_blocks_nothing() {
+    let fixture = retroarch("[\"Flycast.opt\"]\nreicast_internal_resolution = \"1920x1440\"\n");
+    support::retroarch::set_in_config(&fixture.home, "game_specific_options", "false");
+
+    let report = apply(&fixture);
+
+    assert!(report.targets[0].warnings.is_empty(), "{report:?}");
+}

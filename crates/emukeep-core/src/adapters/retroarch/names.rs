@@ -31,7 +31,7 @@ impl Kind {
         }
     }
 
-    fn of(extension: &str) -> Option<Self> {
+    pub fn of(extension: &str) -> Option<Self> {
         match extension {
             "cfg" => Some(Self::Cfg),
             "opt" => Some(Self::Opt),

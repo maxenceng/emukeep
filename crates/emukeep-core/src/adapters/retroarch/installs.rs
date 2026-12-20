@@ -13,6 +13,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use super::binary;
+use super::folders::Folders;
 use super::names::CONFIG;
 use crate::adapters::locate::Located;
 use crate::adapters::version::{Version, VersionScheme};
@@ -120,6 +121,11 @@ impl Location {
             base,
             home: home.to_owned(),
         }
+    }
+
+    /// The folders `text`, as this install's `retroarch.cfg`, sets.
+    pub fn folders(&self, text: &str) -> Folders {
+        Folders::read(&self.cfg, text, &self.base, &self.home)
     }
 
     pub fn kind(&self) -> InstallKind {

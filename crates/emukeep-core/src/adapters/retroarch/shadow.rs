@@ -1,27 +1,41 @@
-//! A core's options or remaps the run changes, and the files of other games and folders that
-//! hold the same keys.
+//! The files of other games and folders that keep a core-wide options or remaps entry from
+//! applying.
 //!
-//! RetroArch reads a game's or a folder's file instead of the core's, so a key that file holds
-//! keeps its own value whatever the core's file says now. emukeep writes only the files the
-//! intent names, and says which others stand in the way.
+//! RetroArch reads a game's or a folder's file instead of the core's, so for that game the key has
+//! the value that file holds, or the core's default when it holds none, whatever the core's file
+//! says. emukeep writes only the files the intent names, and says which others stand in the way,
+//! on every run: the one that wrote the core's file and each one after it.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::checks::classify;
 use super::kv;
-use super::names::Kind;
-use super::refuse::Level;
+use super::names::Named;
+use super::refuse::{self, Level};
 use crate::adapters::Run;
+use crate::intent::NativeEntry;
 
-/// One warning for each file, not staged in the run, that holds a key a core-wide file of the run
-/// changes.
-pub(super) fn warnings(cfg: &Path, run: &Run<'_>) -> Vec<String> {
-    let staged: Vec<&Path> = run
-        .own
+/// A global entry on a core's or a folder's options or remaps, and where that file is.
+pub(super) struct Placed<'a> {
+    pub named: Named,
+    pub path: PathBuf,
+    pub entry: &'a NativeEntry,
+}
+
+/// One warning for each file the intent does not name that leaves a core-wide entry of `placed`
+/// without effect. `config` is the `retroarch.cfg` the run leaves: files it makes RetroArch
+/// ignore stand in no one's way.
+pub(super) fn warnings(config: &str, placed: &[Placed<'_>], run: &Run<'_>) -> Vec<String> {
+    let mut core_wide: BTreeMap<&Path, Vec<&Placed<'_>>> = BTreeMap::new();
+    for entry in placed.iter().filter(|p| p.named.folder.is_none()) {
+        if refuse::ignored(config, entry.named.kind, Level::Narrower).is_none() {
+            core_wide.entry(&entry.path).or_default().push(entry);
+        }
+    }
+    let named: Vec<&Path> = placed
         .iter()
-        .map(|file| file.path.as_path())
+        .map(|p| p.path.as_path())
         .chain(
             run.games
                 .iter()
@@ -29,60 +43,51 @@ pub(super) fn warnings(cfg: &Path, run: &Run<'_>) -> Vec<String> {
         )
         .collect();
     let mut warnings = Vec::new();
-    for file in run.own.iter().filter(|file| file.path != cfg) {
-        let Some((kind, Level::Core, label)) = classify(&file.path) else {
-            continue;
-        };
-        if kind == Kind::Cfg {
-            continue;
-        }
-        let changed = changed_keys(&file.original, file.codec.render());
-        let Some(dir) = file.path.parent() else {
-            continue;
-        };
-        for other in files_like(dir, &file.path, &staged) {
-            let held = kv::pairs(&fs::read_to_string(&other).unwrap_or_default());
-            let shadowing: Vec<&String> = changed
+    for (path, entries) in core_wide {
+        let wanted = kv::pairs(&run.text(path));
+        for other in files_like(path, &named) {
+            let held = match fs::read(&other) {
+                Ok(bytes) => kv::pairs(&String::from_utf8_lossy(&bytes)),
+                Err(err) => {
+                    warnings.push(format!(
+                        "{} could not be read ({err}): RetroArch reads it instead of {} for its \
+                         game or folder, so the intent's entries may not apply there",
+                        other.display(),
+                        entries[0].named
+                    ));
+                    continue;
+                }
+            };
+            let kept: Vec<&str> = entries
                 .iter()
-                .filter(|key| held.contains_key(*key))
+                .map(|p| p.entry.key.key.as_str())
+                .filter(|key| held.get(*key) != wanted.get(*key))
                 .collect();
-            if shadowing.is_empty() {
-                continue;
+            if !kept.is_empty() {
+                warnings.push(format!(
+                    "{} keeps {} of {} from applying: RetroArch reads that file instead for its \
+                     game or folder; name it in the intent, or change it by hand",
+                    other.display(),
+                    kept.join(", "),
+                    entries[0].named
+                ));
             }
-            let keys: Vec<&str> = shadowing.iter().map(|key| key.as_str()).collect();
-            warnings.push(format!(
-                "{} holds {}, which {label} sets for the whole core: RetroArch reads {} for its \
-                 game or folder instead, so it keeps its own value; name it in the intent, or \
-                 change it by hand",
-                other.display(),
-                keys.join(", "),
-                other.file_name().and_then(|n| n.to_str()).unwrap_or("it"),
-            ));
         }
     }
     warnings
 }
 
-/// The keys whose value differs between two texts, or that one holds and the other does not.
-fn changed_keys(before: &str, after: &str) -> BTreeSet<String> {
-    let (before, after) = (kv::pairs(before), kv::pairs(after));
-    before
-        .keys()
-        .chain(after.keys())
-        .filter(|key| before.get(*key) != after.get(*key))
-        .cloned()
-        .collect()
-}
-
-/// The files beside `own` with its extension, in name order, that the run does not stage.
-fn files_like(dir: &Path, own: &Path, staged: &[&Path]) -> Vec<PathBuf> {
-    let mut found: Vec<PathBuf> = fs::read_dir(dir)
+/// The files beside `own` with its extension, in name order, that the intent does not name.
+fn files_like(own: &Path, named: &[&Path]) -> Vec<PathBuf> {
+    let mut found: Vec<PathBuf> = own
+        .parent()
+        .and_then(|dir| fs::read_dir(dir).ok())
         .into_iter()
         .flatten()
         .filter_map(Result::ok)
         .map(|entry| entry.path())
-        .filter(|path| path.is_file() && path.extension() == own.extension() && path != own)
-        .filter(|path| !staged.contains(&path.as_path()))
+        .filter(|path| path.is_file() && path.extension() == own.extension())
+        .filter(|path| !named.contains(&path.as_path()))
         .collect();
     found.sort();
     found

@@ -158,6 +158,7 @@ pub(super) fn stage(
         for warning in adapter.run_warnings(
             &install,
             &Run {
+                entries: &entries,
                 own: &own,
                 games: &games,
             },

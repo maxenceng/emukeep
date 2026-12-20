@@ -101,50 +101,44 @@ pub(super) fn core_wide_into_game(
     }
 }
 
-/// What a file under the config folder is, from where it is: its kind, and the level it is at.
-pub(super) fn classify(path: &Path) -> Option<(Kind, Level, String)> {
-    let kind = match path.extension()?.to_str()? {
-        "cfg" => Kind::Cfg,
-        "opt" => Kind::Opt,
-        "rmp" => Kind::Rmp,
-        _ => return None,
-    };
-    let stem = path.file_stem()?.to_str()?;
-    let core = path.parent()?.file_name()?.to_str()?;
-    let level = if stem == core {
-        Level::Core
-    } else {
-        Level::Narrower
-    };
-    Some((kind, level, format!("{core}/{stem}.{}", kind.extension())))
-}
-
-/// Refuses a run that writes a file the `retroarch.cfg` it leaves would make RetroArch ignore.
-/// An entry of the same run that sets the switch right is in that `retroarch.cfg`, so it counts.
-pub(super) fn ignored_files(target: &str, cfg: &Path, run: &Run<'_>) -> Result<(), AdapterError> {
-    let config = run.text(cfg);
+/// Refuses an entry on a file that `config`, the `retroarch.cfg` the run leaves, makes RetroArch
+/// ignore, whether or not the file already holds it. An entry of the same run that sets the
+/// switch right is in that text, so it counts.
+pub(super) fn ignored_files(target: &str, config: &str, run: &Run<'_>) -> Result<(), AdapterError> {
     let refuse = |file: String, reason: String| AdapterError::FileRefused {
         target: target.to_owned(),
         file,
         reason,
     };
-    for file in run.own.iter().filter(|file| file.path != cfg) {
-        let Some((kind, level, label)) = classify(&file.path) else {
+    for file in distinct_files(run.entries) {
+        let Ok(Logical::Named(named)) = names::parse(file) else {
             continue;
         };
-        if let Some(reason) = refuse::ignored(&config, kind, level) {
-            return Err(refuse(label, reason));
+        let level = match named.folder {
+            None => Level::Core,
+            Some(_) => Level::Narrower,
+        };
+        if let Some(reason) = refuse::ignored(config, named.kind, level) {
+            return Err(refuse(file.to_owned(), reason));
         }
     }
     for (game, files) in run.games {
         for file in &files.settings {
-            let Some((kind, _, label)) = classify(&file.path) else {
+            let Some((kind, label)) = game_file(&file.path) else {
                 continue;
             };
-            if let Some(reason) = refuse::ignored(&config, kind, Level::Narrower) {
+            if let Some(reason) = refuse::ignored(config, kind, Level::Narrower) {
                 return Err(refuse(label, format!("for game `{game}`: {reason}")));
             }
         }
     }
     Ok(())
+}
+
+/// The kind of a game's settings file, and what to call it: its core's folder and its name.
+fn game_file(path: &Path) -> Option<(Kind, String)> {
+    let kind = Kind::of(path.extension()?.to_str()?)?;
+    let core = path.parent()?.file_name()?.to_str()?;
+    let name = path.file_name()?.to_str()?;
+    Some((kind, format!("{core}/{name}")))
 }
