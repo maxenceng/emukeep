@@ -298,3 +298,38 @@ fn a_game_file_retroarch_does_not_read_blocks_nothing() {
 
     assert!(report.targets[0].warnings.is_empty(), "{report:?}");
 }
+
+#[test]
+fn a_new_options_file_warns_of_the_files_that_may_be_its_folders() {
+    let fixture = retroarch("[game.\"Jet Set\".\"Flycast.opt\"]\nreicast_texupscale = \"4\"\n");
+
+    let report = apply(&fixture);
+
+    let warnings = &report.targets[0].warnings;
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    for part in ["Jet Set.opt", "Crazy Taxi.opt", "Dreamcast Racing.opt"] {
+        assert!(warnings[0].contains(part), "{part}: {warnings:?}");
+    }
+    assert!(!warnings[0].contains("Flycast.opt,"), "{warnings:?}");
+
+    let again = apply(&fixture);
+    assert!(
+        again.targets[0].warnings.is_empty(),
+        "the file is there now: {again:?}"
+    );
+}
+
+#[test]
+fn a_new_file_does_not_warn_of_the_intents_other_games_or_for_an_override() {
+    let fixture = retroarch(
+        "[game.\"Jet Set\".\"Flycast.opt\"]\nreicast_texupscale = \"4\"\n\
+         [game.\"Jet Set\".\"Flycast.cfg\"]\nvideo_vsync = \"true\"\n\
+         [game.\"Crazy Taxi\".\"Flycast.opt\"]\nreicast_texupscale = \"2\"\n\
+         [game.\"Dreamcast Racing\".\"Flycast.opt\"]\nreicast_texupscale = \"2\"\n",
+    );
+
+    let report = apply(&fixture);
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    assert!(report.targets[0].warnings.is_empty(), "{report:?}");
+}

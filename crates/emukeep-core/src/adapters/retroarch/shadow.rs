@@ -1,5 +1,5 @@
-//! The files of other games and folders that keep a core-wide options or remaps entry from
-//! applying.
+//! The files of other games and folders that matter to a run: those that keep a core-wide options
+//! or remaps entry from applying, and those a game's new file may hide.
 //!
 //! RetroArch reads a game's or a folder's file instead of the core's, so for that game the key has
 //! the value that file holds, or the core's default when it holds none, whatever the core's file
@@ -75,6 +75,36 @@ pub(super) fn warnings(config: &str, placed: &[Placed<'_>], run: &Run<'_>) -> Ve
         }
     }
     warnings
+}
+
+/// One warning for each options or remaps file the run makes for a game when the core has files
+/// that may be the game's folder's. RetroArch reads the folder's until the game has its own, but
+/// the intent does not say which folder a game is in, so the new file is a copy of the core's and
+/// what only the folder's holds would be lost without a word.
+pub(super) fn copied(run: &Run<'_>) -> Vec<String> {
+    let files = || run.games.iter().flat_map(|(_, files)| &files.settings);
+    let games: Vec<&Path> = files().map(|file| file.path.as_path()).collect();
+    files()
+        .filter(|file| file.path.extension().is_some_and(|ext| ext != "cfg"))
+        .filter(|file| !file.path.exists())
+        .filter_map(|file| {
+            let core = file.path.parent()?.file_name()?;
+            let others: Vec<String> = files_like(&file.path, &games)
+                .iter()
+                .filter(|other| other.file_stem() != Some(core))
+                .filter_map(|other| Some(other.file_name()?.to_str()?.to_owned()))
+                .collect();
+            (!others.is_empty()).then(|| {
+                format!(
+                    "{} is new and starts as a copy of the core's file: if one of {} beside it is \
+                     named after the folder the game is in, RetroArch read that one for the game \
+                     until now, so copy over the settings you want to keep from it",
+                    file.path.display(),
+                    others.join(", ")
+                )
+            })
+        })
+        .collect()
 }
 
 /// The files beside `own` with its extension, in name order, that the intent does not name.

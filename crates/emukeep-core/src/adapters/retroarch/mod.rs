@@ -228,7 +228,9 @@ impl Adapter for RetroArchAdapter {
                 _ => None,
             })
             .collect();
-        shadow::warnings(&run.text(&setup.location.cfg), &wide, run)
+        let mut warnings = shadow::warnings(&run.text(&setup.location.cfg), &wide, run);
+        warnings.extend(shadow::copied(run));
+        warnings
     }
 
     fn is_running(&self, processes: &dyn ProcessList) -> RunState {
