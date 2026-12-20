@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::adapter::{
-    Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, OpenFile, OtherConfig,
-    ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
+    Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, IdRules, Install, OpenFile,
+    OtherConfig, ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::codec::{self, Format};
@@ -168,8 +168,8 @@ impl Adapter for DuckstationAdapter {
         })
     }
 
-    fn game_settings(&self) -> Option<&'static str> {
-        Some(GAME_FILE)
+    fn game_settings(&self) -> GameSettings {
+        GameSettings::One(GAME_FILE)
     }
 
     fn open_game(
@@ -245,13 +245,13 @@ impl Adapter for DuckstationAdapter {
     /// Refuses a run that writes the settings of a later disc of a set DuckStation reads from
     /// its first disc's file, as the run leaves that file. A game whose settings file the run
     /// does not change, one with only a `.cht` placed, is fine.
-    fn check_run(&self, install: &Install, run: &Run<'_>) -> Result<(), AdapterError> {
+    fn check_run(&self, install: &Install, run: &Run<'_>) -> Result<Vec<String>, AdapterError> {
         for (game, files) in run.games {
             if files.settings_file().changed() {
                 self.settings_file(install, game, &|path| run.text(path))?;
             }
         }
-        Ok(())
+        Ok(Vec::new())
     }
 
     fn is_running(&self, processes: &dyn ProcessList) -> RunState {

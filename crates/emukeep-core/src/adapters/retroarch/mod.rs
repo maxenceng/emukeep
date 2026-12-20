@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::adapter::{
-    Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, Mirrored, OpenFile,
-    ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
+    Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, IdRules, Install, Mirrored,
+    OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::codec::{self, Format};
@@ -132,8 +132,8 @@ impl Adapter for RetroArchAdapter {
         }
     }
 
-    fn several_game_files(&self) -> bool {
-        true
+    fn game_settings(&self) -> GameSettings {
+        GameSettings::Several
     }
 
     fn game_file(&self, install: &Install, game: &str, file: &str) -> Result<PathBuf, Unsupported> {
@@ -187,9 +187,9 @@ impl Adapter for RetroArchAdapter {
         Ok(checks::core_wide_into_game(global, game, own))
     }
 
-    fn check_run(&self, install: &Install, run: &Run<'_>) -> Result<(), AdapterError> {
+    fn check_run(&self, install: &Install, run: &Run<'_>) -> Result<Vec<String>, AdapterError> {
         if run.games.is_empty() && !run.entries.iter().any(|e| e.key.file != CONFIG) {
-            return Ok(());
+            return Ok(Vec::new());
         }
         let setup = self.setup(install)?;
         let config = run.text(&setup.location.cfg);
@@ -203,28 +203,23 @@ impl Adapter for RetroArchAdapter {
                 ),
             ));
         }
-        checks::ignored_files(&self.name, &config, run)?;
-        self.one_name_per_file(&setup, run)
-    }
+        let folder = setup
+            .folders
+            .config()
+            .map_err(|why| self.refused(CONFIG, why))?;
+        checks::ignored_files(&self.name, folder, &config, run)?;
+        self.one_name_per_file(&setup, run)?;
 
-    fn run_warnings(&self, install: &Install, run: &Run<'_>) -> Vec<String> {
-        let Ok(setup) = self.setup(install) else {
-            return Vec::new();
-        };
-        let wide: Vec<_> = run
-            .entries
-            .iter()
-            .filter_map(|entry| match names::parse(&entry.key.file) {
-                Ok(Logical::Named(named)) => {
-                    let path = self.path_of(&setup, &named, named.stem()).ok()?;
-                    Some(shadow::Placed { named, path, entry })
-                }
-                _ => None,
-            })
-            .collect();
-        let mut warnings = shadow::warnings(&run.text(&setup.location.cfg), &wide, run);
+        let mut wide = Vec::new();
+        for entry in run.entries {
+            if let Ok(Logical::Named(named)) = names::parse(&entry.key.file) {
+                let path = self.path_of(&setup, &named, named.stem())?;
+                wide.push(shadow::Placed { named, path, entry });
+            }
+        }
+        let mut warnings = shadow::warnings(folder, &config, &wide, run);
         warnings.extend(shadow::copied(run));
-        warnings
+        Ok(warnings)
     }
 
     fn is_running(&self, processes: &dyn ProcessList) -> RunState {

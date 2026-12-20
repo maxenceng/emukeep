@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use super::kv;
 use super::names::{Kind, Named};
-use super::refuse::{self, Level};
+use super::refuse::{self, Configs, Level};
 use crate::adapters::Run;
 use crate::intent::NativeEntry;
 
@@ -25,14 +25,17 @@ pub(super) struct Placed<'a> {
 }
 
 /// One warning for each file the intent does not name that leaves a core-wide entry of `placed`
-/// without effect. `config` is the `retroarch.cfg` the run leaves: files it makes RetroArch
-/// ignore stand in no one's way.
-pub(super) fn warnings(config: &str, placed: &[Placed<'_>], run: &Run<'_>) -> Vec<String> {
+/// without effect. `config` is the config folder and `main` the `retroarch.cfg` the run leaves: files
+/// RetroArch ignores stand in no one's way.
+pub(super) fn warnings(
+    config: &Path,
+    main: &str,
+    placed: &[Placed<'_>],
+    run: &Run<'_>,
+) -> Vec<String> {
     let mut core_wide: BTreeMap<&Path, Vec<&Placed<'_>>> = BTreeMap::new();
     for entry in placed.iter().filter(|p| p.named.folder.is_none()) {
-        if refuse::ignored(config, entry.named.kind, Level::Narrower).is_none() {
-            core_wide.entry(&entry.path).or_default().push(entry);
-        }
+        core_wide.entry(&entry.path).or_default().push(entry);
     }
     let named: Vec<&Path> = placed
         .iter()
@@ -46,9 +49,15 @@ pub(super) fn warnings(config: &str, placed: &[Placed<'_>], run: &Run<'_>) -> Ve
     let mut warnings = Vec::new();
     for (path, entries) in core_wide {
         let wanted = kv::pairs(&run.text(path));
-        let stacks = entries[0].named.kind == Kind::Cfg;
+        let Named { core, kind, .. } = &entries[0].named;
+        let stacks = *kind == Kind::Cfg;
         let reads = if stacks { "over" } else { "instead of" };
         for other in files_like(path, &named) {
+            let stem = other.file_stem().and_then(|stem| stem.to_str());
+            let configs = Configs::of(config, core, stem, main.to_owned(), |path| run.text(path));
+            if refuse::ignored(&configs, *kind, Level::Narrower).is_some() {
+                continue;
+            }
             let held = match fs::read(&other) {
                 Ok(bytes) => kv::pairs(&String::from_utf8_lossy(&bytes)),
                 Err(err) => {

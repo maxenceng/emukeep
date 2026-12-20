@@ -13,8 +13,8 @@ use std::path::Path;
 
 use super::Setup;
 use super::cores;
-use super::kv;
 use super::names::CONFIG;
+use super::refuse::Configs;
 use crate::adapters::content::{inside, stage_text};
 use crate::adapters::{AdapterError, GameFiles, Run};
 use crate::intent::Content;
@@ -123,32 +123,20 @@ impl Stage<'_> {
     /// run, then the core's, then `retroarch.cfg`'s: the first that sets the key decides. With
     /// `auto_overrides_enable` off RetroArch loads no override, so only `retroarch.cfg` counts.
     fn warn(&self, files: &mut GameFiles, run: &Run<'_>, core: &str, kind: Kind, config: &Path) {
-        let game_cfg = config.join(core).join(format!("{}.cfg", self.game));
-        let core_cfg = config.join(core).join(format!("{core}.cfg"));
-        let config_text = run.text(&self.setup.location.cfg);
-        let overrides = kv::flag(&config_text, "auto_overrides_enable").unwrap_or(true);
-        let value = |key: &str, default: bool| {
-            if !overrides {
-                return kv::flag(&config_text, key).unwrap_or(default);
-            }
-            let game = files
+        let main = run.text(&self.setup.location.cfg);
+        let configs = Configs::of(config, core, Some(self.game), main, |path| {
+            // The game's own files are not in the run until its content is staged.
+            files
                 .settings
                 .iter()
-                .find(|file| file.path == game_cfg)
-                .map_or_else(
-                    || run.text(&game_cfg),
-                    |file| file.codec.render().to_owned(),
-                );
-            [game, run.text(&core_cfg), config_text.clone()]
-                .iter()
-                .find_map(|text| kv::flag(text, key))
-                .unwrap_or(default)
-        };
+                .find(|file| file.path == path)
+                .map_or_else(|| run.text(path), |file| file.codec.render().to_owned())
+        });
         let game = self.game;
         let mut found = Vec::new();
         let mut needs = |key: &str, default: bool, why: &str| {
-            if !value(key, default) {
-                let add = if overrides {
+            if !configs.flag(key).map_or(default, |(now, _)| now) {
+                let add = if configs.overridden() {
                     format!(
                         "`[game.\"{game}\".\"{core}.cfg\"] {key} = true` to the intent (or set it \
                          in retroarch.cfg)"

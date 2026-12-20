@@ -172,6 +172,19 @@ impl ProbeRecipe {
 #[non_exhaustive]
 pub struct IdRules {}
 
+/// Which logical files a target keeps one game's settings in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GameSettings {
+    /// The target has no per-game files.
+    None,
+    /// One file, this one when the intent names none, as for a game with only content to place.
+    /// Entries in two are refused.
+    One(&'static str),
+    /// As many as the intent names, each opened by [`Adapter::open_game`] and staged together,
+    /// all saved or none. A game with no entries opens none.
+    Several,
+}
+
 /// What a content placement clashes with: what the same run placed at the destination first.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Earlier {
@@ -407,7 +420,7 @@ impl OpenFile {
 /// of a game.
 pub struct GameFiles {
     /// The game's settings files, as [`Adapter::open_game`] opened them, in the order the intent
-    /// names them. A target keeps one (see [`Adapter::several_game_files`]), which
+    /// names them. A target keeps one (see [`Adapter::game_settings`]), which
     /// [`GameFiles::settings_file`] gives; one that keeps a game's settings in several, such as
     /// a RetroArch core's options and its overrides, has each here. A game with only content to
     /// place, such as a later disc of a DuckStation set, may hold its file unchanged: placing
@@ -660,17 +673,9 @@ pub trait Adapter {
         .into())
     }
 
-    /// The logical file a game's settings are in when the intent names none, such as a game with
-    /// only content to place. `None` for a target with no per-game files.
-    fn game_settings(&self) -> Option<&'static str> {
-        None
-    }
-
-    /// Whether a game's settings may be in several logical files, each opened by
-    /// [`Adapter::open_game`] and staged together, all saved or none. `false` for a target whose
-    /// game has one settings file: entries in two of them are refused.
-    fn several_game_files(&self) -> bool {
-        false
+    /// Which logical files a game's settings are in. [`GameSettings::None`] by default.
+    fn game_settings(&self) -> GameSettings {
+        GameSettings::None
     }
 
     /// Puts `content` into the files of one game, in memory: places a code or a patch the game
@@ -729,18 +734,13 @@ pub trait Adapter {
         .into())
     }
 
-    /// Refuses a run whose files, taken together, would not do what they say: called once
-    /// everything is staged and before anything is saved. A rule that depends on what one game's
-    /// file holds for another game is checked here, where the order games were staged in does
-    /// not matter. Nothing to check by default.
-    fn check_run(&self, _install: &Install, _run: &Run<'_>) -> Result<(), AdapterError> {
-        Ok(())
-    }
-
-    /// What the run goes on despite once everything is staged, for a person to read: found by
-    /// judging the run as a whole, which a rule on one file cannot. Nothing by default.
-    fn run_warnings(&self, _install: &Install, _run: &Run<'_>) -> Vec<String> {
-        Vec::new()
+    /// Judges the run as a whole, which a rule on one file cannot: refuses one whose files, taken
+    /// together, would not do what they say, and returns what it goes on despite, for a person to
+    /// read. Called once everything is staged and before anything is saved, so a rule that depends
+    /// on what one game's file holds for another game is checked here, where the order games were
+    /// staged in does not matter. Nothing to check by default.
+    fn check_run(&self, _install: &Install, _run: &Run<'_>) -> Result<Vec<String>, AdapterError> {
+        Ok(Vec::new())
     }
 
     /// The entries game `game`'s files take from the target's global `entries`, besides its own

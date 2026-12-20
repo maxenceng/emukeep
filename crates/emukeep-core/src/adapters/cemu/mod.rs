@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::adapter::{
-    Adapter, AdapterError, CloseMethod, GlobalFiles, IdRules, Install, OpenFile, ProbeRecipe,
-    RunState, StartMode, Unsupported, read_file,
+    Adapter, AdapterError, CloseMethod, GameSettings, GlobalFiles, IdRules, Install, OpenFile,
+    ProbeRecipe, RunState, StartMode, Unsupported, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::codec::{self, Codec, Format};
@@ -151,8 +151,8 @@ impl Adapter for CemuAdapter {
         self.open_xml(install, file)
     }
 
-    fn game_settings(&self) -> Option<&'static str> {
-        Some(GAME_FILE)
+    fn game_settings(&self) -> GameSettings {
+        GameSettings::One(GAME_FILE)
     }
 
     fn open_game(

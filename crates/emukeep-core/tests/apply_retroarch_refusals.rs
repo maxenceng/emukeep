@@ -1,11 +1,12 @@
-//! `apply` refuses files RetroArch would ignore, judged by `retroarch.cfg` as the run leaves it.
+//! `apply` refuses files RetroArch would ignore, judged by `retroarch.cfg` and the overrides
+//! RetroArch loads over it, as the run leaves them.
 
 mod support;
 
 use emukeep_core::apply::Status;
 use support::apply::{Flags, machine, registry, run_admitted};
 use support::doctor::{Fixture, snapshot};
-use support::retroarch::set_in_config;
+use support::retroarch::{CONFIG, set_in_config};
 
 const CORE_CFG: &str = "[\"Flycast.cfg\"]\nvideo_vsync = \"true\"\n";
 const GAME_CFG: &str = "[game.\"Jet Set\".\"Flycast.cfg\"]\nvideo_vsync = \"true\"\n";
@@ -145,4 +146,65 @@ fn a_run_that_moves_the_folder_its_per_core_files_are_in_is_refused() {
         refused_naming(&format!("{toml}{moved}"), &[], "rgui_config_directory");
     }
     accepted(moved, &[]);
+}
+
+/// Applies `toml` with `text` as Flycast's override file `name` on disk.
+fn apply_over(toml: &str, name: &str, text: &str, main: &[(&str, &str)]) -> (Status, String) {
+    let fixture = machine("retroarch-native", "retroarch", toml);
+    for (key, value) in main {
+        set_in_config(&fixture.home, key, value);
+    }
+    let folder = fixture.home.path().join(CONFIG).join("config/Flycast");
+    std::fs::write(folder.join(name), text).expect("write");
+    let before = snapshot(fixture.home.path());
+    let report = run_admitted(&fixture, &registry(&fixture), Flags::default());
+    let outcome = &report.targets[0];
+    if outcome.status == Status::Refused {
+        assert_eq!(snapshot(fixture.home.path()), before, "nothing is written");
+    }
+    (outcome.status, outcome.reason.clone().unwrap_or_default())
+}
+
+#[test]
+fn a_switch_an_override_sets_wrong_refuses_the_file_naming_that_override() {
+    let no_options = "game_specific_options = \"false\"\n";
+    let no_remaps = "auto_remaps_enable = \"false\"\n";
+    let one_file = "global_core_options = \"true\"\n";
+    for (toml, name, text) in [
+        (GAME_OPT, "Flycast.cfg", no_options),
+        (GAME_OPT, "Jet Set.cfg", no_options),
+        (FOLDER_OPT, "Sports.cfg", no_options),
+        (CORE_OPT, "Flycast.cfg", one_file),
+        (CORE_RMP, "Flycast.cfg", no_remaps),
+        (GAME_RMP, "Jet Set.cfg", no_remaps),
+    ] {
+        let (status, reason) = apply_over(toml, name, text, &[]);
+        assert_eq!(status, Status::Refused, "{toml} {name}");
+        assert!(reason.contains(&format!("in Flycast/{name}")), "{reason}");
+    }
+    // Another game's override says nothing of this one.
+    let (status, reason) = apply_over(GAME_OPT, "Crazy Taxi.cfg", no_options, &[]);
+    assert_eq!(status, Status::Written, "{reason}");
+}
+
+#[test]
+fn a_switch_off_in_retroarch_cfg_and_on_in_an_override_is_on_unless_overrides_are_not_loaded() {
+    let off = ("game_specific_options", "false");
+    let on = "game_specific_options = \"true\"\n";
+    let (status, reason) = apply_over(GAME_OPT, "Flycast.cfg", on, &[off]);
+    assert_eq!(status, Status::Written, "{reason}");
+
+    let none = ("auto_overrides_enable", "false");
+    let (status, reason) = apply_over(GAME_OPT, "Flycast.cfg", on, &[off, none]);
+    assert_eq!(status, Status::Refused);
+    assert!(reason.contains("in retroarch.cfg"), "{reason}");
+}
+
+#[test]
+fn an_override_entry_of_the_same_run_counts() {
+    let sets = |value: &str| {
+        format!("{GAME_OPT}[game.\"Jet Set\".\"Flycast.cfg\"]\ngame_specific_options = {value}\n")
+    };
+    accepted(&sets("true"), &[("game_specific_options", "false")]);
+    refused_naming(&sets("false"), &[], "Flycast/Jet Set.cfg");
 }

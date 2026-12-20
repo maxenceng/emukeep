@@ -301,6 +301,20 @@ fn a_game_file_retroarch_does_not_read_blocks_nothing() {
 }
 
 #[test]
+fn a_game_file_its_own_override_makes_retroarch_ignore_blocks_nothing() {
+    let fixture = retroarch("[\"Flycast.opt\"]\nreicast_internal_resolution = \"1920x1440\"\n");
+    let folder = fixture.home.path().join(CONFIG).join(FLYCAST);
+    let text = "game_specific_options = \"false\"\n";
+    std::fs::write(folder.join("Crazy Taxi.cfg"), text).expect("write");
+
+    let report = apply(&fixture);
+
+    let warnings = &report.targets[0].warnings;
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(warnings[0].contains("Dreamcast Racing.opt"), "{warnings:?}");
+}
+
+#[test]
 fn a_new_options_file_warns_of_the_files_that_may_be_its_folders() {
     let fixture = retroarch("[game.\"Jet Set\".\"Flycast.opt\"]\nreicast_texupscale = \"4\"\n");
 

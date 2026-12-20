@@ -41,9 +41,9 @@ pub mod version;
 mod zip;
 
 pub use adapter::{
-    Adapter, AdapterError, CloseMethod, Earlier, GameFiles, GlobalFiles, IdRules, Install,
-    InstallKind, Mirrored, OpenFile, OtherConfig, ProbeLink, ProbeRecipe, Run, RunState, StartMode,
-    Unsupported,
+    Adapter, AdapterError, CloseMethod, Earlier, GameFiles, GameSettings, GlobalFiles, IdRules,
+    Install, InstallKind, Mirrored, OpenFile, OtherConfig, ProbeLink, ProbeRecipe, Run, RunState,
+    StartMode, Unsupported,
 };
 pub use appimage::{AppImageRuntime, Extracted, RunsImage, extract as extract_appimage};
 pub use azahar::AzaharAdapter;

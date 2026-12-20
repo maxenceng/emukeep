@@ -6,7 +6,7 @@ use super::stage::{Expected, Reopen, describe};
 use super::translate;
 use std::path::PathBuf;
 
-use crate::adapters::{Adapter, GameFiles, Install, OpenFile, Run, Unsupported};
+use crate::adapters::{Adapter, GameFiles, GameSettings, Install, OpenFile, Run, Unsupported};
 use crate::intent::{Content, ContentRef, Intent, NativeEntry, Scope, Setting};
 
 /// The games of a target staged in one install.
@@ -114,7 +114,7 @@ pub(super) fn stage(
         }
         games.push((id, files));
     }
-    adapter
+    let judged = adapter
         .check_run(
             install,
             &Run {
@@ -124,6 +124,11 @@ pub(super) fn stage(
             },
         )
         .map_err(describe)?;
+    for warning in judged {
+        if !warnings.contains(&warning) {
+            warnings.push(warning);
+        }
+    }
     Ok(StagedGames {
         games,
         expected,
@@ -178,9 +183,8 @@ fn contents<'a>(intent: &'a Intent, name: &str, id: &str) -> Vec<&'a Content> {
 }
 
 /// The logical files a game's entries are in, in the order the entries first name them, or the
-/// adapter's when there are none. A target whose games have one settings file refuses entries in
-/// two; one that keeps several ([`Adapter::several_game_files`]) opens each, and a game of it with
-/// no entries opens none.
+/// adapter's when there are none, as [`Adapter::game_settings`] says. A target whose games have
+/// one settings file refuses entries in two.
 fn settings_files(
     adapter: &dyn Adapter,
     id: &str,
@@ -192,21 +196,15 @@ fn settings_files(
             files.push(entry.key.file.clone());
         }
     }
-    match files.len() {
-        0 if adapter.several_game_files() => Ok(files),
-        0 => adapter
-            .game_settings()
-            .map(|file| vec![file.to_owned()])
-            .ok_or_else(|| {
-                describe(
-                    Unsupported {
-                        what: "per-game files",
-                    }
-                    .into(),
-                )
-            }),
-        1 => Ok(files),
-        _ if adapter.several_game_files() => Ok(files),
+    match (adapter.game_settings(), files.len()) {
+        (GameSettings::Several, _) | (_, 1) => Ok(files),
+        (GameSettings::One(file), 0) => Ok(vec![file.to_owned()]),
+        (GameSettings::None, 0) => Err(describe(
+            Unsupported {
+                what: "per-game files",
+            }
+            .into(),
+        )),
         _ => {
             files.sort_unstable();
             Err(format!(

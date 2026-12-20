@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use super::placements::{self, Placement};
 use super::{Change, games, global, translate};
 use crate::adapters::{
-    Adapter, AdapterError, GameFiles, Install, OpenFile, PlacedFolder, Run, stage_entries,
+    Adapter, AdapterError, GameFiles, Install, OpenFile, PlacedFolder, stage_entries,
 };
 use crate::intent::{Intent, NativeEntry, NativeKey, Scope};
 
@@ -155,18 +155,6 @@ pub(super) fn stage(
             }
         }
         let games = staged_games.games;
-        for warning in adapter.run_warnings(
-            &install,
-            &Run {
-                entries: &entries,
-                own: &own,
-                games: &games,
-            },
-        ) {
-            if !warnings.contains(&warning) {
-                warnings.push(warning);
-            }
-        }
         expected.extend(staged_games.expected);
         let mut content = global.changes;
         content.extend(staged_games.content);

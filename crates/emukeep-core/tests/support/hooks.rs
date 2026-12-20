@@ -7,8 +7,8 @@ use emukeep_core::adapters::Adapter;
 use emukeep_core::adapters::codec::{Codec, CodecError};
 use emukeep_core::adapters::version::VersionTables;
 use emukeep_core::adapters::{
-    AdapterError, AdapterRegistry, GameFiles, IdRules, Install, Mirrored, OpenFile, ProbeRecipe,
-    ProcessList, Run, RunState, Unsupported,
+    AdapterError, AdapterRegistry, GameFiles, GameSettings, IdRules, Install, Mirrored, OpenFile,
+    ProbeRecipe, ProcessList, Run, RunState, Unsupported,
 };
 use emukeep_core::apply::Adapters;
 use emukeep_core::doctor::AdapterSource;
@@ -98,12 +98,8 @@ impl Adapter for Hooked {
         self.inner.game_file(install, game, file)
     }
 
-    fn game_settings(&self) -> Option<&'static str> {
+    fn game_settings(&self) -> GameSettings {
         self.inner.game_settings()
-    }
-
-    fn several_game_files(&self) -> bool {
-        self.inner.several_game_files()
     }
 
     fn file_path(&self, install: &Install, file: &str) -> Result<PathBuf, AdapterError> {
@@ -117,10 +113,6 @@ impl Adapter for Hooked {
         own: &[&NativeEntry],
     ) -> Result<Mirrored, AdapterError> {
         self.inner.inherited(global, game, own)
-    }
-
-    fn run_warnings(&self, install: &Install, run: &Run<'_>) -> Vec<String> {
-        self.inner.run_warnings(install, run)
     }
 
     fn open_game(
@@ -148,7 +140,7 @@ impl Adapter for Hooked {
             .stage_content(install, game, files, source, content, run)
     }
 
-    fn check_run(&self, install: &Install, run: &Run<'_>) -> Result<(), AdapterError> {
+    fn check_run(&self, install: &Install, run: &Run<'_>) -> Result<Vec<String>, AdapterError> {
         self.inner.check_run(install, run)
     }
 
