@@ -79,7 +79,7 @@ fn textures_off(
     run: &Run<'_>,
 ) -> Result<Option<String>, AdapterError> {
     let key = |file| NativeKey::new(file, Some("Utility"), "custom_textures");
-    let own = files.settings.codec.get(&key(GAME_FILE))?;
+    let own = files.settings_file().codec.get(&key(GAME_FILE))?;
     let for_the_game = format!("[game.{}.\"{GAME_FILE}\".Utility]", game.id);
     let (setting, place) = match own {
         Some(value) => (Some(value), for_the_game),

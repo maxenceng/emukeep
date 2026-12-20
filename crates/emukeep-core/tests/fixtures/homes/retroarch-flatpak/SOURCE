@@ -1,0 +1,20 @@
+Fixture home for the RetroArch adapter: the user Flatpak org.libretro.RetroArch, whose config is under ~/.var/app/org.libretro.RetroArch/config/retroarch. Its files/ holds the binary (a placeholder with the capabilities text), the core info files it ships, and two metainfo files as the real Flatpak has: org.libretro.RetroArch.metainfo.xml, and a stale com.libretro.RetroArch.metainfo.xml that lists only 1.9.11, so a test proves the version is read by app id.
+retroarch.cfg is cut down from a real 1.22.2 file to the keys the adapter tests touch, with every personal value replaced; it sets none of the folder keys, so RetroArch's own defaults apply. The core files are written as RetroArch writes them (`key = "value"`, no sections): Flycast has an options file, an override, a game's options file and a content folder's, Beetle PSX HW an options file and a game's override, `dolphin_emu` is a folder with no info file, and there is one remap file and one cheat file. Info files name three cores; Mupen64Plus-Next has an info file and no folder.
+
+Files:
+  .local/share/flatpak/app/org.libretro.RetroArch/current/active/files/bin/retroarch
+  .local/share/flatpak/app/org.libretro.RetroArch/current/active/files/share/libretro/info/flycast_libretro.info
+  .local/share/flatpak/app/org.libretro.RetroArch/current/active/files/share/libretro/info/mednafen_psx_hw_libretro.info
+  .local/share/flatpak/app/org.libretro.RetroArch/current/active/files/share/libretro/info/mupen64plus_next_libretro.info
+  .local/share/flatpak/app/org.libretro.RetroArch/current/active/files/share/metainfo/com.libretro.RetroArch.metainfo.xml
+  .local/share/flatpak/app/org.libretro.RetroArch/current/active/files/share/metainfo/org.libretro.RetroArch.metainfo.xml
+  .var/app/org.libretro.RetroArch/config/retroarch/cheats/Flycast/Crazy Taxi.cht
+  .var/app/org.libretro.RetroArch/config/retroarch/config/Beetle PSX HW/Beetle PSX HW.opt
+  .var/app/org.libretro.RetroArch/config/retroarch/config/Beetle PSX HW/Crash Bandicoot.cfg
+  .var/app/org.libretro.RetroArch/config/retroarch/config/Flycast/Crazy Taxi.opt
+  .var/app/org.libretro.RetroArch/config/retroarch/config/Flycast/Dreamcast Racing.opt
+  .var/app/org.libretro.RetroArch/config/retroarch/config/Flycast/Flycast.cfg
+  .var/app/org.libretro.RetroArch/config/retroarch/config/Flycast/Flycast.opt
+  .var/app/org.libretro.RetroArch/config/retroarch/config/dolphin_emu/dolphin_emu.opt
+  .var/app/org.libretro.RetroArch/config/retroarch/config/remaps/Flycast/Flycast.rmp
+  .var/app/org.libretro.RetroArch/config/retroarch/retroarch.cfg

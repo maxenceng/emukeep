@@ -64,7 +64,7 @@ fn place(
 /// name, else under `[Cheats]`, which also turns cheats on for the game.
 fn enable(game: &Game<'_>, files: &mut GameFiles, name: &str) -> Result<(), AdapterError> {
     let kind = find(game, files, name)?;
-    let mut text = files.settings.codec.render().to_owned();
+    let mut text = files.settings_file_mut().codec.render().to_owned();
     if kind == Kind::Patch {
         // PCSX2 drops what `Disable` lists after reading `Enable`, so a name in both stays off.
         for section in ini::spellings(&text, "Patches") {
@@ -72,12 +72,15 @@ fn enable(game: &Game<'_>, files: &mut GameFiles, name: &str) -> Result<(), Adap
         }
     }
     let text = with_enable_line(&ini::Dialect, &text, kind.section(), name, name);
-    reopen(&mut files.settings, &text)?;
+    reopen(files.settings_file_mut(), &text)?;
     if kind == Kind::Cheat {
         // PCSX2 ignores `[Cheats]` unless the game says so.
         let (section, key) = ini::place_of(&text, "EmuCore", "EnableCheats");
         let key = NativeKey::new(GAME_FILE, Some(&section), &key);
-        files.settings.codec.set(&key, &Value::Boolean(true))?;
+        files
+            .settings_file_mut()
+            .codec
+            .set(&key, &Value::Boolean(true))?;
     }
     Ok(())
 }

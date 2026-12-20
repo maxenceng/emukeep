@@ -84,6 +84,14 @@ pub trait Codec {
 
     /// The file as it now stands.
     fn render(&self) -> &str;
+
+    /// Whether the file is content placed whole from the intent's `files/` (a cheat, a patch, a
+    /// preset), not a config the emulator edits. Saving content replaces what is at the path, a
+    /// symlink included; saving a config writes through a link, as one kept on an SD card is
+    /// meant to be.
+    fn is_content(&self) -> bool {
+        false
+    }
 }
 
 /// Parses `text` as `format`. `file` is the logical file name, for error messages.

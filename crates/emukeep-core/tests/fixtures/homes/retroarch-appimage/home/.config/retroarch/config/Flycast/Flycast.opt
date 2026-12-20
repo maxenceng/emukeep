@@ -1,0 +1,3 @@
+reicast_internal_resolution = "640x480"
+reicast_threaded_rendering = "enabled"
+reicast_texupscale = "1"

@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use super::TextFile;
-use crate::adapters::{AdapterError, GameFiles, OpenFile, Unsupported};
+use crate::adapters::{AdapterError, Earlier, GameFiles, OpenFile, Unsupported};
 
 /// Where a game's content file goes, and what an adapter accepts as one.
 pub(in crate::adapters) struct Placement<'a> {
@@ -94,11 +94,18 @@ pub(in crate::adapters) fn stage_text(
         Some(_) => Err(AdapterError::ContentConflict {
             target: target.to_owned(),
             game: game.to_owned(),
+            with: Box::new(Earlier::File(
+                files
+                    .sources
+                    .iter()
+                    .find(|(placed, _)| *placed == destination)
+                    .map(|(_, first)| first.clone().into()),
+            )),
             source,
-            known: None,
             destination,
         }),
         None => {
+            files.sources.push((destination.clone(), source));
             files.beside.push(OpenFile {
                 original,
                 codec: Box::new(TextFile::new(&destination.display().to_string(), text)),

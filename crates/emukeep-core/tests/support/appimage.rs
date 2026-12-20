@@ -65,6 +65,14 @@ impl StandIn {
         self.member("usr/bin/azahar", bytes.as_bytes())
     }
 
+    /// Holds the binary of a RetroArch AppImage, with the capabilities text a build prints: its
+    /// version after `[INFO] Version: `.
+    pub fn retroarch_release(self, version: &str) -> Self {
+        let bytes =
+            format!("\0%s: %s\n[INFO] Version: {version}\n[INFO] Git: %s\n[INFO] Built: %s\n\0");
+        self.member("usr/bin/retroarch", bytes.as_bytes())
+    }
+
     /// The images and patterns the runtime was asked to extract, in order.
     pub fn asked(&self) -> Vec<(PathBuf, String)> {
         self.asked.lock().expect("lock").clone()

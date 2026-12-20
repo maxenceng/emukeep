@@ -6,7 +6,7 @@ use super::stage::{Expected, Reopen, describe};
 use super::translate;
 use std::path::PathBuf;
 
-use crate::adapters::{Adapter, GameFiles, Install, OpenFile, Run, Unsupported};
+use crate::adapters::{Adapter, GameFiles, GameSettings, Install, OpenFile, Run, Unsupported};
 use crate::intent::{Content, ContentRef, Intent, NativeEntry, Scope, Setting};
 
 /// The games of a target staged in one install.
@@ -30,6 +30,7 @@ pub(super) fn stage(
     name: &str,
     install: &Install,
     own: &[OpenFile],
+    global: &[NativeEntry],
 ) -> Result<StagedGames, String> {
     let mut games: Vec<(String, GameFiles)> = Vec::new();
     let mut expected = Vec::new();
@@ -43,20 +44,37 @@ pub(super) fn stage(
                 e.target == name && matches!(&e.scope, Scope::Game { id: game, .. } if *game == id)
             })
             .collect();
-        let file = settings_file(adapter, &id, &entries)?;
-        let translated = translate::entries(adapter, install, &entries)?;
-        let entries = translated.entries;
-        let mut files = GameFiles::new(adapter.open_game(install, &id, &file).map_err(describe)?);
+        let mut translated = translate::entries(adapter, install, &entries)?;
+        // What the game's files take from the global entries comes first: the game's own win.
+        let inherited = adapter.inherited(global, &id, &entries).map_err(describe)?;
+        let mut entries = inherited.entries;
+        entries.append(&mut translated.entries);
+        translated.warnings.extend(inherited.warnings);
+        let names = settings_files(adapter, &id, &entries.iter().collect::<Vec<_>>())?;
+        let mut opened = Vec::new();
+        for file in &names {
+            opened.push(adapter.open_game(install, &id, file).map_err(describe)?);
+        }
+        let mut files = GameFiles::of(opened);
         for entry in &entries {
+            let at = names
+                .iter()
+                .position(|file| *file == entry.key.file)
+                .expect("every entry's file was opened");
+            let codec = &mut files.settings[at].codec;
             let edited = match &entry.setting {
-                Setting::Set(value) => files.settings.codec.set(&entry.key, value),
-                Setting::Unset => files.settings.codec.unset(&entry.key),
+                Setting::Set(value) => codec.set(&entry.key, value),
+                Setting::Unset => codec.unset(&entry.key),
             };
             edited.map_err(|err| describe(err.into()))?;
         }
         let mut gains = Vec::new();
         for content in contents(intent, name, &id) {
-            let run = Run { own, games: &games };
+            let run = Run {
+                entries: global,
+                own,
+                games: &games,
+            };
             let before = snapshot(&files);
             adapter
                 .stage_content(install, &id, &mut files, &intent.files_dir(), content, &run)
@@ -71,15 +89,22 @@ pub(super) fn stage(
                 .filter(|gain| saved.iter().any(|(path, _)| gain.paths.contains(path)))
                 .map(|gain| gain.change),
         );
-        if !entries.is_empty() {
-            expected.push(Expected {
-                reopen: Reopen::Game {
-                    id: id.clone(),
-                    file: file.clone(),
-                },
-                path: files.settings.path.clone(),
-                keys: entries.iter().map(|e| e.key.clone()).collect(),
-            });
+        for (file, open) in names.iter().zip(&files.settings) {
+            let keys: Vec<_> = entries
+                .iter()
+                .filter(|e| e.key.file == *file)
+                .map(|e| e.key.clone())
+                .collect();
+            if !keys.is_empty() {
+                expected.push(Expected {
+                    reopen: Reopen::Game {
+                        id: id.clone(),
+                        file: file.clone(),
+                    },
+                    path: open.path.clone(),
+                    keys,
+                });
+            }
         }
         let found = std::mem::take(&mut files.warnings);
         for warning in translated.warnings.into_iter().chain(found) {
@@ -89,9 +114,21 @@ pub(super) fn stage(
         }
         games.push((id, files));
     }
-    adapter
-        .check_run(install, &Run { own, games: &games })
+    let judged = adapter
+        .check_run(
+            install,
+            &Run {
+                entries: global,
+                own,
+                games: &games,
+            },
+        )
         .map_err(describe)?;
+    for warning in judged {
+        if !warnings.contains(&warning) {
+            warnings.push(warning);
+        }
+    }
     Ok(StagedGames {
         games,
         expected,
@@ -145,30 +182,36 @@ fn contents<'a>(intent: &'a Intent, name: &str, id: &str) -> Vec<&'a Content> {
         .collect()
 }
 
-/// The logical file a game's entries are in, or the adapter's when there are none. A game has one
-/// settings file ([`GameFiles::settings`]), so entries in two are refused.
-fn settings_file(
+/// The logical files a game's entries are in, in the order the entries first name them, or the
+/// adapter's when there are none, as [`Adapter::game_settings`] says. A target whose games have
+/// one settings file refuses entries in two.
+fn settings_files(
     adapter: &dyn Adapter,
     id: &str,
     entries: &[&NativeEntry],
-) -> Result<String, String> {
-    let mut files: Vec<&str> = entries.iter().map(|e| e.key.file.as_str()).collect();
-    files.sort_unstable();
-    files.dedup();
-    match files.as_slice() {
-        [] => adapter.game_settings().map(str::to_owned).ok_or_else(|| {
-            describe(
-                Unsupported {
-                    what: "per-game files",
-                }
-                .into(),
-            )
-        }),
-        [file] => Ok((*file).to_owned()),
-        several => Err(format!(
-            "game `{id}` has entries in {}: a game has one settings file",
-            several.join(" and ")
+) -> Result<Vec<String>, String> {
+    let mut files: Vec<String> = Vec::new();
+    for entry in entries {
+        if !files.contains(&entry.key.file) {
+            files.push(entry.key.file.clone());
+        }
+    }
+    match (adapter.game_settings(), files.len()) {
+        (GameSettings::Several, _) | (_, 1) => Ok(files),
+        (GameSettings::One(file), 0) => Ok(vec![file.to_owned()]),
+        (GameSettings::None, 0) => Err(describe(
+            Unsupported {
+                what: "per-game files",
+            }
+            .into(),
         )),
+        _ => {
+            files.sort_unstable();
+            Err(format!(
+                "game `{id}` has entries in {}: a game has one settings file",
+                files.join(" and ")
+            ))
+        }
     }
 }
 

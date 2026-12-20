@@ -255,7 +255,7 @@ fn every_fixture_home_names_its_source() {
         }
         homes += 1;
     }
-    assert_eq!(homes, 31);
+    assert_eq!(homes, 35);
 }
 
 fn files_dir(files: &[(&str, &str)]) -> tempfile::TempDir {

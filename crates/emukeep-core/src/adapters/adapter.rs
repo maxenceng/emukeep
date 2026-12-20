@@ -74,6 +74,9 @@ impl std::error::Error for Unsupported {}
 pub enum StartMode {
     /// The build needs a window: it runs in a nested, headless display.
     NestedDisplay,
+    /// The build needs no display: its seed turns its video and audio off, and it runs in the
+    /// probe's own session.
+    NoDisplay,
 }
 
 /// How `check-update` makes a probed build save its config and exit.
@@ -169,6 +172,28 @@ impl ProbeRecipe {
 #[non_exhaustive]
 pub struct IdRules {}
 
+/// Which logical files a target keeps one game's settings in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GameSettings {
+    /// The target has no per-game files.
+    None,
+    /// One file, this one when the intent names none, as for a game with only content to place.
+    /// Entries in two are refused.
+    One(&'static str),
+    /// As many as the intent names, each opened by [`Adapter::open_game`] and staged together,
+    /// all saved or none. A game with no entries opens none.
+    Several,
+}
+
+/// What a content placement clashes with: what the same run placed at the destination first.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Earlier {
+    /// The folder of `files/` placed there.
+    Folder(Box<Path>),
+    /// The file of `files/` placed there, when it is known.
+    File(Option<Box<Path>>),
+}
+
 /// Why an adapter could not reach or edit a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdapterError {
@@ -215,8 +240,8 @@ pub enum AdapterError {
         target: String,
         game: String,
         source: PathBuf,
-        /// The folder of `files/` placed there first, when what clashes is folders.
-        known: Option<Box<Path>>,
+        /// What was placed there first.
+        with: Box<Earlier>,
         destination: PathBuf,
     },
     /// The game is a later disc of a set, and the target keeps a set's settings in its first
@@ -241,6 +266,12 @@ pub enum AdapterError {
         /// The keys as the intent names them, as text.
         key: String,
         twin: String,
+    },
+    /// Logical file `file` of `target` is refused, for the reason given.
+    FileRefused {
+        target: String,
+        file: String,
+        reason: String,
     },
     /// Content `name` of `target` cannot be placed or turned on, for the reason given.
     ContentRefused {
@@ -284,27 +315,29 @@ impl fmt::Display for AdapterError {
                 target,
                 game,
                 source,
-                known: Some(known),
+                with,
                 destination,
-            } => write!(
-                f,
-                "{} cannot be placed for game `{game}` of `{target}`: {} is already placed at {}, which holds one folder; merge them into one",
-                source.display(),
-                known.display(),
-                destination.display()
-            ),
-            Self::ContentConflict {
-                target,
-                game,
-                source,
-                known: None,
-                destination,
-            } => write!(
-                f,
-                "{} cannot be placed for game `{game}` of `{target}`: another content file is already placed at {}, which holds one file; merge them into one",
-                source.display(),
-                destination.display()
-            ),
+            } => match &**with {
+                Earlier::Folder(known) => write!(
+                    f,
+                    "{} cannot be placed for game `{game}` of `{target}`: {} is already placed at {}, which holds one folder; merge them into one",
+                    source.display(),
+                    known.display(),
+                    destination.display()
+                ),
+                Earlier::File(first) => {
+                    write!(
+                        f,
+                        "{} cannot be placed for game `{game}` of `{target}`: another content file is already placed at {}",
+                        source.display(),
+                        destination.display()
+                    )?;
+                    if let Some(first) = first {
+                        write!(f, " ({})", first.display())?;
+                    }
+                    write!(f, ", which holds one file; merge them into one")
+                }
+            },
             Self::LaterDisc {
                 target,
                 game,
@@ -327,6 +360,11 @@ impl fmt::Display for AdapterError {
                 f,
                 "{key} of `{target}` is also written to {twin}, which the intent sets too: set only {key}"
             ),
+            Self::FileRefused {
+                target,
+                file,
+                reason,
+            } => write!(f, "`{file}` of `{target}`: {reason}"),
             Self::ContentRefused {
                 target,
                 name,
@@ -376,19 +414,26 @@ impl OpenFile {
     }
 }
 
-/// A game's own settings file together with the files staged beside it, such as PCSX2's `.pnach`
-/// patches, which are files of their own and not a part of the settings. All of them are in
-/// memory: saving is the caller's, and a caller that saves only on success never writes part of
-/// a game.
+/// A game's own settings files together with the files staged beside them, such as PCSX2's
+/// `.pnach` patches, which are files of their own and not a part of the settings. All of them are
+/// in memory: saving is the caller's, and a caller that saves only on success never writes part
+/// of a game.
 pub struct GameFiles {
-    /// The game's settings file, as [`Adapter::open_game`] opened it. A game with only content
-    /// to place, such as a later disc of a DuckStation set, may hold it unchanged: placing never
-    /// edits it, so it is never saved, and [`Adapter::check_run`] judges only one that changes.
-    pub settings: OpenFile,
+    /// The game's settings files, as [`Adapter::open_game`] opened them, in the order the intent
+    /// names them. A target keeps one (see [`Adapter::game_settings`]), which
+    /// [`GameFiles::settings_file`] gives; one that keeps a game's settings in several, such as
+    /// a RetroArch core's options and its overrides, has each here. A game with only content to
+    /// place, such as a later disc of a DuckStation set, may hold its file unchanged: placing
+    /// never edits it, so it is never saved, and [`Adapter::check_run`] judges only one that
+    /// changes. A target whose content never edits settings may hold none for such a game.
+    pub settings: Vec<OpenFile>,
     /// The files content was staged into beside `settings`: new ones, and existing ones whose
     /// bytes change. Staging later content sees them, so a patch placed in a run can be enabled
     /// in the same run.
     pub beside: Vec<OpenFile>,
+    /// The file of `files/` each file of `beside` was staged from, by its destination, so a
+    /// second, different file for one destination is refused naming both.
+    pub sources: Vec<(PathBuf, PathBuf)>,
     /// The folders of `files/` staged to be placed whole, such as an Eden mod. A folder that
     /// already holds what `files/` holds is not staged. Staging later content sees them, so a
     /// mod placed in a run can be enabled in the same run.
@@ -403,20 +448,56 @@ pub struct GameFiles {
 }
 
 impl GameFiles {
-    /// A game with nothing staged beside its settings file.
+    /// A game with one settings file and nothing staged beside it.
     pub fn new(settings: OpenFile) -> Self {
+        Self::of(vec![settings])
+    }
+
+    /// A game with these settings files, possibly none, and nothing staged beside them.
+    pub fn of(settings: Vec<OpenFile>) -> Self {
         Self {
             settings,
             beside: Vec::new(),
+            sources: Vec::new(),
             folders: Vec::new(),
             held: Vec::new(),
             warnings: Vec::new(),
         }
     }
 
-    /// The files whose bytes changed, the settings file first: the ones to save.
+    /// The game's one settings file, for a target whose games have exactly one: every target but
+    /// one that keeps a game's settings in several files.
+    ///
+    /// # Panics
+    ///
+    /// When the game has none or several: the adapter built it with [`GameFiles::new`].
+    pub fn settings_file(&self) -> &OpenFile {
+        match self.settings.as_slice() {
+            [file] => file,
+            other => panic!(
+                "a game of this target has one settings file, not {}",
+                other.len()
+            ),
+        }
+    }
+
+    /// [`GameFiles::settings_file`], to edit.
+    ///
+    /// # Panics
+    ///
+    /// As [`GameFiles::settings_file`] does.
+    pub fn settings_file_mut(&mut self) -> &mut OpenFile {
+        let count = self.settings.len();
+        match self.settings.as_mut_slice() {
+            [file] => file,
+            _ => panic!("a game of this target has one settings file, not {count}"),
+        }
+    }
+
+    /// The files whose bytes changed, the settings files first: the ones to save.
     pub fn changed(&self) -> impl Iterator<Item = &OpenFile> {
-        std::iter::once(&self.settings)
+        self.settings
+            .iter()
             .chain(&self.beside)
             .filter(|file| file.changed())
     }
@@ -464,6 +545,10 @@ impl GlobalFiles {
 /// judged by what it is about to write and not by what the previous run left.
 #[derive(Clone, Copy)]
 pub struct Run<'a> {
+    /// The target's global entries as this install is given them, whether or not they change a
+    /// file: `own` holds only the files that change, so a rule on what the intent asks for is
+    /// judged from these.
+    pub entries: &'a [NativeEntry],
     /// The target's own files, as [`stage_entries`](super::stage_entries) staged them.
     pub own: &'a [OpenFile],
     /// Each game staged so far, by native id.
@@ -474,6 +559,7 @@ impl<'a> Run<'a> {
     /// A run that stages nothing yet, so every config is read from disk.
     pub fn empty() -> Self {
         Self {
+            entries: &[],
             own: &[],
             games: &[],
         }
@@ -488,7 +574,7 @@ impl<'a> Run<'a> {
             .chain(
                 self.games
                     .iter()
-                    .flat_map(|(_, files)| std::iter::once(&files.settings).chain(&files.beside)),
+                    .flat_map(|(_, files)| files.settings.iter().chain(&files.beside)),
             )
             .rfind(|file| file.path == path)
             .map(|file| file.codec.render())
@@ -555,14 +641,31 @@ pub trait Adapter {
         None
     }
 
-    /// Reads logical file `file` of `install` and opens it with its codec.
+    /// Where logical file `file` of `install` is, or why that cannot be said; by default the one
+    /// [`Install::files`] holds. A target whose logical files are named after what is on disk,
+    /// such as one per core, overrides it, and `apply` and `doctor` ask it and not the map.
+    fn file_path(&self, install: &Install, file: &str) -> Result<PathBuf, AdapterError> {
+        install
+            .files
+            .get(file)
+            .cloned()
+            .ok_or_else(|| AdapterError::UnknownFile {
+                target: self.target().to_owned(),
+                file: file.to_owned(),
+            })
+    }
+
+    /// Reads logical file `file` of `install` and opens it with its codec. A file that is not there
+    /// is an error, unless the target reads one that emukeep makes: that one opens, and is created
+    /// when saved.
     fn open(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError>;
 
     /// Where `file` lives for one game, by its native id.
     fn game_file(&self, install: &Install, game: &str, file: &str) -> Result<PathBuf, Unsupported>;
 
     /// Opens `file` of one game, by its native id, with its codec. A game's file
-    /// that does not exist yet opens empty and is created when saved, holding only what was set.
+    /// that does not exist yet is created when saved. It opens empty, or as a copy of the file the
+    /// emulator reads for the game until then, when the new one replaces that file whole.
     fn open_game(&self, _: &Install, _: &str, _: &str) -> Result<OpenFile, AdapterError> {
         Err(Unsupported {
             what: "per-game files",
@@ -570,10 +673,9 @@ pub trait Adapter {
         .into())
     }
 
-    /// The logical file a game's settings are in when the intent names none, such as a game with
-    /// only content to place. `None` for a target with no per-game files.
-    fn game_settings(&self) -> Option<&'static str> {
-        None
+    /// Which logical files a game's settings are in. [`GameSettings::None`] by default.
+    fn game_settings(&self) -> GameSettings {
+        GameSettings::None
     }
 
     /// Puts `content` into the files of one game, in memory: places a code or a patch the game
@@ -632,12 +734,26 @@ pub trait Adapter {
         .into())
     }
 
-    /// Refuses a run whose files, taken together, would not do what they say: called once
-    /// everything is staged and before anything is saved. A rule that depends on what one game's
-    /// file holds for another game is checked here, where the order games were staged in does
-    /// not matter. Nothing to check by default.
-    fn check_run(&self, _install: &Install, _run: &Run<'_>) -> Result<(), AdapterError> {
-        Ok(())
+    /// Judges the run as a whole, which a rule on one file cannot: refuses one whose files, taken
+    /// together, would not do what they say, and returns what it goes on despite, for a person to
+    /// read. Called once everything is staged and before anything is saved, so a rule that depends
+    /// on what one game's file holds for another game is checked here, where the order games were
+    /// staged in does not matter. Nothing to check by default.
+    fn check_run(&self, _install: &Install, _run: &Run<'_>) -> Result<Vec<String>, AdapterError> {
+        Ok(Vec::new())
+    }
+
+    /// The entries game `game`'s files take from the target's global `entries`, besides its own
+    /// `own`: for a target that reads a game's file instead of the wider file, so a value the
+    /// intent sets for all must be in the game's file too. They are scoped to the game and come
+    /// before the game's own, which win. Nothing by default.
+    fn inherited(
+        &self,
+        _global: &[NativeEntry],
+        _game: &str,
+        _own: &[&NativeEntry],
+    ) -> Result<Mirrored, AdapterError> {
+        Ok(Mirrored::default())
     }
 
     /// The entries `entries` need written besides themselves, for a target that keeps a value in two

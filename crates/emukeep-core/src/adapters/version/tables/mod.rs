@@ -135,19 +135,19 @@ impl VersionTables {
     /// Whether an enum or a rename is about `key` in any version: an entry on it may need
     /// translating, which only its install's version can tell.
     pub fn is_tabled(&self, key: &NativeKey) -> bool {
-        self.enums.iter().any(|table| &table.key == key)
-            || self.renames.iter().any(|rename| &rename.key == key)
-            || self.dropped.iter().any(|dropped| &dropped.key == key)
+        self.enums.iter().any(|table| about(&table.key, key))
+            || self.renames.iter().any(|rename| about(&rename.key, key))
+            || self.dropped.iter().any(|dropped| about(&dropped.key, key))
     }
 
     /// Whether writing `value` on `key` takes knowing the version: a name is translated by it, and
     /// a key renamed or dropped in some version is called, or is there at all, according to it. A
     /// number, or the key unset (`None`), on a key that only has names is written as it is.
     pub fn needs_version(&self, key: &NativeKey, value: Option<&Value>) -> bool {
-        self.renames.iter().any(|rename| &rename.key == key)
-            || self.dropped.iter().any(|dropped| &dropped.key == key)
+        self.renames.iter().any(|rename| about(&rename.key, key))
+            || self.dropped.iter().any(|dropped| about(&dropped.key, key))
             || (matches!(value, Some(Value::String(_)))
-                && self.enums.iter().any(|table| &table.key == key))
+                && self.enums.iter().any(|table| about(&table.key, key)))
     }
 
     /// What `value`, written on `key`, becomes at `version`; `None` is the key unset, which still
@@ -227,7 +227,7 @@ impl VersionTables {
         let value @ Value::Integer(number) = value? else {
             return None;
         };
-        if !self.enums.iter().any(|table| &table.key == key) {
+        if !self.enums.iter().any(|table| about(&table.key, key)) {
             return None;
         }
         let name = match version.map(|version| self.enum_table(key, version)) {
@@ -244,14 +244,14 @@ impl VersionTables {
     pub fn enum_table(&self, key: &NativeKey, version: &Version) -> Lookup<&EnumTable> {
         lookup(
             &self.enums,
-            |table| (&table.key == key, &table.range),
+            |table| (about(&table.key, key), &table.range),
             version,
         )
     }
 
     /// The name `key` is written under in `version`.
     pub fn rename(&self, key: &NativeKey, version: &Version) -> Lookup<&KeyRename> {
-        lookup(&self.renames, |r| (&r.key == key, &r.range), version)
+        lookup(&self.renames, |r| (about(&r.key, key), &r.range), version)
     }
 
     /// The record of `key` being dropped, when `version` is at or after the release that dropped
@@ -259,7 +259,7 @@ impl VersionTables {
     pub fn dropped(&self, key: &NativeKey, version: &Version) -> Option<&DroppedKey> {
         self.dropped
             .iter()
-            .find(|dropped| &dropped.key == key && &dropped.from <= version)
+            .find(|dropped| about(&dropped.key, key) && &dropped.from <= version)
     }
 
     /// The key a write to `key` is copied to, when the target mirrors `key` into another file.
@@ -274,6 +274,16 @@ impl VersionTables {
     pub fn id_form(&self, id: &str, version: &Version) -> Lookup<&IdForm> {
         lookup(&self.id_forms, |f| (f.id == id, &f.range), version)
     }
+}
+
+/// Whether a row on `tabled` is about `key`: the same key, or one in any file of that extension when
+/// the row's file is `*.<extension>`, for a target that names files after what they belong to.
+fn about(tabled: &NativeKey, key: &NativeKey) -> bool {
+    let file = match tabled.file.strip_prefix('*') {
+        Some(extension) => key.file.ends_with(extension),
+        None => tabled.file == key.file,
+    };
+    file && tabled.section == key.section && tabled.key == key.key
 }
 
 /// The item about the subject whose range holds `version`.

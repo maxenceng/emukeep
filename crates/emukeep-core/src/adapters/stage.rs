@@ -47,18 +47,24 @@ impl OpenFile {
     /// Replaces the file on disk with the codec's file, through a sibling file renamed over it,
     /// so a crash leaves the old file or the new one and the file keeps its permissions. A
     /// symlinked config (one kept on an SD card, say) is written through: the file it points at
-    /// is replaced and the link stays. A file that is not there is created the same way, with
+    /// is replaced and the link stays. A content file (a placed cheat) replaces the link, and
+    /// what it pointed at is never written. A file that is not there is created the same way, with
     /// its folders. Whether the target runs is not checked here.
     pub fn save(&self) -> Result<(), AdapterError> {
-        write(&self.path, self.codec.render()).map_err(|err| AdapterError::Io {
-            path: self.path.clone(),
-            message: err.to_string(),
+        write(&self.path, self.codec.render(), self.codec.is_content()).map_err(|err| {
+            AdapterError::Io {
+                path: self.path.clone(),
+                message: err.to_string(),
+            }
         })
     }
 }
 
-fn write(path: &Path, text: &str) -> io::Result<()> {
-    let existing = path.exists();
+fn write(path: &Path, text: &str, replace_link: bool) -> io::Result<()> {
+    // The rename below replaces a link itself, so one that fails before it leaves the link there.
+    let replaced =
+        replace_link && fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink());
+    let existing = path.exists() && !replaced;
     let path = &if existing {
         fs::canonicalize(path)?
     } else {

@@ -3,8 +3,8 @@
 use std::path::{Path, PathBuf};
 
 use super::adapter::{
-    Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, OpenFile, ProbeRecipe, Run,
-    RunState, StartMode, Unsupported, read_file,
+    Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, IdRules, Install, OpenFile,
+    ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
 };
 use super::codec::{self, Format};
 use super::host::Host;
@@ -89,8 +89,8 @@ impl Adapter for DolphinAdapter {
         })
     }
 
-    fn game_settings(&self) -> Option<&'static str> {
-        Some(GAME_FILE)
+    fn game_settings(&self) -> GameSettings {
+        GameSettings::One(GAME_FILE)
     }
 
     fn open_game(
@@ -132,7 +132,7 @@ impl Adapter for DolphinAdapter {
             &self.name,
             &found,
             game,
-            &mut files.settings,
+            files.settings_file_mut(),
             source,
             content,
         )

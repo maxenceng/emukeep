@@ -10,7 +10,7 @@ use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
-use crate::adapters::{AdapterError, GameFiles, Unsupported};
+use crate::adapters::{AdapterError, Earlier, GameFiles, Unsupported};
 
 /// A folder of the intent's `files/` to place as a folder, staged: nothing is copied until
 /// [`PlacedFolder::place`].
@@ -150,7 +150,7 @@ pub(in crate::adapters) fn stage_folder(
             target: target.to_owned(),
             game: game.to_owned(),
             source: from,
-            known: Some(known.into()),
+            with: Box::new(Earlier::Folder(known.into())),
             destination,
         }),
     }

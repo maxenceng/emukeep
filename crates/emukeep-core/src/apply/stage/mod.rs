@@ -130,16 +130,16 @@ pub(super) fn stage(
         let mut expected = Vec::new();
         let mut touched = Vec::new();
         for file in logical_files(&entries) {
-            let Some(path) = install.files.get(file) else {
+            let Ok(path) = adapter.file_path(&install, file) else {
                 continue;
             };
             touched.push(path.clone());
-            if own.iter().any(|staged| &staged.path == path) {
+            if own.iter().any(|staged| staged.path == path) {
                 expected.push(Expected {
                     reopen: Reopen::Own {
                         file: file.to_owned(),
                     },
-                    path: path.clone(),
+                    path,
                     keys: entries
                         .iter()
                         .filter(|e| e.key.file == file)
@@ -148,7 +148,7 @@ pub(super) fn stage(
                 });
             }
         }
-        let staged_games = games::stage(adapter, intent, name, &install, &own)?;
+        let staged_games = games::stage(adapter, intent, name, &install, &own, &entries)?;
         for warning in staged_games.warnings {
             if !warnings.contains(&warning) {
                 warnings.push(warning);
@@ -206,10 +206,12 @@ fn needed(install: &StagedInstall) -> Vec<(&PathBuf, Option<&str>)> {
         .changed()
         .map(|file| (&file.path, Some(file.codec.render())))
         .collect();
-    let unchanged = install
-        .touched
-        .iter()
-        .chain(install.games.iter().map(|(_, files)| &files.settings.path));
+    let unchanged = install.touched.iter().chain(
+        install
+            .games
+            .iter()
+            .flat_map(|(_, files)| files.settings.iter().map(|file| &file.path)),
+    );
     for path in unchanged {
         if !files.iter().any(|(saved, _)| *saved == path) {
             files.push((path, None));

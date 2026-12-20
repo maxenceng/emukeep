@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::adapter::{
-    Adapter, AdapterError, CloseMethod, GameFiles, IdRules, Install, OpenFile, ProbeRecipe, Run,
-    RunState, StartMode, Unsupported, read_file,
+    Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, IdRules, Install, OpenFile,
+    ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::codec::{self, Format};
@@ -117,8 +117,8 @@ impl Adapter for AzaharAdapter {
         })
     }
 
-    fn game_settings(&self) -> Option<&'static str> {
-        Some(GAME_FILE)
+    fn game_settings(&self) -> GameSettings {
+        GameSettings::One(GAME_FILE)
     }
 
     fn open_game(

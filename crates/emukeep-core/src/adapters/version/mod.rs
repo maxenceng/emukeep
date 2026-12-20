@@ -5,7 +5,9 @@ mod tables;
 #[cfg(test)]
 mod tests;
 
-pub use shipped::{SHIPPED, ShippedTable, azahar, dolphin, duckstation, eden, emudeck, pcsx2};
+pub use shipped::{
+    SHIPPED, ShippedTable, azahar, dolphin, duckstation, eden, emudeck, pcsx2, retroarch,
+};
 pub use tables::{
     DroppedKey, EnumTable, IdForm, KeyRename, Lookup, Mirror, TableError, Translation,
     TranslationGap, VersionTables,

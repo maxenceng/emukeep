@@ -204,9 +204,26 @@ Observed runs, 2026-12-19, on a CachyOS desktop with gamescope's `--backend head
 - **Afterwards** the real config was unchanged by checksum, and the real data, NAND and SD card folders by size and modification time.
 - **Flatpak and native:** not run.
 
+## RetroArch probe recipe
+
+The RetroArch adapter's `probe_recipe` is this document applied: no display, closed with SIGTERM, and six seeds in the scratch `retroarch.cfg`: `video_driver = "null"`, `audio_driver = "null"`, `config_save_on_exit = "true"`, `desktop_menu_enable = "false"`, `history_list_enable = "false"` and `log_to_file = "false"`.
+
+Observed runs, 2026-12-20, on a CachyOS desktop (not SteamOS), by hand: no probe runner exists yet. The 1.22.2 Flatpak (`org.libretro.RetroArch`) ran on a scratch copy of the user's config, which has `config_save_on_exit = "false"`.
+
+- **Isolation, proven first.** The real config was copied aside. `flatpak run` was started with `HOME` set to a scratch folder, `FLATPAK_USER_DIR` set to the real installation, `--nofilesystem=host` and `--filesystem=<scratch>`. With `--command=sh` in place of RetroArch, `XDG_CONFIG_HOME` was in the scratch folder, a file touched there landed in it, and the real `~/.var/app` did not exist inside the sandbox.
+- **No display.** The Wayland, X11 and PulseAudio sockets were all withheld, and the network too.
+- **With only the first three seeds RetroArch aborted** (SIGABRT) at start and saved nothing: the Flatpak's build has the Qt desktop menu, and Qt finds no display. `desktop_menu_enable = "false"` cures it; `ui_companion_enable = "false"`, which the config already had, does not.
+- **SIGTERM**, sent to the `retroarch` process and not to `flatpak run`, ended it in under 0.1 seconds with exit code 0. It rewrote the scratch `retroarch.cfg`, adding about 120 keys the old file lacked and keeping the seeds looked at (both drivers and `config_save_on_exit`).
+- **With `config_save_on_exit = "false"`** it ended the same way and left the file as it was, so the seed is needed.
+- **Absolute paths in a copied config lead back to the user's folders.** With those paths pointed at a decoy folder, RetroArch wrote four history lists (`playlists/builtin/content_*history.lpl`) there at every run. With `history_list_enable = "false"` it wrote nothing there. `log_to_file = "false"` is seeded for the same reason, from reading the source: `log_dir` is absolute too, and the config tried had it off already.
+- **No per-core file** was written or changed.
+- **The process** has the command name `retroarch`, and `.flatpak-info` names `org.libretro.RetroArch`.
+- **Afterwards** the real `retroarch.cfg` was unchanged by checksum, and every file of the real `~/.var/app/org.libretro.RetroArch` by size and modification time.
+- **AppImage and native:** not run. The official 1.22.2 AppImage was unpacked without running it: it holds `usr/bin/retroarch`, whose text has the version where the adapter reads it, and it ships with a `<name>.AppImage.home` folder beside it.
+
 ## Limits
 
-- Nothing was executed: no emulator, no Deck. Signal delivery into the Flatpak PID namespace, Qt/wx startup under headless gamescope, and the `WM_DELETE_WINDOW` close all need one on-device test.
+- Apart from the RetroArch runs above, nothing was executed: no emulator, no Deck. Signal delivery into the Flatpak PID namespace, Qt/wx startup under headless gamescope, and the `WM_DELETE_WINDOW` close all need one on-device test.
 - The SteamOS package list comes from one user's `pacman -Q` on 3.9.5 (a third-party gist), not from a Valve manifest. A user could have added packages; packages missing from that list are still very likely missing from the image. Valve publishes no image manifest that I found.
 - Not checked: the Ryubing Flatpak wrapper (Flathub repo returned 403), Eden's AppImage AppRun (built in a separate CI repo), and the PCSX2 Flatpak's current manifest (the Flathub repo has not changed since 2024; it may be built elsewhere).
 - The first-run table covers the dialogs named in the ticket plus the ones I found next to them (update checks, Eden keys). It is not an exhaustive audit of every modal each emulator can show.

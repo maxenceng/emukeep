@@ -35,13 +35,15 @@ mod metainfo;
 mod pcsx2;
 mod process;
 mod registry;
+mod retroarch;
 mod stage;
 pub mod version;
 mod zip;
 
 pub use adapter::{
-    Adapter, AdapterError, CloseMethod, GameFiles, GlobalFiles, IdRules, Install, InstallKind,
-    Mirrored, OpenFile, OtherConfig, ProbeLink, ProbeRecipe, Run, RunState, StartMode, Unsupported,
+    Adapter, AdapterError, CloseMethod, Earlier, GameFiles, GameSettings, GlobalFiles, IdRules,
+    Install, InstallKind, Mirrored, OpenFile, OtherConfig, ProbeLink, ProbeRecipe, Run, RunState,
+    StartMode, Unsupported,
 };
 pub use appimage::{AppImageRuntime, Extracted, RunsImage, extract as extract_appimage};
 pub use azahar::AzaharAdapter;
@@ -60,4 +62,5 @@ pub use host::Host;
 pub use pcsx2::Pcsx2Adapter;
 pub use process::{ProcessList, SystemProcesses};
 pub use registry::AdapterRegistry;
+pub use retroarch::RetroArchAdapter;
 pub use stage::stage_entries;

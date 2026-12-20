@@ -15,6 +15,7 @@ use super::esde::EsDeAdapter;
 use super::generic::GenericFileAdapter;
 use super::host::Host;
 use super::pcsx2::{self, Pcsx2Adapter};
+use super::retroarch::{self, RetroArchAdapter};
 use crate::intent::{AdapterKind, NativeKey, SemanticEntry, Target, TargetCatalog, TargetKind};
 
 /// Every adapter there is: the named ones, and the generic file adapter for any other target.
@@ -73,6 +74,9 @@ impl AdapterRegistry {
             (TargetKind::Emulator, Some(Named::Azahar)) => Some(Box::new(
                 AzaharAdapter::with_runtime(name, self.host.clone(), self.appimages.clone()),
             )),
+            (TargetKind::Emulator, Some(Named::RetroArch)) => Some(Box::new(
+                RetroArchAdapter::with_runtime(name, self.host.clone(), self.appimages.clone()),
+            )),
             (TargetKind::Frontend, Some(Named::EmuDeck)) => {
                 Some(Box::new(EmuDeckAdapter::new(name, self.host.clone())))
             }
@@ -103,7 +107,8 @@ impl TargetCatalog for AdapterRegistry {
             | Named::Duckstation
             | Named::Eden
             | Named::Cemu
-            | Named::Azahar => AdapterKind::Emulator,
+            | Named::Azahar
+            | Named::RetroArch => AdapterKind::Emulator,
             Named::EmuDeck | Named::EsDe => AdapterKind::Frontend,
         })
     }
@@ -129,6 +134,7 @@ impl TargetCatalog for AdapterRegistry {
             Some(Named::Eden) => eden::owned_keys(entry),
             Some(Named::Cemu) => cemu::owned_keys(entry),
             Some(Named::Azahar) => azahar::owned_keys(entry),
+            Some(Named::RetroArch) => retroarch::owned_keys(entry),
             Some(Named::EmuDeck | Named::EsDe) | None => Vec::new(),
         }
     }
@@ -141,6 +147,7 @@ impl TargetCatalog for AdapterRegistry {
             Named::Eden => eden::check_game_id(id).err(),
             Named::Cemu => cemu::check_game_id(id).err(),
             Named::Azahar => azahar::check_game_id(id).err(),
+            Named::RetroArch => retroarch::check_game_id(id).err(),
             Named::EmuDeck | Named::EsDe => None,
         }
     }
@@ -178,6 +185,7 @@ enum Named {
     Eden,
     Cemu,
     Azahar,
+    RetroArch,
     EmuDeck,
     EsDe,
 }
@@ -190,6 +198,7 @@ fn named(target: &str) -> Option<Named> {
         "eden" => Some(Named::Eden),
         "cemu" => Some(Named::Cemu),
         "azahar" => Some(Named::Azahar),
+        "retroarch" => Some(Named::RetroArch),
         "emudeck" => Some(Named::EmuDeck),
         "esde" => Some(Named::EsDe),
         _ => None,
