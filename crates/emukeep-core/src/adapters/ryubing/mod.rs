@@ -1,0 +1,315 @@
+//! The Ryubing adapter: the Nintendo Switch emulator (the Ryujinx fork), as the tarball EmuDeck
+//! unpacks, an AppImage, the Flatpak or a native install keeps it.
+//!
+//! Its settings are one JSON file, `Config.json`, global and per game: a game's file is a whole
+//! copy that Ryubing reads instead of the global one ([`games`]). What each key holds, and which
+//! names an enum key takes at each version, is checked before a value is written ([`entries`]).
+//! Mods and cheats are content ([`mods`], [`cheats`]).
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use super::adapter::{
+    Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, GlobalFiles, IdRules, Install,
+    InstallKind, Mirrored, OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
+};
+use super::appimage::{AppImageRuntime, RunsImage};
+use super::codec::{self, Format};
+use super::host::Host;
+use super::locate;
+use super::process::{ProcessList, run_state, runs_executable, worse};
+use super::version::{self, VersionTables};
+use crate::intent::{Content, NativeEntry, NativeKey, Scope, SemanticEntry};
+
+mod binary;
+mod cheats;
+mod entries;
+mod game;
+mod games;
+mod globals;
+mod installs;
+mod keys;
+mod mods;
+mod schema;
+
+/// The one logical file, which is the global config and, under a game, that game's.
+const CONFIG: &str = "Config.json";
+
+/// What `--list-input-ids` is given when a build is probed: Ryubing asks for an input argument
+/// and loads, migrates and saves its config before it looks at it.
+const PROBE_INPUT: &str = "emukeep-probe";
+
+/// The native keys a semantic entry of Ryubing writes.
+pub(super) fn owned_keys(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
+    keys::owned(entry)
+}
+
+/// Why `id` is not a Ryubing title id, when it is not.
+pub(super) fn check_game_id(id: &str) -> Result<(), String> {
+    game::check(id)
+}
+
+/// Why `key` cannot be set for one game, when Ryubing reads it from the global file only.
+pub(super) fn game_key_problem(key: &NativeKey) -> Option<String> {
+    globals::problem(key)
+}
+
+fn game_scope(id: &str) -> Scope {
+    Scope::Game {
+        id: id.to_owned(),
+        label: None,
+    }
+}
+
+/// The adapter of the target called `name` in the intent.
+#[derive(Debug, Clone)]
+pub struct RyubingAdapter {
+    name: String,
+    host: Host,
+    runtime: Arc<dyn AppImageRuntime>,
+}
+
+impl RyubingAdapter {
+    /// An adapter that reads an AppImage with the AppImage's own runtime.
+    pub fn new(name: &str, host: Host) -> Self {
+        Self::with_runtime(name, host, Arc::new(RunsImage))
+    }
+
+    /// An adapter that reads an AppImage with `runtime`.
+    pub fn with_runtime(name: &str, host: Host, runtime: Arc<dyn AppImageRuntime>) -> Self {
+        Self {
+            name: name.to_owned(),
+            host,
+            runtime,
+        }
+    }
+
+    /// Where `install` is, with Ryubing's own folders.
+    fn location(&self, install: &Install) -> Option<installs::Location> {
+        locate::find(
+            installs::locations(&self.host),
+            install,
+            self.runtime.as_ref(),
+        )
+    }
+
+    fn located(&self, install: &Install) -> Result<installs::Location, AdapterError> {
+        self.location(install)
+            .ok_or_else(|| AdapterError::NoInstall {
+                target: self.name.clone(),
+            })
+    }
+
+    fn not_a_title_id() -> Unsupported {
+        Unsupported {
+            what: "a game id other than a base title id",
+        }
+    }
+}
+
+impl Adapter for RyubingAdapter {
+    fn target(&self) -> &str {
+        &self.name
+    }
+
+    fn version_tables(&self) -> Option<&VersionTables> {
+        Some(version::ryubing())
+    }
+
+    fn installs(&self) -> Vec<Install> {
+        installs::locations(&self.host)
+            .iter()
+            .map(|location| location.install(self.runtime.as_ref()))
+            .collect()
+    }
+
+    fn open(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError> {
+        let path = self.file_path(install, file)?;
+        let original = read_file(&self.name, file, &path)?;
+        let codec = codec::open(Format::Json, file, &original)?;
+        Ok(OpenFile {
+            path,
+            original,
+            codec,
+        })
+    }
+
+    fn game_settings(&self) -> GameSettings {
+        GameSettings::One(CONFIG)
+    }
+
+    fn game_file(&self, install: &Install, game: &str, file: &str) -> Result<PathBuf, Unsupported> {
+        if file != CONFIG {
+            return Err(Unsupported {
+                what: "a per-game file other than Config.json",
+            });
+        }
+        game::check(game).map_err(|_| Self::not_a_title_id())?;
+        let location = self.location(install).ok_or(Unsupported {
+            what: "per-game files of an install that is gone",
+        })?;
+        Ok(location.game_file(game))
+    }
+
+    fn open_game(
+        &self,
+        install: &Install,
+        game: &str,
+        file: &str,
+    ) -> Result<OpenFile, AdapterError> {
+        let path = self.game_file(install, game, file)?;
+        match read_file(&self.name, file, &path) {
+            Ok(original) => {
+                let codec = codec::open(Format::Json, file, &original)?;
+                Ok(OpenFile {
+                    path,
+                    original,
+                    codec,
+                })
+            }
+            // Ryubing would read the global config for this game until the file exists, so the
+            // new file starts as a copy of it.
+            Err(AdapterError::NotFound { .. }) => {
+                let global = read_file(&self.name, file, &self.file_path(install, file)?)?;
+                games::new_file(&path, &global)
+            }
+            Err(err) => Err(err),
+        }
+    }
+
+    fn check_entries(
+        &self,
+        install: &Install,
+        entries: &[&NativeEntry],
+    ) -> Result<Vec<String>, AdapterError> {
+        let location = self.located(install)?;
+        entries::Judge {
+            target: &self.name,
+            location: &location,
+            install,
+            tables: version::ryubing(),
+        }
+        .check(entries)
+    }
+
+    fn inherited(
+        &self,
+        global: &[NativeEntry],
+        game: &str,
+        own: &[&NativeEntry],
+    ) -> Result<Mirrored, AdapterError> {
+        Ok(games::inherited(global, game, own))
+    }
+
+    fn stage_content(
+        &self,
+        install: &Install,
+        game: &str,
+        files: &mut GameFiles,
+        source: &Path,
+        content: &Content,
+        _run: &Run<'_>,
+    ) -> Result<(), AdapterError> {
+        game::check(game).map_err(|_| Self::not_a_title_id())?;
+        let location = self.located(install)?;
+        let game = mods::Game {
+            target: &self.name,
+            id: game,
+            location: &location,
+        };
+        match content {
+            Content::Place(relative) if source.join(relative).is_dir() => {
+                mods::place(&game, files, source, relative)
+            }
+            Content::Place(relative) => cheats::place(&game, files, source, relative),
+            Content::Enable(enabling) => {
+                let name = &enabling.name;
+                if mods::enable(&game, files, name)? || cheats::enable(&game, files, name)? {
+                    return Ok(());
+                }
+                Err(AdapterError::ContentNotFound {
+                    target: self.name.clone(),
+                    game: game.id.to_owned(),
+                    name: name.clone(),
+                })
+            }
+        }
+    }
+
+    fn stage_global_content(
+        &self,
+        _install: &Install,
+        _files: &mut GlobalFiles,
+        _source: &Path,
+        content: &Content,
+    ) -> Result<(), AdapterError> {
+        let name = match content {
+            Content::Place(relative) => relative.display().to_string(),
+            Content::Enable(enabling) => enabling.name.clone(),
+        };
+        Err(AdapterError::ContentRefused {
+            target: self.name.clone(),
+            name,
+            reason:
+                "a mod or a cheat belongs to a game's title id: name the game, as [game.<title id>]"
+                    .to_owned(),
+        })
+    }
+
+    fn check_run(&self, install: &Install, run: &Run<'_>) -> Result<Vec<String>, AdapterError> {
+        if run.entries.is_empty() {
+            return Ok(Vec::new());
+        }
+        let location = self.located(install)?;
+        let named: Vec<&str> = run.games.iter().map(|(id, _)| id.as_str()).collect();
+        games::other_files(&location, &named, run.entries)
+    }
+
+    fn is_running(&self, processes: &dyn ProcessList) -> RunState {
+        // A native install and the tarball go by the binary's name (`Ryujinx`, or `ryujinx` as
+        // packages name it), the Flatpak by its app id, and an AppImage, whose command name is
+        // `AppRun`, by the executable inside it, whatever the AppImage is called.
+        [
+            run_state(processes, Some(installs::BINARY), None),
+            run_state(processes, Some("ryujinx"), None),
+            run_state(processes, None, Some(installs::FLATPAK_ID)),
+            runs_executable(processes, installs::BINARY),
+        ]
+        .into_iter()
+        .fold(RunState::NotRunning, worse)
+    }
+
+    fn probe_recipe(&self, install: &Install) -> Result<ProbeRecipe, Unsupported> {
+        if self.location(install).is_none() {
+            return Err(Unsupported {
+                what: "probing an install that is gone",
+            });
+        }
+        if install.kind == InstallKind::Flatpak {
+            return Err(Unsupported {
+                what: "probing the Flatpak: its start goes through a wrapper that is not read, so where it keeps its config is not known",
+            });
+        }
+        // Read from Ryubing's source and run by its author: a bare `--no-gui` prints help and exits
+        // without loading the config, so `--list-input-ids` is given, which loads, migrates and
+        // saves `Config.json` and then needs a video device. With SDL's dummy video driver it
+        // stays up and SIGTERM ends it with the config intact.
+        Ok(
+            ProbeRecipe::new(StartMode::NoDisplay, CloseMethod::Sigterm, Vec::new())
+                .with_args(["--no-gui", "--list-input-ids", PROBE_INPUT])
+                .with_env("SDL_VIDEO_DRIVER", "dummy"),
+        )
+    }
+
+    fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {
+        Err(Unsupported { what: "id rules" })
+    }
+
+    fn content_destination(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {
+        // A mod and a cheat belong to a game's title id: there is none without a game.
+        Err(Unsupported {
+            what: "a mod or a cheat without a game",
+        }
+        .into())
+    }
+}

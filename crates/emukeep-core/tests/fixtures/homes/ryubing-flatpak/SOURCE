@@ -1,0 +1,12 @@
+Fixture home for the Ryubing adapter: the user Flatpak io.github.ryubing.Ryujinx (1.3.3, as Flathub ships it), whose config is under ~/.var/app/io.github.ryubing.Ryujinx/config/Ryujinx. The Flatpak's own wrapper was not read, so that folder is the one the sandbox's XDG_CONFIG_HOME gives it, as for the other Flatpaks. The config is a 1.3.3 one (version 70, GamepadSDL2, audio SDL2). Config.json is written the way Ryubing writes it (snake_case keys, two-space indent, the layout of the build's own defaults with one controller) and every personal value is replaced: the game folder is /path/to/games/switch and the pad id is a placeholder. games/ holds two games' own files, which are whole copies of the global one: 01007300020fa000 with a resolution of 2 and 21:9, 0100000000010000 with the docked flag off. mods/contents/ holds mods of the two games (`exefs` and `romfs` holding placeholder text) and a cheat file `0123456789ABCDEF.txt` with two cheats, one of them on in `enabled.txt`. mods.json is not here: it names the folders by absolute path, so a test writes one for its own temp home. The metainfo is cut down to its release list.
+
+Files:
+  .local/share/flatpak/app/io.github.ryubing.Ryujinx/current/active/files/share/metainfo/io.github.ryubing.Ryujinx.metainfo.xml
+  .var/app/io.github.ryubing.Ryujinx/config/Ryujinx/Config.json
+  .var/app/io.github.ryubing.Ryujinx/config/Ryujinx/games/0100000000010000/Config.json
+  .var/app/io.github.ryubing.Ryujinx/config/Ryujinx/games/01007300020fa000/Config.json
+  .var/app/io.github.ryubing.Ryujinx/config/Ryujinx/mods/contents/0100000000010000/Widescreen/romfs/data.txt
+  .var/app/io.github.ryubing.Ryujinx/config/Ryujinx/mods/contents/01007300020fa000/Textures/exefs/main.pchtxt
+  .var/app/io.github.ryubing.Ryujinx/config/Ryujinx/mods/contents/01007300020fa000/Widescreen/exefs/main.pchtxt
+  .var/app/io.github.ryubing.Ryujinx/config/Ryujinx/mods/contents/01007300020fa000/cheats/0123456789ABCDEF.txt
+  .var/app/io.github.ryubing.Ryujinx/config/Ryujinx/mods/contents/01007300020fa000/cheats/enabled.txt

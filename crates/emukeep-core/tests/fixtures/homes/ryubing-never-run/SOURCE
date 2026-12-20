@@ -1,0 +1,4 @@
+Fixture home for the Ryubing adapter: the tarball unpacked to ~/Applications/publish that never ran, so there is no config or data folder. The executable is a placeholder of a few bytes that holds what the real one holds of its version: the UTF-16 version resource of the Ryujinx assembly (ProductName Ryujinx, ProductVersion 1.4.0+a2b8127), between the resources of two other assemblies. It is not a program. 
+
+Files:
+  Applications/publish/Ryujinx

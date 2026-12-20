@@ -16,6 +16,7 @@ use super::generic::GenericFileAdapter;
 use super::host::Host;
 use super::pcsx2::{self, Pcsx2Adapter};
 use super::retroarch::{self, RetroArchAdapter};
+use super::ryubing::{self, RyubingAdapter};
 use crate::intent::{AdapterKind, NativeKey, SemanticEntry, Target, TargetCatalog, TargetKind};
 
 /// Every adapter there is: the named ones, and the generic file adapter for any other target.
@@ -77,6 +78,9 @@ impl AdapterRegistry {
             (TargetKind::Emulator, Some(Named::RetroArch)) => Some(Box::new(
                 RetroArchAdapter::with_runtime(name, self.host.clone(), self.appimages.clone()),
             )),
+            (TargetKind::Emulator, Some(Named::Ryubing)) => Some(Box::new(
+                RyubingAdapter::with_runtime(name, self.host.clone(), self.appimages.clone()),
+            )),
             (TargetKind::Frontend, Some(Named::EmuDeck)) => {
                 Some(Box::new(EmuDeckAdapter::new(name, self.host.clone())))
             }
@@ -108,7 +112,8 @@ impl TargetCatalog for AdapterRegistry {
             | Named::Eden
             | Named::Cemu
             | Named::Azahar
-            | Named::RetroArch => AdapterKind::Emulator,
+            | Named::RetroArch
+            | Named::Ryubing => AdapterKind::Emulator,
             Named::EmuDeck | Named::EsDe => AdapterKind::Frontend,
         })
     }
@@ -135,6 +140,7 @@ impl TargetCatalog for AdapterRegistry {
             Some(Named::Cemu) => cemu::owned_keys(entry),
             Some(Named::Azahar) => azahar::owned_keys(entry),
             Some(Named::RetroArch) => retroarch::owned_keys(entry),
+            Some(Named::Ryubing) => ryubing::owned_keys(entry),
             Some(Named::EmuDeck | Named::EsDe) | None => Vec::new(),
         }
     }
@@ -148,6 +154,7 @@ impl TargetCatalog for AdapterRegistry {
             Named::Cemu => cemu::check_game_id(id).err(),
             Named::Azahar => azahar::check_game_id(id).err(),
             Named::RetroArch => retroarch::check_game_id(id).err(),
+            Named::Ryubing => ryubing::check_game_id(id).err(),
             Named::EmuDeck | Named::EsDe => None,
         }
     }
@@ -156,6 +163,7 @@ impl TargetCatalog for AdapterRegistry {
         match named(target)? {
             Named::Eden => eden::game_key_problem(key),
             Named::Azahar => azahar::game_key_problem(key),
+            Named::Ryubing => ryubing::game_key_problem(key),
             _ => None,
         }
     }
@@ -186,6 +194,7 @@ enum Named {
     Cemu,
     Azahar,
     RetroArch,
+    Ryubing,
     EmuDeck,
     EsDe,
 }
@@ -199,6 +208,7 @@ fn named(target: &str) -> Option<Named> {
         "cemu" => Some(Named::Cemu),
         "azahar" => Some(Named::Azahar),
         "retroarch" => Some(Named::RetroArch),
+        "ryubing" => Some(Named::Ryubing),
         "emudeck" => Some(Named::EmuDeck),
         "esde" => Some(Named::EsDe),
         _ => None,
