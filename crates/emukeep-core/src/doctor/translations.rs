@@ -19,7 +19,9 @@ pub(super) fn check(
     let entries: Vec<&NativeEntry> = intent
         .entries()
         .iter()
-        .filter(|entry| entry.target == name && tables.needs_version(&entry.key, set(entry)))
+        .filter(|entry| {
+            entry.target == name && tables.needs_version(&adapter.table_key(&entry.key), set(entry))
+        })
         .collect();
     let check = format!("translations of {name}");
     if entries.is_empty() {
@@ -46,7 +48,7 @@ pub(super) fn check(
             continue;
         };
         for entry in &entries {
-            if let Some(gap) = gap(tables, version, entry) {
+            if let Some(gap) = gap(adapter, tables, version, entry) {
                 push(gap);
             }
         }
@@ -68,8 +70,13 @@ pub(super) fn check(
 }
 
 /// What `entry` lacks at `version`, if anything.
-fn gap(tables: &VersionTables, version: &Version, entry: &NativeEntry) -> Option<String> {
-    tables.refusal(&entry.key, set(entry), version)
+fn gap(
+    adapter: &dyn Adapter,
+    tables: &VersionTables,
+    version: &Version,
+    entry: &NativeEntry,
+) -> Option<String> {
+    tables.refusal(&adapter.table_key(&entry.key), set(entry), version)
 }
 
 /// The value `entry` sets; `None` when it unsets its key.

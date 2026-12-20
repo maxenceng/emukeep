@@ -14,6 +14,7 @@ pub mod duckstation;
 pub mod edits;
 pub mod homes;
 pub mod hooks;
+pub mod retroarch;
 
 use emukeep_core::adapters::codec::Format;
 

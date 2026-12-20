@@ -1,0 +1,18 @@
+Fixture home for the RetroArch adapter: an AppImage in ~/Applications (retroarch.AppImage, empty: the tests give its runtime a stand-in), the config at ~/.config/retroarch and its core info files in ~/.config/retroarch/info (an AppImage ships none the adapter reads), which retroarch.cfg names as `libretro_info_path = "~/.config/retroarch/info"`.
+retroarch.cfg is cut down from a real 1.22.2 file to the keys the adapter tests touch, with every personal value replaced; it sets none of the folder keys, so RetroArch's own defaults apply. The core files are written as RetroArch writes them (`key = "value"`, no sections): Flycast has an options file, an override, a game's options file and a content folder's, Beetle PSX HW an options file and a game's override, `dolphin_emu` is a folder with no info file, and there is one remap file and one cheat file. Info files name three cores; Mupen64Plus-Next has an info file and no folder.
+
+Files:
+  .config/retroarch/cheats/Flycast/Crazy Taxi.cht
+  .config/retroarch/config/Beetle PSX HW/Beetle PSX HW.opt
+  .config/retroarch/config/Beetle PSX HW/Crash Bandicoot.cfg
+  .config/retroarch/config/Flycast/Crazy Taxi.opt
+  .config/retroarch/config/Flycast/Dreamcast Racing.opt
+  .config/retroarch/config/Flycast/Flycast.cfg
+  .config/retroarch/config/Flycast/Flycast.opt
+  .config/retroarch/config/dolphin_emu/dolphin_emu.opt
+  .config/retroarch/config/remaps/Flycast/Flycast.rmp
+  .config/retroarch/info/flycast_libretro.info
+  .config/retroarch/info/mednafen_psx_hw_libretro.info
+  .config/retroarch/info/mupen64plus_next_libretro.info
+  .config/retroarch/retroarch.cfg
+  Applications/retroarch.AppImage

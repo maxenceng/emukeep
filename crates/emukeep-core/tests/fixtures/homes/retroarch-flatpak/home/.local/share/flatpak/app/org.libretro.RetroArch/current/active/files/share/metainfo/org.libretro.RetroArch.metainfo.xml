@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.libretro.RetroArch</id>
+  <name>RetroArch</name>
+  <releases>
+    <release version="1.22.2" date="2026-12-01" />
+    <release version="1.21.0" date="2025-03-14" />
+  </releases>
+</component>

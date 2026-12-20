@@ -74,6 +74,9 @@ impl std::error::Error for Unsupported {}
 pub enum StartMode {
     /// The build needs a window: it runs in a nested, headless display.
     NestedDisplay,
+    /// The build needs no display: its seed turns its video and audio off, and it runs in the
+    /// probe's own session.
+    NoDisplay,
 }
 
 /// How `check-update` makes a probed build save its config and exit.
@@ -217,6 +220,8 @@ pub enum AdapterError {
         source: PathBuf,
         /// The folder of `files/` placed there first, when what clashes is folders.
         known: Option<Box<Path>>,
+        /// The file of `files/` placed there first, when what clashes is files and it is known.
+        first: Option<PathBuf>,
         destination: PathBuf,
     },
     /// The game is a later disc of a set, and the target keeps a set's settings in its first
@@ -241,6 +246,12 @@ pub enum AdapterError {
         /// The keys as the intent names them, as text.
         key: String,
         twin: String,
+    },
+    /// Logical file `file` of `target` is refused, for the reason given.
+    FileRefused {
+        target: String,
+        file: String,
+        reason: String,
     },
     /// Content `name` of `target` cannot be placed or turned on, for the reason given.
     ContentRefused {
@@ -286,6 +297,7 @@ impl fmt::Display for AdapterError {
                 source,
                 known: Some(known),
                 destination,
+                ..
             } => write!(
                 f,
                 "{} cannot be placed for game `{game}` of `{target}`: {} is already placed at {}, which holds one folder; merge them into one",
@@ -298,13 +310,20 @@ impl fmt::Display for AdapterError {
                 game,
                 source,
                 known: None,
+                first,
                 destination,
-            } => write!(
-                f,
-                "{} cannot be placed for game `{game}` of `{target}`: another content file is already placed at {}, which holds one file; merge them into one",
-                source.display(),
-                destination.display()
-            ),
+            } => {
+                write!(
+                    f,
+                    "{} cannot be placed for game `{game}` of `{target}`: another content file is already placed at {}",
+                    source.display(),
+                    destination.display()
+                )?;
+                if let Some(first) = first {
+                    write!(f, " ({})", first.display())?;
+                }
+                write!(f, ", which holds one file; merge them into one")
+            }
             Self::LaterDisc {
                 target,
                 game,
@@ -327,6 +346,11 @@ impl fmt::Display for AdapterError {
                 f,
                 "{key} of `{target}` is also written to {twin}, which the intent sets too: set only {key}"
             ),
+            Self::FileRefused {
+                target,
+                file,
+                reason,
+            } => write!(f, "`{file}` of `{target}`: {reason}"),
             Self::ContentRefused {
                 target,
                 name,
@@ -393,6 +417,9 @@ pub struct GameFiles {
     /// bytes change. Staging later content sees them, so a patch placed in a run can be enabled
     /// in the same run.
     pub beside: Vec<OpenFile>,
+    /// The file of `files/` each file of `beside` was staged from, by its destination, so a
+    /// second, different file for one destination is refused naming both.
+    pub sources: Vec<(PathBuf, PathBuf)>,
     /// The folders of `files/` staged to be placed whole, such as an Eden mod. A folder that
     /// already holds what `files/` holds is not staged. Staging later content sees them, so a
     /// mod placed in a run can be enabled in the same run.
@@ -417,6 +444,7 @@ impl GameFiles {
         Self {
             settings,
             beside: Vec::new(),
+            sources: Vec::new(),
             folders: Vec::new(),
             held: Vec::new(),
             warnings: Vec::new(),
@@ -594,6 +622,20 @@ pub trait Adapter {
         None
     }
 
+    /// Where logical file `file` of `install` is, when the target says so; by default the one
+    /// [`Install::files`] holds. A target whose logical files are named after what is on disk,
+    /// such as one per core, overrides it, and `apply` and `doctor` ask it and not the map.
+    fn file_path(&self, install: &Install, file: &str) -> Option<PathBuf> {
+        install.files.get(file).cloned()
+    }
+
+    /// The key the version tables know `key` as: itself by default. A target whose files are
+    /// named after what they belong to (one file per core) names each kind once in its tables,
+    /// and says here which kind a key is in.
+    fn table_key(&self, key: &NativeKey) -> NativeKey {
+        key.clone()
+    }
+
     /// Reads logical file `file` of `install` and opens it with its codec.
     fn open(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError>;
 
@@ -684,6 +726,25 @@ pub trait Adapter {
     /// not matter. Nothing to check by default.
     fn check_run(&self, _install: &Install, _run: &Run<'_>) -> Result<(), AdapterError> {
         Ok(())
+    }
+
+    /// What the run goes on despite once everything is staged, for a person to read: found by
+    /// judging the run as a whole, which a rule on one file cannot. Nothing by default.
+    fn run_warnings(&self, _install: &Install, _run: &Run<'_>) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// The entries game `game`'s files take from the target's global `entries`, besides its own
+    /// `own`: for a target that reads a game's file instead of the wider file, so a value the
+    /// intent sets for all must be in the game's file too. They are scoped to the game and come
+    /// before the game's own, which win. Nothing by default.
+    fn inherited(
+        &self,
+        _global: &[NativeEntry],
+        _game: &str,
+        _own: &[&NativeEntry],
+    ) -> Result<Mirrored, AdapterError> {
+        Ok(Mirrored::default())
     }
 
     /// The entries `entries` need written besides themselves, for a target that keeps a value in two

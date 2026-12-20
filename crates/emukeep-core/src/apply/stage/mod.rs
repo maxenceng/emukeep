@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use super::placements::{self, Placement};
 use super::{Change, games, global, translate};
 use crate::adapters::{
-    Adapter, AdapterError, GameFiles, Install, OpenFile, PlacedFolder, stage_entries,
+    Adapter, AdapterError, GameFiles, Install, OpenFile, PlacedFolder, Run, stage_entries,
 };
 use crate::intent::{Intent, NativeEntry, NativeKey, Scope};
 
@@ -130,16 +130,16 @@ pub(super) fn stage(
         let mut expected = Vec::new();
         let mut touched = Vec::new();
         for file in logical_files(&entries) {
-            let Some(path) = install.files.get(file) else {
+            let Some(path) = adapter.file_path(&install, file) else {
                 continue;
             };
             touched.push(path.clone());
-            if own.iter().any(|staged| &staged.path == path) {
+            if own.iter().any(|staged| staged.path == path) {
                 expected.push(Expected {
                     reopen: Reopen::Own {
                         file: file.to_owned(),
                     },
-                    path: path.clone(),
+                    path,
                     keys: entries
                         .iter()
                         .filter(|e| e.key.file == file)
@@ -148,13 +148,24 @@ pub(super) fn stage(
                 });
             }
         }
-        let staged_games = games::stage(adapter, intent, name, &install, &own)?;
+        let staged_games = games::stage(adapter, intent, name, &install, &own, &entries)?;
         for warning in staged_games.warnings {
             if !warnings.contains(&warning) {
                 warnings.push(warning);
             }
         }
         let games = staged_games.games;
+        for warning in adapter.run_warnings(
+            &install,
+            &Run {
+                own: &own,
+                games: &games,
+            },
+        ) {
+            if !warnings.contains(&warning) {
+                warnings.push(warning);
+            }
+        }
         expected.extend(staged_games.expected);
         let mut content = global.changes;
         content.extend(staged_games.content);

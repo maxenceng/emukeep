@@ -1,0 +1,3 @@
+Fixture home for the RetroArch adapter: an AppImage in ~/Applications that never ran, so there is no config folder.
+Files:
+  Applications/RetroArch.AppImage

@@ -39,6 +39,11 @@ pub const SHIPPED: &[ShippedTable] = &[
         text: include_str!("data/emudeck.toml"),
     },
     ShippedTable {
+        name: "retroarch",
+        scheme: VersionScheme::Dotted,
+        text: include_str!("data/retroarch.toml"),
+    },
+    ShippedTable {
         name: "pcsx2",
         scheme: VersionScheme::DottedTag,
         text: include_str!("data/pcsx2.toml"),
@@ -81,6 +86,12 @@ pub fn duckstation() -> &'static VersionTables {
     DUCKSTATION.get_or_init(|| shipped("duckstation"))
 }
 
+/// RetroArch's tables.
+pub fn retroarch() -> &'static VersionTables {
+    static RETROARCH: OnceLock<VersionTables> = OnceLock::new();
+    RETROARCH.get_or_init(|| shipped("retroarch"))
+}
+
 fn shipped(name: &str) -> VersionTables {
     let table = SHIPPED
         .iter()
@@ -100,5 +111,7 @@ mod duckstation_tests;
 mod eden_tests;
 #[cfg(test)]
 mod pcsx2_tests;
+#[cfg(test)]
+mod retroarch_tests;
 #[cfg(test)]
 mod tests;

@@ -94,11 +94,17 @@ pub(in crate::adapters) fn stage_text(
         Some(_) => Err(AdapterError::ContentConflict {
             target: target.to_owned(),
             game: game.to_owned(),
+            first: files
+                .sources
+                .iter()
+                .find(|(placed, _)| *placed == destination)
+                .map(|(_, first)| first.clone()),
             source,
             known: None,
             destination,
         }),
         None => {
+            files.sources.push((destination.clone(), source));
             files.beside.push(OpenFile {
                 original,
                 codec: Box::new(TextFile::new(&destination.display().to_string(), text)),

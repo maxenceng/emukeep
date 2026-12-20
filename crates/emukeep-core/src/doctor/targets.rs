@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::{Check, Machine, Status, translations};
-use crate::adapters::{Adapter, Install, InstallKind, RunState};
+use crate::adapters::{Adapter, AdapterError, Install, InstallKind, RunState};
 use crate::intent::{Intent, Scope};
 
 /// The checks of every target; `None` when the intent names no target.
@@ -33,7 +33,7 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check
         let installs = adapter.installs();
         let target_checks = [
             Some(installs_check(name, adapter.as_ref(), &installs)),
-            files_check(name, &installs, intent),
+            files_check(name, adapter.as_ref(), &installs, intent),
             translations::check(name, adapter.as_ref(), &installs, intent),
             other_config_check(name, adapter.as_ref(), &installs),
             Some(run_state_check(name, adapter.as_ref(), machine)),
@@ -46,7 +46,12 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check
 /// Every file the target's entries write, in every install (but a game's own), is where `apply` will open it; `None`
 /// when no entry writes to the target. A declared install is found from the intent alone, so
 /// this is what tells it is really there.
-fn files_check(name: &str, installs: &[Install], intent: &Intent) -> Option<Check> {
+fn files_check(
+    name: &str,
+    adapter: &dyn Adapter,
+    installs: &[Install],
+    intent: &Intent,
+) -> Option<Check> {
     let files: BTreeSet<&str> = intent
         .entries()
         .iter()
@@ -61,15 +66,18 @@ fn files_check(name: &str, installs: &[Install], intent: &Intent) -> Option<Chec
     let mut gaps = Vec::new();
     for install in installs {
         for file in &files {
-            let gap = match install.files.get(*file) {
+            let gap = match adapter.file_path(install, file).as_ref() {
                 None => format!("emukeep does not know where {file} is"),
                 Some(path) if !path.is_absolute() => format!(
                     "{file} is at {}, which is relative: a `~` path needs HOME",
                     path.display()
                 ),
-                Some(path) if !Path::new(path).is_file() => {
-                    format!("{file} is not at {}", path.display())
-                }
+                Some(path) if !Path::new(path).is_file() => match adapter.open(install, file) {
+                    // A file the target makes when it is written needs not be there.
+                    Ok(_) => continue,
+                    Err(err @ AdapterError::FileRefused { .. }) => err.to_string(),
+                    Err(_) => format!("{file} is not at {}", path.display()),
+                },
                 Some(_) => continue,
             };
             if !gaps.contains(&gap) {

@@ -30,6 +30,7 @@ pub(super) fn stage(
     name: &str,
     install: &Install,
     own: &[OpenFile],
+    global: &[NativeEntry],
 ) -> Result<StagedGames, String> {
     let mut games: Vec<(String, GameFiles)> = Vec::new();
     let mut expected = Vec::new();
@@ -43,9 +44,13 @@ pub(super) fn stage(
                 e.target == name && matches!(&e.scope, Scope::Game { id: game, .. } if *game == id)
             })
             .collect();
-        let names = settings_files(adapter, &id, &entries)?;
-        let translated = translate::entries(adapter, install, &entries)?;
-        let entries = translated.entries;
+        let mut translated = translate::entries(adapter, install, &entries)?;
+        // What the game's files take from the global entries comes first: the game's own win.
+        let inherited = adapter.inherited(global, &id, &entries).map_err(describe)?;
+        let mut entries = inherited.entries;
+        entries.append(&mut translated.entries);
+        translated.warnings.extend(inherited.warnings);
+        let names = settings_files(adapter, &id, &entries.iter().collect::<Vec<_>>())?;
         let mut opened = Vec::new();
         for file in &names {
             opened.push(adapter.open_game(install, &id, file).map_err(describe)?);

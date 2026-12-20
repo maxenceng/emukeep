@@ -147,6 +147,7 @@ pub(in crate::adapters) fn stage_folder(
     match stage_once(&mut files.folders, &mut files.held, staged)? {
         None => Ok(()),
         Some(known) => Err(AdapterError::ContentConflict {
+            first: None,
             target: target.to_owned(),
             game: game.to_owned(),
             source: from,

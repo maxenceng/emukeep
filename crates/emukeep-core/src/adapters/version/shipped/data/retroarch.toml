@@ -1,0 +1,152 @@
+# RetroArch (https://github.com/libretro/RetroArch), checked against the source of the release
+# tags v1.19.1, v1.20.0, v1.21.0 and v1.22.2 (`configuration.c`, `gfx/video_defines.h`,
+# `CHANGES.md`). RetroArch tags a release `v<major>.<minor>.<patch>`; the binary says
+# `1.22.2`. No tag lies between v1.20.0 and v1.21.0. Nothing older than v1.19.1 was read, and
+# nothing newer than v1.22.2 is vouched for, so every range runs from 1.19.1 up to, not
+# including, 1.23.
+#
+# Two kinds of file hold these keys: `retroarch.cfg` and the override files RetroArch loads over
+# it, `<Core>.cfg`, `<Core>/<folder>.cfg` and a game's `<Core>.cfg`. An override file's name is
+# the core's or the game's, so the tables list them once, as `*.cfg`, and the adapter files each
+# override under it.
+#
+# `aspect_ratio_index` is the number of `enum aspect_ratio` (`gfx/video_defines.h`), which is the
+# same at all four tags; 20 (`config`) and 23 (`custom`) are the two the menu does not list as a
+# ratio. A name is the enum's, lower-case, a ratio with `_` for `:` (`16_9`), so `core` is 22:
+# the aspect the core reports, RetroArch's default.
+#
+# The turbo-fire overhaul of v1.21.0 (`INPUT: Turbo fire overhaul` in `CHANGES.md`, the line for
+# that release) renamed three keys in `configuration.c`: `input_duty_cycle` became
+# `input_turbo_duty_cycle`, `input_allow_turbo_dpad` became `input_turbo_allow_dpad` and
+# `input_turbo_default_button` became `input_turbo_button`. v1.19.1 and v1.20.0 read the old
+# names and v1.21.0 and v1.22.2 the new, and neither release reads the other's. The intent uses
+# the new names; below 1.21.0 they are written as the old, and the old names are refused from
+# 1.21.0, which does not read them.
+
+[[enum]]
+file = "retroarch.cfg"
+key = "aspect_ratio_index"
+from = "1.19.1"
+until = "1.23"
+values = { 4_3 = 0, 16_9 = 1, 16_10 = 2, 16_15 = 3, 21_9 = 4, 1_1 = 5, 2_1 = 6, 3_2 = 7, 3_4 = 8, 4_1 = 9, 4_4 = 10, 5_4 = 11, 6_5 = 12, 7_9 = 13, 8_3 = 14, 8_7 = 15, 19_12 = 16, 19_14 = 17, 30_17 = 18, 32_9 = 19, config = 20, square = 21, core = 22, custom = 23, full = 24 }
+
+[[enum]]
+file = "*.cfg"
+key = "aspect_ratio_index"
+from = "1.19.1"
+until = "1.23"
+values = { 4_3 = 0, 16_9 = 1, 16_10 = 2, 16_15 = 3, 21_9 = 4, 1_1 = 5, 2_1 = 6, 3_2 = 7, 3_4 = 8, 4_1 = 9, 4_4 = 10, 5_4 = 11, 6_5 = 12, 7_9 = 13, 8_3 = 14, 8_7 = 15, 19_12 = 16, 19_14 = 17, 30_17 = 18, 32_9 = 19, config = 20, square = 21, core = 22, custom = 23, full = 24 }
+
+[[rename]]
+file = "retroarch.cfg"
+key = "input_turbo_duty_cycle"
+written_as = "input_duty_cycle"
+from = "1.19.1"
+until = "1.21.0"
+
+[[rename]]
+file = "retroarch.cfg"
+key = "input_turbo_duty_cycle"
+written_as = "input_turbo_duty_cycle"
+from = "1.21.0"
+until = "1.23"
+
+[[rename]]
+file = "*.cfg"
+key = "input_turbo_duty_cycle"
+written_as = "input_duty_cycle"
+from = "1.19.1"
+until = "1.21.0"
+
+[[rename]]
+file = "*.cfg"
+key = "input_turbo_duty_cycle"
+written_as = "input_turbo_duty_cycle"
+from = "1.21.0"
+until = "1.23"
+
+[[rename]]
+file = "retroarch.cfg"
+key = "input_turbo_allow_dpad"
+written_as = "input_allow_turbo_dpad"
+from = "1.19.1"
+until = "1.21.0"
+
+[[rename]]
+file = "retroarch.cfg"
+key = "input_turbo_allow_dpad"
+written_as = "input_turbo_allow_dpad"
+from = "1.21.0"
+until = "1.23"
+
+[[rename]]
+file = "*.cfg"
+key = "input_turbo_allow_dpad"
+written_as = "input_allow_turbo_dpad"
+from = "1.19.1"
+until = "1.21.0"
+
+[[rename]]
+file = "*.cfg"
+key = "input_turbo_allow_dpad"
+written_as = "input_turbo_allow_dpad"
+from = "1.21.0"
+until = "1.23"
+
+[[rename]]
+file = "retroarch.cfg"
+key = "input_turbo_button"
+written_as = "input_turbo_default_button"
+from = "1.19.1"
+until = "1.21.0"
+
+[[rename]]
+file = "retroarch.cfg"
+key = "input_turbo_button"
+written_as = "input_turbo_button"
+from = "1.21.0"
+until = "1.23"
+
+[[rename]]
+file = "*.cfg"
+key = "input_turbo_button"
+written_as = "input_turbo_default_button"
+from = "1.19.1"
+until = "1.21.0"
+
+[[rename]]
+file = "*.cfg"
+key = "input_turbo_button"
+written_as = "input_turbo_button"
+from = "1.21.0"
+until = "1.23"
+
+[[dropped]]
+file = "retroarch.cfg"
+key = "input_duty_cycle"
+from = "1.21.0"
+
+[[dropped]]
+file = "*.cfg"
+key = "input_duty_cycle"
+from = "1.21.0"
+
+[[dropped]]
+file = "retroarch.cfg"
+key = "input_allow_turbo_dpad"
+from = "1.21.0"
+
+[[dropped]]
+file = "*.cfg"
+key = "input_allow_turbo_dpad"
+from = "1.21.0"
+
+[[dropped]]
+file = "retroarch.cfg"
+key = "input_turbo_default_button"
+from = "1.21.0"
+
+[[dropped]]
+file = "*.cfg"
+key = "input_turbo_default_button"
+from = "1.21.0"
