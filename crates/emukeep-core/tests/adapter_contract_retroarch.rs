@@ -138,6 +138,9 @@ fn the_probe_turns_video_and_audio_off_saves_on_exit_and_closes_on_sigterm() {
             (key("video_driver"), Value::String("null".into())),
             (key("audio_driver"), Value::String("null".into())),
             (key("config_save_on_exit"), Value::Boolean(true)),
+            (key("desktop_menu_enable"), Value::Boolean(false)),
+            (key("history_list_enable"), Value::Boolean(false)),
+            (key("log_to_file"), Value::Boolean(false)),
         ]
     );
     assert!(!recipe.create_config_folder && !recipe.create_data_folder);
