@@ -57,6 +57,11 @@ fn write_mods_json(fixture: &Fixture, game: &str, mods: &[(&str, bool)]) {
     .expect("write mods.json");
 }
 
+/// Whether the one target was refused, with a report that says `text`.
+fn refused_with(report: &emukeep_core::apply::Report, text: &str) -> bool {
+    report.targets[0].status == Status::Refused && format!("{report:?}").contains(text)
+}
+
 fn with_files(toml: &str) -> Fixture {
     let fixture = ryubing(toml);
     fixture.intent_file("files/mods/Fresh/exefs/main.pchtxt", "patch");
@@ -352,5 +357,83 @@ fn content_without_a_game_is_refused_naming_the_entry() {
             .unwrap_or_default()
             .contains("mods/Fresh"),
         "{outcome:?}"
+    );
+}
+
+#[test]
+fn a_mod_folder_named_cheats_is_refused_as_it_would_replace_the_games_cheats() {
+    for name in ["cheats", "Cheats"] {
+        let fixture = with_files(&format!("[game.{GAME}]\nplace = [\"mods/{name}\"]\n"));
+        fixture.intent_file(
+            &format!("files/mods/{name}/89abcdef01234567.txt"),
+            "[A]\n1\n",
+        );
+        let kept = contents(&fixture, GAME).join("cheats/0123456789abcdef.txt");
+        fs::create_dir_all(kept.parent().expect("parent")).expect("cheats");
+        fs::write(&kept, "[Mine]\n1\n").expect("write");
+        let before = snapshot(fixture.home.path());
+
+        let report = apply(&fixture);
+
+        assert!(refused_with(&report, name), "{report:?}");
+        assert_eq!(snapshot(fixture.home.path()), before);
+    }
+}
+
+#[test]
+fn enabling_the_cheats_folder_as_a_mod_is_refused() {
+    let fixture = with_files(&format!("[game.{GAME}]\nenable = [\"cheats\"]\n"));
+    fs::create_dir_all(contents(&fixture, GAME).join("cheats")).expect("cheats");
+
+    let report = apply(&fixture);
+
+    assert!(refused_with(&report, ""), "{report:?}");
+}
+
+#[test]
+fn a_cheat_file_replaces_the_one_for_its_build_id_whatever_its_case() {
+    let fixture = with_files(&format!(
+        "[game.{GAME}]\nplace = [\"cheats/89abcdef01234567.txt\"]\nenable = [\"Fly\"]\n"
+    ));
+    let cheats = contents(&fixture, GAME).join("cheats");
+    fs::create_dir_all(&cheats).expect("cheats");
+    let held = cheats.join("89ABCDEF01234567.txt");
+    fs::write(&held, "[Old]\n1\n").expect("write");
+
+    let report = apply(&fixture);
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    assert!(fs::read_to_string(&held).expect("read").contains("[Fly]"));
+    assert!(!cheats.join("89abcdef01234567.txt").exists());
+}
+
+#[test]
+fn two_different_cheat_files_for_one_build_id_in_two_cases_are_refused() {
+    let fixture = with_files(&format!(
+        "[game.{GAME}]\nplace = [\"cheats/89abcdef01234567.txt\", \"more/89ABCDEF01234567.txt\"]\n"
+    ));
+    fixture.intent_file("files/more/89ABCDEF01234567.txt", "[Other]\n1\n");
+    let before = snapshot(fixture.home.path());
+
+    let report = apply(&fixture);
+
+    assert!(refused_with(&report, ""), "{report:?}");
+    assert_eq!(snapshot(fixture.home.path()), before);
+}
+
+#[test]
+fn a_cheats_folder_that_cannot_be_read_is_reported_and_not_taken_as_empty() {
+    let fixture = with_files(&format!("[game.{GAME}]\nenable = [\"Fly\"]\n"));
+    let dir = contents(&fixture, GAME);
+    fs::create_dir_all(dir.join("cheats")).expect("contents");
+    fs::remove_dir_all(dir.join("cheats")).expect("remove");
+    // A file where the folder belongs cannot be listed, whoever runs the test.
+    fs::write(dir.join("cheats"), "not a folder").expect("write");
+
+    let report = apply(&fixture);
+
+    assert!(
+        refused_with(&report, &dir.join("cheats").display().to_string()),
+        "{report:?}"
     );
 }

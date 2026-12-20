@@ -7,6 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
+use super::cheats;
 use super::installs::Location;
 use crate::adapters::adapter::read_file;
 use crate::adapters::codec::{self, Format};
@@ -36,6 +37,13 @@ pub(super) fn place(
         "a mod that is not a folder",
     )?;
     let name = relative.file_name().unwrap_or_default();
+    if is_cheats(name) {
+        return Err(AdapterError::ContentRefused {
+            target: game.target.to_owned(),
+            name: relative.display().to_string(),
+            reason: "a mod cannot be called cheats: Ryubing keeps the game's cheat files in the folder of that name, which the mod would replace; place each cheat's .txt file instead".to_owned(),
+        });
+    }
     let destination = game.location.game_mods(game.id)?.join(name);
     stage_folder(
         game.target,
@@ -45,6 +53,11 @@ pub(super) fn place(
         destination,
         &game.location.mods(),
     )
+}
+
+/// Whether a folder called `name` holds a game's cheats and not a mod, whatever its case.
+fn is_cheats(name: &std::ffi::OsStr) -> bool {
+    name.eq_ignore_ascii_case(cheats::FOLDER)
 }
 
 /// The folder of the mod `name` of the game: one staged in this run, or one on disk.
@@ -57,7 +70,7 @@ pub(super) fn folder_of(
         && Path::new(name)
             .components()
             .all(|c| matches!(c, std::path::Component::Normal(_)));
-    if !plain {
+    if !plain || is_cheats(name.as_ref()) {
         return Ok(None);
     }
     let staged = files

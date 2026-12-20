@@ -3,8 +3,8 @@
 //! A cheat file is `mods/contents/<title id>/cheats/<build id>.txt`, the build id being sixteen hex
 //! digits (`ModLoader.QueryCheatsDir` skips any other `.txt`, `enabled.txt` among them). Its
 //! lines are read trimmed: a line starting with `[` starts a cheat, must end with `]` and be at
-//! least three characters long, and any other such line makes Ryubing skip the whole file;
-//! the rest are instructions, and a cheat with none does not count. A cheat is called
+//! least three characters long, and any other such line ends the file there, losing the cheat
+//! before it too; the rest are instructions, and a cheat with none does not count. A cheat is called
 //! `<name Cheat>` by Ryubing, and `cheats/enabled.txt` turns it on with a line of the build id in
 //! upper case and that name (`TamperMachine` keys a cheat `{build id}-{name}`):
 //! `0123456789ABCDEF-<Infinite HP Cheat>`. The intent decides which cheats are on, as Azahar's does: a
@@ -19,7 +19,7 @@ use crate::adapters::content::{TextFile, stage_text};
 use crate::adapters::{AdapterError, GameFiles, OpenFile, Unsupported};
 
 /// The folder of a game's cheats under its mods.
-const FOLDER: &str = "cheats";
+pub(super) const FOLDER: &str = "cheats";
 
 /// The list of cheats that are on.
 const ENABLED: &str = "enabled.txt";
@@ -31,7 +31,7 @@ pub(super) fn build_id(file: &str) -> Option<String> {
     (id && extension.eq_ignore_ascii_case("txt")).then(|| stem.to_ascii_uppercase())
 }
 
-/// The cheats `text` holds, as Ryubing names them, or none when it ignores the file.
+/// The cheats Ryubing reads from `text`, by name: those before a malformed header, which ends it.
 pub(super) fn names(text: &str) -> Vec<String> {
     let mut found = Vec::new();
     let mut name = "<default>".to_owned();
@@ -40,7 +40,7 @@ pub(super) fn names(text: &str) -> Vec<String> {
         let line = raw.trim();
         if line.starts_with('[') {
             if !line.ends_with(']') || line.chars().count() < 3 {
-                return Vec::new();
+                return found;
             }
             if instructions > 0 {
                 found.push(name);
@@ -106,15 +106,20 @@ pub(super) fn place(
         }
         .into());
     }
-    if build_id(&name).is_none() {
+    let Some(build) = build_id(&name) else {
         return Err(AdapterError::ContentRefused {
             target: game.target.to_owned(),
             name: name.clone(),
             reason: "a cheat file is named after the build id of the game's executable, sixteen hex digits, then .txt: Ryubing reads no other .txt".to_owned(),
         });
-    }
+    };
     let text = fs::read_to_string(&path).map_err(|err| io_error(&path, err))?;
-    let destination = folder(game)?.join(&name);
+    // Ryubing reads a build id in any case, so a file for this one is the one to replace.
+    let held = files_of(game, files)?
+        .into_iter()
+        .map(|(held, _)| held)
+        .find(|held| build_id(held).as_ref() == Some(&build));
+    let destination = folder(game)?.join(held.unwrap_or(name));
     stage_text(game.target, game.id, files, path, &text, destination)?;
     begin(game, files)
 }
@@ -144,15 +149,20 @@ fn begin(game: &Game<'_>, files: &mut GameFiles) -> Result<(), AdapterError> {
 fn files_of(game: &Game<'_>, staged: &GameFiles) -> Result<Vec<(String, String)>, AdapterError> {
     let dir = folder(game)?;
     let mut all: Vec<(String, String)> = Vec::new();
-    if let Ok(entries) = fs::read_dir(&dir) {
-        for entry in entries.filter_map(Result::ok) {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if build_id(&name).is_some()
-                && let Ok(bytes) = fs::read(entry.path())
-            {
-                all.push((name, String::from_utf8_lossy(&bytes).into_owned()));
+    match fs::read_dir(&dir) {
+        Ok(entries) => {
+            for entry in entries {
+                let entry = entry.map_err(|err| io_error(&dir, err))?;
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if build_id(&name).is_some() {
+                    let path = entry.path();
+                    let bytes = fs::read(&path).map_err(|err| io_error(&path, err))?;
+                    all.push((name, String::from_utf8_lossy(&bytes).into_owned()));
+                }
             }
         }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+        Err(err) => return Err(io_error(&dir, err)),
     }
     for file in &staged.beside {
         let name = file
@@ -237,7 +247,8 @@ mod tests {
     }
 
     #[test]
-    fn a_malformed_header_makes_ryubing_skip_the_whole_file() {
+    fn a_malformed_header_ends_the_file_and_loses_the_cheat_before_it() {
+        assert_eq!(names("[A]\n1\n[B]\n2\n[C\n3\n"), ["A"]);
         assert_eq!(names("[A]\n1\n[B\n2\n"), Vec::<String>::new());
         assert_eq!(names("[A]\n1\n[]\n2\n"), Vec::<String>::new());
         assert_eq!(names("[A]\n1\n[x] y\n2\n"), Vec::<String>::new());

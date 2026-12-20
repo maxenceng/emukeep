@@ -11,7 +11,8 @@
 //!   warned about ([`other_files`]).
 
 use std::fs;
-use std::path::Path;
+use std::io;
+use std::path::{Path, PathBuf};
 
 use super::globals::is_global_only;
 use super::installs::Location;
@@ -78,7 +79,17 @@ pub(super) fn other_files(
         return Ok(Vec::new());
     }
     let mut warnings = Vec::new();
-    for (_, file) in others(&location.games(), named) {
+    let games = location.games();
+    let files = match others(&games, named) {
+        Ok(files) => files,
+        Err(err) => {
+            return Ok(vec![format!(
+                "{} could not be read, so whether a game there holds another value is not known: {err}",
+                games.display()
+            )]);
+        }
+    };
+    for (_, file) in files {
         let text = match fs::read_to_string(&file) {
             Ok(text) => text,
             Err(err) => {
@@ -126,11 +137,13 @@ fn describe(value: &Value) -> String {
 
 /// The files `games` holds a game's `Config.json` of that the intent names no entry for, each
 /// with its game's id.
-pub(super) fn others(games: &Path, named: &[&str]) -> Vec<(String, std::path::PathBuf)> {
-    let Ok(entries) = fs::read_dir(games) else {
-        return Vec::new();
+pub(super) fn others(games: &Path, named: &[&str]) -> io::Result<Vec<(String, PathBuf)>> {
+    let entries = match fs::read_dir(games) {
+        Ok(entries) => entries,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(err) => return Err(err),
     };
-    let mut found: Vec<(String, std::path::PathBuf)> = entries
+    let mut found: Vec<(String, PathBuf)> = entries
         .filter_map(Result::ok)
         .filter_map(|entry| {
             let id = entry.file_name().to_str()?.to_owned();
@@ -139,5 +152,19 @@ pub(super) fn others(games: &Path, named: &[&str]) -> Vec<(String, std::path::Pa
         })
         .collect();
     found.sort();
-    found
+    Ok(found)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_games_folder_that_is_missing_has_no_games_and_one_that_cannot_be_read_is_an_error() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let games = dir.path().join("games");
+        assert_eq!(others(&games, &[]).expect("no games"), Vec::new());
+        fs::write(&games, "not a folder").expect("write");
+        assert!(others(&games, &[]).is_err());
+    }
 }
