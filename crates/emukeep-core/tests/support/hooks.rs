@@ -102,6 +102,31 @@ impl Adapter for Hooked {
         self.inner.game_settings()
     }
 
+    fn several_game_files(&self) -> bool {
+        self.inner.several_game_files()
+    }
+
+    fn file_path(&self, install: &Install, file: &str) -> Option<PathBuf> {
+        self.inner.file_path(install, file)
+    }
+
+    fn table_key(&self, key: &NativeKey) -> NativeKey {
+        self.inner.table_key(key)
+    }
+
+    fn inherited(
+        &self,
+        global: &[NativeEntry],
+        game: &str,
+        own: &[&NativeEntry],
+    ) -> Result<Mirrored, AdapterError> {
+        self.inner.inherited(global, game, own)
+    }
+
+    fn run_warnings(&self, install: &Install, run: &Run<'_>) -> Vec<String> {
+        self.inner.run_warnings(install, run)
+    }
+
     fn open_game(
         &self,
         install: &Install,

@@ -54,3 +54,26 @@ pub fn append_to_config(home: &Home, extra: &str) {
 pub fn replace_config(home: &Home, text: &str) {
     fs::write(home.path().join(CONFIG).join("retroarch.cfg"), text).expect("write the config");
 }
+
+/// Sets `key` to `value` in the native fixture's `retroarch.cfg`, on the line it has or a new one.
+pub fn set_in_config(home: &Home, key: &str, value: &str) {
+    let path = home.path().join(CONFIG).join("retroarch.cfg");
+    let text = fs::read_to_string(&path).expect("read the config");
+    let line = format!("{key} = \"{value}\"");
+    let mut found = false;
+    let mut lines: Vec<String> = text
+        .lines()
+        .map(|l| {
+            if l.starts_with(&format!("{key} = ")) {
+                found = true;
+                line.clone()
+            } else {
+                l.to_owned()
+            }
+        })
+        .collect();
+    if !found {
+        lines.push(line);
+    }
+    fs::write(path, lines.join("\n") + "\n").expect("write the config");
+}
