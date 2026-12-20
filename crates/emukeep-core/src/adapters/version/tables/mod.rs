@@ -51,6 +51,16 @@ pub struct EnumTable {
     pub values: BTreeMap<String, Value>,
 }
 
+/// The words a key that takes one of a set of names accepts in one range of versions. Unlike
+/// an [`EnumTable`] the names are what the file holds, so nothing is translated: a word outside
+/// the list is a word the target does not read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WordTable {
+    pub key: NativeKey,
+    pub range: VersionRange,
+    pub words: Vec<String>,
+}
+
 mod parse;
 
 /// The name a key is written under in one range of versions. `key` is the name the intent uses.
@@ -95,6 +105,7 @@ pub struct Mirror {
 pub struct VersionTables {
     scheme: VersionScheme,
     enums: Vec<EnumTable>,
+    words: Vec<WordTable>,
     renames: Vec<KeyRename>,
     dropped: Vec<DroppedKey>,
     id_forms: Vec<IdForm>,
@@ -247,6 +258,21 @@ impl VersionTables {
             |table| (about(&table.key, key), &table.range),
             version,
         )
+    }
+
+    /// The words `key` accepts in `version`. [`Lookup::Unknown`] for a version newer than every
+    /// range, and so for one that could not be read: the caller writes and warns.
+    pub fn words(&self, key: &NativeKey, version: &Version) -> Lookup<&WordTable> {
+        lookup(
+            &self.words,
+            |table| (about(&table.key, key), &table.range),
+            version,
+        )
+    }
+
+    /// Whether any range of words is about `key`.
+    pub fn takes_words(&self, key: &NativeKey) -> bool {
+        self.words.iter().any(|table| about(&table.key, key))
     }
 
     /// The name `key` is written under in `version`.

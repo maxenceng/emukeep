@@ -122,7 +122,7 @@ fn a_bad_version_or_field_is_refused_with_its_line() {
     );
     assert_eq!(
         refused("[[nope]]\n"),
-        "line 1: unknown table `nope`: expected enum, rename, dropped, id_form or mirror"
+        "line 1: unknown table `nope`: expected enum, word, rename, dropped, id_form or mirror"
     );
     assert!(refused("[[enum\n").starts_with("line 1: not TOML"));
 }
@@ -364,4 +364,76 @@ fn a_mirror_needs_its_twin() {
     let err = VersionTables::parse(SCHEME, text).expect_err("refused");
 
     assert!(err.message.contains("needs `twin_key`"), "{err}");
+}
+
+const WORDS: &str = r#"
+[[word]]
+file = "Config.json"
+key = "aspect_ratio"
+until = "2.0"
+words = ["Fixed4x3", "Fixed16x9"]
+
+[[word]]
+file = "Config.json"
+key = "aspect_ratio"
+from = "2.0"
+until = "3.0"
+words = ["Fixed4x3", "Fixed16x9", "Stretched"]
+"#;
+
+fn word_key() -> NativeKey {
+    NativeKey::new("Config.json", None, "aspect_ratio")
+}
+
+fn words() -> VersionTables {
+    VersionTables::parse(SCHEME, WORDS).expect("valid tables")
+}
+
+#[test]
+fn the_words_of_the_range_that_holds_the_version_are_found_on_both_sides_of_a_boundary() {
+    let tables = words();
+    let at = |version: &str| match tables.words(&word_key(), &v(version)) {
+        Lookup::Found(table) => table.words.clone(),
+        other => panic!("{version}: {other:?}"),
+    };
+    assert_eq!(at("1.9.9"), ["Fixed4x3", "Fixed16x9"]);
+    assert_eq!(at("2.0"), ["Fixed4x3", "Fixed16x9", "Stretched"]);
+}
+
+#[test]
+fn a_version_past_every_range_of_words_is_unknown_and_a_key_with_none_is_not_tabled() {
+    let tables = words();
+    assert_eq!(tables.words(&word_key(), &v("3.0")), Lookup::Unknown);
+    assert_eq!(
+        tables.words(&NativeKey::new("Config.json", None, "other"), &v("1.0")),
+        Lookup::NotTabled
+    );
+}
+
+#[test]
+fn words_do_not_make_a_key_need_a_translation() {
+    let tables = words();
+    assert!(!tables.is_tabled(&word_key()));
+    assert!(!tables.needs_version(&word_key(), Some(&Value::String("Fixed4x3".into()))));
+}
+
+#[test]
+fn ranges_of_words_of_one_key_may_not_overlap_and_need_their_words() {
+    let overlapping = format!(
+        "{WORDS}{}",
+        WORDS.replace("until = \"2.0\"", "until = \"2.5\"")
+    );
+    assert!(
+        VersionTables::parse(SCHEME, &overlapping)
+            .expect_err("overlap")
+            .message
+            .contains("overlap")
+    );
+    let bare = "[[word]]\nfile = \"a\"\nkey = \"b\"\n";
+    assert!(
+        VersionTables::parse(SCHEME, bare)
+            .expect_err("no words")
+            .message
+            .contains("words")
+    );
 }

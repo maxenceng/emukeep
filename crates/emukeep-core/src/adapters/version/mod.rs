@@ -6,11 +6,11 @@ mod tables;
 mod tests;
 
 pub use shipped::{
-    SHIPPED, ShippedTable, azahar, dolphin, duckstation, eden, emudeck, pcsx2, retroarch,
+    SHIPPED, ShippedTable, azahar, dolphin, duckstation, eden, emudeck, pcsx2, retroarch, ryubing,
 };
 pub use tables::{
     DroppedKey, EnumTable, IdForm, KeyRename, Lookup, Mirror, TableError, Translation,
-    TranslationGap, VersionTables,
+    TranslationGap, VersionTables, WordTable,
 };
 
 /// A target's version, comparable with others parsed by the same [`VersionScheme`].

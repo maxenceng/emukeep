@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
-use super::{DroppedKey, EnumTable, IdForm, KeyRename, Mirror, TableError, VersionTables};
+use super::{
+    DroppedKey, EnumTable, IdForm, KeyRename, Mirror, TableError, VersionTables, WordTable,
+};
 use crate::adapters::version::{Version, VersionRange, VersionScheme};
 use crate::intent::{NativeKey, Value};
 
@@ -20,6 +22,7 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
     let mut tables = VersionTables {
         scheme,
         enums: Vec::new(),
+        words: Vec::new(),
         renames: Vec::new(),
         dropped: Vec::new(),
         id_forms: Vec::new(),
@@ -27,6 +30,7 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
     };
     // Each kind of table with the line its entries start on, to name them in an overlap.
     let mut enums = Vec::new();
+    let mut words = Vec::new();
     let mut renames = Vec::new();
     let mut id_forms = Vec::new();
     for (name, value) in root.get_ref().iter() {
@@ -36,6 +40,13 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
                     let table = reader.enum_table(&entry)?;
                     enums.push((table.key.to_string(), table.range.clone(), entry.line));
                     tables.enums.push(table);
+                }
+            }
+            "word" => {
+                for entry in reader.entries(value)? {
+                    let table = reader.word_table(&entry)?;
+                    words.push((table.key.to_string(), table.range.clone(), entry.line));
+                    tables.words.push(table);
                 }
             }
             "rename" => {
@@ -86,13 +97,13 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
                 return Err(reader.error(
                     name.span().start,
                     format!(
-                        "unknown table `{other}`: expected enum, rename, dropped, id_form or mirror"
+                        "unknown table `{other}`: expected enum, word, rename, dropped, id_form or mirror"
                     ),
                 ));
             }
         }
     }
-    for ranges in [enums, renames, id_forms] {
+    for ranges in [enums, words, renames, id_forms] {
         check_overlaps(&ranges)?;
     }
     Ok(tables)
@@ -134,6 +145,7 @@ struct Fields {
     twin_section: Option<String>,
     twin_key: Option<String>,
     values: Option<BTreeMap<String, Value>>,
+    words: Option<Vec<String>>,
     from: Option<Version>,
     until: Option<Version>,
 }
@@ -203,6 +215,7 @@ impl Reader<'_> {
                 "twin_section" => out.twin_section = Some(self.string(name_text, value)?),
                 "twin_key" => out.twin_key = Some(self.string(name_text, value)?),
                 "values" => out.values = Some(self.values(value)?),
+                "words" => out.words = Some(self.words(value)?),
                 "from" => out.from = Some(self.version(name_text, value)?),
                 _ => out.until = Some(self.version(name_text, value)?),
             }
@@ -249,6 +262,20 @@ impl Reader<'_> {
             key: NativeKey::new(&file, fields.section.as_deref(), &key),
             range,
             values: self.need(kind, "values", fields.values, entry)?,
+        })
+    }
+
+    fn word_table(&self, entry: &Entry<'_>) -> Result<WordTable, TableError> {
+        let kind = "a word";
+        let allowed = ["file", "section", "key", "words", "from", "until"];
+        let fields = self.fields(kind, &allowed, entry)?;
+        let range = self.range(&fields, entry)?;
+        let file = self.need(kind, "file", fields.file, entry)?;
+        let key = self.need(kind, "key", fields.key, entry)?;
+        Ok(WordTable {
+            key: NativeKey::new(&file, fields.section.as_deref(), &key),
+            range,
+            words: self.need(kind, "words", fields.words, entry)?,
         })
     }
 
@@ -327,6 +354,16 @@ impl Reader<'_> {
                 ),
             )
         })
+    }
+
+    fn words(&self, value: &Spanned<DeValue<'_>>) -> Result<Vec<String>, TableError> {
+        let DeValue::Array(items) = value.get_ref() else {
+            return Err(self.error(value.span().start, "`words` must be a list of strings"));
+        };
+        items
+            .iter()
+            .map(|item| self.string("words", item))
+            .collect()
     }
 
     fn values(&self, value: &Spanned<DeValue<'_>>) -> Result<BTreeMap<String, Value>, TableError> {
