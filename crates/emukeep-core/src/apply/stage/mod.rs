@@ -105,11 +105,7 @@ pub(super) fn stage(
         .iter()
         .filter(|e| e.target == name && e.scope == Scope::Global)
         .collect();
-    let judged: Vec<&NativeEntry> = intent
-        .entries()
-        .iter()
-        .filter(|e| e.target == name && matches!(e.scope, Scope::Global | Scope::Game { .. }))
-        .collect();
+    let judged = intent.entries_of(name);
     let mut staged = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
     for install in installs {

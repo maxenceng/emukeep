@@ -772,7 +772,8 @@ pub trait Adapter {
     /// per-game native entries for the target, as written, which a rule that depends on the
     /// install's version or on what its files hold cannot judge from one file at a time. Refuses
     /// what the install could not read, and returns what it goes on despite, for a person to
-    /// read. Nothing to check by default.
+    /// read. `apply` refuses with it and `doctor` reports it, so the two say it the same way.
+    /// Nothing to check by default.
     fn check_entries(
         &self,
         _install: &Install,

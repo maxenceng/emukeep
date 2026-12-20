@@ -336,3 +336,22 @@ fn a_newer_build_whose_file_holds_another_type_is_believed_and_a_checked_one_is_
         assert_eq!(report.targets[0].status, status, "{version}: {report:?}");
     }
 }
+
+#[test]
+fn what_doctor_finds_refused_stops_apply_and_a_warning_is_given_once() {
+    let fixture = ryubing("[\"Config.json\"]\naspect_ratio = \"16:9\"\n");
+    let before = snapshot(fixture.home.path());
+    let report = apply(&fixture);
+    assert_ne!(report.targets[0].status, Status::Written, "{report:?}");
+    assert!(format!("{report:?}").contains("Fixed16x9"), "{report:?}");
+    assert_eq!(snapshot(fixture.home.path()), before);
+
+    let fixture = ryubing("[\"Config.json\"]\nsome_newer_key = true\n");
+    let outcome = &apply(&fixture).targets[0];
+    let said = outcome
+        .warnings
+        .iter()
+        .filter(|w| w.contains("some_newer_key"))
+        .count();
+    assert_eq!(said, 1, "{:?}", outcome.warnings);
+}

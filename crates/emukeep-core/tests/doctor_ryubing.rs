@@ -88,3 +88,57 @@ fn an_install_that_never_ran_is_listed_and_its_files_are_reported_not_found() {
         "{checks:#?}"
     );
 }
+
+#[test]
+fn an_entry_apply_would_refuse_is_missing_with_the_reason_apply_gives() {
+    for (entry, reason) in [
+        ("aspect_ratio = \"16:9\"", "Fixed16x9"),
+        ("docked_mode = \"yes\"", "true or false"),
+        ("audio_volume = { unset = true }", "cannot be unset"),
+        ("gdb_stub_port = 70000", "0 to 65535"),
+    ] {
+        for toml in [
+            format!("[\"Config.json\"]\n{entry}\n"),
+            format!("[game.01007300020fa000.\"Config.json\"]\n{entry}\n"),
+        ] {
+            if toml.starts_with("[game") && entry.starts_with("gdb") {
+                // Read from the global file only, so refused when the intent loads.
+                continue;
+            }
+            let report = examine("ryubing-tarball", &toml);
+
+            let entries = check(&report, "entries of ryubing");
+
+            assert_eq!(entries.status, Status::Missing, "{toml}");
+            assert!(entries.detail.contains(reason), "{}", entries.detail);
+            assert!(entries.fix.is_some());
+            assert!(!report.is_ready());
+        }
+    }
+}
+
+#[test]
+fn an_entry_apply_only_warns_of_is_ready_and_says_the_warning() {
+    let report = examine(
+        "ryubing-tarball",
+        "[\"Config.json\"]\nsome_newer_key = true\n",
+    );
+
+    let entries = check(&report, "entries of ryubing");
+
+    assert_eq!(entries.status, Status::Ready);
+    assert!(
+        entries.messages[0].contains("some_newer_key"),
+        "{entries:?}"
+    );
+    assert!(report.is_ready());
+}
+
+#[test]
+fn entries_with_nothing_to_say_of_have_no_check() {
+    let report = examine("ryubing-tarball", CFG);
+    let Usage::Used(checks) = report.usage(Feature::Apply) else {
+        panic!("apply is not used");
+    };
+    assert!(checks.iter().all(|c| c.name != "entries of ryubing"));
+}
