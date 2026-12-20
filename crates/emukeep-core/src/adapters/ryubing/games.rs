@@ -40,8 +40,15 @@ pub(super) fn new_file(path: &Path, global: &str) -> Result<OpenFile, AdapterErr
 }
 
 /// What a game's file takes from the global entries: each one that Ryubing reads from a game's
-/// file and that the game's own entries do not set, scoped to the game.
+/// file and that the game's own entries do not set, scoped to the game. A game the intent has no
+/// entries for, only content, takes none: its settings are left as they are.
 pub(super) fn inherited(global: &[NativeEntry], game: &str, own: &[&NativeEntry]) -> Mirrored {
+    if own.is_empty() {
+        return Mirrored {
+            entries: Vec::new(),
+            warnings: Vec::new(),
+        };
+    }
     let entries = global
         .iter()
         .filter(|entry| entry.key.file == CONFIG)
@@ -143,14 +150,24 @@ pub(super) fn others(games: &Path, named: &[&str]) -> io::Result<Vec<(String, Pa
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(err) => return Err(err),
     };
-    let mut found: Vec<(String, PathBuf)> = entries
-        .filter_map(Result::ok)
-        .filter_map(|entry| {
-            let id = entry.file_name().to_str()?.to_owned();
-            let file = entry.path().join(CONFIG);
-            (!named.contains(&id.as_str()) && file.is_file()).then_some((id, file))
-        })
-        .collect();
+    let mut found = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        let Some(id) = entry.file_name().to_str().map(str::to_owned) else {
+            continue;
+        };
+        let file = entry.path().join(CONFIG);
+        // A file that cannot be looked at is kept, so that reading it says why.
+        let absent = fs::metadata(&file).is_err_and(|err| {
+            matches!(
+                err.kind(),
+                io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+            )
+        });
+        if !absent && !named.contains(&id.as_str()) {
+            found.push((id, file));
+        }
+    }
     found.sort();
     Ok(found)
 }
@@ -166,5 +183,19 @@ mod tests {
         assert_eq!(others(&games, &[]).expect("no games"), Vec::new());
         fs::write(&games, "not a folder").expect("write");
         assert!(others(&games, &[]).is_err());
+    }
+
+    #[test]
+    fn a_games_file_that_cannot_be_looked_at_is_kept_and_one_that_is_not_there_is_not() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let file = dir.path().join("looping").join(CONFIG);
+        fs::create_dir_all(dir.path().join("empty")).expect("create");
+        fs::create_dir_all(file.parent().expect("a parent")).expect("create");
+        std::os::unix::fs::symlink(&file, &file).expect("link to itself");
+        fs::write(dir.path().join("stray.txt"), "").expect("write");
+        assert_eq!(
+            others(dir.path(), &[]).expect("read"),
+            [("looping".to_owned(), file)]
+        );
     }
 }

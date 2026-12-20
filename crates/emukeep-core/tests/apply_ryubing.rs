@@ -271,3 +271,68 @@ fn a_config_that_is_not_there_is_not_found_and_nothing_is_created() {
     assert_ne!(report.targets[0].status, Status::Written, "{report:?}");
     assert!(!file.exists());
 }
+
+#[test]
+fn a_whole_number_past_what_the_setting_holds_is_refused() {
+    let reason = refusal("[\"Config.json\"]\ngdb_stub_port = 70000\n");
+    assert!(reason.contains("0 to 65535"), "{reason}");
+    let reason = refusal("[\"Config.json\"]\nres_scale = 5000000000\n");
+    assert!(reason.contains("res_scale"), "{reason}");
+}
+
+#[test]
+fn a_fraction_on_a_pads_whole_number_is_refused() {
+    let reason = refusal("[\"Config.json\".\"input_config/0/motion\"]\nsensitivity = 1.5\n");
+    assert!(reason.contains("whole number"), "{reason}");
+}
+
+#[test]
+fn a_hotkey_takes_a_key_of_the_keyboard_and_another_word_is_refused() {
+    let reason = refusal("[\"Config.json\".hotkeys]\npause = \"NotAKey\"\n");
+    assert!(reason.contains("hotkeys"), "{reason}");
+    assert!(reason.contains("Escape"), "{reason}");
+
+    let fixture = ryubing("[\"Config.json\".hotkeys]\npause = \"F9\"\n");
+    let outcome = &apply(&fixture).targets[0];
+    assert_eq!(outcome.status, Status::Written, "{outcome:?}");
+    assert!(outcome.warnings.is_empty(), "{:?}", outcome.warnings);
+}
+
+#[test]
+fn a_pads_word_that_is_not_listed_is_written_with_a_warning() {
+    let fixture = ryubing("[\"Config.json\".\"input_config/0\"]\ncontroller_type = \"Handheld\"\n");
+
+    let outcome = &apply(&fixture).targets[0];
+
+    assert_eq!(outcome.status, Status::Written, "{outcome:?}");
+    assert!(
+        outcome
+            .warnings
+            .iter()
+            .any(|w| w.contains("controller_type") && w.contains("without a check")),
+        "{:?}",
+        outcome.warnings
+    );
+}
+
+#[test]
+fn a_newer_build_whose_file_holds_another_type_is_believed_and_a_checked_one_is_not() {
+    for (version, status) in [
+        ("1.4.30+abcdef0", Status::Written),
+        ("1.4.0+a2b8127", Status::Refused),
+    ] {
+        let fixture = ryubing("[\"Config.json\"]\nvsync_mode = \"Unbounded\"\n");
+        build(&fixture.home, version);
+        let path = fixture.home.path().join(CONFIG).join("Config.json");
+        let text = std::fs::read_to_string(&path).expect("read");
+        std::fs::write(
+            &path,
+            text.replace("\"vsync_mode\": 0", "\"vsync_mode\": \"Switch\""),
+        )
+        .expect("write");
+
+        let report = run_admitted(&fixture, &registry(&fixture), Flags::default());
+
+        assert_eq!(report.targets[0].status, status, "{version}: {report:?}");
+    }
+}

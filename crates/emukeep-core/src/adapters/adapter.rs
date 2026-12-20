@@ -768,7 +768,7 @@ pub trait Adapter {
         Ok(Vec::new())
     }
 
-    /// Judges the entries one install is given, before any file is opened: the intent's global and
+    /// Judges the entries one install is given, before anything is staged: the intent's global and
     /// per-game native entries for the target, as written, which a rule that depends on the
     /// install's version or on what its files hold cannot judge from one file at a time. Refuses
     /// what the install could not read, and returns what it goes on despite, for a person to

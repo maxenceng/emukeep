@@ -6,12 +6,14 @@ mod support;
 
 use std::sync::Arc;
 
+use emukeep_core::adapters::OpenFile;
 use emukeep_core::adapters::{AdapterRegistry, Host};
 use emukeep_core::apply::{Change, Status};
+use emukeep_core::intent::NativeKey;
 use support::appimage::StandIn;
 use support::apply::{Flags, machine, registry, run, run_admitted};
 use support::doctor::{Fixture, snapshot};
-use support::hooks::{Hooking, unsavable};
+use support::hooks::{Forgetting, Hooking, unsavable};
 use support::ryubing::{CONFIG, GAME, OTHER_GAME};
 
 /// A game the fixture has no file for.
@@ -297,4 +299,123 @@ fn a_config_two_installs_share_is_written_once() {
         .filter(|change| matches!(change, Change::Keys { path, .. } if *path == game))
         .count();
     assert_eq!(created, 1, "{:?}", outcome.changes);
+}
+
+/// `open`, which reads `res_scale` as absent once the run has saved it.
+fn forgetting(open: OpenFile) -> OpenFile {
+    OpenFile {
+        codec: Box::new(Forgetting {
+            inner: open.codec,
+            key: NativeKey::new("Config.json", None, "res_scale"),
+        }),
+        ..open
+    }
+}
+
+#[test]
+fn a_game_file_the_run_created_is_deleted_when_it_does_not_read_back() {
+    let fixture = ryubing(&game_toml(NEW, "res_scale = 3\n"));
+    let before = snapshot(fixture.home.path());
+    let source = Hooking::new(registry(&fixture), |_, open| {
+        if open.path.ends_with(format!("{NEW}/Config.json")) && !open.original.is_empty() {
+            forgetting(open)
+        } else {
+            open
+        }
+    });
+
+    let report = run_admitted(&fixture, &source, Flags::default());
+
+    let outcome = &report.targets[0];
+    assert_eq!(outcome.status, Status::Failed, "{report:?}");
+    assert!(!exists(&fixture, &format!("games/{NEW}/Config.json")));
+    assert_eq!(snapshot(fixture.home.path()), before);
+}
+
+#[test]
+fn a_config_two_installs_share_is_saved_once() {
+    let fixture = machine(
+        "ryubing-tarball",
+        "ryubing",
+        "[\"Config.json\"]\nres_scale = 2\n",
+    );
+    std::fs::write(
+        fixture.home.path().join("Applications/Ryujinx.AppImage"),
+        "",
+    )
+    .expect("write");
+    let shared = AdapterRegistry::on(Host {
+        flatpak_system: None,
+        ..Host::at(fixture.home.path())
+    })
+    .with_appimage_runtime(Arc::new(StandIn::new().ryubing_release("1.4.0+a2b8127")));
+    let source = Hooking::new(shared, |_, open| {
+        if open.original.contains("\"res_scale\": 2") {
+            forgetting(open)
+        } else {
+            open
+        }
+    });
+
+    let report = run_admitted(&fixture, &source, Flags::default());
+
+    // The read-back fails, and the reason counts the files that were written.
+    let outcome = &report.targets[0];
+    assert_eq!(outcome.status, Status::Failed, "{report:?}");
+    let reason = outcome.reason.as_deref().expect("a reason");
+    assert!(reason.contains("the 1 file(s) written"), "{reason}");
+}
+
+#[test]
+fn a_games_folder_that_is_a_link_is_written_through() {
+    let fixture = ryubing(&game_toml(NEW, "res_scale = 3\n"));
+    let base = fixture.home.path().join(CONFIG);
+    let storage = fixture.home.path().join("storage");
+    std::fs::rename(base.join("games"), &storage).expect("move");
+    std::os::unix::fs::symlink(&storage, base.join("games")).expect("link");
+
+    let report = apply(&fixture);
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    assert!(base.join("games").is_symlink());
+    let text = std::fs::read_to_string(storage.join(NEW).join("Config.json")).expect("read");
+    assert!(text.contains("\"res_scale\": 3"));
+}
+
+#[test]
+fn a_global_entry_warns_for_each_file_it_is_written_to_that_lacks_the_key() {
+    let fixture = ryubing(&format!(
+        "[\"Config.json\"]\nsome_newer_key = true\n{}",
+        game_toml(GAME, "res_scale = 2\n")
+    ));
+    let path = fixture.home.path().join(CONFIG).join("Config.json");
+    let text = std::fs::read_to_string(&path).expect("read");
+    let holding = text.replacen("{\n", "{\n  \"some_newer_key\": false,\n", 1);
+    std::fs::write(&path, holding).expect("write");
+
+    let report = apply(&fixture);
+
+    let lacking: Vec<_> = report.targets[0]
+        .warnings
+        .iter()
+        .filter(|w| w.contains("holds no value for"))
+        .collect();
+    assert_eq!(lacking.len(), 1, "{lacking:?}");
+    assert!(lacking[0].contains(&format!("{GAME}/Config.json")));
+}
+
+#[test]
+fn text_on_a_number_is_refused_for_a_game_that_has_no_file_yet() {
+    let fixture = ryubing(&format!(
+        "[game.{NEW}.\"Config.json\"]\nsome_newer_key = \"text\"\n"
+    ));
+    let path = fixture.home.path().join(CONFIG).join("Config.json");
+    let text = std::fs::read_to_string(&path).expect("read");
+    let holding = text.replacen("{\n", "{\n  \"some_newer_key\": 1,\n", 1);
+    std::fs::write(&path, holding).expect("write");
+
+    let report = run_admitted(&fixture, &registry(&fixture), Flags::default());
+
+    assert_eq!(report.targets[0].status, Status::Refused, "{report:?}");
+    assert!(!exists(&fixture, &format!("games/{NEW}/Config.json")));
 }

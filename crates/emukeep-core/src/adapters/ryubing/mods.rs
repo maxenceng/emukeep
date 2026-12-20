@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use super::cheats;
 use super::installs::Location;
 use crate::adapters::adapter::read_file;
-use crate::adapters::codec::{self, Format};
+use crate::adapters::codec::{self, CodecError, Format};
 use crate::adapters::content::{source_folder, stage_folder};
 use crate::adapters::{AdapterError, GameFiles, OpenFile};
 use crate::intent::{NativeKey, Value};
@@ -136,6 +136,12 @@ fn turn_on(text: &str, folder: &Path) -> Result<String, AdapterError> {
     ) {
         return Ok(text.to_owned());
     }
+    // The codec refuses a path through an item past the end of a list, and takes one through an
+    // object as not there: the loop below would have no end in an object.
+    let past_the_end = NativeKey::new("mods.json", Some("mods/4294967295"), "path");
+    if matches!(file.get(&past_the_end), Ok(None)) {
+        return Err(CodecError::new("mods.json", "`mods` is not a list of mods").into());
+    }
     let mut index = 0;
     loop {
         let section = format!("mods/{index}");
@@ -145,7 +151,8 @@ fn turn_on(text: &str, folder: &Path) -> Result<String, AdapterError> {
             break;
         };
         index += 1;
-        let (Some(Value::String(path)), Ok(Some(Value::Boolean(false)))) =
+        // An entry that does not say is off: Ryubing reads a missing `enabled` as false.
+        let (Some(Value::String(path)), Ok(None | Some(Value::Boolean(false)))) =
             (path, file.get(&key("enabled")))
         else {
             continue;
@@ -193,6 +200,25 @@ mod tests {
             false,
         ));
         assert_eq!(turn_on(&off, Path::new(FOLDER)).expect("same"), off);
+    }
+
+    #[test]
+    fn an_entry_that_does_not_say_whether_it_is_on_is_turned_on() {
+        let before = format!("{{\"mods\": [{{\"path\": \"{FOLDER}\"}}]}}");
+        let after = turn_on(&before, Path::new(FOLDER)).expect("turned on");
+        let file = codec::open(Format::Json, "mods.json", &after).expect("JSON");
+        assert_eq!(
+            file.get(&NativeKey::new("mods.json", Some("mods/0"), "enabled")),
+            Ok(Some(Value::Boolean(true)))
+        );
+    }
+
+    #[test]
+    fn mods_that_are_no_list_are_refused() {
+        for text in ["{\"mods\": {}}", "{\"mods\": {\"a\": 1}}"] {
+            let err = turn_on(text, Path::new(FOLDER)).expect_err(text);
+            assert!(err.to_string().contains("not a list"), "{err}");
+        }
     }
 
     #[test]

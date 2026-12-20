@@ -437,3 +437,59 @@ fn a_cheats_folder_that_cannot_be_read_is_reported_and_not_taken_as_empty() {
         "{report:?}"
     );
 }
+
+#[test]
+fn content_alone_leaves_the_games_settings_as_they_are() {
+    const NEW: &str = "01007300020fb000";
+    let global = "[\"Config.json\"]\ndocked_mode = false\n";
+    // A game with no file keeps reading the global one.
+    let fixture = with_files(&format!("{global}[game.{NEW}]\nplace = [\"mods/Fresh\"]\n"));
+    let report = apply(&fixture);
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    assert!(contents(&fixture, NEW).join("Fresh").is_dir());
+    let games = fixture.home.path().join(CONFIG).join("games");
+    assert!(!games.join(NEW).exists());
+
+    // A game with its own file keeps its values, and the one that differs is named.
+    let fixture = with_files(&format!(
+        "{global}[game.{GAME}]\nplace = [\"mods/Fresh\"]\n"
+    ));
+    let file = mods_json(&fixture, GAME).with_file_name("Config.json");
+    let before = fs::read(&file).expect("read");
+    let report = apply(&fixture);
+    assert_eq!(fs::read(&file).expect("read"), before);
+    assert!(
+        report.targets[0]
+            .warnings
+            .iter()
+            .any(|w| w.contains(&format!("{GAME}/Config.json")) && w.contains("docked_mode")),
+        "{report:?}"
+    );
+}
+
+#[test]
+fn a_name_that_is_both_a_mod_and_a_cheat_is_refused() {
+    let fixture = with_files(&format!(
+        "[game.{GAME}]\nplace = [\"mods/Fly\", \"cheats/89abcdef01234567.txt\"]\nenable = [\"Fly\"]\n"
+    ));
+    fixture.intent_file("files/mods/Fly/exefs/main.pchtxt", "patch");
+    let before = snapshot(fixture.home.path());
+
+    let report = run_admitted(&fixture, &registry(&fixture), Flags::default());
+
+    assert!(
+        refused_with(&report, "both a mod and a cheat"),
+        "{report:?}"
+    );
+    assert_eq!(snapshot(fixture.home.path()), before);
+}
+
+#[test]
+fn a_mods_json_whose_mods_are_no_list_is_refused() {
+    let fixture = with_files(&format!("[game.{GAME}]\nenable = [\"Widescreen\"]\n"));
+    fs::write(mods_json(&fixture, GAME), "{\"mods\": {}}").expect("write");
+
+    let report = run_admitted(&fixture, &registry(&fixture), Flags::default());
+
+    assert!(refused_with(&report, "not a list of mods"), "{report:?}");
+}

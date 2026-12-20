@@ -135,7 +135,9 @@ impl Adapter for RyubingAdapter {
     }
 
     fn game_settings(&self) -> GameSettings {
-        GameSettings::One(CONFIG)
+        // A game has one file, but `One` would open it for a game with only content to place, and
+        // a new one would cut the game off from the global config.
+        GameSettings::Several
     }
 
     fn game_file(&self, install: &Install, game: &str, file: &str) -> Result<PathBuf, Unsupported> {
@@ -224,6 +226,18 @@ impl Adapter for RyubingAdapter {
             Content::Place(relative) => cheats::place(&game, files, source, relative),
             Content::Enable(enabling) => {
                 let name = &enabling.name;
+                if mods::folder_of(&game, files, name)?.is_some()
+                    && cheats::has(&game, files, name)?
+                {
+                    return Err(AdapterError::ContentRefused {
+                        target: self.name.clone(),
+                        name: name.clone(),
+                        reason: format!(
+                            "is both a mod and a cheat of game {}, so it could mean either: rename the mod's folder",
+                            game.id
+                        ),
+                    });
+                }
                 if mods::enable(&game, files, name)? || cheats::enable(&game, files, name)? {
                     return Ok(());
                 }
@@ -261,7 +275,13 @@ impl Adapter for RyubingAdapter {
             return Ok(Vec::new());
         }
         let location = self.located(install)?;
-        let named: Vec<&str> = run.games.iter().map(|(id, _)| id.as_str()).collect();
+        // A game with only content has its settings left as they are, as one not named has.
+        let named: Vec<&str> = run
+            .games
+            .iter()
+            .filter(|(_, files)| !files.settings.is_empty())
+            .map(|(id, _)| id.as_str())
+            .collect();
         games::other_files(&location, &named, run.entries)
     }
 

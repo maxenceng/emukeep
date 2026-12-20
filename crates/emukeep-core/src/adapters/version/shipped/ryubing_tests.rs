@@ -58,6 +58,21 @@ fn the_sdl3_audio_backend_and_gamepad_backend_come_with_1_4_0() {
 }
 
 #[test]
+fn a_hotkey_is_a_key_of_the_keyboard() {
+    let hotkey = key(Some("hotkeys"), "*");
+    for at in ["1.3.3", "1.4.17"] {
+        assert!(
+            has(&hotkey, at, "F35") && has(&hotkey, at, "Unbound"),
+            "{at}"
+        );
+        assert!(
+            !has(&hotkey, at, "F36") && !has(&hotkey, at, "Count"),
+            "{at}"
+        );
+    }
+}
+
+#[test]
 fn polish_and_thai_are_system_languages_from_1_4_0_to_1_4_4_only() {
     let language = key(None, "system_language");
     assert!(!has(&language, "1.3.3", "Polish"));

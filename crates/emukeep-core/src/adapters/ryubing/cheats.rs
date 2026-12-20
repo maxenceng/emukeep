@@ -36,7 +36,8 @@ pub(super) fn names(text: &str) -> Vec<String> {
     let mut found = Vec::new();
     let mut name = "<default>".to_owned();
     let mut instructions = 0;
-    for raw in text.lines() {
+    // Ryubing's reader (`StreamReader`) skips a byte-order mark.
+    for raw in text.strip_prefix('\u{feff}').unwrap_or(text).lines() {
         let line = raw.trim();
         if line.starts_with('[') {
             if !line.ends_with(']') || line.chars().count() < 3 {
@@ -179,6 +180,13 @@ fn files_of(game: &Game<'_>, staged: &GameFiles) -> Result<Vec<(String, String)>
     Ok(all)
 }
 
+/// Whether a cheat file of the game, staged or on disk, has a cheat called `name`.
+pub(super) fn has(game: &Game<'_>, files: &GameFiles, name: &str) -> Result<bool, AdapterError> {
+    Ok(files_of(game, files)?
+        .iter()
+        .any(|(_, text)| names(text).iter().any(|cheat| cheat == name)))
+}
+
 /// Turns the cheat `name` on, in every cheat file of the game that has one of that name. `false`
 /// when none has.
 pub(super) fn enable(
@@ -242,6 +250,10 @@ mod tests {
         let text =
             "04000000 00000000 00000001\n[Infinite HP]\n 04000000 1 2 \n\n[Empty]\n[Moon]\n0\n";
         assert_eq!(names(text), ["<default>", "Infinite HP", "Moon"]);
+        assert_eq!(
+            names("\u{feff}[Infinite HP]\r\n0\r\n\r\n[Moon]\r\n0\r\n"),
+            ["Infinite HP", "Moon"]
+        );
         assert_eq!(names(""), Vec::<String>::new());
         assert_eq!(names("[Only]\n"), Vec::<String>::new());
     }

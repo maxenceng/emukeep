@@ -31,7 +31,9 @@ A name is refused for them. The numbers are the same in 1.3.3, 1.4.0 and Canary 
 
 - **A value of the wrong type, or a word the installed version does not have.** From 1.4.0, one
   value Ryubing cannot read makes it set the whole file aside and start on defaults. On a version
-  emukeep has not checked, an unlisted word is written with a warning.
+  emukeep has not checked, an unlisted word is written with a warning, and so is a controller's word
+  (`controller_type`, a button) on any version.
+- **A whole number too large for the setting**, such as a `gdb_stub_port` above 65535.
 - **`{ unset = true }`.** Ryubing reads a missing key as 0, false or nothing, not as its default.
 - **`version`.** Ryubing raises it when it migrates the file.
 - **For one game, a key Ryubing reads only from the global file**, such as `hotkeys`, `game_dirs` or
@@ -42,4 +44,6 @@ A name is refused for them. The numbers are the same in 1.3.3, 1.4.0 and Canary 
 A game is named by its base title id in lower case, such as `01007300020fa000`. Ryubing reads a
 game's `Config.json` instead of the global one, so a new one starts as a copy of the global config
 that keeps using the global controllers. Global entries are also written to the games the intent
-names.
+has entries for. A game with only mods or cheats keeps the settings it has.
+
+Enabling a name that is both a mod and a cheat of the game is refused: rename the mod's folder.

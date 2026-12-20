@@ -16,7 +16,7 @@ use super::CONFIG;
 use super::game;
 use super::globals::is_global_only;
 use super::installs::Location;
-use super::schema;
+use super::schema::{self, Kind};
 use crate::adapters::adapter::read_file;
 use crate::adapters::codec::{self, Codec, Format};
 use crate::adapters::version::{Lookup, Version, VersionTables};
@@ -78,42 +78,70 @@ impl Judge<'_> {
         warnings: &mut Vec<String>,
     ) -> Result<(), AdapterError> {
         let key = &entry.key;
-        if let Some(reason) = schema::mismatch(key, value) {
-            return Err(self.refuse(reason));
-        }
-        if schema::kind_of(key).is_none()
-            && let Some(held) = self.held(entry, files)?
-            && !same_json_type(&held, value)
-        {
-            return Err(self.refuse(format!(
-                "`{key}` holds {} in the file: {} is another JSON type, and Ryubing would refuse the whole file",
-                schema::describe(&held),
-                schema::describe(value)
-            )));
+        let held = self.held(entry, files)?;
+        // A build newer than the source read may keep a key as another type: its file says so.
+        let kind = schema::kind_of(key).filter(|kind| {
+            self.is_checked() || held.as_ref().is_none_or(|held| kind.is_json_type_of(held))
+        });
+        if kind.is_some() {
+            if let Some(reason) = schema::mismatch(key, value) {
+                return Err(self.refuse(reason));
+            }
+        } else if let Some(held) = &held {
+            if !same_json_type(held, value) {
+                return Err(self.refuse(format!(
+                    "`{key}` holds {} in the file: {} is another JSON type, and Ryubing would refuse the whole file",
+                    schema::describe(held),
+                    schema::describe(value)
+                )));
+            }
+            if matches!((held, value), (Value::Integer(_), Value::Float(_))) {
+                warnings.push(format!(
+                    "`{key}` = {} is written without a check: the file holds {}, and if Ryubing takes only whole numbers there it starts on defaults",
+                    schema::describe(value),
+                    schema::describe(held)
+                ));
+            }
         }
         let Value::String(word) = value else {
             return Ok(());
         };
+        if kind == Some(Kind::Text) {
+            return Ok(());
+        }
         let listed = word_key(key);
         if !self.tables.takes_words(&listed) {
+            warnings.push(format!(
+                "`{key}` = \"{word}\" is written without a check: emukeep does not know which words Ryubing has for it, and one it cannot read makes it start on defaults"
+            ));
             return Ok(());
         }
         let at = self.install.version.as_ref();
         match at.map(|version| self.tables.words(&listed, version)) {
             Some(Lookup::Found(table)) if !table.words.contains(word) => Err(self.refuse(format!(
-                "`{key}` = \"{word}\": Ryubing {} has no such name; it has {}",
+                "`{key}` = \"{word}\": Ryubing {} has no such word; it has {}",
                 self.at(at),
                 table.words.join(", ")
             ))),
             Some(Lookup::Found(_)) => Ok(()),
             Some(Lookup::Unknown | Lookup::NotTabled) | None => {
                 warnings.push(format!(
-                    "`{key}` = \"{word}\" is written without a check: Ryubing {} is not a version whose names were read, and one it cannot read makes it start on defaults",
+                    "`{key}` = \"{word}\" is written without a check: Ryubing {} is not a version whose words were read, and one it cannot read makes it start on defaults",
                     self.at(at)
                 ));
                 Ok(())
             }
         }
+    }
+
+    /// Whether the install's version is one whose source was read: the word lists cover the same
+    /// releases for every key.
+    fn is_checked(&self) -> bool {
+        let read = NativeKey::new(CONFIG, None, "aspect_ratio");
+        self.install
+            .version
+            .as_ref()
+            .is_some_and(|version| matches!(self.tables.words(&read, version), Lookup::Found(_)))
     }
 
     fn at(&self, version: Option<&Version>) -> String {
@@ -125,7 +153,13 @@ impl Judge<'_> {
 
     /// What the file the entry is for holds at its key, before the run.
     fn held(&self, entry: &NativeEntry, files: &mut Files) -> Result<Option<Value>, AdapterError> {
-        Ok(match files.of(self, entry)? {
+        if let Scope::Game { id, .. } = &entry.scope
+            && let Some(file) = files.game(self, id)?
+        {
+            return Ok(file.get(&entry.key)?);
+        }
+        // A new game's file is a copy of the global one.
+        Ok(match files.global(self)? {
             Some(file) => file.get(&entry.key)?,
             None => None,
         })
@@ -142,31 +176,35 @@ impl Judge<'_> {
     ) -> Result<(), AdapterError> {
         let key = &entry.key;
         let holds = |codec: &dyn Codec| codec.get(key).map(|held| held.is_some());
-        let (path, present) = match &entry.scope {
-            Scope::Game { id, .. } => {
-                let path = self.location.game_file(id);
-                match files.game(self, id)? {
-                    Some(file) => (path, holds(file)? || inherits(all, key)),
-                    // A new game's file is a copy of the global one as the run leaves it.
-                    None => {
-                        let global = files.global(self)?;
-                        let present = match global {
-                            Some(file) => holds(file)?,
-                            None => true,
-                        } || sets_globally(all, key);
-                        (path, present)
-                    }
+        let mut lacking = Vec::new();
+        if let Scope::Game { id, .. } = &entry.scope {
+            if let Some(file) = files.game(self, id)? {
+                if !holds(file)? {
+                    lacking.push(self.location.game_file(id));
+                }
+            } else if let Some(global) = files.global(self)?
+                && !holds(global)?
+                && !sets_globally(all, key)
+            {
+                // A new game's file is a copy of the global one as the run leaves it.
+                lacking.push(self.location.game_file(id));
+            }
+        } else {
+            if let Some(file) = files.global(self)?
+                && !holds(file)?
+            {
+                lacking.push(self.install.files[CONFIG].clone());
+            }
+            // The entry is written to the file of each game the intent names too.
+            for id in followers(all, key) {
+                if let Some(file) = files.game(self, id)?
+                    && !holds(file)?
+                {
+                    lacking.push(self.location.game_file(id));
                 }
             }
-            _ => {
-                let path = self.install.files[CONFIG].clone();
-                match files.global(self)? {
-                    Some(file) => (path, holds(file)?),
-                    None => (path, true),
-                }
-            }
-        };
-        if !present {
+        }
+        for path in lacking {
             warnings.push(format!(
                 "{} holds no value for `{key}`: it is written, but Ryubing may not know the key (a typo, or a key of a newer build that it has not migrated in yet)",
                 path.display()
@@ -176,9 +214,26 @@ impl Judge<'_> {
     }
 }
 
-/// Whether a global entry gives `key` its value in a game's file that does not set it.
-fn inherits(all: &[&NativeEntry], key: &NativeKey) -> bool {
-    sets_globally(all, key) && !is_global_only(key)
+/// The games whose file a global entry on `key` is written to: those with entries that do not set
+/// the key, when Ryubing reads it from a game's file.
+fn followers<'a>(all: &[&'a NativeEntry], key: &NativeKey) -> Vec<&'a str> {
+    if is_global_only(key) {
+        return Vec::new();
+    }
+    let mut ids: Vec<&str> = Vec::new();
+    for entry in all {
+        if let Scope::Game { id, .. } = &entry.scope
+            && !ids.contains(&id.as_str())
+        {
+            ids.push(id);
+        }
+    }
+    ids.retain(|id| {
+        !all.iter().any(|entry| {
+            entry.key == *key && matches!(&entry.scope, Scope::Game { id: game, .. } if game == id)
+        })
+    });
+    ids
 }
 
 fn sets_globally(all: &[&NativeEntry], key: &NativeKey) -> bool {
@@ -189,22 +244,15 @@ fn sets_globally(all: &[&NativeEntry], key: &NativeKey) -> bool {
     })
 }
 
-/// `key` as the version tables name it: an array item is called `*`.
+/// `key` as the version tables name it: the place of an item in a list is `*`, and so is the name of
+/// a hotkey, as all of them take the same words.
 fn word_key(key: &NativeKey) -> NativeKey {
-    let section = key.section.as_deref().map(|section| {
-        section
-            .split('/')
-            .map(|part| {
-                if part.bytes().all(|b| b.is_ascii_digit()) && !part.is_empty() {
-                    "*"
-                } else {
-                    part
-                }
-            })
-            .collect::<Vec<_>>()
-            .join("/")
-    });
-    NativeKey::new(&key.file, section.as_deref(), &key.key)
+    let section = key.section.as_deref().map(schema::starred);
+    let name = match section.as_deref() {
+        Some("hotkeys") => "*",
+        _ => &key.key,
+    };
+    NativeKey::new(&key.file, section.as_deref(), name)
 }
 
 /// Whether two values are of one JSON type: numbers are one, whole or not.
@@ -249,18 +297,6 @@ impl Files {
             .find(|(known, _)| known == id)
             .and_then(|(_, file)| file.as_deref()))
     }
-
-    /// The file `entry` is written to.
-    fn of(
-        &mut self,
-        judge: &Judge<'_>,
-        entry: &NativeEntry,
-    ) -> Result<Option<&dyn Codec>, AdapterError> {
-        match &entry.scope {
-            Scope::Game { id, .. } => self.game(judge, id),
-            _ => self.global(judge),
-        }
-    }
 }
 
 fn open(target: &str, path: &Path) -> Result<Option<Box<dyn Codec>>, AdapterError> {
@@ -287,6 +323,8 @@ mod tests {
             word_key(&nested).section.as_deref(),
             Some("player_input_assignments/*/devices/*")
         );
+        let hotkey = NativeKey::new(CONFIG, Some("hotkeys"), "pause");
+        assert_eq!(word_key(&hotkey).key, "*");
         let plain = NativeKey::new(CONFIG, None, "aspect_ratio");
         assert_eq!(word_key(&plain), plain);
     }
