@@ -12,9 +12,10 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
   adapter trait and generic file adapter, #64 `emukeep doctor`.
 - Done: phase 2, settings survive a reset: #30 Dolphin adapter, #34 PCSX2 adapter, #35
   DuckStation adapter, #39 `emukeep apply`, #38 EmuDeck and ES-DE frontend adapters.
-- Phase 3 under way: #31 Eden adapter, #32 Cemu adapter and #33 Azahar adapter done.
-- Nothing is ready to start: build tickets #36, #37, #40–#50, #58–#63, #70, #75 and #76 are
-  drafts. Next is phase 3: refine #36 or #37.
+- Phase 3 under way: #31 Eden adapter, #32 Cemu adapter, #33 Azahar adapter and #36 RetroArch
+  adapter done.
+- Nothing is ready to start: build tickets #37, #40–#50, #58–#63, #70, #75 and #76 are drafts.
+  Next is the last of phase 3: refine #37.
 
 ## Phase 0: import design (done)
 
@@ -46,7 +47,8 @@ touches diff clean against today's.
 - [x] #31 Eden adapter
 - [x] #32 Cemu adapter
 - [x] #33 Azahar adapter
-- [ ] #36 RetroArch · #37 Ryubing (any order)
+- [x] #36 RetroArch adapter
+- [ ] #37 Ryubing adapter
 
 ## Phase 4: controllers
 
