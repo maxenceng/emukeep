@@ -221,9 +221,27 @@ Observed runs, 2026-12-20, on a CachyOS desktop (not SteamOS), by hand: no probe
 - **Afterwards** the real `retroarch.cfg` was unchanged by checksum, and every file of the real `~/.var/app/org.libretro.RetroArch` by size and modification time.
 - **AppImage and native:** not run. The official 1.22.2 AppImage was unpacked without running it: it holds `usr/bin/retroarch`, whose text has the version where the adapter reads it, and it ships with a `<name>.AppImage.home` folder beside it.
 
+## Ryubing probe recipe
+
+The Ryubing adapter's `probe_recipe` is this document applied, corrected by the runs below: no display, started as `Ryujinx --no-gui --list-input-ids <placeholder>` with `SDL_VIDEO_DRIVER=dummy`, and closed with SIGTERM. The placeholder names no file: the argument is required, and never opened.
+
+Observed runs, 2026-12-20, on a CachyOS desktop (not SteamOS), by hand: no probe runner exists yet. The build was the official Canary 1.4.15 tarball, on scratch configs made from EmuDeck's shipped `Config.json`.
+
+- **Isolation, proven first.** Every run was under `bwrap`: the system read-only, no network, no display, an empty decoy folder mounted at the real home's path, and `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` in a scratch folder. Before Ryubing started, a test write to each place landed in the scratch and decoy folders. No run wrote to the decoy home, and the machine had no `~/.config/Ryujinx` before or after.
+- **`--no-gui` alone does not load the config.** The input argument is required (`Headless/Options.cs:449`; the same in the 1.3.3 and 1.4.0 source), so it prints its help and exits with code 0, leaving an old `Config.json` as it was. This corrects what #3 inferred, and the exit code does not tell.
+- **`--no-gui --list-input-ids <placeholder>`** loads, migrates and saves the config before it lists the inputs. A version 70 file came back as version 73, with `audio_backend` changed from `SDL2` to `SDL3`. A second run changed nothing.
+- **Without a video device it aborts** (exit code 134, `No available video device`), after the save. `SDL_VIDEO_DRIVER=dummy` cures it.
+- **With the dummy driver it never exits by itself**: it was still running after 60 seconds, its inputs listed. SDL's event thread is the likely reason **(inferred)**.
+- **SIGTERM**, sent to the `Ryujinx` process once the inputs were listed, ended it in under 0.1 seconds with exit code 143. The saved config was unchanged by the close.
+- **What a save changes besides the migration:** a key Ryubing does not know is dropped, a missing `audio_volume` becomes 0, and a folder in `game_dirs` that does not exist is removed (which is itself enough to cause a save). A probe that cannot see the user's game folders will show that last one as a difference.
+- **A config it refuses:** version 999 was renamed to `Config.json.<date>.invalid`. With `aspect_ratio = "16:9"` the headless start left the file as it was, not renamed: only the GUI start renames it (`Program.cs:357`). So an unchanged file does not prove that the config was read.
+- **With a network** it would also download `gamecontrollerdb.txt` into its base folder at start (`SDL3Driver.cs:105`, read from the source; the runs had none).
+- **The process** has the command name `Ryujinx` and the executable `<folder>/Ryujinx`.
+- **AppImage, Flatpak and native:** not run.
+
 ## Limits
 
-- Apart from the RetroArch runs above, nothing was executed: no emulator, no Deck. Signal delivery into the Flatpak PID namespace, Qt/wx startup under headless gamescope, and the `WM_DELETE_WINDOW` close all need one on-device test.
+- Apart from the observed runs above, nothing was executed: no emulator, no Deck. Signal delivery into the Flatpak PID namespace, Qt/wx startup under headless gamescope, and the `WM_DELETE_WINDOW` close all need one on-device test.
 - The SteamOS package list comes from one user's `pacman -Q` on 3.9.5 (a third-party gist), not from a Valve manifest. A user could have added packages; packages missing from that list are still very likely missing from the image. Valve publishes no image manifest that I found.
 - Not checked: the Ryubing Flatpak wrapper (Flathub repo returned 403), Eden's AppImage AppRun (built in a separate CI repo), and the PCSX2 Flatpak's current manifest (the Flathub repo has not changed since 2024; it may be built elsewhere).
 - The first-run table covers the dialogs named in the ticket plus the ones I found next to them (update checks, Eden keys). It is not an exhaustive audit of every modal each emulator can show.
