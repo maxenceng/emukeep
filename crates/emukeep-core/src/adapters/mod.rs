@@ -68,7 +68,7 @@ pub use esde::EsDeAdapter;
 pub use generic::GenericFileAdapter;
 pub use host::Host;
 pub use pcsx2::Pcsx2Adapter;
-pub use process::{ProcessList, SystemProcesses, running_refusal};
+pub use process::{ProcessList, SystemProcesses};
 pub use registry::AdapterRegistry;
 pub use retroarch::RetroArchAdapter;
 pub use ryubing::RyubingAdapter;

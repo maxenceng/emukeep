@@ -1,10 +1,11 @@
 //! One target of an apply run, from the checks before it to the files after it.
 
 use super::changes;
+use super::running_refusal;
 use super::save::{Unsaved, save};
 use super::stage::stage;
 use super::{Admission, Machine, Request, Status, TargetOutcome};
-use crate::adapters::{AdapterError, running_refusal};
+use crate::adapters::AdapterError;
 use crate::intent::{Intent, Target};
 
 /// Applies `intent` to the target `name`, which is `target` in the intent, and says how it ended.

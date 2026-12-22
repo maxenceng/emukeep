@@ -47,6 +47,7 @@ mod global;
 mod outcome;
 mod placements;
 mod render;
+mod running;
 mod save;
 mod stage;
 mod target;
@@ -57,6 +58,7 @@ use crate::intent::{Intent, Target};
 
 pub use outcome::{Change, Report, Status, TargetOutcome};
 pub use render::{json, text};
+pub use running::running_refusal;
 
 /// What `apply` was asked.
 #[derive(Debug, Clone, Copy)]

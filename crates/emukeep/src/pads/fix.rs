@@ -6,8 +6,9 @@
 
 use emukeep_core::adapters::restore::{backup, failed};
 use emukeep_core::adapters::{
-    Adapter, AutoMapEmulator, BindingFix, Install, ProcessList, StagedFile, running_refusal,
+    Adapter, AutoMapEmulator, BindingFix, Install, ProcessList, StagedFile,
 };
+use emukeep_core::apply::running_refusal;
 use emukeep_core::controllers::Verdict;
 
 use super::model::{AutoMapState, AutoMapView, Change, InstallReport, Line, Request};
