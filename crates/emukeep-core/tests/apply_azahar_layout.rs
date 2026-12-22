@@ -133,3 +133,24 @@ fn a_motion_source_sets_the_profiles_motion_device_and_none_named_leaves_it() {
         "\"engine:cemuhookudp\""
     );
 }
+
+#[test]
+fn the_mouse_stays_the_touchscreen_when_the_keyboard_bindings_go() {
+    let fixture = azahar("[layout.3ds]\n");
+    let path = fixture.home.path().join(CONFIG);
+    let text = std::fs::read_to_string(&path).expect("the config");
+    let touch = "profiles\\1\\touch_device=engine:emu_window\n";
+    std::fs::write(
+        &path,
+        text.replacen("[Controls]\n", &format!("[Controls]\n{touch}"), 1),
+    )
+    .expect("write the touch device");
+
+    let report = run(&fixture, &pads(), Flags::default());
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    assert!(
+        fixture.home.read(CONFIG).contains(touch),
+        "the mouse is the touchscreen"
+    );
+}
