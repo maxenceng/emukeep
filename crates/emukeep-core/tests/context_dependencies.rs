@@ -62,3 +62,37 @@ fn no_context_depends_on_doctor() {
         );
     }
 }
+
+/// `unsafe` is denied by the workspace lints, and allowed in one module: the SDL3 FFI.
+#[test]
+fn only_the_sdl3_ffi_is_allowed_unsafe() {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = Vec::new();
+    rust_files(&src, &mut files);
+    let mut allowing: Vec<String> = Vec::new();
+    for file in files {
+        let text = fs::read_to_string(&file).expect("read a source file");
+        let relative = file
+            .strip_prefix(&src)
+            .expect("under src")
+            .display()
+            .to_string();
+        let allows = text.contains("allow(unsafe_code)");
+        let uses = text.contains("unsafe {")
+            || text.contains("unsafe fn")
+            || text.contains("unsafe extern");
+        let is_ffi = relative == "controllers/sdl3/ffi.rs";
+        assert!(
+            !uses || is_ffi,
+            "{relative} uses `unsafe` outside the SDL3 FFI"
+        );
+        if allows {
+            allowing.push(relative);
+        }
+    }
+    assert_eq!(
+        allowing,
+        ["controllers/sdl3/mod.rs"],
+        "the one `#[allow(unsafe_code)]` is on the FFI module"
+    );
+}
