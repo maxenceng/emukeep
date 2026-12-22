@@ -202,7 +202,7 @@ impl<'a> Resolver<'a> {
             CacheKey::new(
                 slot(library),
                 format!(
-                    "devices:\n{devices}\nlibrary: {}\n{stamped}\n{}",
+                    "wire: 2\ndevices:\n{devices}\nlibrary: {}\n{stamped}\n{}",
                     slot(library),
                     setup.fingerprint()
                 ),

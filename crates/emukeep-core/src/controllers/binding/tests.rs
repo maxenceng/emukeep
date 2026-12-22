@@ -23,6 +23,7 @@ fn pad(order: usize, vendor: u16, product: u16, name: &str, kind: PadType) -> Co
         serial: None,
         name: name.to_owned(),
         kind,
+        details: Default::default(),
     }
 }
 

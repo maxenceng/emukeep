@@ -1,4 +1,5 @@
 use super::*;
+use crate::layout::FaceLabels;
 
 fn pad(order: usize, serial: Option<&str>, name: &str) -> ConnectedPad {
     ConnectedPad {
@@ -9,6 +10,7 @@ fn pad(order: usize, serial: Option<&str>, name: &str) -> ConnectedPad {
         serial: serial.map(str::to_owned),
         name: name.to_owned(),
         kind: PadType::Ps4,
+        details: Default::default(),
     }
 }
 
@@ -77,4 +79,32 @@ fn every_pad_type_reads_back_as_itself() {
     for kind in TYPES {
         assert_eq!(type_from_id(type_id(kind)), Some(kind));
     }
+}
+
+#[test]
+fn the_details_sdl_gives_a_pad_read_back_whole() {
+    let mut detailed = pad(0, None, "Wireless Controller");
+    detailed.details = PadDetails {
+        player_index: Some(2),
+        mapping: Some("0300,PS4 Controller,a:b0,dpup:h0.1,".to_owned()),
+        labels: Some(FaceLabels::NINTENDO),
+    };
+
+    let (_, read) = read_output(&output("x", std::slice::from_ref(&detailed))).expect("output");
+
+    assert_eq!(read, [detailed]);
+}
+
+#[test]
+fn a_pad_written_before_the_details_existed_reads_with_none() {
+    let text = output("x", &[pad(0, None, "n")]);
+    let older = text
+        .replace(",\"player_index\":null", "")
+        .replace(",\"mapping\":null", "")
+        .replace(",\"labels\":null", "");
+    assert!(!older.contains("mapping"), "{older}");
+
+    let (_, read) = read_output(&older).expect("output");
+
+    assert_eq!(read[0].details, PadDetails::default());
 }

@@ -1,6 +1,7 @@
 //! One pad SDL3 enumerates.
 
 use super::{Hardware, PhysicalPad, SdlGuid, Unidentifiable};
+use crate::layout::FaceLabels;
 
 /// The kind of pad SDL3 says a joystick is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,6 +34,19 @@ pub struct ConnectedPad {
     pub serial: Option<String>,
     pub name: String,
     pub kind: PadType,
+    pub details: PadDetails,
+}
+
+/// What SDL3 says of a pad beyond who it is, which layouts need.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PadDetails {
+    /// The player index SDL gives the pad: under Steam, the Steam Input slot.
+    pub player_index: Option<u32>,
+    /// SDL's mapping of the pad, the string that says which joystick button, hat or axis each
+    /// gamepad element is.
+    pub mapping: Option<String>,
+    /// The letters SDL prints on the pad's face buttons.
+    pub labels: Option<FaceLabels>,
 }
 
 impl ConnectedPad {

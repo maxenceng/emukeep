@@ -50,6 +50,7 @@ pub(super) fn pad(
         serial: None,
         name: name.to_owned(),
         kind,
+        details: Default::default(),
     }
 }
 

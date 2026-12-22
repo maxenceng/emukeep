@@ -33,6 +33,20 @@ pub enum Family {
 }
 
 impl Family {
+    /// The family the intent calls `name`: a maker (`playstation`, `xbox`, `nintendo`, `steam`)
+    /// or a model by vendor and product (`054c:09cc`). `None` for any other name.
+    pub fn named(name: &str) -> Option<Self> {
+        match name {
+            "playstation" => Some(Self::PlayStation),
+            "xbox" => Some(Self::Xbox),
+            "nintendo" => Some(Self::Nintendo),
+            "steam" => Some(Self::Steam),
+            other => crate::layout::family_problem(other)
+                .is_none()
+                .then(|| Self::Other(other.to_lowercase())),
+        }
+    }
+
     /// The family of a connected pad, from the type SDL gives it. A pad SDL types as a plain
     /// gamepad or not at all is a family of its own, by vendor and product.
     pub fn of_pad(pad: &ConnectedPad) -> Self {

@@ -10,7 +10,8 @@ use std::sync::Mutex;
 
 use libloading::Library;
 
-use crate::controllers::{ConnectedPad, EnumerateError, PadType, SdlGuid, Setup};
+use crate::controllers::{ConnectedPad, EnumerateError, PadDetails, PadType, SdlGuid, Setup};
+use crate::layout::{Face, FaceLabels};
 
 /// `SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD`: the joystick and gamepad subsystems, with no video, so
 /// nothing needs a display.
@@ -54,6 +55,9 @@ struct Api {
     open_joystick: unsafe extern "C" fn(JoystickId) -> *mut c_void,
     close_joystick: unsafe extern "C" fn(*mut c_void),
     serial: unsafe extern "C" fn(*mut c_void) -> *const c_char,
+    player_index_for_id: unsafe extern "C" fn(JoystickId) -> c_int,
+    mapping_for_id: unsafe extern "C" fn(JoystickId) -> *mut c_char,
+    label_for_type: unsafe extern "C" fn(c_int, c_int) -> c_int,
 }
 
 /// The function `name` of `library`, which must have the type `T`.
@@ -93,6 +97,9 @@ impl Api {
                 open_joystick: symbol(library, "SDL_OpenJoystick")?,
                 close_joystick: symbol(library, "SDL_CloseJoystick")?,
                 serial: symbol(library, "SDL_GetJoystickSerial")?,
+                player_index_for_id: symbol(library, "SDL_GetJoystickPlayerIndexForID")?,
+                mapping_for_id: symbol(library, "SDL_GetGamepadMappingForID")?,
+                label_for_type: symbol(library, "SDL_GetGamepadButtonLabelForType")?,
             })
         }
     }
@@ -274,7 +281,55 @@ fn describe(api: &Api, order: usize, id: JoystickId) -> ConnectedPad {
         serial: serial_of(api, id),
         name: name.unwrap_or_default(),
         kind: pad_type(kind),
+        details: details_of(api, id, kind),
     }
+}
+
+/// `SDL_GAMEPAD_BUTTON_SOUTH`, `EAST`, `WEST` and `NORTH`.
+const FACE_BUTTONS: [c_int; 4] = [0, 1, 2, 3];
+
+/// What SDL says of joystick `id`, a gamepad of SDL type number `kind`, beyond who it is.
+fn details_of(api: &Api, id: JoystickId, kind: c_int) -> PadDetails {
+    // SAFETY: SDL is started and `id` was just listed. `SDL_GetJoystickPlayerIndexForID` reads
+    // and returns -1 for none.
+    let index = unsafe { (api.player_index_for_id)(id) };
+    // SAFETY: SDL is started and `id` is listed; the mapping is null for a joystick that is no
+    // gamepad, and otherwise a string SDL allocated, which is copied and freed here.
+    let mapping = unsafe {
+        let raw = (api.mapping_for_id)(id);
+        let copied = text(raw);
+        if !raw.is_null() {
+            (api.free)(raw.cast());
+        }
+        copied
+    };
+    PadDetails {
+        player_index: u32::try_from(index).ok(),
+        mapping: mapping.filter(|mapping| !mapping.is_empty()),
+        labels: face_labels(api, kind),
+    }
+}
+
+/// The letters SDL prints on a pad of type `kind`'s four face buttons, or `None` when SDL gives
+/// one no letter. A PlayStation pad's cross counts as an A, its circle as a B, and so on.
+fn face_labels(api: &Api, kind: c_int) -> Option<FaceLabels> {
+    let label = |button: c_int| {
+        // SAFETY: a pure lookup in SDL's tables, which needs SDL to be loaded and no more.
+        match unsafe { (api.label_for_type)(kind, button) } {
+            1 | 5 => Some(Face::A),
+            2 | 6 => Some(Face::B),
+            3 | 7 => Some(Face::X),
+            4 | 8 => Some(Face::Y),
+            _ => None,
+        }
+    };
+    let [south, east, west, north] = FACE_BUTTONS.map(label);
+    Some(FaceLabels {
+        south: south?,
+        east: east?,
+        west: west?,
+        north: north?,
+    })
 }
 
 /// The serial of joystick `id`, which SDL gives only for one that is open; `None` when it reports

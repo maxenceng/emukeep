@@ -10,6 +10,7 @@ fn pad(vendor: u16, product: u16, name: &str, kind: PadType) -> ConnectedPad {
         serial: None,
         name: name.to_owned(),
         kind,
+        details: Default::default(),
     }
 }
 
