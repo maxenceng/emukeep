@@ -245,3 +245,27 @@ file = "GameSettings.ini"
 section = "Console"
 key = "Enable8MBRAM"
 from = "0.1-12570"
+
+# The SDL DuckStation reads input through (`src/util/sdl_input_source.cpp`,
+# `CMakeModules/DuckStationDependencies.cmake`), checked at 0.1-8521 (the commit before the move),
+# 0.1-8522, 0.1-9484 and master 2bfeb045 (0.1-13337). SDL2 up to 0.1-8521; SDL3 from 0.1-8522
+# (4e97420b3 "InputManager: Switch to SDL3", 2025-01-24). The Wii U Pro and DualShock 3 HIDAPI
+# drivers are on throughout; from 0.1-9484 (54ab073f1, 2025-08-13) the Xbox one is a setting,
+# `SDLJoystickXboxHIDAPI`, on by default off Windows. What a user sets for it, or adds under
+# `[SDLHints]`, is not read yet.
+
+[[sdl]]
+until = "0.1-8522"
+major = 2
+hints = ["SDL_JOYSTICK_HIDAPI_WII=1", "SDL_JOYSTICK_HIDAPI_PS3=1"]
+
+[[sdl]]
+from = "0.1-8522"
+until = "0.1-9484"
+major = 3
+hints = ["SDL_JOYSTICK_HIDAPI_WII=1", "SDL_JOYSTICK_HIDAPI_PS3=1"]
+
+[[sdl]]
+from = "0.1-9484"
+major = 3
+hints = ["SDL_JOYSTICK_HIDAPI_WII=1", "SDL_JOYSTICK_HIDAPI_PS3=1", "SDL_JOYSTICK_HIDAPI_XBOX=1"]

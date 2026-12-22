@@ -13,6 +13,7 @@ use super::content::{Resources, Unreadable};
 use super::host::Host;
 use super::locate;
 use super::process::{ProcessList, run_state, runs_executable, worse};
+use super::sdl::SdlSource;
 use super::version::{self, VersionTables};
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 
@@ -149,6 +150,14 @@ impl Adapter for DuckstationAdapter {
             written: location.config(),
             other,
         })
+    }
+
+    fn sdl_source(&self, install: &Install) -> Option<SdlSource> {
+        let table = version::duckstation().sdl(install.version.as_ref())?;
+        Some(SdlSource::new(
+            table,
+            &self.location(install)?.sdl_shipped(),
+        ))
     }
 
     fn open(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError> {

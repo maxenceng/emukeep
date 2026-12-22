@@ -119,3 +119,25 @@ fn dolphin_dropped_bb_dump_port_in_a_dev_build_that_no_release_holds_yet() {
     assert_eq!(at("2609-207").as_deref(), Some("2609-207"));
     assert_eq!(at("2612").as_deref(), Some("2609-207"));
 }
+
+#[test]
+fn dolphin_reads_sdl2_up_to_2506_and_sdl3_from_2509_with_the_hints_of_each_release() {
+    let row = |at: &str| dolphin().sdl(Some(&version(at))).expect("a row");
+    let names =
+        |at: &str| -> Vec<String> { row(at).hints.iter().map(|(name, _)| name.clone()).collect() };
+
+    assert_eq!(row("2407").major, 2);
+    assert_eq!(row("2506").major, 2);
+    assert_eq!(row("2509").major, 3);
+    assert!(names("2509").is_empty());
+    assert_eq!(names("2512"), ["SDL_JOYSTICK_HIDAPI_GAMECUBE"]);
+    assert_eq!(
+        names("2603"),
+        [
+            "SDL_JOYSTICK_HIDAPI_COMBINE_JOY_CONS",
+            "SDL_JOYSTICK_HIDAPI_VERTICAL_JOY_CONS",
+            "SDL_JOYSTICK_HIDAPI_GAMECUBE"
+        ]
+    );
+    assert_eq!(dolphin().sdl(None).map(|row| row.major), Some(3));
+}

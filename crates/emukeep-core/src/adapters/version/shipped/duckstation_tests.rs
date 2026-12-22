@@ -129,3 +129,19 @@ fn a_renamed_key_is_not_a_dropped_one_and_the_other_way_round() {
 fn duckstation_versions_are_read_as_commit_counts_since_its_tag() {
     assert_eq!(duckstation().scheme(), VersionScheme::CommitsSinceTag);
 }
+
+#[test]
+fn duckstation_reads_sdl3_from_build_8522_and_turns_the_xbox_driver_on_from_9484() {
+    let row = |at: &str| duckstation().sdl(Some(&version(at))).expect("a row");
+    let has_xbox = |at: &str| {
+        row(at)
+            .hints
+            .iter()
+            .any(|(name, value)| name == "SDL_JOYSTICK_HIDAPI_XBOX" && value == "1")
+    };
+
+    assert_eq!(row("0.1-8521").major, 2);
+    assert_eq!(row("0.1-8522").major, 3);
+    assert!(!has_xbox("0.1-9483"));
+    assert!(has_xbox("0.1-9484"));
+}

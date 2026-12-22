@@ -663,7 +663,8 @@ pub trait Adapter {
 
     /// The SDL `install` reads input through: the major version, the hints it sets, and the copy of
     /// libSDL3 it ships, which `pads` enumerates the connected pads with. `None` for a target that
-    /// reads no input through SDL, or whose adapter does not know how it does yet.
+    /// reads no input through SDL: a frontend, a generic target, or RetroArch on a joypad driver
+    /// that is not SDL's (`udev`, its default on Linux).
     fn sdl_source(&self, _install: &Install) -> Option<SdlSource> {
         None
     }

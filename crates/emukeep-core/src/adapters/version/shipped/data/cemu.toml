@@ -1,0 +1,23 @@
+# Cemu (https://github.com/cemu-project/Cemu): only the SDL it reads input through. Cemu has no
+# other version tables, so its adapter writes every native entry as it is and reads this file for
+# `pads` alone.
+#
+# Checked against `src/input/api/SDL/SDLControllerProvider.cpp` and `CMakeLists.txt` at the release
+# tags v2.0-94, v2.1 and v2.6, and at master cf79c58 (2026-12-21). A range runs from `from` up to,
+# not including, `until`.
+#
+# Every release up to 2.6 reads SDL2. Master moved to SDL3 in f3fecba ("Migrate from SDL2 to SDL3
+# 3.4.2", 2026-05-08), after 2.6, so the next release, which Cemu's release workflow numbers 2.7, is
+# taken to read SDL3; a build without a version (a commit hash) gets the newest row. The hints are
+# the ones that decide which HIDAPI driver opens a pad, which changes its GUID; Cemu also sets
+# background events, enhanced reports and rumble, which change no pad.
+
+[[sdl]]
+until = "2.7"
+major = 2
+hints = ["SDL_JOYSTICK_HIDAPI_PS4=1", "SDL_JOYSTICK_HIDAPI_PS5=1", "SDL_JOYSTICK_HIDAPI_GAMECUBE=1", "SDL_JOYSTICK_HIDAPI_SWITCH=1", "SDL_JOYSTICK_HIDAPI_JOY_CONS=1", "SDL_JOYSTICK_HIDAPI_STADIA=1", "SDL_JOYSTICK_HIDAPI_STEAM=1", "SDL_JOYSTICK_HIDAPI_LUNA=1"]
+
+[[sdl]]
+from = "2.7"
+major = 3
+hints = ["SDL_JOYSTICK_HIDAPI_PS4=1", "SDL_JOYSTICK_HIDAPI_PS5=1", "SDL_JOYSTICK_HIDAPI_GAMECUBE=1", "SDL_JOYSTICK_HIDAPI_SWITCH=1", "SDL_JOYSTICK_HIDAPI_SWITCH2=1", "SDL_JOYSTICK_HIDAPI_JOY_CONS=1", "SDL_JOYSTICK_HIDAPI_STADIA=1", "SDL_JOYSTICK_HIDAPI_STEAM=1", "SDL_JOYSTICK_HIDAPI_LUNA=1"]

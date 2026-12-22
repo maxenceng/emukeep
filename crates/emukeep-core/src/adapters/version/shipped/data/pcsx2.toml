@@ -186,3 +186,20 @@ file = "PCSX2.ini"
 section = "EmuCore"
 key = "McdFolderAutoManage"
 from = "2.7.64"
+
+# The SDL PCSX2 reads input through (`pcsx2/Input/SDLInputSource.cpp`, `cmake/SearchForStuff.cmake`),
+# checked at v2.0.0, v2.3.197, v2.3.198 and master af128f3b8 (v2.9.258). SDL2 up to v2.3.197; SDL3
+# from v2.3.198 (ac1a6d334 "Deps: Update to SDL3", 2025-03-02). On Linux every one of them turns on
+# the HIDAPI drivers of the Wii U Pro and the DualShock 3; the others it sets are for Windows or
+# macOS, or change no pad. What a user adds under `[SDLHints]` of PCSX2.ini is not read yet.
+
+[[sdl]]
+from = "2.0.0"
+until = "2.3.198"
+major = 2
+hints = ["SDL_JOYSTICK_HIDAPI_WII=1", "SDL_JOYSTICK_HIDAPI_PS3=1"]
+
+[[sdl]]
+from = "2.3.198"
+major = 3
+hints = ["SDL_JOYSTICK_HIDAPI_WII=1", "SDL_JOYSTICK_HIDAPI_PS3=1"]

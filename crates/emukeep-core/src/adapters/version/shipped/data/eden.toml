@@ -179,3 +179,24 @@ file = "qt-config.ini"
 section = "UI"
 key = "disableControllerApplet"
 from = "0.2.2-rc0"
+
+# The SDL Eden reads input through (`src/input_common/drivers/sdl_driver.cpp`), checked at every
+# release tag from v0.0.3-rc1 to v0.2.1 and at master 8bc56280e (2026-12-22). Every release reads
+# SDL2. Master moved to SDL3 in ad2e1cc55 ("Update to SDL3", 2026-05-18), which v0.2.1 was cut
+# without, so a build from 0.2.2-rc0 on is taken to read SDL3. The hints are those of the default
+# settings: Eden's own Joy-Con driver is on (`enable_joycon_driver`), so SDL leaves the Joy-Cons to
+# it; its Pro Controller driver is off, so SDL's opens a Pro Controller; SDL's Xbox HIDAPI driver is
+# off. On SDL3 Eden also turns on the Steam Controller's. A user who flips either Eden driver, or
+# the Steam bypass of the console applet modes, is enumerated as a default one: settings are not
+# read yet.
+
+[[sdl]]
+from = "0.0.3-rc1"
+until = "0.2.2-rc0"
+major = 2
+hints = ["SDL_JOYSTICK_HIDAPI_JOY_CONS=0", "SDL_JOYSTICK_HIDAPI_SWITCH=1", "SDL_JOYSTICK_HIDAPI_XBOX=0"]
+
+[[sdl]]
+from = "0.2.2-rc0"
+major = 3
+hints = ["SDL_JOYSTICK_HIDAPI_STEAM=1", "SDL_JOYSTICK_HIDAPI_JOY_CONS=0", "SDL_JOYSTICK_HIDAPI_SWITCH=1", "SDL_JOYSTICK_HIDAPI_XBOX=0"]

@@ -85,3 +85,24 @@ from = "1.21.0"
 file = "*.cfg"
 key = "input_turbo_default_button"
 from = "1.21.0"
+
+# The SDL RetroArch reads input through is the joypad driver `retroarch.cfg` names, not its version:
+# `input_joypad_driver = "sdl2"` (what EmuDeck writes) reads SDL2, `"sdl3"` SDL3, and anything else,
+# `udev` by default on Linux, no SDL at all. The adapter reads that key and takes the major from it;
+# a row's `major` is the `sdl2` driver's, the only SDL driver of every release vouched for.
+#
+# Checked at v1.22.2 (`input/drivers_joypad/sdl_joypad.c`) and master faa6301159 (2026-12-22,
+# `sdl2_joypad.c`, `sdl3_joypad.c`). v1.22.2 sets no hint that changes a pad (only PS4 rumble).
+# After it, master turns on the HIDAPI Wii driver in both SDL drivers and adds `sdl3` (7f6d624094
+# "Add SDL3 Controller Support", 2026-06-24), but still says 1.22.2: a nightly is enumerated without
+# the Wii hint until a release from 1.23 on carries it.
+
+[[sdl]]
+from = "1.19.1"
+until = "1.23"
+major = 2
+
+[[sdl]]
+from = "1.23"
+major = 2
+hints = ["SDL_JOYSTICK_HIDAPI_WII=1"]

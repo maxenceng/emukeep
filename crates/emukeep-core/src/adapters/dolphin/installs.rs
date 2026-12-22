@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::adapters::version::{Version, VersionScheme};
-use crate::adapters::{Host, Install, InstallKind};
+use crate::adapters::{Host, Install, InstallKind, Shipped};
 use crate::adapters::{flatpak, metainfo};
 
 pub(super) const FLATPAK_ID: &str = "org.DolphinEmu.dolphin-emu";
@@ -29,6 +29,9 @@ pub(super) struct Found {
     pub game_settings: PathBuf,
     /// The `GameSettings` Dolphin ships, when the install has them.
     pub sys_game_settings: Option<PathBuf>,
+    /// What the install ships that SDL can be loaded from: a Flatpak's `/app`; a native install's
+    /// libraries are the system's.
+    pub sdl: Shipped,
 }
 
 /// Where Dolphin keeps what the user changed. Both may not exist yet, when Dolphin never ran.
@@ -49,7 +52,12 @@ pub(super) fn detect(host: &Host) -> Vec<Found> {
             games: user.join("data/dolphin-emu/GameSettings"),
         };
         let shipped = shipped_games(&active.join("files"));
-        found.push(found_at(InstallKind::Flatpak, version, &dirs, shipped));
+        let mut one = found_at(InstallKind::Flatpak, version, &dirs, shipped);
+        one.sdl = Shipped::Flatpak {
+            app_id: FLATPAK_ID.to_owned(),
+            files: active.join("files"),
+        };
+        found.push(one);
     }
     if let Some(prefix) = native_prefix(host) {
         let version = read_version(&prefix.join(METAINFO));
@@ -85,6 +93,7 @@ fn found_at(
         },
         game_settings: dirs.games.clone(),
         sys_game_settings,
+        sdl: Shipped::Nothing,
     }
 }
 

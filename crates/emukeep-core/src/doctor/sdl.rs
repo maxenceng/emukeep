@@ -11,7 +11,7 @@ use crate::intent::Intent;
 /// What loading one target's SDL3 found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SdlFinding {
-    /// The target reads no input through SDL, or its adapter does not know how yet.
+    /// The target reads no input through SDL.
     NotApplicable,
     /// The command did not look: loading SDL is left to the commands that need it.
     NotChecked,
