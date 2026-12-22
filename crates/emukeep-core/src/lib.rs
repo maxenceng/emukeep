@@ -10,3 +10,4 @@ pub mod doctor;
 pub mod intent;
 mod json;
 mod json_read;
+pub mod layout;

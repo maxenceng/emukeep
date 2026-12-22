@@ -114,19 +114,19 @@ fn a_per_game_native_entry_wins_over_a_semantic_one() {
 
 #[test]
 fn a_native_entry_on_a_binding_a_layout_owns_is_refused_at_load() {
-    let psx = "[layout.psx]\ncross = \"south\"\n";
+    let psx = "[layout.ps1]\ncross = \"south\"\n";
     let pad = "[\"settings.ini\".Pad2]\nCross = \"SDL-0/FaceSouth\"\n";
     let refused = files(psx, pad);
-    assert!(refused.expect_err("refused")[0].contains("written by layout `psx`"));
+    assert!(refused.expect_err("refused")[0].contains("written by layout `ps1`"));
     // A layout of another system does not own them.
-    assert!(files("[layout.gamecube]\nA = \"south\"\n", pad).is_ok());
+    assert!(files("[layout.gamecube]\na = \"south\"\n", pad).is_ok());
 }
 
 #[test]
 fn the_catalog_reports_the_keys_of_a_profile_and_a_layout_including_their_per_game_forms() {
     let registry = AdapterRegistry::new(Path::new("/path/to/home"));
     let intent = files(
-        &format!("{PROFILE}[layout.psx]\ncross = \"south\"\n"),
+        &format!("{PROFILE}[layout.ps1]\ncross = \"south\"\n"),
         "[\"settings.ini\".GPU]\nPGXPEnable = true\n",
     )
     .expect("loads");
@@ -166,7 +166,7 @@ fn the_catalog_reports_the_keys_of_a_profile_and_a_layout_including_their_per_ga
         "DuckStation has eight pad sections"
     );
     // A system DuckStation does not emulate owns nothing.
-    let gamecube = files("[layout.gamecube]\nA = \"south\"\n", "").expect("loads");
+    let gamecube = files("[layout.gamecube]\na = \"south\"\n", "").expect("loads");
     assert!(
         registry
             .semantic_keys("duckstation", SemanticEntry::Layout(&gamecube.layouts()[0]))

@@ -50,6 +50,7 @@ const PADS: std::ops::RangeInclusive<u8> = 1..=8;
 /// owns none.
 pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     match entry {
+        SemanticEntry::Hotkeys(_) => Vec::new(),
         SemanticEntry::Profile(profile) => {
             let wanted = [
                 (profile.target.is_some(), "upscale_multiplier"),

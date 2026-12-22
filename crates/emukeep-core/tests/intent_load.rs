@@ -4,8 +4,9 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use emukeep_core::intent::{
-    AdapterKind, Aspect, Content, Device, Element, GpuClass, Intent, NativeKey, NintendoButtons,
-    Problem, RenderTarget, Scope, SemanticEntry, Setting, TargetCatalog, TargetKind, Value, load,
+    AdapterKind, Aspect, Content, Device, Element, GpuClass, Hotkey, Intent, NativeKey,
+    NintendoButtons, Problem, RenderTarget, Scope, SemanticEntry, Setting, TargetCatalog,
+    TargetKind, Value, load,
 };
 
 /// Knows dolphin, retroarch and cemu as emulators, emudeck and esde as frontends.
@@ -171,16 +172,27 @@ fn a_fixture_with_every_entry_kind_loads_into_the_model() {
     let gamecube = &intent.layouts()[0];
     assert_eq!(gamecube.system, "gamecube");
     assert_eq!(gamecube.nintendo, Some(NintendoButtons::Positions));
-    assert_eq!(gamecube.controls.get("A"), Some(&Element::South));
-    assert_eq!(gamecube.controls.get("Stick"), Some(&Element::LeftStick));
+    assert_eq!(gamecube.controls.get("a"), Some(&Element::South));
     assert_eq!(
-        gamecube.families.get("deck"),
-        Some(&BTreeMap::from([("Z".to_owned(), Element::Paddle1)]))
+        gamecube.controls.get("main_stick"),
+        Some(&Element::LeftStick)
+    );
+    assert_eq!(
+        gamecube.families.get("steam"),
+        Some(&BTreeMap::from([("z".to_owned(), Element::Paddle1)]))
     );
     assert_eq!(
         gamecube.games.get("GALE01"),
-        Some(&BTreeMap::from([("Z".to_owned(), Element::L1)]))
+        Some(&BTreeMap::from([("z".to_owned(), Element::L1)]))
     );
+
+    // the hotkey set and the player order
+    let hotkeys = intent.hotkeys().expect("a hotkey set");
+    assert_eq!(
+        hotkeys.combos.get(&Hotkey::Quit),
+        Some(&vec![Element::Back, Element::Guide])
+    );
+    assert_eq!(intent.players(), ["playstation", "steam"]);
 
     // frontend entries
     assert_eq!(intent.targets()["emudeck"].kind, TargetKind::Frontend);
@@ -310,7 +322,7 @@ fn a_per_game_entry_may_set_a_key_that_is_global_and_profile_scoped_elsewhere() 
 #[test]
 fn a_native_and_a_semantic_entry_on_one_key_are_refused_naming_both() {
     let found = problems(&[
-        ("emukeep.toml", "[layout.gamecube]\nA = \"south\"\n"),
+        ("emukeep.toml", "[layout.gamecube]\na = \"south\"\n"),
         (
             "emulators/dolphin.toml",
             "[\"GCPadNew.ini\".GCPad1]\n\"Buttons/A\" = \"`Button 0`\"\n",
@@ -378,11 +390,11 @@ fn a_generic_target_only_takes_the_files_it_declares() {
 
 #[test]
 fn an_unknown_element_in_a_layout_is_refused() {
-    let found = problems(&[("emukeep.toml", "[layout.gamecube]\nA = \"cross\"\n")]);
+    let found = problems(&[("emukeep.toml", "[layout.gamecube]\na = \"cross\"\n")]);
     assert_eq!(
         found,
         [
-            "emukeep.toml:2: `A` is `cross`: expected an SDL3 positional element such as south, l1 or left_stick"
+            "emukeep.toml:2: `a` is `cross`: expected an SDL3 positional element such as south, l1 or left_stick"
         ]
     );
 }

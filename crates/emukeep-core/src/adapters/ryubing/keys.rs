@@ -43,6 +43,7 @@ fn pads() -> Vec<NativeKey> {
 pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     let key = |name: &str| NativeKey::new(CONFIG, None, name);
     match entry {
+        SemanticEntry::Hotkeys(_) => Vec::new(),
         SemanticEntry::Profile(profile) => {
             let mut keys = Vec::new();
             if profile.target.is_some() {

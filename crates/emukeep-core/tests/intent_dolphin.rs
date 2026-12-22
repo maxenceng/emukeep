@@ -76,8 +76,8 @@ fn a_native_entry_on_a_key_a_display_profile_owns_is_refused_at_load() {
 
 #[test]
 fn a_native_entry_on_a_binding_a_layout_owns_is_refused_at_load() {
-    let gamecube = "[layout.gamecube]\nA = \"south\"\n";
-    let wii = "[layout.wii]\nA = \"south\"\n";
+    let gamecube = "[layout.gamecube]\na = \"south\"\n";
+    let wii = "[layout.wii]\na = \"south\"\n";
     let pad = "[GCPadNew.ini.GCPad2]\n\"Buttons/A\" = \"`Button S`\"\n";
     let refused = files(gamecube, &pad.replace("GCPadNew.ini", "\"GCPadNew.ini\""));
     assert!(refused.expect_err("refused")[0].contains("written by layout `gamecube`"));
@@ -92,7 +92,7 @@ fn the_catalog_reports_the_keys_of_a_profile_and_a_layout_including_their_per_ga
     use emukeep_core::intent::{NativeKey, SemanticEntry, TargetCatalog};
     let registry = AdapterRegistry::new(Path::new("/path/to/home"));
     let intent = files(
-        &format!("{PROFILE}[layout.gamecube]\nA = \"south\"\n"),
+        &format!("{PROFILE}[layout.gamecube]\na = \"south\"\n"),
         "[\"GFX.ini\".Settings]\nShowFPS = true\n",
     )
     .expect("loads");

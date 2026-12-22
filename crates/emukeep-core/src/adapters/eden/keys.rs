@@ -50,6 +50,7 @@ const PLAYERS: std::ops::RangeInclusive<u8> = 0..=7;
 /// makes a game use an input profile. A system Eden does not emulate owns none.
 pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     match entry {
+        SemanticEntry::Hotkeys(_) => Vec::new(),
         SemanticEntry::Profile(profile) => {
             let wanted = [
                 (profile.target.is_some(), "Renderer", "resolution_setup"),

@@ -272,7 +272,7 @@ fn the_catalog_reports_the_bindings_of_the_eight_controller_files_and_the_games_
         "a game profile has eight"
     );
     // A system Cemu does not emulate owns nothing.
-    let gamecube = files("[layout.gamecube]\nA = \"south\"\n", "").expect("loads");
+    let gamecube = files("[layout.gamecube]\na = \"south\"\n", "").expect("loads");
     assert!(
         registry
             .semantic_keys("cemu", SemanticEntry::Layout(&gamecube.layouts()[0]))

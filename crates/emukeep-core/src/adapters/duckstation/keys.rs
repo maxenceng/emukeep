@@ -52,6 +52,7 @@ const PADS: std::ops::RangeInclusive<u8> = 1..=8;
 /// profile. A system DuckStation does not emulate owns none.
 pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     match entry {
+        SemanticEntry::Hotkeys(_) => Vec::new(),
         SemanticEntry::Profile(profile) => {
             let wanted = [
                 (profile.target.is_some(), "GPU", "ResolutionScale"),
@@ -67,7 +68,7 @@ pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
                 })
                 .collect()
         }
-        SemanticEntry::Layout(layout) if layout.system == "psx" => {
+        SemanticEntry::Layout(layout) if layout.system == "ps1" => {
             let bindings = PADS.flat_map(|n| {
                 BINDINGS
                     .iter()

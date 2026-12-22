@@ -110,6 +110,7 @@ const PADS: [u8; 4] = [1, 2, 3, 4];
 /// names that select them. A system Dolphin does not emulate owns none.
 pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     match entry {
+        SemanticEntry::Hotkeys(_) => Vec::new(),
         SemanticEntry::Profile(profile) => {
             let wanted = [
                 (profile.target.is_some(), "InternalResolution"),

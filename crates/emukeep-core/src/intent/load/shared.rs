@@ -1,6 +1,5 @@
 //! Reading `emukeep.toml`: frontend entries, display profiles and layouts.
 
-use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use toml::Spanned;
@@ -8,8 +7,7 @@ use toml::de::{DeTable, DeValue};
 
 use super::super::catalog::AdapterKind;
 use super::super::model::{
-    Aspect, Device, DisplayProfile, Element, GpuClass, Layout, NintendoButtons, ProfileMatch,
-    RenderTarget, Scope, TargetKind,
+    Aspect, Device, DisplayProfile, GpuClass, ProfileMatch, RenderTarget, Scope, TargetKind,
 };
 use super::super::problem::Place;
 use super::{Loader, SHARED_FILE, Source};
@@ -39,9 +37,11 @@ impl Loader<'_> {
                 "frontend" => self.frontends(&source, value),
                 "profile" => self.profiles(&source, value),
                 "layout" => self.layouts(&source, value),
+                "hotkeys" => self.hotkeys(&source, key, value),
+                "players" => self.players(&source, key, value),
                 other => self.problem(
                     source.place(key.span()),
-                    format!("unknown table `{other}` in {SHARED_FILE}: expected frontend, profile or layout"),
+                    format!("unknown table `{other}` in {SHARED_FILE}: expected frontend, profile, layout or hotkeys, or the key players"),
                 ),
             }
         }
@@ -212,135 +212,4 @@ impl Loader<'_> {
         }
         matcher
     }
-
-    fn layouts(&mut self, source: &Source, value: &Spanned<DeValue<'_>>) {
-        let Some(layouts) = self.table(source, "layout", value) else {
-            return;
-        };
-        for (system, fields) in layouts.iter() {
-            let Some(fields) = self.table(source, &format!("layout.{}", system.get_ref()), fields)
-            else {
-                continue;
-            };
-            let mut layout = Layout {
-                system: system.get_ref().to_string(),
-                nintendo: None,
-                keep_keyboard: None,
-                controls: BTreeMap::new(),
-                families: BTreeMap::new(),
-                games: BTreeMap::new(),
-                at: source.place(system.span()),
-            };
-            for (field, value) in fields.iter() {
-                match field.get_ref().as_ref() {
-                    "nintendo" => {
-                        layout.nintendo = self.choice(
-                            source,
-                            "nintendo",
-                            value,
-                            "\"positions\" or \"labels\"",
-                            |s| match s {
-                                "positions" => Some(NintendoButtons::Positions),
-                                "labels" => Some(NintendoButtons::Labels),
-                                _ => None,
-                            },
-                        );
-                    }
-                    "keep_keyboard" => {
-                        layout.keep_keyboard = self.boolean(source, "keep_keyboard", value)
-                    }
-                    "family" | "game" => {
-                        let Some(overrides) = self.table(source, field.get_ref(), value) else {
-                            continue;
-                        };
-                        let mut out = BTreeMap::new();
-                        for (name, controls) in overrides.iter() {
-                            if let Some(controls) = self.table(source, name.get_ref(), controls) {
-                                out.insert(
-                                    name.get_ref().to_string(),
-                                    self.controls(source, controls),
-                                );
-                            }
-                        }
-                        if field.get_ref() == "family" {
-                            layout.families = out;
-                        } else {
-                            layout.games = out;
-                        }
-                    }
-                    control => {
-                        if let Some(element) = self.element(source, control, value) {
-                            layout.controls.insert(control.to_owned(), element);
-                        }
-                    }
-                }
-            }
-            self.layouts.push(layout);
-        }
-    }
-
-    fn controls(&mut self, source: &Source, table: &DeTable<'_>) -> BTreeMap<String, Element> {
-        let mut out = BTreeMap::new();
-        for (control, value) in table.iter() {
-            if let Some(element) = self.element(source, control.get_ref(), value) {
-                out.insert(control.get_ref().to_string(), element);
-            }
-        }
-        out
-    }
-
-    fn element(
-        &mut self,
-        source: &Source,
-        control: &str,
-        value: &Spanned<DeValue<'_>>,
-    ) -> Option<Element> {
-        self.choice(
-            source,
-            control,
-            value,
-            "an SDL3 positional element such as south, l1 or left_stick",
-            element_named,
-        )
-    }
-}
-
-fn element_named(name: &str) -> Option<Element> {
-    use Element::*;
-    Some(match name {
-        "south" => South,
-        "east" => East,
-        "west" => West,
-        "north" => North,
-        "dpad_up" => DpadUp,
-        "dpad_down" => DpadDown,
-        "dpad_left" => DpadLeft,
-        "dpad_right" => DpadRight,
-        "l1" => L1,
-        "r1" => R1,
-        "l2" => L2,
-        "r2" => R2,
-        "l3" => L3,
-        "r3" => R3,
-        "back" => Back,
-        "start" => Start,
-        "guide" => Guide,
-        "misc1" => Misc1,
-        "paddle1" => Paddle1,
-        "paddle2" => Paddle2,
-        "paddle3" => Paddle3,
-        "paddle4" => Paddle4,
-        "touchpad" => Touchpad,
-        "left_stick" => LeftStick,
-        "right_stick" => RightStick,
-        "left_stick_up" => LeftStickUp,
-        "left_stick_down" => LeftStickDown,
-        "left_stick_left" => LeftStickLeft,
-        "left_stick_right" => LeftStickRight,
-        "right_stick_up" => RightStickUp,
-        "right_stick_down" => RightStickDown,
-        "right_stick_left" => RightStickLeft,
-        "right_stick_right" => RightStickRight,
-        _ => return None,
-    })
 }

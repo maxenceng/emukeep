@@ -27,6 +27,7 @@ const MAPPINGS: std::ops::Range<u8> = 0..27;
 /// 1). A system Cemu does not emulate owns none.
 pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     match entry {
+        SemanticEntry::Hotkeys(_) => Vec::new(),
         SemanticEntry::Layout(layout) if layout.system == "wiiu" => {
             let bindings = PLAYERS.flat_map(|player| {
                 MAPPINGS.flat_map(move |mapping| {

@@ -129,7 +129,7 @@ fn a_native_entry_on_a_binding_a_layout_owns_is_refused_at_load() {
     let refused = files(switch, pad);
     assert!(refused.expect_err("refused")[0].contains("written by layout `switch`"));
     // A layout of another system does not own them.
-    assert!(files("[layout.gamecube]\nA = \"south\"\n", pad).is_ok());
+    assert!(files("[layout.gamecube]\na = \"south\"\n", pad).is_ok());
 }
 
 #[test]
@@ -174,7 +174,7 @@ fn the_catalog_reports_the_keys_of_a_profile_and_a_layout_including_their_per_ga
         "Eden has eight players, from 0"
     );
     // A system Eden does not emulate owns nothing.
-    let gamecube = files("[layout.gamecube]\nA = \"south\"\n", "").expect("loads");
+    let gamecube = files("[layout.gamecube]\na = \"south\"\n", "").expect("loads");
     assert!(
         registry
             .semantic_keys("eden", SemanticEntry::Layout(&gamecube.layouts()[0]))

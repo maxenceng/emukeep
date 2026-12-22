@@ -46,6 +46,7 @@ const PROFILES: std::ops::RangeInclusive<u8> = 1..=8;
 /// it is for `3ds`. A system Azahar does not emulate owns none.
 pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     match entry {
+        SemanticEntry::Hotkeys(_) => Vec::new(),
         SemanticEntry::Profile(profile) if profile.target.is_some() => [CONFIG, GAME_FILE]
             .iter()
             .map(|file| NativeKey::new(file, Some("Renderer"), "resolution_factor"))

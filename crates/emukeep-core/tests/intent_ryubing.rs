@@ -136,7 +136,7 @@ fn a_global_entry_on_the_pads_a_switch_layout_owns_is_refused_and_another_system
     assert!(files("", nested).is_ok());
     assert!(
         files(
-            "[layout.gamecube]\nA = \"south\"\n",
+            "[layout.gamecube]\na = \"south\"\n",
             "[\"Config.json\"]\ninput_config = true\n"
         )
         .is_ok()
@@ -175,7 +175,7 @@ fn the_catalog_reports_the_keys_of_a_profile_and_a_layout() {
         assert!(pads.contains(&owned), "{owned}");
     }
     assert!(pads.iter().all(|key| !key.to_string().contains('*')));
-    let gamecube = files("[layout.gamecube]\nA = \"south\"\n", "").expect("loads");
+    let gamecube = files("[layout.gamecube]\na = \"south\"\n", "").expect("loads");
     assert!(
         registry
             .semantic_keys("ryubing", SemanticEntry::Layout(&gamecube.layouts()[0]))

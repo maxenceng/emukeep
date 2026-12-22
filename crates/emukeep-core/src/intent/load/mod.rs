@@ -11,13 +11,16 @@ use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
 use super::catalog::TargetCatalog;
-use super::model::{ContentRef, DisplayProfile, Intent, Layout, NativeEntry, Target, TargetKind};
+use super::model::{
+    ContentRef, DisplayProfile, HotkeyEntry, Intent, Layout, NativeEntry, Target, TargetKind,
+};
 use super::problem::{Place, Problem};
 
 mod checks;
 mod emulators;
 mod fields;
 mod generic;
+mod layouts;
 mod shared;
 
 const SHARED_FILE: &str = "emukeep.toml";
@@ -36,6 +39,8 @@ pub fn load(dir: &Path, catalog: &dyn TargetCatalog) -> Result<Intent, Vec<Probl
         entries: Vec::new(),
         profiles: Vec::new(),
         layouts: Vec::new(),
+        hotkeys: None,
+        players: Vec::new(),
         content: Vec::new(),
     };
     // Emulator files first: they declare the generic targets profiles may name.
@@ -56,6 +61,8 @@ pub fn load(dir: &Path, catalog: &dyn TargetCatalog) -> Result<Intent, Vec<Probl
             entries: loader.entries,
             profiles: loader.profiles,
             layouts: loader.layouts,
+            hotkeys: loader.hotkeys,
+            players: loader.players,
             content: loader.content,
         })
     } else {
@@ -109,6 +116,8 @@ struct Loader<'a> {
     entries: Vec<NativeEntry>,
     profiles: Vec<DisplayProfile>,
     layouts: Vec<Layout>,
+    hotkeys: Option<HotkeyEntry>,
+    players: Vec<String>,
     content: Vec<ContentRef>,
 }
 
