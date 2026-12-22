@@ -19,7 +19,7 @@ use super::{CONFIG, binary};
 use crate::adapters::locate::Located;
 use crate::adapters::version::{Version, VersionScheme};
 use crate::adapters::{
-    AdapterError, AppImageRuntime, Host, Install, InstallKind, appimage, flatpak, metainfo,
+    AdapterError, AppImageRuntime, Host, Install, InstallKind, Shipped, appimage, flatpak, metainfo,
 };
 
 /// Ryubing's app id: the Flatpak's, and what its metainfo file is named after.
@@ -156,6 +156,26 @@ impl Location {
             Origin::AppImage(_) => InstallKind::AppImage,
             Origin::Flatpak(_) => InstallKind::Flatpak,
             Origin::Native(_) => InstallKind::Native,
+        }
+    }
+
+    /// What the install ships that SDL can be loaded from: the folder its executable is in, where
+    /// the build keeps `libSDL3.so`, or a Flatpak's `/app`. An AppImage is not unpacked.
+    pub fn shipped(&self) -> Shipped {
+        match &self.origin {
+            Origin::Tarball(binary) | Origin::Native(binary) => Shipped::Folder(
+                binary
+                    .canonicalize()
+                    .ok()
+                    .and_then(|real| real.parent().map(Path::to_owned))
+                    .or_else(|| binary.parent().map(Path::to_owned))
+                    .unwrap_or_default(),
+            ),
+            Origin::AppImage(_) => Shipped::Nothing,
+            Origin::Flatpak(files) => Shipped::Flatpak {
+                app_id: FLATPAK_ID.to_owned(),
+                files: files.clone(),
+            },
         }
     }
 

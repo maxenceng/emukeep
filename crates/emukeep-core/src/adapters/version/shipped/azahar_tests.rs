@@ -145,3 +145,12 @@ fn azahar_versions_are_dotted_numbers_and_a_pre_release_is_none() {
     assert!(version("2127.1.1") > version("2127.1"));
     assert!(azahar().version("2127.0-rc1").is_none());
 }
+
+#[test]
+fn azahar_reads_input_through_sdl2_in_every_release() {
+    for at in ["2120", "2127.1.1", "2200"] {
+        let row = azahar().sdl(Some(&version(at))).expect("a row");
+
+        assert_eq!((row.major, row.hints.len()), (2, 0), "{at}");
+    }
+}

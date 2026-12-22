@@ -96,3 +96,27 @@ fn the_settings_stored_as_numbers_have_no_words() {
         assert!(!ryubing().takes_words(&key(None, name)), "{name}");
     }
 }
+
+#[test]
+fn ryubing_reads_input_through_sdl2_before_1_4_0_and_sdl3_from_it_with_the_same_hints() {
+    let major = |at: &str| ryubing().sdl(Some(&version(at))).map(|row| row.major);
+
+    assert_eq!(major("1.3.3"), Some(2));
+    assert_eq!(major("1.3.9"), Some(2));
+    assert_eq!(major("1.4.0"), Some(3));
+    assert_eq!(major("1.4.17"), Some(3));
+    for at in ["1.3.3", "1.4.0"] {
+        let row = ryubing().sdl(Some(&version(at))).expect("a row");
+        assert_eq!(
+            row.hints,
+            [
+                ("SDL_JOYSTICK_HIDAPI_JOY_CONS".to_owned(), "1".to_owned()),
+                (
+                    "SDL_JOYSTICK_HIDAPI_COMBINE_JOY_CONS".to_owned(),
+                    "0".to_owned()
+                ),
+            ],
+            "{at}"
+        );
+    }
+}

@@ -138,3 +138,9 @@ file = "custom.ini"
 section = "Renderer"
 key = "use_vsync_new"
 from = "2124"
+
+# Azahar reads input through SDL2 (`src/input_common/sdl/sdl_impl.cpp`, which it inherits from
+# Citra) in every release. It sets no hint that changes which pads exist.
+
+[[sdl]]
+major = 2

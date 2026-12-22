@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use super::codec::{Codec, CodecError};
 use super::content::PlacedFolder;
 use super::process::ProcessList;
+use super::sdl::SdlSource;
 use super::version::{Version, VersionScheme, VersionTables};
 use crate::intent::{Content, Enabling, NativeEntry, NativeKey, Value};
 
@@ -659,6 +660,13 @@ pub trait Adapter {
 
     /// The installs found on this machine.
     fn installs(&self) -> Vec<Install>;
+
+    /// The SDL `install` reads input through: the major version, the hints it sets, and the copy of
+    /// libSDL3 it ships, which `pads` enumerates the connected pads with. `None` for a target that
+    /// reads no input through SDL, or whose adapter does not know how it does yet.
+    fn sdl_source(&self, _install: &Install) -> Option<SdlSource> {
+        None
+    }
 
     /// A second config the emulator may read instead of the one `install` has, when one exists:
     /// the one in the data root a different `XDG_CONFIG_HOME` gives it, as [`OtherConfig`] says.
