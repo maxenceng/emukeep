@@ -4,6 +4,14 @@
 //! any other type, and a generic pad SDL knows nothing of, is a family of its own: the pads
 //! `pads --fix --yes` may put in place of a missing one are those of the same family, and a
 //! family of one model only ever finds that model again.
+//!
+//! A connected pad's family comes from the type SDL gives it, and a stored id's from its vendor,
+//! as the id holds no type. So a third-party pad SDL types as a maker's (a Hori typed as a PS4 pad)
+//! is in the maker's family while connected, and a stale binding of the maker's pad may be
+//! pointed at it; its own stale binding, by its vendor, is a family of its own and is pointed only
+//! at that model again. Lopsided on purpose: re-pointing stays within what a stored id can say,
+//! and a binding it cannot place stays stale and is reported, never written wrongly. Knowing a
+//! stored id's type would need SDL's table of pad types, which SDL3 does not expose.
 
 use super::{ConnectedPad, PadType};
 

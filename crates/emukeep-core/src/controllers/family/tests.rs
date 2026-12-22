@@ -70,6 +70,20 @@ fn a_stored_family_holds_a_connected_pad_of_a_third_party_type_in_its_group() {
 }
 
 #[test]
+fn a_stored_third_party_id_is_a_family_of_its_own_even_when_sdl_types_the_pad_as_a_makers() {
+    // Connected, a Hori pad SDL types as a PS4 pad is PlayStation, so a stale DualShock binding
+    // finds it. Its own stored id holds no type, so it finds that model only, not a DualShock.
+    let hori = pad(0x0f0d, 0x00ee, "HORIPAD mini4", PadType::Ps4);
+    let dualshock = pad(0x054c, 0x09cc, "PS4 Controller", PadType::Ps4);
+    let stored_hori = Family::of_vendor_product(0x0f0d, 0x00ee);
+
+    assert!(Family::of_vendor_product(0x054c, 0x09cc).holds(&hori));
+    assert_eq!(stored_hori, Family::Other("0f0d:00ee".to_owned()));
+    assert!(stored_hori.holds(&hori));
+    assert!(!stored_hori.holds(&dualshock));
+}
+
+#[test]
 fn a_pad_name_is_put_in_a_family_by_the_maker_it_names() {
     assert_eq!(Family::of_name("PS4 Controller"), Family::PlayStation);
     assert_eq!(
