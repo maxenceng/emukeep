@@ -99,7 +99,7 @@ fn json_prints_the_report_with_the_same_exit_codes() {
     let refused = apply(home.path(), &["--json", "nope"]);
 
     assert_eq!(ok.status.code(), Some(0));
-    assert!(stdout(&ok).starts_with(r#"{"schema_version":1,"dry_run":false,"succeeded":true,"targets":[{"target":"demo","status":"written""#), "{}", stdout(&ok));
+    assert!(stdout(&ok).starts_with(r#"{"schema_version":1,"dry_run":false,"succeeded":true,"display":null,"targets":[{"target":"demo","status":"written""#), "{}", stdout(&ok));
     assert_eq!(refused.status.code(), Some(1));
     assert!(stdout(&refused).contains(r#""succeeded":false"#));
 }
@@ -139,4 +139,86 @@ fn force_is_a_flag_of_apply() {
     let output = apply(home.path(), &["--force"]);
 
     assert_eq!(output.status.code(), Some(0), "{}", stdout(&output));
+}
+
+const PROFILES: &str = "[profile.tv]\nmatch = { device = \"deck-docked\" }\n[profile.tv.demo.\"config.yml\".Video]\nMode = 2\n\
+                        [profile.default]\n";
+
+/// A home whose `demo` has no global entry and holds `Mode: 1`, which the profile `tv` sets.
+fn home_with_profiles() -> tempfile::TempDir {
+    let home = home_with_intent();
+    write(
+        home.path(),
+        ".config/demo/config.yml",
+        "Video:\n  Mode: 1\n",
+    );
+    write(
+        home.path(),
+        ".config/emukeep/emulators/demo.toml",
+        &GENERIC[..GENERIC.find("[\"config.yml\".Video]").expect("the entry")],
+    );
+    write(home.path(), ".config/emukeep/emukeep.toml", PROFILES);
+    home
+}
+
+/// `apply` with a sysfs that holds nothing, so what the machine is never decides the profile.
+fn apply_with(home: &Path, args: &[&str], profile_variable: Option<&str>) -> Output {
+    let sysfs = home.join("sysfs");
+    fs::create_dir_all(&sysfs).expect("sysfs dir");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_emukeep"));
+    command
+        .env_clear()
+        .env("HOME", home)
+        .env("EMUKEEP_SYSFS", sysfs)
+        .arg("apply")
+        .args(args);
+    if let Some(name) = profile_variable {
+        command.env("EMUKEEP_PROFILE", name);
+    }
+    command.output().expect("run emukeep")
+}
+
+#[test]
+fn a_profile_that_does_not_match_is_not_written_and_default_is_named_with_why() {
+    let home = home_with_profiles();
+
+    let output = apply_with(home.path(), &[], None);
+
+    assert_eq!(output.status.code(), Some(0), "{}", stdout(&output));
+    assert_eq!(config(home.path()), "Video:\n  Mode: 1\n");
+    let text = stdout(&output);
+    assert!(text.contains("display profile `default`"), "{text}");
+}
+
+#[test]
+fn profile_forces_a_profile_and_the_variable_does_too_but_the_flag_wins() {
+    let home = home_with_profiles();
+    let both = apply_with(home.path(), &["--profile", "default"], Some("tv"));
+    assert_eq!(both.status.code(), Some(0), "{}", stdout(&both));
+    assert_eq!(config(home.path()), "Video:\n  Mode: 1\n", "the flag wins");
+
+    let output = apply_with(home.path(), &[], Some("tv"));
+
+    assert_eq!(output.status.code(), Some(0), "{}", stdout(&output));
+    assert_eq!(config(home.path()), "Video:\n  Mode: 2\n");
+    assert!(
+        stdout(&output).contains("display profile `tv`"),
+        "{}",
+        stdout(&output)
+    );
+}
+
+#[test]
+fn an_unknown_profile_is_refused_listing_the_names_and_nothing_is_written() {
+    let home = home_with_profiles();
+
+    let output = apply_with(home.path(), &["--profile", "couch"], None);
+
+    assert_eq!(output.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        err.contains("`couch`") && err.contains("tv, default"),
+        "{err}"
+    );
+    assert_eq!(config(home.path()), "Video:\n  Mode: 1\n");
 }

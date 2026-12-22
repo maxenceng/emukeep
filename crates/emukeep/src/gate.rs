@@ -68,6 +68,8 @@ mod tests {
             processes: &NothingRuns,
             automap: AutoMapFinding::NotInstalled,
             sdl: &|_, _| SdlFinding::NotChecked,
+            display: &|_| Err("no display in this test".to_owned()),
+            forced: false,
         })
     }
 

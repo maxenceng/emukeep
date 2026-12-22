@@ -4,7 +4,7 @@
 //! `apply` names no `controllers` type and `controllers` names no intent one, so this crate, which
 //! holds them both, joins them. It also holds what only the whole machine knows: EmuDeck's
 //! AutoMap, which rewrites an emulator's bindings at each launch and so refuses the layouts of
-//! that emulator, the display profile `--profile` names, whose docked flag the intent gives, and
+//! that emulator, whether the matched display profile is docked, and
 //! the variable `EMUKEEP_PLAYER1`, which the controllers context turns into the forced order.
 
 use emukeep_core::adapters::{Adapter, AutoMapEmulator, Host, Install};
@@ -27,8 +27,9 @@ pub struct Composed<'a> {
     pub host: &'a Host,
     pub resolver: &'a Resolver<'a>,
     pub automap: &'a AutoMapView,
-    /// The display profile whose `docked` flag decides the Switch's controller type.
-    pub profile: &'a str,
+    /// Whether the Switch emulators are docked, which decides the controller type: the matched
+    /// display profile's flag, else on unless the device is the Deck in handheld mode.
+    pub docked: bool,
 }
 
 /// Whether an entry of the intent turns AutoMap off for `target` in the same run, by setting the
@@ -123,7 +124,7 @@ impl Layouts for Composed<'_> {
                     under_steam: under_steam(roster.as_ref(), steam_env),
                     forced: &forced,
                 },
-                docked: intent.docked(self.profile),
+                docked: self.docked,
             },
         );
         planned.warnings.extend(ignored);
@@ -154,31 +155,6 @@ mod tests {
         intent::load(dir.path(), &registry).expect("the intent loads")
     }
 
-    const PROFILES: &str =
-        "[profile.default]\n[profile.tv]\ndocked = true\n[profile.deck]\ndocked = false\n";
-
-    #[test]
-    fn a_profile_names_the_docked_flag_and_default_or_a_missing_flag_is_undocked() {
-        let intent = load(PROFILES);
-
-        assert!(intent.docked("tv"));
-        assert!(!intent.docked("deck"));
-        assert!(!intent.docked(intent::DEFAULT_PROFILE));
-    }
-
-    #[test]
-    fn a_profile_the_intent_lacks_is_refused_naming_the_ones_it_has() {
-        let intent = load(PROFILES);
-
-        assert_eq!(intent.profile_problem("default"), None);
-        assert_eq!(intent.profile_problem("tv"), None);
-        let reason = intent.profile_problem("couch").expect("no such profile");
-        assert!(
-            reason.contains("`couch`") && reason.contains("default, tv, deck"),
-            "{reason}"
-        );
-    }
-
     fn view(on: bool) -> AutoMapView {
         AutoMapView::Known(BTreeMap::from([(
             "dolphin".to_owned(),
@@ -197,7 +173,7 @@ mod tests {
             host: &host,
             resolver: &resolver,
             automap: view,
-            profile: intent::DEFAULT_PROFILE,
+            docked: false,
         }
         .automap_refusal(intent, "dolphin")
     }
@@ -233,7 +209,7 @@ mod tests {
             host: &host,
             resolver: &resolver,
             automap: &view,
-            profile: intent::DEFAULT_PROFILE,
+            docked: false,
         };
 
         let warning = composed

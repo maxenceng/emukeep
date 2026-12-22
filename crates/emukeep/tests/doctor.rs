@@ -156,3 +156,36 @@ fn emudeck_automap_is_reported_for_each_emulator_without_failing_the_report() {
     let apply_section = text.split("\nlaunch\n").next().expect("a section");
     assert!(!apply_section.contains("AutoMap"), "{apply_section}");
 }
+
+#[test]
+fn the_display_check_names_the_matched_profile_and_a_forced_unknown_one_stops_the_exit_code() {
+    let home = home_with_intent();
+    write(
+        home.path(),
+        ".config/emukeep/emukeep.toml",
+        "[profile.tv]\nmatch = { device = \"deck-docked\" }\n[profile.default]\n",
+    );
+    let sysfs = home.path().join("sysfs");
+    fs::create_dir_all(&sysfs).expect("sysfs dir");
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_emukeep"))
+            .env_clear()
+            .env("HOME", home.path())
+            .env("EMUKEEP_SYSFS", &sysfs)
+            .arg("doctor")
+            .args(args)
+            .output()
+            .expect("run emukeep")
+    };
+
+    let output = run(&[]);
+    let text = stdout(&output);
+    assert!(text.contains("display"), "{text}");
+    assert!(text.contains("profile `default`"), "{text}");
+    assert!(text.contains("device: desktop"), "{text}");
+    assert!(text.contains("output size: unknown"), "{text}");
+
+    let forced = run(&["--profile", "couch"]);
+    assert_eq!(forced.status.code(), Some(1), "{}", stdout(&forced));
+    assert!(stdout(&forced).contains("`couch`"), "{}", stdout(&forced));
+}

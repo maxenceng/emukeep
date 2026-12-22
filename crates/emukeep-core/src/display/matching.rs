@@ -55,6 +55,35 @@ impl Matched {
     }
 }
 
+impl Detection {
+    /// What was detected, one line for each input: the value, or `unknown` and why.
+    pub fn lines(&self) -> Vec<String> {
+        let line = |input: &str, reading: Option<String>, reason: Option<&str>| match reading {
+            Some(value) => format!("{input}: {value}"),
+            None => format!("{input}: unknown ({})", reason.unwrap_or_default()),
+        };
+        vec![
+            line(
+                "device",
+                self.device.known().map(|d| device_name(d).to_owned()),
+                self.device.reason(),
+            ),
+            line(
+                "output size",
+                self.output
+                    .value()
+                    .map(|o| format!("{}x{} ({})", o.width, o.height, o.source)),
+                self.output.reason(),
+            ),
+            line(
+                "GPU class",
+                self.gpu.known().map(|g| gpu_name(g).to_owned()),
+                self.gpu.reason(),
+            ),
+        ]
+    }
+}
+
 /// How one rule of a profile fares against what was detected.
 enum Rule {
     /// It holds, and how to say so.

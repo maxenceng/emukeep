@@ -57,33 +57,6 @@ impl Intent {
         &self.profiles
     }
 
-    /// Whether the display profile `name` is docked. A profile the intent does not have, or one
-    /// with no flag, is not.
-    pub fn docked(&self, name: &str) -> bool {
-        self.profiles
-            .iter()
-            .find(|profile| profile.name == name)
-            .and_then(|profile| profile.docked)
-            .unwrap_or(false)
-    }
-
-    /// Why the intent has no display profile `name`, when it has none. [`DEFAULT_PROFILE`] is
-    /// always there, as the profile used when none is named, even with no such table.
-    pub fn profile_problem(&self, name: &str) -> Option<String> {
-        if name == DEFAULT_PROFILE || self.profiles.iter().any(|profile| profile.name == name) {
-            return None;
-        }
-        let known: Vec<&str> = self.profiles.iter().map(|p| p.name.as_str()).collect();
-        Some(format!(
-            "the intent has no display profile `{name}`: expected {}",
-            if known.is_empty() {
-                "none, it has no profile".to_owned()
-            } else {
-                known.join(", ")
-            }
-        ))
-    }
-
     /// Controller layouts, one per emulated system.
     pub fn layouts(&self) -> &[Layout] {
         &self.layouts

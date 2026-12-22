@@ -12,6 +12,7 @@ use emukeep_core::doctor::{self, Feature, Machine, Report, SdlFinding, Targets};
 use emukeep_core::intent;
 
 mod automap;
+mod display;
 mod gate;
 mod layouts;
 mod pads;
@@ -33,6 +34,9 @@ struct Cli {
 enum Command {
     /// Report, per feature, whether it can be used here and what is missing. Changes nothing.
     Doctor {
+        /// Check as if this display profile were the one that matched. Otherwise EMUKEEP_PROFILE.
+        #[arg(long, value_name = "NAME")]
+        profile: Option<String>,
         /// Print the report as JSON.
         #[arg(long)]
         json: bool,
@@ -50,8 +54,8 @@ enum Command {
         /// not known. A target known to run is refused all the same.
         #[arg(long)]
         force: bool,
-        /// The display profile whose docked flag decides the Switch's controller type. `default`
-        /// when none is named.
+        /// Write this display profile whatever the display matches. Otherwise EMUKEEP_PROFILE,
+        /// else the first profile that matches the display, else `default`.
         #[arg(long, value_name = "NAME")]
         profile: Option<String>,
         /// Print the report as JSON.
@@ -103,8 +107,8 @@ fn main() -> ExitCode {
             hints,
             env,
         } => sdl::enumerate_here(&libraries, &hints, &env),
-        Command::Doctor { json } => {
-            let report = examine(cli.intent.as_deref(), true);
+        Command::Doctor { profile, json } => {
+            let report = examine(cli.intent.as_deref(), true, profile.as_deref());
             let out = if json {
                 doctor::json(&report)
             } else {
@@ -124,7 +128,7 @@ fn main() -> ExitCode {
             yes,
             force,
         } => pads(
-            &examine(cli.intent.as_deref(), true),
+            &examine(cli.intent.as_deref(), true, None),
             &pads::Request {
                 targets: &targets,
                 fix,
@@ -139,12 +143,12 @@ fn main() -> ExitCode {
             profile,
             json,
         } => apply(
-            &examine(cli.intent.as_deref(), false),
+            &examine(cli.intent.as_deref(), false, profile.as_deref()),
             &ApplyArgs {
                 targets: &targets,
                 dry_run,
                 force,
-                profile: profile.as_deref().unwrap_or(intent::DEFAULT_PROFILE),
+                profile: profile.as_deref(),
                 json,
             },
         ),
@@ -166,9 +170,13 @@ fn registry() -> AdapterRegistry {
 }
 
 /// Every check, on this machine. Whether SDL3 loads is looked into only when `check_sdl` is set:
-/// it loads libraries and may start a Flatpak's sandbox, which only `doctor` needs.
-fn examine(intent_flag: Option<&Path>, check_sdl: bool) -> Report {
+/// it loads libraries and may start a Flatpak's sandbox, which only `doctor` needs. `profile` is
+/// what `--profile` forced.
+fn examine(intent_flag: Option<&Path>, check_sdl: bool, profile: Option<&str>) -> Report {
     let env = |name: &str| std::env::var_os(name);
+    let forced = display::forced(profile, &env);
+    let detection = display::detection();
+    let shown = |intent: &intent::Intent| display::matched(intent, &detection, forced.as_ref());
     let registry = registry();
     let host = host();
     let sdl = |_: &str, adapter: &dyn emukeep_core::adapters::Adapter| {
@@ -185,6 +193,8 @@ fn examine(intent_flag: Option<&Path>, check_sdl: bool) -> Report {
         processes: &SystemProcesses::new(),
         automap: automap::finding(&registry.emudeck()),
         sdl: &sdl,
+        display: &shown,
+        forced: forced.is_some(),
     })
 }
 
@@ -193,7 +203,7 @@ struct ApplyArgs<'a> {
     targets: &'a [String],
     dry_run: bool,
     force: bool,
-    profile: &'a str,
+    profile: Option<&'a str>,
     json: bool,
 }
 
@@ -205,26 +215,32 @@ fn apply(report: &Report, args: &ApplyArgs<'_>) -> ExitCode {
     let processes = SystemProcesses::new();
     let gate = |name: &str| report.admission(name);
     let automap = automap::view(&adapters.emudeck());
-    let request = Request {
-        targets: args.targets,
-        dry_run: args.dry_run,
-        force: args.force,
-    };
+    let env = |name: &str| std::env::var_os(name);
+    let forced = display::forced(args.profile, &env);
+    let detection = display::detection();
     let ran = gate::gated(
         report,
         Feature::Apply,
         Targets::Each,
         &mut std::io::stderr(),
         |intent| {
-            if let Some(problem) = intent.profile_problem(args.profile) {
-                return Err(problem);
-            }
+            // A name the intent lacks is refused before anything is written.
+            let shown = display::matched(intent, &detection, forced.as_ref())?;
+            // An intent with no profile and none forced has nothing for the display to choose,
+            // so nothing is written for it and no profile is reported.
+            let chosen = (forced.is_some() || !intent.profiles().is_empty()).then_some(&shown);
+            let request = Request {
+                targets: args.targets,
+                dry_run: args.dry_run,
+                force: args.force,
+                display: chosen,
+            };
             Ok::<_, String>(sdl::on_this_machine(&host, |resolver| {
                 let composed = layouts::Composed {
                     host: &host,
                     resolver,
                     automap: &automap,
-                    profile: args.profile,
+                    docked: shown.docked(),
                 };
                 let machine = apply::Machine {
                     adapters: &adapters,
