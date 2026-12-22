@@ -3,7 +3,7 @@
 //! and `docked_mode`.
 
 use super::{CONFIG, RyubingAdapter};
-use crate::adapters::display::{self, AspectKey, Displayed, Switch};
+use crate::adapters::display::{self, AspectKey, ProfileEntries, Switch};
 use crate::adapters::{AdapterError, Install, version};
 use crate::display::Matched;
 use crate::intent::{NativeKey, Value};
@@ -13,7 +13,7 @@ impl RyubingAdapter {
         &self,
         install: &Install,
         matched: &Matched,
-    ) -> Result<Displayed, AdapterError> {
+    ) -> Result<ProfileEntries, AdapterError> {
         let resolution = NativeKey::new(CONFIG, None, "res_scale");
         let tables = version::ryubing();
         Ok(Switch {

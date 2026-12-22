@@ -8,7 +8,7 @@ use emukeep_core::intent::{Aspect, RenderTarget};
 use support::display::{Wanted, int, text, written};
 use support::homes::Home;
 
-fn shown(wanted: &Wanted) -> emukeep_core::adapters::display::Displayed {
+fn shown(wanted: &Wanted) -> emukeep_core::adapters::display::ProfileEntries {
     let home = Home::from_fixture("dolphin-flatpak");
     let adapter = DolphinAdapter::new("dolphin", Host::at(home.path()));
     let install = adapter.installs().remove(0);

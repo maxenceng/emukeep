@@ -23,7 +23,7 @@ use std::fs;
 use super::RetroArchAdapter;
 use super::cores;
 use super::names::CONFIG;
-use crate::adapters::display::{Displayed, Height, height};
+use crate::adapters::display::{Height, ProfileEntries, height};
 use crate::adapters::{Adapter, AdapterError, Install};
 use crate::display::Matched;
 use crate::intent::{NativeKey, Value};
@@ -129,8 +129,8 @@ impl RetroArchAdapter {
         &self,
         install: &Install,
         matched: &Matched,
-    ) -> Result<Displayed, AdapterError> {
-        let mut out = Displayed::default();
+    ) -> Result<ProfileEntries, AdapterError> {
+        let mut out = ProfileEntries::default();
         if let Some(word) = crate::adapters::display::aspect(matched, "core", "full") {
             out.set(
                 &self.name,
@@ -152,34 +152,40 @@ impl RetroArchAdapter {
         install: &Install,
         matched: &Matched,
         wanted: u32,
-        out: &mut Displayed,
+        out: &mut ProfileEntries,
     ) -> Result<(), AdapterError> {
         let setup = self.setup(install)?;
-        let config = setup
-            .folders
-            .config()
-            .ok()
-            .map(std::path::Path::to_path_buf);
+        let config = match setup.folders.config() {
+            Ok(config) => Some(config.to_path_buf()),
+            Err(why) => {
+                out.warn(format!(
+                    "{}: the render target is written for no core, as the config folder is not known: {why}",
+                    self.name
+                ));
+                None
+            }
+        };
         let known = |core: &str| {
             config
                 .as_deref()
                 .is_some_and(|config| cores::known(core, config, &setup.info))
         };
-        let set = |out: &mut Displayed, core: &str, option: &str, value: String, reached: bool| {
-            let file = format!("{core}.opt");
-            if !reached {
-                out.warn(format!(
+        let set =
+            |out: &mut ProfileEntries, core: &str, option: &str, value: String, reached: bool| {
+                let file = format!("{core}.opt");
+                if !reached {
+                    out.warn(format!(
                     "{}: no size {core} offers reaches {wanted}p: {value} is written to {option}",
                     self.name
                 ));
-            }
-            out.set(
-                &self.name,
-                matched,
-                NativeKey::new(&file, None, option),
-                Value::String(value),
-            );
-        };
+                }
+                out.set(
+                    &self.name,
+                    matched,
+                    NativeKey::new(&file, None, option),
+                    Value::String(value),
+                );
+            };
         if known(BEETLE) {
             let (value, reached) = beetle(wanted.div_ceil(PSX_HEIGHT).max(1));
             set(
@@ -201,11 +207,17 @@ impl RetroArchAdapter {
         }
         if known(FLYCAST) {
             let (size, reached) = reaching(&FLYCAST_SIZES, wanted);
-            let option = format!("{}_internal_resolution", self.flycast_prefix(install));
+            let option = format!("{}_internal_resolution", self.flycast_prefix(install, out)?);
             set(out, FLYCAST, &option, size.to_owned(), reached);
         }
         if let Some(config) = &config {
-            for core in other_cores(config) {
+            for core in other_cores(config).unwrap_or_else(|why| {
+                out.warn(format!(
+                    "{}: the cores the render target is not translated for are not known: {why}",
+                    self.name
+                ));
+                Vec::new()
+            }) {
                 out.warn(format!(
                     "{}: the render target is not translated for {core}: set its resolution in {core}.opt yourself",
                     self.name
@@ -216,26 +228,34 @@ impl RetroArchAdapter {
     }
 
     /// The prefix of Flycast's option names: `flycast` when its options file already holds one
-    /// named so, else the `reicast` of the releases before the rename.
-    fn flycast_prefix(&self, install: &Install) -> &'static str {
-        match self.open(install, &format!("{FLYCAST}.opt")) {
-            Ok(open)
-                if open
-                    .original
-                    .lines()
-                    .any(|line| line.starts_with("flycast_")) =>
-            {
-                "flycast"
-            }
-            _ => "reicast",
+    /// named so, else the `reicast` of the releases before the rename, with a warning when the
+    /// file holds neither and so does not say which.
+    fn flycast_prefix(
+        &self,
+        install: &Install,
+        out: &mut ProfileEntries,
+    ) -> Result<&'static str, AdapterError> {
+        let open = self.open(install, &format!("{FLYCAST}.opt"))?;
+        let holds = |prefix: &str| open.original.lines().any(|line| line.starts_with(prefix));
+        if holds("flycast_") {
+            return Ok("flycast");
         }
+        if !holds("reicast_") {
+            out.warn(format!(
+                "{}: {FLYCAST}.opt names no option yet, so its resolution is written as reicast_internal_resolution, the name before the core renamed its options to flycast_",
+                self.name
+            ));
+        }
+        Ok("reicast")
     }
 }
 
 /// The cores under `config` that have an options file and are none of the translated ones.
-fn other_cores(config: &std::path::Path) -> Vec<String> {
-    let Ok(entries) = fs::read_dir(config) else {
-        return Vec::new();
+fn other_cores(config: &std::path::Path) -> Result<Vec<String>, String> {
+    let entries = match fs::read_dir(config) {
+        Ok(entries) => entries,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(err) => return Err(format!("{} cannot be read: {err}", config.display())),
     };
     let mut cores: Vec<String> = entries
         .filter_map(Result::ok)
@@ -245,7 +265,7 @@ fn other_cores(config: &std::path::Path) -> Vec<String> {
         .filter(|core| config.join(core).join(format!("{core}.opt")).is_file())
         .collect();
     cores.sort();
-    cores
+    Ok(cores)
 }
 
 #[cfg(test)]

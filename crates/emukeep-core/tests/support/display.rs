@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use emukeep_core::adapters::display::Displayed;
+use emukeep_core::adapters::display::ProfileEntries;
 use emukeep_core::adapters::{Adapter, Host, Install};
 use emukeep_core::display::{Detection, Matched, Output, Reading};
 use emukeep_core::intent::{
@@ -99,7 +99,7 @@ impl Wanted {
 }
 
 /// What each entry sets, as `(file, section, key, value)`, in the order written.
-pub fn written(shown: &Displayed) -> Vec<(String, String, String, Value)> {
+pub fn written(shown: &ProfileEntries) -> Vec<(String, String, String, Value)> {
     shown
         .entries
         .iter()

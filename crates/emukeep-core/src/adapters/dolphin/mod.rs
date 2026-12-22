@@ -9,7 +9,7 @@ use super::adapter::{
 };
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
 use super::codec::{self, Format};
-use super::display::Displayed;
+use super::display::ProfileEntries;
 use super::host::Host;
 use super::process::{ProcessList, run_state, worse};
 use super::sdl::SdlSource;
@@ -115,7 +115,7 @@ impl Adapter for DolphinAdapter {
         &self,
         install: &Install,
         display: &Matched,
-    ) -> Result<Displayed, AdapterError> {
+    ) -> Result<ProfileEntries, AdapterError> {
         self.display(install, display)
     }
 

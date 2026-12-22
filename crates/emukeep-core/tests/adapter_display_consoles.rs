@@ -3,13 +3,13 @@
 
 mod support;
 
-use emukeep_core::adapters::display::Displayed;
+use emukeep_core::adapters::display::ProfileEntries;
 use emukeep_core::adapters::{Adapter, AzaharAdapter, DuckstationAdapter, Pcsx2Adapter};
 use emukeep_core::intent::{Aspect, RenderTarget};
 use support::display::{Wanted, install_of, int, native_host, text, written};
 use support::homes::Home;
 
-fn pcsx2(wanted: &Wanted) -> Displayed {
+fn pcsx2(wanted: &Wanted) -> ProfileEntries {
     let home = Home::from_fixture("pcsx2-native");
     let adapter = Pcsx2Adapter::new("pcsx2", native_host(home.path()));
     adapter
@@ -17,7 +17,7 @@ fn pcsx2(wanted: &Wanted) -> Displayed {
         .expect("PCSX2 stages the profile")
 }
 
-fn duckstation(wanted: &Wanted) -> Displayed {
+fn duckstation(wanted: &Wanted) -> ProfileEntries {
     let home = Home::from_fixture("duckstation-native");
     let adapter = DuckstationAdapter::new("duckstation", native_host(home.path()));
     adapter
@@ -25,7 +25,7 @@ fn duckstation(wanted: &Wanted) -> Displayed {
         .expect("DuckStation stages the profile")
 }
 
-fn azahar(wanted: &Wanted) -> Displayed {
+fn azahar(wanted: &Wanted) -> ProfileEntries {
     let home = Home::from_fixture("azahar-native");
     let adapter = AzaharAdapter::new("azahar", native_host(home.path()));
     adapter

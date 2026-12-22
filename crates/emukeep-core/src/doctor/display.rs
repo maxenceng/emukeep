@@ -10,12 +10,14 @@ use crate::display::Matched;
 
 const NAME: &str = "display";
 
-/// The check for what matching found, or the reason a forced profile was refused.
-pub(super) fn check(found: Result<Matched, String>) -> Check {
-    match found {
+/// The check for what matching found, or the reason a forced profile was refused; none when there
+/// was nothing to choose.
+pub(super) fn check(found: Result<Option<Matched>, String>) -> Option<Check> {
+    Some(match found {
         Err(why) => Check::new(NAME, Status::Missing, why)
             .fix("name a profile of the intent with --profile or EMUKEEP_PROFILE, or drop it"),
-        Ok(matched) => {
+        Ok(None) => return None,
+        Ok(Some(matched)) => {
             let unknown = matched.unknown_inputs();
             let detail = format!("profile `{}`: {}", matched.profile, matched.why);
             let mut check = if unknown.is_empty() {
@@ -28,5 +30,5 @@ pub(super) fn check(found: Result<Matched, String>) -> Check {
             check.messages = matched.detection.lines();
             check
         }
-    }
+    })
 }

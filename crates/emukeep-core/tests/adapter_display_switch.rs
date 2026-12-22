@@ -6,7 +6,7 @@ mod support;
 
 use std::fs;
 
-use emukeep_core::adapters::display::Displayed;
+use emukeep_core::adapters::display::ProfileEntries;
 use emukeep_core::adapters::{Adapter, EdenAdapter, Install};
 use emukeep_core::display::Reading;
 use emukeep_core::intent::{Aspect, Device, Value};
@@ -17,7 +17,7 @@ use support::ryubing::{build, plain};
 const QT: &str = "qt-config.ini";
 
 /// Eden 0.2.1's fixture home, or the version given.
-fn eden(wanted: &Wanted, version: Option<&str>) -> Displayed {
+fn eden(wanted: &Wanted, version: Option<&str>) -> ProfileEntries {
     let home = Home::from_fixture("eden-native");
     if let Some(version) = version {
         fs::write(
@@ -33,7 +33,7 @@ fn eden(wanted: &Wanted, version: Option<&str>) -> Displayed {
         .expect("Eden stages the profile")
 }
 
-fn ryubing(wanted: &Wanted, version: &str) -> Displayed {
+fn ryubing(wanted: &Wanted, version: &str) -> ProfileEntries {
     let home = Home::from_fixture("ryubing-tarball");
     build(&home, version);
     let adapter = plain(&home);

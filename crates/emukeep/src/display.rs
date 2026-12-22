@@ -30,31 +30,42 @@ pub fn detection() -> Detection {
     })
 }
 
+/// The name of a forced profile, and what forced it.
+pub type ForcedName = (String, &'static str);
+
 /// The profile forced by `--profile`, else by `EMUKEEP_PROFILE`; the flag wins, and an empty
-/// variable forces nothing. The name, and what it came from.
+/// variable forces nothing. A variable that is not UTF-8 names no profile emukeep can look for,
+/// so it is refused as an unknown name is, rather than taken to force nothing.
 pub fn forced(
     flag: Option<&str>,
     env: &dyn Fn(&str) -> Option<OsString>,
-) -> Option<(String, &'static str)> {
+) -> Result<Option<ForcedName>, String> {
     if let Some(name) = flag {
-        return Some((name.to_owned(), "--profile"));
+        return Ok(Some((name.to_owned(), "--profile")));
     }
-    env(PROFILE_VARIABLE)
-        .and_then(|value| value.into_string().ok())
-        .filter(|name| !name.is_empty())
-        .map(|name| (name, PROFILE_VARIABLE))
+    match env(PROFILE_VARIABLE).map(OsString::into_string) {
+        None => Ok(None),
+        Some(Ok(name)) if name.is_empty() => Ok(None),
+        Some(Ok(name)) => Ok(Some((name, PROFILE_VARIABLE))),
+        Some(Err(value)) => Err(format!(
+            "{PROFILE_VARIABLE} is not UTF-8 ({}), so it names no display profile",
+            value.to_string_lossy()
+        )),
+    }
 }
 
-/// The profile of `intent` that applies to `detection`, or why the forced one is refused.
+/// The profile of `intent` that applies to `detection`, `None` when there is nothing to choose,
+/// or why the forced one is refused.
 pub fn matched(
     intent: &Intent,
     detection: &Detection,
-    forced: Option<&(String, &'static str)>,
-) -> Result<Matched, String> {
+    forced: &Result<Option<ForcedName>, String>,
+) -> Result<Option<Matched>, String> {
+    let forced = forced.as_ref().map_err(Clone::clone)?;
     match_profile(
         intent.profiles(),
         detection,
-        forced.map(|(name, by)| Forced { name, by }),
+        forced.as_ref().map(|(name, by)| Forced { name, by }),
     )
 }
 
@@ -70,7 +81,7 @@ mod tests {
     fn the_flag_wins_over_the_variable() {
         assert_eq!(
             forced(Some("tv"), &env(Some("deck"))),
-            Some(("tv".to_owned(), "--profile"))
+            Ok(Some(("tv".to_owned(), "--profile")))
         );
     }
 
@@ -78,13 +89,29 @@ mod tests {
     fn the_variable_forces_a_profile_when_there_is_no_flag() {
         assert_eq!(
             forced(None, &env(Some("deck"))),
-            Some(("deck".to_owned(), PROFILE_VARIABLE))
+            Ok(Some(("deck".to_owned(), PROFILE_VARIABLE)))
         );
     }
 
     #[test]
     fn an_empty_or_unset_variable_forces_nothing() {
-        assert_eq!(forced(None, &env(Some(""))), None);
-        assert_eq!(forced(None, &env(None)), None);
+        assert_eq!(forced(None, &env(Some(""))), Ok(None));
+        assert_eq!(forced(None, &env(None)), Ok(None));
+    }
+
+    #[test]
+    fn a_variable_that_is_not_utf8_is_refused_naming_it() {
+        use std::os::unix::ffi::OsStringExt;
+        let env =
+            |name: &str| (name == PROFILE_VARIABLE).then(|| OsString::from_vec(vec![b't', 0xff]));
+
+        let refusal = forced(None, &env).expect_err("not UTF-8");
+
+        assert!(refusal.contains(PROFILE_VARIABLE), "{refusal}");
+        assert_eq!(
+            forced(Some("tv"), &env).map(|f| f.is_some()),
+            Ok(true),
+            "the flag wins"
+        );
     }
 }

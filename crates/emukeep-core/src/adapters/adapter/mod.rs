@@ -11,7 +11,7 @@ pub use error::AdapterError;
 pub use staged::{GameFiles, GlobalFiles, Mirrored, OpenFile, Run};
 
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, PadFacts, StagedFile};
-use super::display::{Displayed, PackPresets};
+use super::display::{PackPresets, ProfileEntries};
 use super::process::ProcessList;
 use super::sdl::SdlSource;
 use super::version::{Version, VersionScheme, VersionTables};
@@ -434,8 +434,8 @@ pub trait Adapter {
         &self,
         _install: &Install,
         _display: &Matched,
-    ) -> Result<Displayed, AdapterError> {
-        Ok(Displayed::default())
+    ) -> Result<ProfileEntries, AdapterError> {
+        Ok(ProfileEntries::default())
     }
 
     /// The presets the matched display profile chooses in the graphic pack `enabling` names, for a

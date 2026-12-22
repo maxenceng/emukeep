@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use super::layouts::{self, Layouts, Planned};
 use super::placements::{self, Placement};
 use super::{Change, games, global, translate};
-use crate::adapters::display::Displayed;
+use crate::adapters::display::ProfileEntries;
 use crate::adapters::{
     Adapter, AdapterError, GameFiles, Install, OpenFile, PlacedFolder, stage_entries,
 };
@@ -140,24 +140,24 @@ pub(super) fn stage(
         }
         // What the profile's render target, aspect and docked flag come to in this install, but
         // for a key the intent names itself.
-        let shown = match display {
+        let from_profile = match display {
             Some(matched) => adapter
                 .display_entries(&install, matched)
                 .map_err(describe)?,
-            None => Displayed::default(),
+            None => ProfileEntries::default(),
         };
         let own_keys: Vec<&NativeKey> = named.iter().map(|entry| &entry.key).collect();
-        let shown_entries: Vec<NativeEntry> = shown
+        let profile_entries: Vec<NativeEntry> = from_profile
             .entries
             .into_iter()
             .filter(|entry| !own_keys.contains(&&entry.key))
             .collect();
-        for warning in shown.warnings {
+        for warning in from_profile.warnings {
             if !warnings.contains(&warning) {
                 warnings.push(warning);
             }
         }
-        let global: Vec<&NativeEntry> = named.iter().copied().chain(&shown_entries).collect();
+        let global: Vec<&NativeEntry> = named.iter().copied().chain(&profile_entries).collect();
         let translated = translate::entries(adapter, &install, &global)?;
         let mut entries = translated.entries;
         // What the target keeps in two files is written to both in this one run, which is saved

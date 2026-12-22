@@ -95,12 +95,17 @@ enum Rule {
 
 /// The profile of `profiles` that applies to `detection`: the one named by `forced`, else the
 /// first whose `match` holds in file order, else `default`, which is tried last wherever the
-/// file puts it. The reason, when `forced` names a profile the intent does not have.
+/// file puts it. `None` when the intent has no profile and none is forced: there is nothing to
+/// choose, so nothing is written for the display and no profile is reported. The reason, when
+/// `forced` names a profile the intent does not have.
 pub fn match_profile(
     profiles: &[DisplayProfile],
     detection: &Detection,
     forced: Option<Forced<'_>>,
-) -> Result<Matched, String> {
+) -> Result<Option<Matched>, String> {
+    if profiles.is_empty() && forced.is_none() {
+        return Ok(None);
+    }
     let named = |name: &str| profiles.iter().find(|profile| profile.name == name);
     // With no profile at all, `default` is the one that asks for nothing.
     let implicit = || DisplayProfile {
@@ -148,7 +153,7 @@ pub fn match_profile(
             (profile, why)
         })
     };
-    Ok(Matched {
+    Ok(Some(Matched {
         profile: chosen.name,
         why,
         target: chosen.target,
@@ -156,7 +161,7 @@ pub fn match_profile(
         docked: chosen.docked,
         at: chosen.at,
         detection: detection.clone(),
-    })
+    }))
 }
 
 fn unknown_name(name: &str, profiles: &[DisplayProfile]) -> String {
@@ -320,6 +325,7 @@ mod tests {
     fn name_matched(profiles: &[DisplayProfile], detection: &Detection) -> String {
         match_profile(profiles, detection, None)
             .expect("a profile matches")
+            .expect("the intent has profiles")
             .profile
     }
 
@@ -380,7 +386,9 @@ mod tests {
             profile("default", ProfileMatch::default()),
         ];
 
-        let matched = match_profile(&profiles, &unknown_output(), None).expect("matches");
+        let matched = match_profile(&profiles, &unknown_output(), None)
+            .expect("matches")
+            .expect("the intent has profiles");
 
         assert_eq!(matched.profile, "default");
         assert!(
@@ -419,6 +427,7 @@ mod tests {
                     by: "--profile",
                 }),
             )
+            .map(|matched| matched.expect("a profile is forced"))
         };
 
         let matched = forced("tv").expect("forced");
@@ -440,7 +449,9 @@ mod tests {
         let asked = |detection: &Detection, docked| {
             let mut profile = profile("default", ProfileMatch::default());
             profile.docked = docked;
-            match_profile(&[profile], detection, None).expect("matches")
+            match_profile(&[profile], detection, None)
+                .expect("matches")
+                .expect("the intent has a profile")
         };
 
         assert!(!asked(&handheld, None).docked());
@@ -449,5 +460,23 @@ mod tests {
         assert!(!asked(&sized(1920, 1080), Some(false)).docked());
         // Unknown is not handheld.
         assert!(asked(&unknown_output(), None).docked());
+    }
+
+    #[test]
+    fn no_profile_and_none_forced_is_nothing_to_choose_and_forcing_default_still_chooses_it() {
+        assert_eq!(match_profile(&[], &sized(1920, 1080), None), Ok(None));
+        let forced = match_profile(
+            &[],
+            &sized(1920, 1080),
+            Some(Forced {
+                name: "default",
+                by: "--profile",
+            }),
+        )
+        .expect("default needs no profile");
+        assert_eq!(
+            forced.map(|matched| matched.profile).as_deref(),
+            Some("default")
+        );
     }
 }

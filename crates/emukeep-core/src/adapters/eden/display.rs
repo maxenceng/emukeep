@@ -6,7 +6,7 @@
 //! cap follows the same table the name is translated by.
 
 use super::{CONFIG, EdenAdapter};
-use crate::adapters::display::{AspectKey, Displayed, Switch};
+use crate::adapters::display::{AspectKey, ProfileEntries, Switch};
 use crate::adapters::version::Lookup;
 use crate::adapters::{AdapterError, Install, version};
 use crate::display::Matched;
@@ -17,7 +17,7 @@ impl EdenAdapter {
         &self,
         install: &Install,
         matched: &Matched,
-    ) -> Result<Displayed, AdapterError> {
+    ) -> Result<ProfileEntries, AdapterError> {
         let resolution = NativeKey::new(CONFIG, Some("Renderer"), "resolution_setup");
         let tables = version::eden();
         Ok(Switch {

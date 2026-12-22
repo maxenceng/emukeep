@@ -20,7 +20,7 @@ use super::adapter::{
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::bindings::Bindings;
 use super::codec::{self, Format};
-use super::display::Displayed;
+use super::display::ProfileEntries;
 use super::host::Host;
 use super::locate;
 use super::process::{ProcessList, run_state, runs_executable, worse};
@@ -193,7 +193,7 @@ impl Adapter for RetroArchAdapter {
         &self,
         install: &Install,
         display: &Matched,
-    ) -> Result<Displayed, AdapterError> {
+    ) -> Result<ProfileEntries, AdapterError> {
         self.display(install, display)
     }
 

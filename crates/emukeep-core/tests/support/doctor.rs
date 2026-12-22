@@ -72,14 +72,12 @@ impl Fixture {
         self.examine_all(adapters, AutoMapFinding::NotInstalled, sdl)
     }
 
-    /// `doctor` on this machine, told by `display` what its display matched in the intent;
-    /// `forced` is whether a profile is forced.
+    /// `doctor` on this machine, told by `display` what its display matched in the intent.
     pub fn examine_display(
         &self,
         display: &dyn Fn(
             &emukeep_core::intent::Intent,
-        ) -> Result<emukeep_core::display::Matched, String>,
-        forced: bool,
+        ) -> Result<Option<emukeep_core::display::Matched>, String>,
     ) -> Report {
         let home = self.home.path().to_owned();
         let env = move |name: &str| (name == "HOME").then(|| OsString::from(&home));
@@ -92,7 +90,6 @@ impl Fixture {
             automap: AutoMapFinding::NotInstalled,
             sdl: &|_, _| SdlFinding::NotChecked,
             display,
-            forced,
         })
     }
 
@@ -118,7 +115,6 @@ impl Fixture {
             display: &|intent| {
                 emukeep_core::display::match_profile(intent.profiles(), &known(), None)
             },
-            forced: false,
         })
     }
 }

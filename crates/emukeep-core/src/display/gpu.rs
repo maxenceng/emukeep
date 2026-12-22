@@ -31,6 +31,15 @@ fn text(path: &Path) -> Option<String> {
         .map(|text| text.trim().to_owned())
 }
 
+/// The trimmed text of `path`, `None` when there is no such file, and why when it cannot be read.
+fn text_or_why(path: &Path) -> Result<Option<String>, String> {
+    match fs::read_to_string(path) {
+        Ok(text) => Ok(Some(text.trim().to_owned())),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(format!("{} cannot be read: {err}", path.display())),
+    }
+}
+
 /// Whether the firmware says this is a Steam Deck: board vendor Valve, product Jupiter or Galileo.
 pub(super) fn is_steam_deck(sysfs: &Path) -> bool {
     let dmi = sysfs.join("devices/virtual/dmi/id");
@@ -86,7 +95,10 @@ pub(super) fn class(sysfs: &Path) -> Reading<GpuClass> {
 }
 
 fn of_card(device: &Path, card: &str) -> Reading<GpuClass> {
-    let uevent = text(&device.join("uevent")).unwrap_or_default();
+    let uevent = match text_or_why(&device.join("uevent")) {
+        Ok(uevent) => uevent.unwrap_or_default(),
+        Err(why) => return Reading::Unknown(format!("the PCI id of {card} is not known: {why}")),
+    };
     let field = |name: &str| {
         uevent
             .lines()
@@ -103,13 +115,13 @@ fn of_card(device: &Path, card: &str) -> Reading<GpuClass> {
     }
     match id.split(':').next() {
         Some("10de") => Reading::Known(GpuClass::Discrete),
-        Some("8086") => {
-            if field("PCI_SLOT_NAME").as_deref() == Some(INTEL_IGPU_SLOT) {
-                Reading::Known(GpuClass::Integrated)
-            } else {
-                Reading::Known(GpuClass::Discrete)
-            }
-        }
+        Some("8086") => match field("PCI_SLOT_NAME").as_deref() {
+            Some(INTEL_IGPU_SLOT) => Reading::Known(GpuClass::Integrated),
+            Some(_) => Reading::Known(GpuClass::Discrete),
+            None => Reading::Unknown(format!(
+                "{card} is an Intel GPU with no PCI slot in its uevent, so an integrated one cannot be told from a discrete one"
+            )),
+        },
         Some("1002") => amd(device, card),
         _ => Reading::Unknown(format!("{card} has PCI id {id}, whose vendor is not known")),
     }
@@ -124,13 +136,17 @@ fn amd(device: &Path, card: &str) -> Reading<GpuClass> {
             .map(|entry| entry.path())
             .find(|path| text(&path.join("name")).as_deref() == Some("amdgpu"))
     });
-    match amdgpu {
-        Some(path) if text(&path.join("in1_label")).as_deref() == Some("vddnb") => {
-            Reading::Known(GpuClass::Integrated)
-        }
-        Some(_) => Reading::Known(GpuClass::Discrete),
-        None => Reading::Unknown(format!(
+    let Some(path) = amdgpu else {
+        return Reading::Unknown(format!(
             "{card} is an AMD GPU with no amdgpu hwmon, so an APU cannot be told from a discrete card"
+        ));
+    };
+    // The sensor's absence is what says discrete; a label that cannot be read says nothing.
+    match text_or_why(&path.join("in1_label")) {
+        Ok(Some(label)) if label == "vddnb" => Reading::Known(GpuClass::Integrated),
+        Ok(_) => Reading::Known(GpuClass::Discrete),
+        Err(why) => Reading::Unknown(format!(
+            "{card} is an AMD GPU whose northbridge sensor cannot be read, so an APU cannot be told from a discrete card: {why}"
         )),
     }
 }
@@ -212,6 +228,56 @@ mod tests {
         bare.card("card0", "1002:73bf", "0000:03:00.0");
         bare.hwmon("card0", "amdgpu", None);
         assert_eq!(bare.class(), Reading::Known(GpuClass::Discrete));
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_unknown_and_never_a_known_class() {
+        // A directory where the kernel puts a file reads as an error that is not "not found".
+        let label = Sys::new();
+        label.card("card0", "1002:73bf", "0000:03:00.0");
+        label.hwmon("card0", "amdgpu", None);
+        fs::create_dir_all(
+            label
+                .0
+                .path()
+                .join("class/drm/card0/device/hwmon/hwmon4/in1_label"),
+        )
+        .expect("a folder");
+        let class = label.class();
+        assert!(
+            class
+                .reason()
+                .is_some_and(|why| why.contains("northbridge sensor cannot be read")),
+            "{class:?}"
+        );
+
+        let uevent = Sys::new();
+        uevent.put("class/drm/card0-DP-1/status", "connected\n");
+        fs::create_dir_all(uevent.0.path().join("class/drm/card0/device/uevent"))
+            .expect("a folder");
+        let class = uevent.class();
+        assert!(
+            class
+                .reason()
+                .is_some_and(|why| why.contains("cannot be read")),
+            "{class:?}"
+        );
+    }
+
+    #[test]
+    fn intel_with_no_pci_slot_is_unknown() {
+        let sys = Sys::new();
+        sys.put("class/drm/card0-DP-1/status", "connected\n");
+        sys.put("class/drm/card0/device/uevent", "PCI_ID=8086:46A6\n");
+
+        let class = sys.class();
+
+        assert!(
+            class
+                .reason()
+                .is_some_and(|why| why.contains("no PCI slot")),
+            "{class:?}"
+        );
     }
 
     #[test]

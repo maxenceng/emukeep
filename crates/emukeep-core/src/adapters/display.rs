@@ -15,14 +15,14 @@ use crate::intent::{Aspect, NativeEntry, NativeKey, Place, RenderTarget, Setting
 
 /// What an adapter writes for a display profile.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Displayed {
+pub struct ProfileEntries {
     /// Native entries in the target's own words, as a global entry of the intent would give.
     pub entries: Vec<NativeEntry>,
     /// What was not written, or written less than asked, and why.
     pub warnings: Vec<String>,
 }
 
-impl Displayed {
+impl ProfileEntries {
     /// Writes `value` to `key` of `target`, as the matched profile asks.
     pub fn set(&mut self, target: &str, matched: &Matched, key: NativeKey, value: Value) {
         self.entries.push(NativeEntry {
@@ -138,7 +138,7 @@ pub fn scale_max(
 /// height, up to `max` (what [`scale_max`] gave). What is said of it, or why nothing is written,
 /// goes to `out`. `None` when the profile has no render target or none can be written.
 pub fn render_multiplier(
-    out: &mut Displayed,
+    out: &mut ProfileEntries,
     (adapter, install, tables): (&str, &Install, &VersionTables),
     matched: &Matched,
     base: u32,
@@ -196,8 +196,8 @@ pub struct Console<'a> {
 
 impl Console<'_> {
     /// What the matched profile writes: the multiplier and the aspect.
-    pub fn display(self, matched: &Matched) -> Displayed {
-        let mut out = Displayed::default();
+    pub fn display(self, matched: &Matched) -> ProfileEntries {
+        let mut out = ProfileEntries::default();
         let tables = (self.adapter, self.install, self.tables);
         let max = scale_max(self.adapter, self.install, self.tables, &self.resolution);
         if let Some(multiplier) = render_multiplier(&mut out, tables, matched, self.base, max) {
@@ -261,8 +261,8 @@ pub struct Switch<'a> {
 }
 
 impl Switch<'_> {
-    pub fn display(self, matched: &Matched) -> Displayed {
-        let mut out = Displayed::default();
+    pub fn display(self, matched: &Matched) -> ProfileEntries {
+        let mut out = ProfileEntries::default();
         let base = if matched.docked() { 1080 } else { 720 };
         let tables = (self.adapter, self.install, self.tables);
         if let Some(multiplier) = render_multiplier(&mut out, tables, matched, base, self.max) {

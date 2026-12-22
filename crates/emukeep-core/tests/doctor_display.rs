@@ -26,8 +26,8 @@ fn display(report: &Report, feature: Feature) -> Option<Check> {
 
 #[test]
 fn what_was_detected_and_the_profile_that_matched_are_reported_under_apply_and_launch() {
-    let report = fixture(PROFILES)
-        .examine_display(&|_| Ok(Wanted::nothing().profile("tv").matched()), false);
+    let report =
+        fixture(PROFILES).examine_display(&|_| Ok(Some(Wanted::nothing().profile("tv").matched())));
 
     for feature in [Feature::Apply, Feature::Launch] {
         let check = display(&report, feature).expect("the display check");
@@ -45,10 +45,11 @@ fn what_was_detected_and_the_profile_that_matched_are_reported_under_apply_and_l
 
 #[test]
 fn an_unknown_input_is_a_warning_with_its_reason_and_never_stops_apply() {
-    let report = fixture(PROFILES).examine_display(
-        &|_| Ok(Wanted::nothing().profile("default").output(None).matched()),
-        false,
-    );
+    let report = fixture(PROFILES).examine_display(&|_| {
+        Ok(Some(
+            Wanted::nothing().profile("default").output(None).matched(),
+        ))
+    });
 
     let check = display(&report, Feature::Apply).expect("the display check");
     assert_eq!(check.status, Status::Warning);
@@ -67,19 +68,16 @@ fn an_unknown_input_is_a_warning_with_its_reason_and_never_stops_apply() {
 
 #[test]
 fn a_forced_profile_the_intent_lacks_is_missing_and_stops_apply_listing_the_names() {
-    let report = fixture(PROFILES).examine_display(
-        &|intent| {
-            emukeep_core::display::match_profile(
-                intent.profiles(),
-                &Wanted::nothing().matched().detection,
-                Some(emukeep_core::display::Forced {
-                    name: "tvv",
-                    by: "--profile",
-                }),
-            )
-        },
-        true,
-    );
+    let report = fixture(PROFILES).examine_display(&|intent| {
+        emukeep_core::display::match_profile(
+            intent.profiles(),
+            &Wanted::nothing().matched().detection,
+            Some(emukeep_core::display::Forced {
+                name: "tvv",
+                by: "--profile",
+            }),
+        )
+    });
 
     let check = display(&report, Feature::Apply).expect("the display check");
     assert_eq!(check.status, Status::Missing);
@@ -96,15 +94,33 @@ fn a_forced_profile_the_intent_lacks_is_missing_and_stops_apply_listing_the_name
 
 #[test]
 fn an_intent_with_no_profile_has_no_display_check_unless_one_is_forced() {
-    let report = fixture("").examine_display(&|_| panic!("asked with no profile"), false);
+    let detection = Wanted::nothing().matched().detection;
+    let matched = |forced: Option<&'static str>| {
+        let detection = detection.clone();
+        move |intent: &emukeep_core::intent::Intent| {
+            emukeep_core::display::match_profile(
+                intent.profiles(),
+                &detection,
+                forced.map(|name| emukeep_core::display::Forced {
+                    name,
+                    by: "--profile",
+                }),
+            )
+        }
+    };
 
+    let report = fixture("").examine_display(&matched(None));
     assert_eq!(display(&report, Feature::Apply), None);
+
+    let forced = fixture("").examine_display(&matched(Some("default")));
+    let check = display(&forced, Feature::Apply).expect("a forced profile is checked");
+    assert!(check.detail.contains("profile `default`"), "{check:?}");
 }
 
 #[test]
 fn the_json_report_carries_the_check() {
-    let report = fixture(PROFILES)
-        .examine_display(&|_| Ok(Wanted::nothing().profile("tv").matched()), false);
+    let report =
+        fixture(PROFILES).examine_display(&|_| Ok(Some(Wanted::nothing().profile("tv").matched())));
 
     let json = emukeep_core::doctor::json(&report);
 

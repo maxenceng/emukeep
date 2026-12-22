@@ -126,7 +126,7 @@ fn json_carries_a_schema_version_the_outcome_of_each_target_and_whether_the_run_
 #[test]
 fn the_profile_written_and_why_it_matched_are_in_the_text_and_in_json() {
     let report = Report {
-        display: Some(emukeep_core::apply::DisplayUsed {
+        display: Some(emukeep_core::apply::MatchedProfile {
             profile: "tv".to_owned(),
             why: "the output is 3840x2160".to_owned(),
         }),

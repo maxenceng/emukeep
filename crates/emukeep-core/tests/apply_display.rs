@@ -209,3 +209,29 @@ fn ryubing_game_files_get_the_profile_values_as_they_get_global_ones() {
         );
     }
 }
+
+#[test]
+fn a_key_the_matched_profile_sets_is_not_lacking_in_a_new_games_file() {
+    // A game with no file yet gets a copy of the global file as the run leaves it, which the
+    // profile's entry puts the key in.
+    const NEW_GAME: &str = "01007300020fb000";
+    let fixture = machine(
+        "ryubing-native",
+        "ryubing",
+        &format!("[game.\"{NEW_GAME}\".\"Config.json\"]\nsome_newer_key = false\n"),
+    );
+    fixture.intent_file(
+        "emukeep.toml",
+        "[profile.tv]\n[profile.tv.ryubing.\"Config.json\"]\nsome_newer_key = true\n\n\
+         [profile.default]\n",
+    );
+
+    let report = applied(&fixture, &Wanted::nothing().profile("tv"));
+
+    let lacking: Vec<_> = report.targets[0]
+        .warnings
+        .iter()
+        .filter(|w| w.contains("holds no value for") && w.contains(NEW_GAME))
+        .collect();
+    assert!(lacking.is_empty(), "{lacking:?}");
+}

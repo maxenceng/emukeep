@@ -12,7 +12,7 @@ use super::appimage::{AppImageRuntime, RunsImage};
 use super::bindings::{Bindings, read_sdl_index};
 use super::codec::{self, Format};
 use super::content::Resources;
-use super::display::Displayed;
+use super::display::ProfileEntries;
 use super::host::Host;
 use super::locate;
 use super::process::{ProcessList, run_state, runs_executable, worse};
@@ -232,7 +232,7 @@ impl Adapter for Pcsx2Adapter {
         &self,
         install: &Install,
         display: &Matched,
-    ) -> Result<Displayed, AdapterError> {
+    ) -> Result<ProfileEntries, AdapterError> {
         self.display(install, display)
     }
 

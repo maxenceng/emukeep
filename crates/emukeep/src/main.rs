@@ -8,6 +8,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use emukeep_core::adapters::{AdapterRegistry, Host, SystemProcesses};
 use emukeep_core::apply::{self, Request};
+use emukeep_core::display::Matched;
 use emukeep_core::doctor::{self, Feature, Machine, Report, SdlFinding, Targets};
 use emukeep_core::intent;
 
@@ -176,7 +177,7 @@ fn examine(intent_flag: Option<&Path>, check_sdl: bool, profile: Option<&str>) -
     let env = |name: &str| std::env::var_os(name);
     let forced = display::forced(profile, &env);
     let detection = display::detection();
-    let shown = |intent: &intent::Intent| display::matched(intent, &detection, forced.as_ref());
+    let matched = |intent: &intent::Intent| display::matched(intent, &detection, &forced);
     let registry = registry();
     let host = host();
     let sdl = |_: &str, adapter: &dyn emukeep_core::adapters::Adapter| {
@@ -193,8 +194,7 @@ fn examine(intent_flag: Option<&Path>, check_sdl: bool, profile: Option<&str>) -
         processes: &SystemProcesses::new(),
         automap: automap::finding(&registry.emudeck()),
         sdl: &sdl,
-        display: &shown,
-        forced: forced.is_some(),
+        display: &matched,
     })
 }
 
@@ -224,23 +224,23 @@ fn apply(report: &Report, args: &ApplyArgs<'_>) -> ExitCode {
         Targets::Each,
         &mut std::io::stderr(),
         |intent| {
-            // A name the intent lacks is refused before anything is written.
-            let shown = display::matched(intent, &detection, forced.as_ref())?;
-            // An intent with no profile and none forced has nothing for the display to choose,
-            // so nothing is written for it and no profile is reported.
-            let chosen = (forced.is_some() || !intent.profiles().is_empty()).then_some(&shown);
+            // A name the intent lacks is refused before anything is written. With no profile and
+            // none forced there is nothing to choose: nothing is written for the display.
+            let matched = display::matched(intent, &detection, &forced)?;
             let request = Request {
                 targets: args.targets,
                 dry_run: args.dry_run,
                 force: args.force,
-                display: chosen,
+                display: matched.as_ref(),
             };
             Ok::<_, String>(sdl::on_this_machine(&host, |resolver| {
                 let composed = layouts::Composed {
                     host: &host,
                     resolver,
                     automap: &automap,
-                    docked: shown.docked(),
+                    // With nothing matched the Switch's controller type stays undocked, as
+                    // before the display chose it.
+                    docked: matched.as_ref().is_some_and(Matched::docked),
                 };
                 let machine = apply::Machine {
                     adapters: &adapters,

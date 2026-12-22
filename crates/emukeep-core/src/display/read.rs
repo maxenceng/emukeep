@@ -77,15 +77,27 @@ pub fn detect(sources: &Sources<'_>) -> Detection {
 /// The RandR screen size of `display`, under gamescope.
 fn screen(sources: &Sources<'_>, display: &str) -> Reading<Output> {
     match sources.x11.screen_size(display) {
-        Ok(size) => Reading::Known(Output {
-            width: size.width,
-            height: size.height,
-            source: format!("the RandR screen size of {display} under gamescope"),
-        }),
+        Ok(size) => sized(
+            size.width,
+            size.height,
+            format!("the RandR screen size of {display} under gamescope"),
+        ),
         Err(err) => Reading::Unknown(format!(
             "the screen size of {display} cannot be read: {err}"
         )),
     }
+}
+
+/// An output of `width` by `height` read from `source`; a side of zero is no size at all.
+fn sized(width: u32, height: u32, source: String) -> Reading<Output> {
+    if width == 0 || height == 0 {
+        return Reading::Unknown(format!("{source} reports a size of {width}x{height}"));
+    }
+    Reading::Known(Output {
+        width,
+        height,
+        source,
+    })
 }
 
 /// A Deck is handheld or docked by the root atom; another machine under gamescope is a desktop.
@@ -118,20 +130,27 @@ fn desktop_output(
             .hyprland
             .focused_monitor(signature, runtime_dir.as_deref())
         {
-            Ok((name, size)) => {
-                return Reading::Known(Output {
-                    width: size.width,
-                    height: size.height,
-                    source: format!("the focused monitor {name} of Hyprland"),
-                });
-            }
+            Ok((name, size)) => match sized(
+                size.width,
+                size.height,
+                format!("the focused monitor {name} of Hyprland"),
+            ) {
+                Reading::Unknown(err) => why.push(err),
+                known => return known,
+            },
             Err(err) => why.push(format!("Hyprland's focused monitor cannot be read: {err}")),
         }
     }
     if let Some(display) = display {
         match sources.x11.outputs(display) {
             Ok(outputs) => match x_output(&outputs, display) {
-                Ok(output) => return Reading::Known(output),
+                Ok(mut output) => {
+                    // What failed before the X server answered is said with what it answered.
+                    for failed in &why {
+                        output.source = format!("{} ({failed})", output.source);
+                    }
+                    return Reading::Known(output);
+                }
                 Err(err) => why.push(err),
             },
             Err(err) => why.push(format!("the outputs of {display} cannot be read: {err}")),
@@ -458,7 +477,52 @@ mod tests {
             &no_hyprland(),
         );
 
-        assert_eq!(found.output.value().map(|o| o.height), Some(1440));
+        let output = found.output.value().expect("known");
+        assert_eq!(output.height, 1440);
+        assert!(
+            output
+                .source
+                .contains("Hyprland's focused monitor cannot be read"),
+            "the fallback says why: {}",
+            output.source
+        );
+    }
+
+    #[test]
+    fn a_size_with_a_side_of_zero_is_unknown_and_hyprland_then_falls_back() {
+        let sys = tempfile::tempdir().expect("temp dir");
+        let zero = FakeX11 {
+            screen: Ok(size(0, 0)),
+            ..FakeX11::default()
+        };
+        let found = detect_with(
+            sys.path(),
+            &[
+                ("GAMESCOPE_WAYLAND_DISPLAY", "gamescope-0"),
+                ("DISPLAY", ":1"),
+            ],
+            &zero,
+            &no_hyprland(),
+        );
+        let reason = found.output.reason().expect("unknown");
+        assert!(reason.contains("0x0"), "{reason}");
+
+        let x11 = FakeX11 {
+            outputs: Ok(XOutputs {
+                primary: Some("DP-1".to_owned()),
+                outputs: vec![mode_of("DP-1", true, Some(size(2560, 1440)))],
+            }),
+            ..FakeX11::default()
+        };
+        let found = detect_with(
+            sys.path(),
+            &[("HYPRLAND_INSTANCE_SIGNATURE", "abc"), ("DISPLAY", ":0")],
+            &x11,
+            &FakeHyprland(Ok(("DP-1".to_owned(), size(2560, 0)))),
+        );
+        let output = found.output.value().expect("the X server answers");
+        assert_eq!(output.height, 1440);
+        assert!(output.source.contains("2560x0"), "{}", output.source);
     }
 
     #[test]

@@ -4,7 +4,7 @@
 //! desktop's layout sets the shape and a profile's aspect has nothing to write.
 
 use super::{AzaharAdapter, CONFIG};
-use crate::adapters::display::{Console, Displayed};
+use crate::adapters::display::{Console, ProfileEntries};
 use crate::adapters::{AdapterError, Install, version};
 use crate::display::Matched;
 use crate::intent::NativeKey;
@@ -16,7 +16,7 @@ impl AzaharAdapter {
         &self,
         install: &Install,
         matched: &Matched,
-    ) -> Result<Displayed, AdapterError> {
+    ) -> Result<ProfileEntries, AdapterError> {
         Ok(Console {
             adapter: &self.name,
             install,

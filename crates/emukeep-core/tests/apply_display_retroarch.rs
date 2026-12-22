@@ -147,3 +147,39 @@ fn a_flycast_that_already_names_its_options_flycast_gets_that_name() {
         "flycast_internal_resolution = \"1280x960\"\n"
     );
 }
+
+#[test]
+fn a_flycast_options_file_that_names_no_option_gets_the_old_name_and_a_warning_says_so() {
+    let fixture = retroarch();
+    let path = fixture
+        .home
+        .path()
+        .join(CONFIG)
+        .join("config/Flycast/Flycast.opt");
+    std::fs::write(&path, "").expect("write");
+
+    let report = applied(&fixture, &Wanted::nothing().height(960));
+
+    assert_eq!(
+        read(&fixture, "config/Flycast/Flycast.opt"),
+        "reicast_internal_resolution = \"1280x960\"\n"
+    );
+    let warnings = &report.targets[0].warnings;
+    assert!(
+        warnings
+            .iter()
+            .any(|w| w.contains("Flycast.opt names no option")),
+        "{warnings:?}"
+    );
+    // A file that already holds the old names says which, and nothing is guessed.
+    let named = retroarch();
+    let report = applied(&named, &Wanted::nothing().height(960));
+    assert!(
+        !report.targets[0]
+            .warnings
+            .iter()
+            .any(|w| w.contains("names no option")),
+        "{:?}",
+        report.targets[0].warnings
+    );
+}

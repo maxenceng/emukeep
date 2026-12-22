@@ -236,10 +236,12 @@ fn followers<'a>(all: &[&'a NativeEntry], key: &NativeKey) -> Vec<&'a str> {
     ids
 }
 
+/// Whether the run sets `key` in the global file: a global entry, or one of the matched display
+/// profile, which is written as a global one.
 fn sets_globally(all: &[&NativeEntry], key: &NativeKey) -> bool {
     all.iter().any(|entry| {
         entry.key == *key
-            && entry.scope == Scope::Global
+            && matches!(entry.scope, Scope::Global | Scope::Profile(_))
             && matches!(entry.setting, Setting::Set(_))
     })
 }

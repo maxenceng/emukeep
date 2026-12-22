@@ -66,7 +66,7 @@ use crate::display::Matched;
 use crate::intent::{Intent, Target};
 
 pub use layouts::Layouts;
-pub use outcome::{Change, DisplayUsed, Report, Status, TargetOutcome};
+pub use outcome::{Change, MatchedProfile, Report, Status, TargetOutcome};
 pub use render::{json, text};
 pub use running::running_refusal;
 
@@ -122,7 +122,7 @@ pub fn run(intent: &Intent, machine: &Machine<'_>, request: &Request<'_>) -> Rep
     names.retain(|name| seen.insert(*name));
     Report {
         dry_run: request.dry_run,
-        display: request.display.map(|matched| DisplayUsed {
+        display: request.display.map(|matched| MatchedProfile {
             profile: matched.profile.clone(),
             why: matched.why.clone(),
         }),

@@ -2,7 +2,7 @@
 //! PlayStation's 240 lines, and `[Display] AspectRatio`.
 
 use super::{CONFIG, DuckstationAdapter};
-use crate::adapters::display::{AspectKey, Console, Displayed};
+use crate::adapters::display::{AspectKey, Console, ProfileEntries};
 use crate::adapters::{AdapterError, Install, version};
 use crate::display::Matched;
 use crate::intent::NativeKey;
@@ -14,7 +14,7 @@ impl DuckstationAdapter {
         &self,
         install: &Install,
         matched: &Matched,
-    ) -> Result<Displayed, AdapterError> {
+    ) -> Result<ProfileEntries, AdapterError> {
         Ok(Console {
             adapter: &self.name,
             install,

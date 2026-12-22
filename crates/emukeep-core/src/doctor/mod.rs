@@ -39,14 +39,11 @@ pub struct Machine<'a> {
     /// the command that runs `doctor` loads the library, so this context names no `controllers`
     /// type. Whether it loads is only asked once the intent has loaded.
     pub sdl: &'a dyn Fn(&str, &dyn Adapter) -> SdlFinding,
-    /// The display profile the machine's display matches in the loaded intent, or why the forced
-    /// one is refused: the command that runs `doctor` detects the display and hands in the
-    /// matching, as this context reads no display. Only asked when the intent has profiles or a
-    /// profile is forced (see `forced`).
-    pub display: &'a dyn Fn(&Intent) -> Result<Matched, String>,
-    /// Whether `--profile` or `EMUKEEP_PROFILE` forces a profile, which is checked even when the
-    /// intent names none.
-    pub forced: bool,
+    /// The display profile the machine's display matches in the loaded intent, `None` when there
+    /// is nothing to choose (no profile and none forced), or why the forced one is refused: the
+    /// command that runs `doctor` detects the display and hands in the matching, as this context
+    /// reads no display.
+    pub display: &'a dyn Fn(&Intent) -> Result<Option<Matched>, String>,
 }
 
 /// The adapters, as `doctor` reaches them: the catalog the intent loads with, and the adapter of
@@ -308,8 +305,7 @@ pub fn examine(machine: &Machine<'_>) -> Report {
     // Listed under the two features that choose by the display.
     let display_checks: Vec<Check> = intent
         .as_ref()
-        .filter(|intent| machine.forced || !intent.profiles().is_empty())
-        .map(|intent| display::check((machine.display)(intent)))
+        .and_then(|intent| display::check((machine.display)(intent)))
         .into_iter()
         .collect();
     let features = Feature::ALL
