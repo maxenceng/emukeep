@@ -22,6 +22,7 @@ use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::sdl::SdlSource;
 use super::version::{self, VersionTables};
 use crate::intent::{Content, NativeEntry, NativeKey, Scope, SemanticEntry};
+use crate::layout::LayoutPlan;
 
 mod binary;
 mod bindings;
@@ -32,6 +33,7 @@ mod games;
 mod globals;
 mod installs;
 mod keys;
+mod layout;
 mod mods;
 mod schema;
 
@@ -347,6 +349,37 @@ impl Adapter for RyubingAdapter {
         let location = self.located(install)?;
         let global = self.file_path(install, CONFIG)?;
         bindings::stage_fixes(&self.name, &location, &global, fixes)
+    }
+
+    fn layout_systems(&self) -> &'static [&'static str] {
+        &[layout::SYSTEM]
+    }
+
+    fn layout_needs_pad_id(&self) -> bool {
+        true
+    }
+
+    fn game_id_problem(&self, id: &str) -> Option<String> {
+        game::check(id).err()
+    }
+
+    fn stage_layout(
+        &self,
+        install: &Install,
+        plan: &LayoutPlan,
+        files: &mut GlobalFiles,
+    ) -> Result<(), AdapterError> {
+        self.stage_layouts(install, plan, files)
+    }
+
+    fn stage_layout_game(
+        &self,
+        install: &Install,
+        game: &str,
+        plan: &LayoutPlan,
+        files: &mut GameFiles,
+    ) -> Result<(), AdapterError> {
+        RyubingAdapter::stage_layout_game(self, install, game, plan, files)
     }
 
     fn id_rules(&self, install: &Install) -> Result<IdRules, Unsupported> {

@@ -108,6 +108,15 @@ pub trait Codec {
         }
     }
 
+    /// Appends an empty object to the list at `section`, whose members are then set by key: how a
+    /// player's pad is added to a JSON list of them. A format with no lists refuses it.
+    fn push_object(&mut self, section: &str) -> Result<(), CodecError> {
+        Err(CodecError::new(
+            "",
+            format!("`{section}` is not a list this format can grow"),
+        ))
+    }
+
     /// The file as it now stands.
     fn render(&self) -> &str;
 
