@@ -35,7 +35,7 @@ const APPIMAGE_BINARY: &str = "usr/bin/Cemu";
 pub(super) const CONFIG: &str = "settings.xml";
 
 /// The logical files of the controller profiles, in the folder of their name.
-const PROFILES: &str = "controllerProfiles";
+pub(super) const PROFILES: &str = "controllerProfiles";
 
 /// Where an install is, which says where its version and what it ships are.
 #[derive(Debug, Clone, PartialEq, Eq)]

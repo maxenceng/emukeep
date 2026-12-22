@@ -51,7 +51,7 @@ impl OpenFile {
     /// what it pointed at is never written. A file that is not there is created the same way, with
     /// its folders. Whether the target runs is not checked here.
     pub fn save(&self) -> Result<(), AdapterError> {
-        write(&self.path, self.codec.render(), self.codec.is_content()).map_err(|err| {
+        write_file(&self.path, self.codec.render(), self.codec.is_content()).map_err(|err| {
             AdapterError::Io {
                 path: self.path.clone(),
                 message: err.to_string(),
@@ -60,7 +60,11 @@ impl OpenFile {
     }
 }
 
-fn write(path: &Path, text: &str, replace_link: bool) -> io::Result<()> {
+pub(crate) fn write_file(
+    path: &Path,
+    text: impl AsRef<[u8]>,
+    replace_link: bool,
+) -> io::Result<()> {
     // The rename below replaces a link itself, so one that fails before it leaves the link there.
     let replaced =
         replace_link && fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink());

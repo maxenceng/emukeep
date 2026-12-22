@@ -14,6 +14,7 @@ use super::adapter::{
     ProbeRecipe, RunState, StartMode, Unsupported, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
+use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
 use super::codec::{self, Codec, Format};
 use super::host::Host;
 use super::locate;
@@ -23,6 +24,7 @@ use super::version::{VersionScheme, VersionTables};
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 
 mod binary;
+mod bindings;
 mod choose;
 mod game;
 mod ini;
@@ -157,6 +159,18 @@ impl Adapter for CemuAdapter {
         self.open_xml(install, file)
     }
 
+    fn bindings(&self, install: &Install) -> Result<Bindings, Unsupported> {
+        Ok(bindings::read(install))
+    }
+
+    fn stage_binding_fixes(
+        &self,
+        install: &Install,
+        fixes: &[BindingFix],
+    ) -> Result<Vec<StagedFile>, AdapterError> {
+        bindings::stage_fixes(&self.name, install, fixes)
+    }
+
     fn game_settings(&self) -> GameSettings {
         GameSettings::One(GAME_FILE)
     }
@@ -271,7 +285,9 @@ impl Adapter for CemuAdapter {
     }
 
     fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {
-        Err(Unsupported { what: "id rules" })
+        Ok(IdRules {
+            controller: ControllerIdForm::CemuUuid,
+        })
     }
 
     fn content_destination(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {
