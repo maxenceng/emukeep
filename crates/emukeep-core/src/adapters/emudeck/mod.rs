@@ -66,6 +66,16 @@ impl EmuDeckAdapter {
         let deck = self.host.is_steam_deck();
         automap::read(version::emudeck(), json.codec.as_ref(), sh.as_ref(), deck).map(Some)
     }
+
+    /// The setting that turns AutoMap off for `emulator`, as the person who opens the file reads
+    /// it: its key and the file that holds it.
+    pub fn automap_setting(&self, emulator: AutoMapEmulator) -> String {
+        format!(
+            "`{}` in {}",
+            emulator.json_setting(),
+            installs::settings_json(&self.host).display()
+        )
+    }
 }
 
 impl Adapter for EmuDeckAdapter {

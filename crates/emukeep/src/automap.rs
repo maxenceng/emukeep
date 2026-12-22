@@ -21,18 +21,14 @@ pub fn finding(emudeck: &EmuDeckAdapter) -> AutoMapFinding {
 
 /// What reading AutoMap on this machine found, as `pads` reads it: whether each emulator's pad
 /// bindings are rewritten at each launch, and which setting turns that off.
-pub fn view(emudeck: &EmuDeckAdapter, home: &std::path::Path) -> AutoMapView {
+pub fn view(emudeck: &EmuDeckAdapter) -> AutoMapView {
     match emudeck.automap() {
         Ok(None) => AutoMapView::Known(BTreeMap::new()),
         Ok(Some(states)) => AutoMapView::Known(
             states
                 .into_iter()
                 .map(|automap| {
-                    let setting = format!(
-                        "`{}` in {}",
-                        automap.emulator.json_setting(),
-                        home.join(".config/EmuDeck/settings.json").display()
-                    );
+                    let setting = emudeck.automap_setting(automap.emulator);
                     (
                         automap.emulator.name().to_owned(),
                         PadsAutoMapState {

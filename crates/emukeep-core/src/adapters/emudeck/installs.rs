@@ -14,12 +14,17 @@ const CONFIG: &str = ".config/EmuDeck";
 /// `version` setting, when the file gives one.
 pub(super) fn detect(host: &Host) -> Option<Install> {
     let dir = host.home.join(CONFIG);
-    let json = dir.join(JSON);
+    let json = settings_json(host);
     json.is_file().then(|| Install {
         kind: InstallKind::Native,
         version: version(&json),
         files: BTreeMap::from([(JSON.to_owned(), json), (SH.to_owned(), dir.join(SH))]),
     })
+}
+
+/// Where the app keeps `settings.json`, whether or not it is there.
+pub(super) fn settings_json(host: &Host) -> std::path::PathBuf {
+    host.home.join(CONFIG).join(JSON)
 }
 
 fn version(json: &std::path::Path) -> Option<crate::adapters::version::Version> {

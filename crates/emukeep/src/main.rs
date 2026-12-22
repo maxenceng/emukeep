@@ -223,7 +223,7 @@ fn pads(report: &Report, request: &pads::Request<'_>) -> ExitCode {
     let registry = registry();
     let host = host();
     let processes = SystemProcesses::new();
-    let automap = automap::view(&registry.emudeck(), &host.home);
+    let automap = automap::view(&registry.emudeck());
     let gate = |name: &str| -> pads::Gate {
         let say = |check: &&doctor::Check| doctor::check_text(check).trim_end().to_owned();
         match report.gate(Feature::Pads, Targets::One(name)) {
