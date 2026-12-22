@@ -62,6 +62,7 @@ const WII: &[&str] = &[
     "IR/Left",
     "IR/Right",
     "IR/Recenter",
+    "IR/Relative Input",
     "Shake/X",
     "Shake/Y",
     "Shake/Z",
@@ -110,7 +111,10 @@ const PADS: [u8; 4] = [1, 2, 3, 4];
 /// names that select them. A system Dolphin does not emulate owns none.
 pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     match entry {
-        SemanticEntry::Hotkeys(_) => Vec::new(),
+        SemanticEntry::Hotkeys(_) => std::iter::once("Device")
+            .chain(super::layout::HOTKEYS.iter().map(|(_, key)| *key))
+            .map(|key| NativeKey::new("Hotkeys.ini", Some("Hotkeys"), key))
+            .collect(),
         SemanticEntry::Profile(profile) => {
             let wanted = [
                 (profile.target.is_some(), "InternalResolution"),

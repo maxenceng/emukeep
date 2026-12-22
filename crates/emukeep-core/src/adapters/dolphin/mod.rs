@@ -3,8 +3,8 @@
 use std::path::{Path, PathBuf};
 
 use super::adapter::{
-    Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, IdRules, Install, OpenFile,
-    ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
+    Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, GlobalFiles, IdRules, Install,
+    OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
 };
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
 use super::codec::{self, Format};
@@ -14,6 +14,7 @@ use super::sdl::SdlSource;
 use super::version::{self, VersionTables};
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 
+use crate::layout::LayoutPlan;
 use keys::GAME_FILE;
 
 /// What the Qt and no-GUI builds are called in the process list.
@@ -25,6 +26,7 @@ mod content;
 mod game;
 mod installs;
 mod keys;
+mod layout;
 
 /// The native keys a semantic entry of Dolphin writes.
 pub(super) fn owned_keys(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
@@ -95,6 +97,41 @@ impl Adapter for DolphinAdapter {
             original,
             codec,
         })
+    }
+
+    fn layout_systems(&self) -> &'static [&'static str] {
+        layout::SYSTEM_NAMES
+    }
+
+    fn renders_hotkeys(&self) -> bool {
+        true
+    }
+
+    fn layout_needs_pad_id(&self) -> bool {
+        true
+    }
+
+    fn game_id_problem(&self, id: &str) -> Option<String> {
+        game::check(id).err()
+    }
+
+    fn stage_layout(
+        &self,
+        install: &Install,
+        plan: &LayoutPlan,
+        files: &mut GlobalFiles,
+    ) -> Result<(), AdapterError> {
+        self.stage_layouts(install, plan, files)
+    }
+
+    fn stage_layout_game(
+        &self,
+        install: &Install,
+        game: &str,
+        plan: &LayoutPlan,
+        files: &mut GameFiles,
+    ) -> Result<(), AdapterError> {
+        DolphinAdapter::stage_layout_game(self, install, game, plan, files)
     }
 
     fn bindings(&self, install: &Install) -> Result<Bindings, Unsupported> {
