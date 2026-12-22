@@ -1,6 +1,7 @@
 //! What every adapter that renders a layout shares: the players of a plan as seats, the SDL
 //! source an element is, and a file of the target opened for editing in the run.
 
+pub(super) mod sdl_ini;
 mod source;
 
 use std::path::Path;
