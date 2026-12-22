@@ -34,6 +34,9 @@ pub(super) struct StagedInstall {
     pub global_folders: Vec<PlacedFolder>,
     /// The content placed or enabled, which the settings keys do not say.
     pub content: Vec<Change>,
+    /// The files the layouts and hotkeys wrote, whole or in part: each is read back as the text
+    /// that was saved, as a layout has no key list to read back.
+    pub layout_files: Vec<PathBuf>,
 }
 
 /// How to reopen a settings file of an install after it is saved.
@@ -145,6 +148,7 @@ pub(super) fn stage(
             }
             Planned::Plan(plan) => Some(plan),
         };
+        let before_own = layouts::texts(own.iter());
         let (own, laid_out) = match &plan {
             Some(plan) => {
                 let (own, found) = layouts::stage_global(adapter, &install, plan, own)?;
@@ -188,6 +192,7 @@ pub(super) fn stage(
             }
         }
         let mut games = staged_games.games;
+        let mut layout_files = layouts::written(&before_own, own.iter());
         if let Some(plan) = &plan {
             for id in layouts::games(adapter, plan) {
                 let at = match games.iter().position(|(game, _)| *game == id) {
@@ -197,7 +202,13 @@ pub(super) fn stage(
                         games.len() - 1
                     }
                 };
+                let before = layouts::texts(games[at].1.changed());
                 layouts::stage_game(adapter, &install, &id, plan, &mut games[at].1)?;
+                for path in layouts::written(&before, games[at].1.changed()) {
+                    if !layout_files.contains(&path) {
+                        layout_files.push(path);
+                    }
+                }
                 for warning in std::mem::take(&mut games[at].1.warnings) {
                     if !warnings.contains(&warning) {
                         warnings.push(warning);
@@ -216,6 +227,7 @@ pub(super) fn stage(
             expected,
             global_folders,
             content,
+            layout_files,
         });
     }
     shared_files(&staged)?;

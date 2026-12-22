@@ -79,6 +79,7 @@ fn change_text(change: &Change) -> String {
     match change {
         Change::Keys { path, keys } => format!("{}: {}", path.display(), keys.join(", ")),
         Change::Placed { path } => format!("placed {}", path.display()),
+        Change::Layout { path } => format!("layout written to {}", path.display()),
         Change::Enabled { game, name } => format!("enabled `{name}` for game {game}"),
         Change::EnabledGlobally { name } => format!("enabled `{name}`"),
     }
@@ -126,6 +127,10 @@ fn change_json(change: &Change) -> String {
         }
         Change::Placed { path } => format!(
             r#"{{"kind":"placed","path":{}}}"#,
+            string(&path.display().to_string())
+        ),
+        Change::Layout { path } => format!(
+            r#"{{"kind":"layout","path":{}}}"#,
             string(&path.display().to_string())
         ),
         Change::Enabled { game, name } => format!(

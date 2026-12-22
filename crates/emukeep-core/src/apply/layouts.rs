@@ -4,6 +4,8 @@
 //! command that runs `apply` hands in a [`Layouts`] that answers for one install, so this context
 //! names no `controllers` type.
 
+use std::path::PathBuf;
+
 use super::stage::describe;
 use crate::adapters::{Adapter, GameFiles, GlobalFiles, Install, OpenFile};
 use crate::intent::Intent;
@@ -134,4 +136,28 @@ pub(super) fn stage_game(
     adapter
         .stage_layout_game(install, id, plan, files)
         .map_err(describe)
+}
+
+/// The text each of `files` holds, by path, before the layouts are staged in them.
+pub(super) fn texts<'a>(files: impl Iterator<Item = &'a OpenFile>) -> Vec<(PathBuf, String)> {
+    files
+        .map(|file| (file.path.clone(), file.codec.render().to_owned()))
+        .collect()
+}
+
+/// The paths of `files` that are not in `before` or hold other text than they did: what the
+/// layouts wrote.
+pub(super) fn written<'a>(
+    before: &[(PathBuf, String)],
+    files: impl Iterator<Item = &'a OpenFile>,
+) -> Vec<PathBuf> {
+    files
+        .filter(|file| {
+            before
+                .iter()
+                .find(|(path, _)| *path == file.path)
+                .is_none_or(|(_, text)| text != file.codec.render())
+        })
+        .map(|file| file.path.clone())
+        .collect()
 }

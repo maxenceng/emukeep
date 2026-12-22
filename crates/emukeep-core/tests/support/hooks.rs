@@ -7,14 +7,15 @@ use emukeep_core::adapters::Adapter;
 use emukeep_core::adapters::codec::{Codec, CodecError};
 use emukeep_core::adapters::version::VersionTables;
 use emukeep_core::adapters::{
-    AdapterError, AdapterRegistry, GameFiles, GameSettings, IdRules, Install, Mirrored, OpenFile,
-    ProbeRecipe, ProcessList, Run, RunState, Unsupported,
+    AdapterError, AdapterRegistry, GameFiles, GameSettings, GlobalFiles, IdRules, Install,
+    Mirrored, OpenFile, ProbeRecipe, ProcessList, Run, RunState, Unsupported,
 };
 use emukeep_core::apply::Adapters;
 use emukeep_core::doctor::AdapterSource;
 use emukeep_core::intent::{
     AdapterKind, Content, NativeEntry, NativeKey, SemanticEntry, Target, TargetCatalog, Value,
 };
+use emukeep_core::layout::LayoutPlan;
 
 /// What a hooked adapter does to a file it has opened, given its logical name.
 pub type OnOpen = std::rc::Rc<dyn Fn(&str, OpenFile) -> OpenFile>;
@@ -77,7 +78,92 @@ struct Hooked {
     on_open: OnOpen,
 }
 
+/// A codec whose text is not the same twice, so what is saved is never what reads back.
+pub struct Drifting {
+    pub inner: Box<dyn Codec>,
+    pub reads: std::cell::Cell<usize>,
+}
+
+impl Drifting {
+    pub fn of(open: OpenFile) -> OpenFile {
+        OpenFile {
+            codec: Box::new(Self {
+                inner: open.codec,
+                reads: std::cell::Cell::new(0),
+            }),
+            ..open
+        }
+    }
+}
+
+impl Codec for Drifting {
+    fn get(&self, key: &NativeKey) -> Result<Option<Value>, CodecError> {
+        self.inner.get(key)
+    }
+
+    fn set(&mut self, key: &NativeKey, value: &Value) -> Result<(), CodecError> {
+        self.inner.set(key, value)
+    }
+
+    fn unset(&mut self, key: &NativeKey) -> Result<(), CodecError> {
+        self.inner.unset(key)
+    }
+
+    fn render(&self) -> &str {
+        self.reads.set(self.reads.get() + 1);
+        // Kept for the rest of the test run, which is short: a `&str` has to outlive `&self`.
+        Box::leak(format!("{}<!-- {} -->", self.inner.render(), self.reads.get()).into_boxed_str())
+    }
+}
+
 impl Adapter for Hooked {
+    fn layout_systems(&self) -> &'static [&'static str] {
+        self.inner.layout_systems()
+    }
+
+    fn renders_hotkeys(&self) -> bool {
+        self.inner.renders_hotkeys()
+    }
+
+    fn layout_needs_pad_id(&self) -> bool {
+        self.inner.layout_needs_pad_id()
+    }
+
+    fn game_id_problem(&self, id: &str) -> Option<String> {
+        self.inner.game_id_problem(id)
+    }
+
+    fn stage_layout(
+        &self,
+        install: &Install,
+        plan: &LayoutPlan,
+        files: &mut GlobalFiles,
+    ) -> Result<(), AdapterError> {
+        self.inner.stage_layout(install, plan, files)?;
+        let staged = std::mem::take(&mut files.own);
+        files.own = staged
+            .into_iter()
+            .map(|file| {
+                let name = file
+                    .path
+                    .file_name()
+                    .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+                (self.on_open)(&name, file)
+            })
+            .collect();
+        Ok(())
+    }
+
+    fn stage_layout_game(
+        &self,
+        install: &Install,
+        game: &str,
+        plan: &LayoutPlan,
+        files: &mut GameFiles,
+    ) -> Result<(), AdapterError> {
+        self.inner.stage_layout_game(install, game, plan, files)
+    }
+
     fn target(&self) -> &str {
         self.inner.target()
     }

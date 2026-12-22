@@ -3,9 +3,10 @@
 mod support;
 
 use emukeep_core::apply::Status;
-use support::apply::{Flags, machine};
-use support::doctor::Fixture;
-use support::layouts::{Pads, ds4, run};
+use support::apply::{Flags, machine, registry};
+use support::doctor::{Fixture, snapshot};
+use support::hooks::{Drifting, Hooking};
+use support::layouts::{Pads, ds4, run, run_with};
 
 const PROFILE: &str = ".config/Cemu/controllerProfiles/controller0.xml";
 
@@ -124,21 +125,174 @@ fn a_game_layout_is_a_named_profile_the_games_profile_selects() {
     assert_eq!(button(&profile, 1), "0", "{profile}");
 }
 
-#[test]
-fn a_second_player_is_not_written_and_the_run_says_so() {
-    let fixture = cemu("[layout.wiiu]\n");
-    let two = Pads {
-        pads: Some(vec![ds4(0), ds4(1)]),
+fn pads_of(count: usize) -> Pads {
+    Pads {
+        pads: Some((0..count).map(ds4).collect()),
         docked: false,
-    };
+    }
+}
 
-    let report = run(&fixture, &two, Flags::default());
+fn exists(fixture: &Fixture, index: usize) -> bool {
+    fixture
+        .home
+        .path()
+        .join(format!(
+            ".config/Cemu/controllerProfiles/controller{index}.xml"
+        ))
+        .exists()
+}
 
+#[test]
+fn one_pad_writes_the_gamepad_only() {
+    let fixture = cemu("[layout.wiiu]\n");
+
+    let report = run(&fixture, &pads_of(1), Flags::default());
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    assert!(exists(&fixture, 0));
+    assert!(!exists(&fixture, 1));
+    assert!(report.targets[0].warnings.is_empty(), "{report:?}");
+}
+
+#[test]
+fn four_pads_write_the_gamepad_and_a_pro_controller_for_each_other_player() {
+    let fixture = cemu("[layout.wiiu]\n");
+
+    let report = run(&fixture, &pads_of(4), Flags::default());
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
     assert!(
         report.targets[0]
             .warnings
             .iter()
-            .any(|w| w.contains("player 2")),
+            .all(|w| !w.contains("player")),
         "{report:?}"
     );
+    for index in 0..4 {
+        let text = fixture.home.read(&format!(
+            ".config/Cemu/controllerProfiles/controller{index}.xml"
+        ));
+        let kind = if index == 0 {
+            "Wii U GamePad"
+        } else {
+            "Wii U Pro Controller"
+        };
+        assert!(
+            text.contains(&format!("<type>{kind}</type>")),
+            "{index}: {text}"
+        );
+        assert!(
+            text.contains(&format!(
+                "<uuid>{index}_03008fe54c050000cc09000000006800</uuid>"
+            )),
+            "{index}: {text}"
+        );
+    }
+    // The Pro Controller numbers its buttons after the GamePad's, with Home at 11: A is east, the
+    // d-pad is 12 to 15, the stick clicks 16 and 17 and the sticks 18 to 25.
+    let pro = fixture
+        .home
+        .read(".config/Cemu/controllerProfiles/controller1.xml");
+    for (number, code) in [
+        (1, "1"),
+        (2, "0"),
+        (9, "6"),
+        (12, "11"),
+        (15, "14"),
+        (16, "7"),
+        (18, "45"),
+        (25, "40"),
+    ] {
+        assert_eq!(button(&pro, number), code, "mapping {number} in\n{pro}");
+    }
+    assert!(!pro.contains("<mapping>11</mapping>"), "{pro}");
+    let again = run(&fixture, &pads_of(4), Flags::default());
+    assert_eq!(again.targets[0].status, Status::Unchanged, "{again:?}");
+}
+
+#[test]
+fn a_fifth_pad_is_ignored() {
+    let fixture = cemu("[layout.wiiu]\n");
+
+    let report = run(&fixture, &pads_of(5), Flags::default());
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    assert!(exists(&fixture, 3));
+    assert!(!exists(&fixture, 4));
+}
+
+#[test]
+fn a_game_layout_names_a_profile_for_each_player() {
+    let fixture = cemu("[layout.wiiu]\n[layout.wiiu.game.00050000101c9500]\na = \"south\"\n");
+
+    let report = run(&fixture, &pads_of(2), Flags::default());
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    let game = fixture
+        .home
+        .read(".config/Cemu/gameProfiles/00050000101c9500.ini");
+    assert!(
+        game.contains("controller1 = emukeep-wiiu-00050000101c9500\n"),
+        "{game}"
+    );
+    assert!(
+        game.contains("controller2 = emukeep-wiiu-00050000101c9500-2"),
+        "{game}"
+    );
+    let second = fixture
+        .home
+        .read(".config/Cemu/controllerProfiles/emukeep-wiiu-00050000101c9500-2.xml");
+    assert!(
+        second.contains("<type>Wii U Pro Controller</type>"),
+        "{second}"
+    );
+    assert_eq!(button(&second, 1), "0", "{second}");
+}
+
+#[test]
+fn a_layout_file_that_does_not_read_back_as_staged_puts_every_file_back() {
+    let fixture = cemu("[layout.wiiu]\n");
+    let before = snapshot(fixture.home.path());
+    let source = Hooking::new(registry(&fixture), |name, open| {
+        if name == "controller0.xml" {
+            Drifting::of(open)
+        } else {
+            open
+        }
+    });
+
+    let report = run_with(&fixture, &source, &pads(), Flags::default());
+
+    let outcome = &report.targets[0];
+    assert_eq!(outcome.status, Status::Failed, "{report:?}");
+    assert!(
+        outcome
+            .reason
+            .as_deref()
+            .is_some_and(|r| r.contains("controller0.xml")),
+        "{report:?}"
+    );
+    assert_eq!(snapshot(fixture.home.path()), before);
+}
+
+#[test]
+fn a_dry_run_lists_the_profile_files_the_layout_would_write_and_writes_none() {
+    let fixture = cemu("[layout.wiiu]\n");
+    let before = snapshot(fixture.home.path());
+    let flags = Flags {
+        dry_run: true,
+        ..Flags::default()
+    };
+
+    let report = run(&fixture, &pads_of(2), flags);
+
+    let changes = &report.targets[0].changes;
+    assert_eq!(changes.len(), 2, "{report:?}");
+    assert!(
+        changes
+            .iter()
+            .all(|c| matches!(c, emukeep_core::apply::Change::Layout { .. })),
+        "{report:?}"
+    );
+    assert_eq!(snapshot(fixture.home.path()), before);
 }

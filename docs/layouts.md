@@ -54,7 +54,7 @@ family with no connected pad is skipped with a warning.
   Azahar has no per-game input, so it warns and the system's layout applies. RetroArch writes a
   game's layout into the game's existing override file of each core.
 - Eden's joystick numbers come from the pad's SDL mapping, and a pad SDL has no mapping for is
-  refused. Ryubing's face buttons use SDL's labels. Cemu writes the GamePad for player 1 only.
+  refused. Ryubing's face buttons use SDL's labels. Cemu writes player 1 as the GamePad (`controller0.xml`) and players 2 to 4 as Wii U Pro Controllers (`controller1.xml` to `controller3.xml`).
 - The Switch controller is a Pro Controller when docked, and Handheld only when undocked with the
   Deck's built-in pad as player 1. The docked flag is the display profile named by
   `apply --profile <name>`, else `default`.
@@ -63,4 +63,5 @@ family with no connected pad is skipped with a warning.
 - With no pad listed, or SDL3 unavailable, PCSX2, DuckStation and RetroArch layouts are still
   written by position; Cemu, Eden, Azahar, Ryubing and Dolphin skip theirs with a warning and the
   rest of the target is written. `emukeep doctor` reports this need under `apply / prune`.
+- A file a layout wrote is read back after saving; if it does not read back as staged, every file of the target is put back.
 - A second `apply` with the same pads changes nothing.

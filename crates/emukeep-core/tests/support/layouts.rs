@@ -1,11 +1,11 @@
 //! `apply` of layouts on a fixture machine with the pads the test says are connected: what the
 //! command that runs `apply` composes from `controllers`, in a few lines.
 
-use emukeep_core::adapters::AdapterRegistry;
 use emukeep_core::apply::{self, Layouts, Machine, Report, Request};
 use emukeep_core::controllers::{
     ConnectedPad, Hardware, Order, PadDetails, PadType, Roster, SdlGuid, Wanted, hotkeys, plan,
 };
+use emukeep_core::doctor::AdapterSource;
 use emukeep_core::intent::Intent;
 use emukeep_core::layout::LayoutPlan;
 
@@ -77,9 +77,9 @@ pub fn run(fixture: &Fixture, pads: &Pads, flags: Flags) -> Report {
 }
 
 /// [`run`] with `registry` in place of the fixture's.
-pub fn run_with(
+pub fn run_with<R: apply::Adapters + AdapterSource>(
     fixture: &Fixture,
-    registry: &AdapterRegistry,
+    registry: &R,
     pads: &Pads,
     flags: Flags,
 ) -> Report {

@@ -1,5 +1,6 @@
-//! Cemu's controller layout: the Wii U GamePad's `controllerProfiles/controller0.xml`, whole, with
-//! the pad's own mapping, and the profile a game with a layout of its own selects.
+//! Cemu's controller layout: player 1 as the Wii U GamePad in `controllerProfiles/controller0.xml`
+//! and players 2 to 4 as Wii U Pro Controllers in `controller1.xml` to `controller3.xml`, each
+//! whole, with the pad's own mapping, and the profiles a game with a layout of its own selects.
 
 use std::path::PathBuf;
 
@@ -12,6 +13,36 @@ use crate::layout::{Element, LayoutPlan, ResolvedLayout};
 
 /// The system Cemu renders a layout of.
 pub(super) const SYSTEM: &str = "wiiu";
+
+/// The emulated controller a player is.
+#[derive(Clone, Copy)]
+enum Kind {
+    GamePad,
+    Pro,
+}
+
+impl Kind {
+    fn of(slot: usize) -> Self {
+        if slot == 0 { Self::GamePad } else { Self::Pro }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::GamePad => "Wii U GamePad",
+            Self::Pro => "Wii U Pro Controller",
+        }
+    }
+
+    /// The number Cemu gives `control` in `<mapping>`: the Pro Controller has a Home button at 11,
+    /// which moves what follows it up by one.
+    fn number(self, number: u8) -> u8 {
+        match self {
+            Self::GamePad => number,
+            Self::Pro if number >= 11 => number + 1,
+            Self::Pro => number,
+        }
+    }
+}
 
 /// The GamePad's buttons by the number Cemu gives them in `<mapping>`, and the control of the
 /// layout that is each. The sticks are further down.
@@ -43,9 +74,13 @@ const STICKS: [(&str, [u8; 4]); 2] = [
 /// The deadzone of every axis, as Cemu's own defaults have it.
 const DEADZONE: &str = "0.25";
 
-/// The profile a game's layout is written as.
-fn profile_name(id: &str) -> String {
-    format!("emukeep-{SYSTEM}-{id}")
+/// The profile a game's layout is written as for the player in `slot`.
+fn profile_name(id: &str, slot: usize) -> String {
+    if slot == 0 {
+        format!("emukeep-{SYSTEM}-{id}")
+    } else {
+        format!("emukeep-{SYSTEM}-{id}-{}", slot + 1)
+    }
 }
 
 /// The code Cemu gives the SDL input `source`: the buttons are SDL's own numbers, and each axis
@@ -79,18 +114,18 @@ fn stick_code(element: Element, direction: usize) -> u8 {
     code(Source::Half { axis, positive })
 }
 
-/// The mappings of `layout`, by number.
-fn mappings(layout: &ResolvedLayout) -> Vec<(u8, u8)> {
+/// The mappings of `layout` for `kind`, by number.
+fn mappings(kind: Kind, layout: &ResolvedLayout) -> Vec<(u8, u8)> {
     let mut found = Vec::new();
     for (number, control) in BUTTONS {
         if let Some(element) = layout.controls.get(control) {
-            found.push((number, code(Source::of(*element))));
+            found.push((kind.number(number), code(Source::of(*element))));
         }
     }
     for (control, numbers) in STICKS {
         if let Some(element) = layout.controls.get(control) {
             for (direction, number) in numbers.into_iter().enumerate() {
-                found.push((number, stick_code(*element, direction)));
+                found.push((kind.number(number), stick_code(*element, direction)));
             }
         }
     }
@@ -118,10 +153,20 @@ fn other_devices(text: &str) -> String {
 }
 
 /// The profile file as emukeep writes it, for the pad `uuid` named `name`.
-fn render(uuid: &str, name: &str, layout: &ResolvedLayout, existing: &str, eol: &str) -> String {
+fn render(
+    kind: Kind,
+    uuid: &str,
+    name: &str,
+    layout: &ResolvedLayout,
+    existing: &str,
+    eol: &str,
+) -> String {
     let mut text = String::new();
     text.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<emulated_controller>\n");
-    text.push_str("\t<type>Wii U GamePad</type>\n\t<toggle_display>0</toggle_display>\n");
+    text.push_str(&format!("\t<type>{}</type>\n", kind.name()));
+    if matches!(kind, Kind::GamePad) {
+        text.push_str("\t<toggle_display>0</toggle_display>\n");
+    }
     text.push_str("\t<controller>\n\t\t<api>SDLController</api>\n");
     text.push_str(&format!("\t\t<uuid>{uuid}</uuid>\n"));
     text.push_str(&format!(
@@ -136,7 +181,7 @@ fn render(uuid: &str, name: &str, layout: &ResolvedLayout, existing: &str, eol: 
         ));
     }
     text.push_str("\t\t<mappings>\n");
-    for (number, button) in mappings(layout) {
+    for (number, button) in mappings(kind, layout) {
         text.push_str(&format!(
             "\t\t\t<entry>\n\t\t\t\t<mapping>{number}</mapping>\n\t\t\t\t<button>{button}</button>\n\t\t\t</entry>\n"
         ));
@@ -201,7 +246,10 @@ impl CemuAdapter {
             "\n"
         };
         let existing = file.codec.render().to_owned();
-        replace(file, &render(&uuid, name, layout, &existing, eol))?;
+        replace(
+            file,
+            &render(Kind::of(seat.slot), &uuid, name, layout, &existing, eol),
+        )?;
         Ok(true)
     }
 
@@ -215,20 +263,13 @@ impl CemuAdapter {
             let Some(layout) = seat.layout(SYSTEM) else {
                 continue;
             };
-            if seat.slot > 0 {
-                files.warnings.push(format!(
-                    "player {} of the Wii U layout is not written for {}: one pad is the GamePad, and the other players' Pro Controllers are not rendered",
-                    seat.slot + 1,
-                    self.name
-                ));
-                continue;
-            }
-            let path = self.profile_path(install, "controller0")?;
+            let path = self.profile_path(install, &format!("controller{}", seat.slot))?;
             let file = seat::own(files, &self.name, "controllerProfiles", &path, Format::Xml)?;
             if !self.stage_profile(install, plan, &seat, layout, file)? {
                 files.warnings.push(format!(
-                    "the Wii U layout of {} is skipped: no id for the pad of player 1",
-                    self.name
+                    "the Wii U layout of {} is skipped for player {}: no id for the pad",
+                    self.name,
+                    seat.slot + 1
                 ));
             }
         }
@@ -243,13 +284,12 @@ impl CemuAdapter {
         files: &mut GameFiles,
     ) -> Result<(), AdapterError> {
         let seats = seat::seats(plan);
-        let name = profile_name(id);
         let mut selected = Vec::new();
-        for seat in seats.iter().filter(|seat| seat.slot == 0) {
+        for seat in &seats {
             let Some(layout) = seat.game_layout(SYSTEM, id) else {
                 continue;
             };
-            let path = self.profile_path(install, &name)?;
+            let path = self.profile_path(install, &profile_name(id, seat.slot))?;
             let file = seat::beside(files, &self.name, "controllerProfiles", &path, Format::Xml)?;
             if self.stage_profile(install, plan, seat, layout, file)? {
                 selected.push(seat.slot);
@@ -266,7 +306,7 @@ impl CemuAdapter {
                 settings,
                 "Controller",
                 &format!("controller{}", slot + 1),
-                Value::String(name.clone()),
+                Value::String(profile_name(id, slot)),
             )?;
         }
         Ok(())
