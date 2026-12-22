@@ -40,8 +40,21 @@ const RESOLUTION: &[(&str, &[&str])] = &[
 /// The native keys `entry` writes: a display profile's aspect and resolution. A layout writes
 /// none here.
 pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
-    let SemanticEntry::Profile(profile) = entry else {
-        return Vec::new();
+    let profile = match entry {
+        SemanticEntry::Profile(profile) => profile,
+        SemanticEntry::Hotkeys(_) => {
+            return super::layout::hotkey_keys()
+                .iter()
+                .map(|key| NativeKey::new(CONFIG, None, key))
+                .collect();
+        }
+        SemanticEntry::Layout(layout) if layout.system == super::layout::SYSTEM => {
+            return (1..=super::layout::players())
+                .flat_map(super::layout::player_keys)
+                .map(|key| NativeKey::new(CONFIG, None, &key))
+                .collect();
+        }
+        SemanticEntry::Layout(_) => return Vec::new(),
     };
     let mut keys = Vec::new();
     if profile.aspect.is_some() {

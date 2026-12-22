@@ -170,3 +170,10 @@ pub(super) fn put(
     file.codec.set(&at, &value)?;
     Ok(())
 }
+
+/// Sets the key `key` that is above any section to `value`.
+pub(super) fn put_top(file: &mut OpenFile, key: &str, value: Value) -> Result<(), AdapterError> {
+    let at = key_of(file, None, key);
+    file.codec.set(&at, &value)?;
+    Ok(())
+}
