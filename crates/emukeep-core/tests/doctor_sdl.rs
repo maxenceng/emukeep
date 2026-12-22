@@ -222,3 +222,41 @@ fn each_target_of_the_intent_is_asked_once() {
 
     assert_eq!(asked, ["eden"]);
 }
+
+#[test]
+fn with_a_layout_for_a_target_that_needs_a_pad_id_it_is_a_warning_of_apply_that_never_stops_it() {
+    let fixture = Fixture {
+        home: Home::from_fixture("eden-native"),
+        processes: Box::new(support::contract::FakeProcesses::default()),
+    };
+    fixture.intent_file("emulators/eden.toml", INI);
+    fixture.intent_file("emukeep.toml", "[layout.switch]\n");
+    let host = Host {
+        path: vec![fixture.home.path().join("usr/bin")],
+        flatpak_system: None,
+        ..Host::at(fixture.home.path())
+    };
+    let registry = AdapterRegistry::on(host);
+
+    let report = fixture.examine_sdl(&registry, &|_, _| {
+        SdlFinding::Installs(vec![install(
+            "native",
+            SdlResult::NoCopy {
+                tried: vec!["libSDL3.so.0: not found".to_owned()],
+            },
+        )])
+    });
+
+    let found = checks(&report, Feature::Apply);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].status, Status::Warning);
+    assert!(
+        found[0].detail.contains("layout of eden is skipped"),
+        "{:?}",
+        found[0]
+    );
+    assert!(matches!(
+        report.gate(Feature::Apply, Targets::Each),
+        Gate::Go { .. }
+    ));
+}

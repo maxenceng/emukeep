@@ -321,8 +321,15 @@ pub fn examine(machine: &Machine<'_>) -> Report {
                         )
                     })
                 }
-                (Some(_), Feature::Apply) => {
-                    target_checks.clone().map_or(Usage::NotUsed, Usage::Used)
+                (Some(intent), Feature::Apply) => {
+                    target_checks.clone().map_or(Usage::NotUsed, |checks| {
+                        Usage::Used(
+                            checks
+                                .into_iter()
+                                .chain(sdl::for_apply(machine, intent, &sdl_checks))
+                                .collect(),
+                        )
+                    })
                 }
                 // Their checks arrive with the features; until then nothing uses them.
                 (Some(_), Feature::Update | Feature::Import | Feature::MergeDiscs) => {
