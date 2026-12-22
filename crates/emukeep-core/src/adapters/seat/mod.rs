@@ -9,7 +9,8 @@ use std::path::Path;
 pub(super) use source::{Axis, Source, Stick};
 
 use super::AdapterError;
-use super::adapter::{GameFiles, GlobalFiles, OpenFile, read_file};
+use super::adapter::{Adapter, GameFiles, GlobalFiles, Install, OpenFile, read_file};
+use super::bindings::PadFacts;
 use super::codec::{self, Format};
 use crate::intent::{NativeKey, Value};
 use crate::layout::{ConnectedFacts, LayoutPlan, PlayerPlan, ResolvedLayout};
@@ -20,6 +21,8 @@ pub(super) struct Seat<'a> {
     pub slot: usize,
     pub pad: Option<&'a ConnectedFacts>,
     pub builtin: bool,
+    /// The pads of the plan that serve the player: one, or a left and a right Joy-Con.
+    pub members: &'a [usize],
     pub player: &'a PlayerPlan,
 }
 
@@ -53,6 +56,10 @@ pub(super) fn seats(plan: &LayoutPlan) -> Vec<Seat<'_>> {
                 .and_then(|pad| pad.members.first())
                 .and_then(|first| plan.connected.get(*first)),
             builtin: player.pad.as_ref().is_some_and(|pad| pad.builtin),
+            members: player
+                .pad
+                .as_ref()
+                .map_or(&[], |pad| pad.members.as_slice()),
             player,
         })
         .collect()
@@ -176,4 +183,43 @@ pub(super) fn put_top(file: &mut OpenFile, key: &str, value: Value) -> Result<()
     let at = key_of(file, None, key);
     file.codec.set(&at, &value)?;
     Ok(())
+}
+
+/// The id `adapter` writes for the pad of `seat` in `install`, in the form its version writes;
+/// `None` when the seat has no pad or the install writes none for it.
+pub(super) fn pad_id(
+    adapter: &dyn Adapter,
+    install: &Install,
+    plan: &LayoutPlan,
+    seat: &Seat<'_>,
+) -> Option<String> {
+    if seat.members.is_empty() {
+        return None;
+    }
+    let pads: Vec<PadFacts> = plan
+        .connected
+        .iter()
+        .map(|pad| PadFacts {
+            guid: pad.guid,
+            name: pad.name.clone(),
+        })
+        .collect();
+    adapter.written_id(install, &pads, seat.members)
+}
+
+/// The file at `path` among the game's settings files, opened with `open` and added when the
+/// run has not staged it: for a target whose settings file has a codec of its own.
+pub(super) fn settings_with<'a>(
+    files: &'a mut GameFiles,
+    path: &Path,
+    open: impl FnOnce() -> Result<OpenFile, AdapterError>,
+) -> Result<&'a mut OpenFile, AdapterError> {
+    let at = match files.settings.iter().position(|file| file.path == path) {
+        Some(at) => at,
+        None => {
+            files.settings.push(open()?);
+            files.settings.len() - 1
+        }
+    };
+    Ok(&mut files.settings[at])
 }
