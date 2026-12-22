@@ -157,3 +157,35 @@ fn elsewhere_the_virtual_pad_is_not_a_candidate_of_the_built_in_pads_binding() {
 
     assert!(found.expect("an identifiable id").is_empty());
 }
+
+#[test]
+fn candidate_groups_keep_a_pair_together_and_find_a_side_of_it_alone() {
+    let roster = Roster::new(
+        vec![
+            connected(0, NINTENDO, 0x2006, None),
+            connected(1, NINTENDO, 0x2007, None),
+            connected(2, SONY, DS4, None),
+        ],
+        &Hardware::other(),
+    );
+    let wanted =
+        |product| PhysicalPad::from_guid(&guid(0x03, NINTENDO, product), &Hardware::other());
+
+    let pair = roster.candidate_groups(&wanted(0x2008).expect("a pair"));
+    let left = roster.candidate_groups(&wanted(0x2006).expect("a left"));
+
+    assert_eq!(pair, [vec![0, 1]]);
+    assert_eq!(left, [vec![0]]);
+    assert_eq!(roster.groups(), [vec![0, 1], vec![2]]);
+}
+
+#[test]
+fn candidate_groups_of_identical_pads_are_one_each_in_listing_order() {
+    let roster = Roster::new(
+        vec![connected(0, SONY, DS4, None), connected(1, SONY, DS4, None)],
+        &Hardware::other(),
+    );
+    let wanted = PhysicalPad::from_guid(&guid(0x05, SONY, DS4), &Hardware::other()).expect("a pad");
+
+    assert_eq!(roster.candidate_groups(&wanted), [vec![0], vec![1]]);
+}
