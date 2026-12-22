@@ -236,6 +236,26 @@ fn a_saved_profiles_drifted_binding_is_fixed_like_an_active_one() {
 }
 
 #[test]
+fn a_profile_that_cannot_be_read_does_not_undo_the_fix_of_another_file() {
+    use std::os::unix::fs::PermissionsExt;
+    let machine = Machine1::cemu();
+    // A saved profile the run cannot read, before or after the save.
+    let saved = machine.profiles().join("saved.xml");
+    fs::copy(machine.controller0(), &saved).expect("copy");
+    fs::set_permissions(&saved, fs::Permissions::from_mode(0o000)).expect("chmod");
+    let before = fs::read_to_string(machine.controller0()).expect("read");
+
+    let report = machine.pads(vec![ds4_usb()], &idle(), &nothing(), &FIX);
+
+    fs::set_permissions(&saved, fs::Permissions::from_mode(0o644)).expect("chmod");
+    assert_eq!(controller0_line(&report).change, Change::Done, "{report:?}");
+    assert_eq!(
+        fs::read_to_string(machine.controller0()).expect("read"),
+        before.replace(&format!("0_{DS4_BLUETOOTH}"), &format!("0_{DS4_USB}"))
+    );
+}
+
+#[test]
 fn a_save_that_fails_after_another_file_was_written_puts_that_file_back() {
     use std::os::unix::fs::PermissionsExt;
     let machine = Machine1::cemu();

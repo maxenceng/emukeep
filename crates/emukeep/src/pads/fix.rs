@@ -213,14 +213,21 @@ fn save(
             .filter(|(of, _)| *of == index)
             .map(|&(of, line)| &reports[of].lines[line])
             .collect();
-        read_back(adapter, install, &wanted)
+        read_back(adapter, install, &wanted, &files)
             .map_err(|reason| Unsaved::Failed(failed(&backups, &reason)))?;
     }
     Ok(())
 }
 
-/// Whether each rewritten binding is in its file now with the id it was rewritten to.
-fn read_back(adapter: &dyn Adapter, install: &Install, lines: &[&Line]) -> Result<(), String> {
+/// Whether each rewritten binding is in its file now with the id it was rewritten to, and each
+/// file `saved` can be read again. A file the run did not write is no concern of the read-back,
+/// however it reads.
+fn read_back(
+    adapter: &dyn Adapter,
+    install: &Install,
+    lines: &[&Line],
+    saved: &[&StagedFile],
+) -> Result<(), String> {
     if lines.is_empty() {
         return Ok(());
     }
@@ -242,7 +249,11 @@ fn read_back(adapter: &dyn Adapter, install: &Install, lines: &[&Line]) -> Resul
             ));
         }
     }
-    if let Some(file) = now.unreadable.first() {
+    if let Some(file) = now
+        .unreadable
+        .iter()
+        .find(|file| saved.iter().any(|done| done.path == file.file))
+    {
         return Err(format!(
             "{} could not be read back: {}",
             file.file.display(),
