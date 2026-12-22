@@ -96,3 +96,23 @@ fn only_the_sdl3_ffi_is_allowed_unsafe() {
         "the one `#[allow(unsafe_code)]` is on the FFI module"
     );
 }
+
+/// Whether SDL3 loads reaches `doctor` as a value the CLI hands in.
+#[test]
+fn doctor_does_not_depend_on_controllers() {
+    let offenders = naming("doctor", "controllers");
+    assert!(
+        offenders.is_empty(),
+        "doctor names controllers in {offenders:?}"
+    );
+}
+
+/// `controllers` reads an install's SDL source from the adapters, never the other way round.
+#[test]
+fn adapters_do_not_depend_on_controllers() {
+    let offenders = naming("adapters", "controllers");
+    assert!(
+        offenders.is_empty(),
+        "adapters names controllers in {offenders:?}"
+    );
+}

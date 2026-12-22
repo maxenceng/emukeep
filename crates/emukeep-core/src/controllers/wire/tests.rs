@@ -71,3 +71,10 @@ fn a_guid_that_is_not_one_is_refused() {
 
     assert!(read_output(&text).expect_err("a GUID").contains("guid"));
 }
+
+#[test]
+fn every_pad_type_reads_back_as_itself() {
+    for kind in TYPES {
+        assert_eq!(type_from_id(type_id(kind)), Some(kind));
+    }
+}

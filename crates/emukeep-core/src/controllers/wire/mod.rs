@@ -20,7 +20,7 @@ fn pad_json(pad: &ConnectedPad) -> String {
         pad.product,
         json::optional(pad.serial.as_deref()),
         json::string(&pad.name),
-        json::string(pad.kind.id()),
+        json::string(type_id(pad.kind)),
     )
 }
 
@@ -86,8 +86,49 @@ fn read_pad(item: &Json) -> Result<ConnectedPad, String> {
             .map_err(|_| "a pad's `product` is too large".to_owned())?,
         serial,
         name: text("name")?.to_owned(),
-        kind: PadType::from_id(kind).ok_or_else(|| format!("`{kind}` is not a pad type"))?,
+        kind: type_from_id(kind).ok_or_else(|| format!("`{kind}` is not a pad type"))?,
     })
+}
+
+/// Every pad type, as [`type_id`] names them.
+const TYPES: [PadType; 13] = [
+    PadType::Unknown,
+    PadType::Standard,
+    PadType::Xbox360,
+    PadType::XboxOne,
+    PadType::Ps3,
+    PadType::Ps4,
+    PadType::Ps5,
+    PadType::SwitchPro,
+    PadType::JoyConLeft,
+    PadType::JoyConRight,
+    PadType::JoyConPair,
+    PadType::GameCube,
+    PadType::Steam,
+];
+
+/// A pad type's stable name, as the in-sandbox output and the cache write it.
+fn type_id(kind: PadType) -> &'static str {
+    match kind {
+        PadType::Unknown => "unknown",
+        PadType::Standard => "standard",
+        PadType::Xbox360 => "xbox360",
+        PadType::XboxOne => "xboxone",
+        PadType::Ps3 => "ps3",
+        PadType::Ps4 => "ps4",
+        PadType::Ps5 => "ps5",
+        PadType::SwitchPro => "switch-pro",
+        PadType::JoyConLeft => "joycon-left",
+        PadType::JoyConRight => "joycon-right",
+        PadType::JoyConPair => "joycon-pair",
+        PadType::GameCube => "gamecube",
+        PadType::Steam => "steam",
+    }
+}
+
+/// The pad type with this [`type_id`], if there is one.
+fn type_from_id(id: &str) -> Option<PadType> {
+    TYPES.into_iter().find(|kind| type_id(*kind) == id)
 }
 
 #[cfg(test)]
