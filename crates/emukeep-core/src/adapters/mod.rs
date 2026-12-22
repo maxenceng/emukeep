@@ -40,6 +40,7 @@ pub mod restore;
 mod retroarch;
 mod ryubing;
 mod sdl;
+mod seat;
 mod stage;
 pub mod version;
 mod zip;

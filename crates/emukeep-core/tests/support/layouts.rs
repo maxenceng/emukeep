@@ -1,0 +1,107 @@
+//! `apply` of layouts on a fixture machine with the pads the test says are connected: what the
+//! command that runs `apply` composes from `controllers`, in a few lines.
+
+use emukeep_core::adapters::AdapterRegistry;
+use emukeep_core::apply::{self, Layouts, Machine, Report, Request};
+use emukeep_core::controllers::{
+    ConnectedPad, Hardware, Order, PadDetails, PadType, Roster, SdlGuid, Wanted, hotkeys, plan,
+};
+use emukeep_core::intent::Intent;
+use emukeep_core::layout::LayoutPlan;
+
+use super::apply::{Flags, registry};
+use super::doctor::Fixture;
+
+/// The pads connected, `None` when SDL3 could not list them.
+pub struct Pads {
+    pub pads: Option<Vec<ConnectedPad>>,
+    pub docked: bool,
+}
+
+/// A DualShock 4 over Bluetooth, as SDL2 reports it, at position `order`.
+pub fn ds4(order: usize) -> ConnectedPad {
+    ConnectedPad {
+        order,
+        guid: SdlGuid::parse("03008fe54c050000cc09000000006800").expect("a GUID"),
+        vendor: 0x054c,
+        product: 0x09cc,
+        serial: None,
+        name: "PS4 Controller".to_owned(),
+        kind: PadType::Ps4,
+        details: PadDetails {
+            player_index: None,
+            mapping: Some(
+                "03008fe54c050000cc09000000006800,PS4 Controller,a:b1,b:b2,back:b8,dpdown:h0.4,\
+                 dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b12,leftshoulder:b4,leftstick:b10,\
+                 lefttrigger:a3,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b11,\
+                 righttrigger:a4,rightx:a2,righty:a5,start:b9,x:b0,y:b3,"
+                    .to_owned(),
+            ),
+            labels: None,
+        },
+    }
+}
+
+impl Layouts for Pads {
+    fn plan(
+        &self,
+        intent: &Intent,
+        _: &str,
+        _: &dyn emukeep_core::adapters::Adapter,
+        _: &emukeep_core::adapters::Install,
+    ) -> Result<LayoutPlan, String> {
+        let roster = self
+            .pads
+            .as_ref()
+            .map(|pads| Roster::new(pads.clone(), &Hardware::other()));
+        let entries = intent.layout_entries();
+        let set = intent.hotkeys().map(|entry| hotkeys(&entry.combos));
+        Ok(plan(
+            roster.as_ref(),
+            &Wanted {
+                layouts: &entries,
+                hotkeys: set.as_ref(),
+                order: Order {
+                    under_steam: false,
+                    forced: intent.players(),
+                },
+                docked: self.docked,
+            },
+        ))
+    }
+}
+
+/// `apply` of every target with every one admitted, and `pads` connected.
+pub fn run(fixture: &Fixture, pads: &Pads, flags: Flags) -> Report {
+    run_with(fixture, &registry(fixture), pads, flags)
+}
+
+/// [`run`] with `registry` in place of the fixture's.
+pub fn run_with(
+    fixture: &Fixture,
+    registry: &AdapterRegistry,
+    pads: &Pads,
+    flags: Flags,
+) -> Report {
+    let report = fixture.examine_with(registry);
+    let emukeep_core::doctor::Gate::Go { intent, .. } = report.gate(
+        emukeep_core::doctor::Feature::Apply,
+        emukeep_core::doctor::Targets::Each,
+    ) else {
+        panic!("the intent does not load: {:?}", report.intent());
+    };
+    apply::run(
+        intent,
+        &Machine {
+            adapters: registry,
+            processes: fixture.processes.as_ref(),
+            gate: &|_| apply::Admission::Go { warnings: vec![] },
+            layouts: pads,
+        },
+        &Request {
+            targets: &[],
+            dry_run: flags.dry_run,
+            force: flags.force,
+        },
+    )
+}

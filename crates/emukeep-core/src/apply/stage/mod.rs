@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use super::layouts::{self, Layouts, Planned};
 use super::placements::{self, Placement};
 use super::{Change, games, global, translate};
 use crate::adapters::{
@@ -97,6 +98,7 @@ impl Staged {
 pub(super) fn stage(
     adapter: &dyn Adapter,
     intent: &Intent,
+    layouts: &dyn Layouts,
     name: &str,
     installs: Vec<Install>,
 ) -> Result<Staged, String> {
@@ -133,6 +135,31 @@ pub(super) fn stage(
             }
         }
         let (own, global_folders) = (global.own, global.folders);
+        let plan = match layouts::plan(layouts, intent, name, adapter, &install)? {
+            Planned::Nothing => None,
+            Planned::Skipped(warning) => {
+                if !warnings.contains(&warning) {
+                    warnings.push(warning);
+                }
+                None
+            }
+            Planned::Plan(plan) => Some(plan),
+        };
+        let (own, laid_out) = match &plan {
+            Some(plan) => {
+                let (own, found) = layouts::stage_global(adapter, &install, plan, own)?;
+                (
+                    own,
+                    found.into_iter().chain(plan.warnings.clone()).collect(),
+                )
+            }
+            None => (own, Vec::new()),
+        };
+        for warning in laid_out {
+            if !warnings.contains(&warning) {
+                warnings.push(warning);
+            }
+        }
         let mut expected = Vec::new();
         let mut touched = Vec::new();
         for file in logical_files(&entries) {
@@ -160,7 +187,24 @@ pub(super) fn stage(
                 warnings.push(warning);
             }
         }
-        let games = staged_games.games;
+        let mut games = staged_games.games;
+        if let Some(plan) = &plan {
+            for id in layouts::games(adapter, plan) {
+                let at = match games.iter().position(|(game, _)| *game == id) {
+                    Some(at) => at,
+                    None => {
+                        games.push((id.clone(), GameFiles::of(Vec::new())));
+                        games.len() - 1
+                    }
+                };
+                layouts::stage_game(adapter, &install, &id, plan, &mut games[at].1)?;
+                for warning in std::mem::take(&mut games[at].1.warnings) {
+                    if !warnings.contains(&warning) {
+                        warnings.push(warning);
+                    }
+                }
+            }
+        }
         expected.extend(staged_games.expected);
         let mut content = global.changes;
         content.extend(staged_games.content);

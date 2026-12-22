@@ -159,6 +159,27 @@ impl TargetCatalog for AdapterRegistry {
         }
     }
 
+    fn layout_game_id_problem(&self, system: &str, id: &str) -> Option<String> {
+        let targets: &[&str] = match system {
+            "gamecube" | "wii" => &["dolphin"],
+            "wiiu" => &["cemu"],
+            "switch" => &["eden", "ryubing"],
+            "3ds" => &["azahar"],
+            "ps1" => &["duckstation"],
+            "ps2" => &["pcsx2"],
+            "retropad" => &["retroarch"],
+            _ => return None,
+        };
+        let mut problems = Vec::new();
+        for target in targets {
+            match self.game_id_problem(target, id) {
+                None => return None,
+                Some(problem) => problems.push(problem),
+            }
+        }
+        problems.into_iter().next()
+    }
+
     fn game_key_problem(&self, target: &str, key: &NativeKey) -> Option<String> {
         match named(target)? {
             Named::Eden => eden::game_key_problem(key),

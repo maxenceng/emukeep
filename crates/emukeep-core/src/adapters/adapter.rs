@@ -11,6 +11,7 @@ use super::process::ProcessList;
 use super::sdl::SdlSource;
 use super::version::{Version, VersionScheme, VersionTables};
 use crate::intent::{Content, Enabling, NativeEntry, NativeKey, Value};
+use crate::layout::LayoutPlan;
 
 /// How a target is installed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -815,6 +816,56 @@ pub trait Adapter {
     /// Nothing by default.
     fn mirror(&self, _entries: &[NativeEntry]) -> Result<Mirrored, AdapterError> {
         Ok(Mirrored::default())
+    }
+
+    /// The systems whose layouts the target renders, by the names the intent gives them. None
+    /// for a target that takes no layout.
+    fn layout_systems(&self) -> &'static [&'static str] {
+        &[]
+    }
+
+    /// Whether the target has controller hotkeys the hotkey set is written to.
+    fn renders_hotkeys(&self) -> bool {
+        false
+    }
+
+    /// Whether the layout needs the id of a connected pad, which no pad listed cannot give: the
+    /// target's layout is then skipped with a warning. A target that binds by position
+    /// (PCSX2, DuckStation, RetroArch) needs none.
+    fn layout_needs_pad_id(&self) -> bool {
+        false
+    }
+
+    /// Why `id` is not a native game id of the target, when it is not. A layout of a system two
+    /// targets render may name a game of the other one, which this target leaves alone.
+    fn game_id_problem(&self, _id: &str) -> Option<String> {
+        None
+    }
+
+    /// Puts the layouts of `plan` for the target's systems and its hotkeys into the files of
+    /// `install`, in memory: each player's bindings, with the keyboard and mouse bindings of the
+    /// players written removed unless the layout keeps them, and the profile files that games with
+    /// a layout of their own select. A file the entries staged is edited here, and one the run has
+    /// not staged yet is opened. Nothing is written: saving is the caller's. Nothing by default.
+    fn stage_layout(
+        &self,
+        _install: &Install,
+        _plan: &LayoutPlan,
+        _files: &mut GlobalFiles,
+    ) -> Result<(), AdapterError> {
+        Ok(())
+    }
+
+    /// Makes game `game`'s settings file select the profile [`Adapter::stage_layout`] wrote for
+    /// its layout, for a game whose layout differs from the system's. Nothing by default.
+    fn stage_layout_game(
+        &self,
+        _install: &Install,
+        _game: &str,
+        _plan: &LayoutPlan,
+        _files: &mut GameFiles,
+    ) -> Result<(), AdapterError> {
+        Ok(())
     }
 
     /// Whether the target runs now.

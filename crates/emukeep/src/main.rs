@@ -188,6 +188,7 @@ fn apply(report: &Report, targets: &[String], dry_run: bool, force: bool, json: 
         adapters: &adapters,
         processes: &processes,
         gate: &gate,
+        layouts: &apply::NoLayouts,
     };
     let request = Request {
         targets,

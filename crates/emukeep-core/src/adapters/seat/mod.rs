@@ -1,0 +1,171 @@
+//! What every adapter that renders a layout shares: the players of a plan as seats, the SDL
+//! source an element is, and a file of the target opened for editing in the run.
+
+mod source;
+
+use std::path::Path;
+
+pub(super) use source::{Axis, Source, Stick};
+
+use super::AdapterError;
+use super::adapter::{GameFiles, GlobalFiles, OpenFile, read_file};
+use super::codec::{self, Format};
+use crate::intent::{NativeKey, Value};
+use crate::layout::{ConnectedFacts, LayoutPlan, PlayerPlan, ResolvedLayout};
+
+/// One player of a plan, with the pad that serves them.
+pub(super) struct Seat<'a> {
+    /// Zero for player 1.
+    pub slot: usize,
+    pub pad: Option<&'a ConnectedFacts>,
+    pub builtin: bool,
+    pub player: &'a PlayerPlan,
+}
+
+impl<'a> Seat<'a> {
+    /// The number SDL lists the pad under, which PCSX2 and DuckStation bind by; the player's slot
+    /// when no pad is known, which binds the nth pad that appears.
+    pub fn sdl_index(&self) -> usize {
+        self.pad.map_or(self.slot, |pad| pad.order)
+    }
+
+    /// The layout of `system` every game gets, when the plan has one.
+    pub fn layout(&self, system: &str) -> Option<&'a ResolvedLayout> {
+        Some(&self.player.systems.get(system)?.global)
+    }
+
+    /// The layout game `id` gets when it differs from the system's.
+    pub fn game_layout(&self, system: &str, id: &str) -> Option<&'a ResolvedLayout> {
+        self.player.systems.get(system)?.games.get(id)
+    }
+}
+
+/// The players of `plan` in order.
+pub(super) fn seats(plan: &LayoutPlan) -> Vec<Seat<'_>> {
+    plan.players
+        .iter()
+        .map(|player| Seat {
+            slot: player.slot,
+            pad: player
+                .pad
+                .as_ref()
+                .and_then(|pad| pad.members.first())
+                .and_then(|first| plan.connected.get(*first)),
+            builtin: player.pad.as_ref().is_some_and(|pad| pad.builtin),
+            player,
+        })
+        .collect()
+}
+
+/// The file at `path` among `files`, opened from the disk and added when the run has not staged
+/// it; a file that is not there is an empty one, which is created when saved.
+pub(super) fn own<'a>(
+    files: &'a mut GlobalFiles,
+    target: &str,
+    logical: &str,
+    path: &Path,
+    format: Format,
+) -> Result<&'a mut OpenFile, AdapterError> {
+    let at = match files.own.iter().position(|file| file.path == path) {
+        Some(at) => at,
+        None => {
+            files.own.push(open(target, logical, path, format)?);
+            files.own.len() - 1
+        }
+    };
+    Ok(&mut files.own[at])
+}
+
+/// [`own`] for a game's files: among its settings and the files beside them.
+pub(super) fn beside<'a>(
+    files: &'a mut GameFiles,
+    target: &str,
+    logical: &str,
+    path: &Path,
+    format: Format,
+) -> Result<&'a mut OpenFile, AdapterError> {
+    if let Some(at) = files.settings.iter().position(|file| file.path == path) {
+        return Ok(&mut files.settings[at]);
+    }
+    let at = match files.beside.iter().position(|file| file.path == path) {
+        Some(at) => at,
+        None => {
+            files.beside.push(open(target, logical, path, format)?);
+            files.beside.len() - 1
+        }
+    };
+    Ok(&mut files.beside[at])
+}
+
+/// `path` read and opened, empty when it is not there.
+pub(super) fn open(
+    target: &str,
+    logical: &str,
+    path: &Path,
+    format: Format,
+) -> Result<OpenFile, AdapterError> {
+    let original = match read_file(target, logical, path) {
+        Ok(text) => text,
+        Err(AdapterError::NotFound { .. }) => String::new(),
+        Err(err) => return Err(err),
+    };
+    let codec = codec::open(format, logical, &original)?;
+    Ok(OpenFile {
+        path: path.to_owned(),
+        original,
+        codec,
+    })
+}
+
+/// The key `key` of `section` in `file`, named by the file's own name.
+pub(super) fn key_of(file: &OpenFile, section: Option<&str>, key: &str) -> NativeKey {
+    let name = file
+        .path
+        .file_name()
+        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+    NativeKey::new(&name, section, key)
+}
+
+/// The text of a value an INI file holds, as the file spells it.
+fn text(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        Value::Integer(n) => n.to_string(),
+        Value::Float(n) => n.to_string(),
+        Value::Boolean(b) => b.to_string(),
+    }
+}
+
+/// Makes `key` of `section` hold `ours`, one per line, after the lines it holds that `keep`
+/// says to keep, in the order they were. A key that holds that already changes no byte.
+pub(super) fn bind(
+    file: &mut OpenFile,
+    section: &str,
+    key: &str,
+    ours: &[String],
+    keep: &dyn Fn(&str) -> bool,
+) -> Result<(), AdapterError> {
+    let at = key_of(file, Some(section), key);
+    let held: Vec<String> = file.codec.get_all(&at)?.iter().map(text).collect();
+    let mut wanted: Vec<String> = held.into_iter().filter(|line| keep(line)).collect();
+    for line in ours {
+        if !wanted.contains(line) {
+            wanted.push(line.clone());
+        }
+    }
+    let values: Vec<Value> = wanted.into_iter().map(Value::String).collect();
+    file.codec.set_all(&at, &values)?;
+    Ok(())
+}
+
+/// Sets `key` of `section` to `value`.
+pub(super) fn put(
+    file: &mut OpenFile,
+    section: &str,
+    key: &str,
+    value: Value,
+) -> Result<(), AdapterError> {
+    let at = key_of(file, Some(section), key);
+    file.codec.set(&at, &value)?;
+    Ok(())
+}

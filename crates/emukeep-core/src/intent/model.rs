@@ -71,6 +71,11 @@ impl Intent {
         &self.players
     }
 
+    /// The layouts as the contexts that resolve and render them read them, one per system.
+    pub fn layout_entries(&self) -> Vec<crate::layout::LayoutEntry> {
+        self.layouts.iter().map(Layout::entry).collect()
+    }
+
     /// Content files placed or enabled.
     pub fn content(&self) -> &[ContentRef] {
         &self.content

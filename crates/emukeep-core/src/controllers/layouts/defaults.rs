@@ -189,6 +189,16 @@ pub fn default_hotkeys() -> HotkeySet {
     ]))
 }
 
+/// The hotkeys with the combos the intent sets in place of the defaults.
+pub fn hotkeys(overrides: &BTreeMap<Hotkey, Vec<Element>>) -> HotkeySet {
+    let mut combos: BTreeMap<Hotkey, Vec<Element>> = Hotkey::ALL
+        .into_iter()
+        .filter_map(|hotkey| Some((hotkey, default_hotkeys().combo(hotkey)?.to_vec())))
+        .collect();
+    combos.extend(overrides.clone());
+    HotkeySet::new(combos)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -229,6 +239,14 @@ mod tests {
             };
             assert_eq!(unbound, allowed, "{}", system.name);
         }
+    }
+
+    #[test]
+    fn a_combo_the_intent_sets_replaces_the_default_of_that_action_only() {
+        let set = hotkeys(&BTreeMap::from([(Hotkey::Quit, vec![Back, Guide])]));
+
+        assert_eq!(set.combo(Hotkey::Quit), Some(&[Back, Guide][..]));
+        assert_eq!(set.combo(Hotkey::Menu), Some(&[Back, R3][..]));
     }
 
     #[test]

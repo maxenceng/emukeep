@@ -40,6 +40,7 @@ pub fn run<S: AdapterSource + Adapters>(
             adapters: source,
             processes: fixture.processes.as_ref(),
             gate: &gate,
+            layouts: &apply::NoLayouts,
         },
         &Request {
             targets: &names,
@@ -101,6 +102,7 @@ pub fn run_admitted<S: Adapters + AdapterSource>(
             adapters: source,
             processes: fixture.processes.as_ref(),
             gate: &|_| apply::Admission::Go { warnings: vec![] },
+            layouts: &apply::NoLayouts,
         },
         &Request {
             targets: &[],

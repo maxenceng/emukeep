@@ -24,7 +24,7 @@ pub use family::Family;
 pub use guid::{BUS_BLUETOOTH, BUS_USB};
 pub use guid::{GuidError, SdlGuid};
 pub use layouts::{
-    Order, Players, Wanted, default_controls, default_hotkeys, order, plan, resolve,
+    Order, Players, Wanted, default_controls, default_hotkeys, hotkeys, order, plan, resolve,
 };
 pub use physical::{Hardware, PhysicalPad, Unidentifiable};
 pub use resolve::{Enumeration, Refused, Resolver, Tried, Used, system_libraries};

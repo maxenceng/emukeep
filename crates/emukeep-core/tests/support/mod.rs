@@ -14,6 +14,7 @@ pub mod duckstation;
 pub mod edits;
 pub mod homes;
 pub mod hooks;
+pub mod layouts;
 pub mod pads;
 pub mod retroarch;
 pub mod ryubing;

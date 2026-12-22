@@ -13,6 +13,9 @@
 //! 4. staging, all in memory: the intent's global and per-game native entries translated for each
 //!    install's version, then each game's content (a file placed before any name is enabled),
 //!    then the adapter's judgement of the run as a whole, then global content;
+//!    The layouts and hotkeys of the intent are staged in the same step, for the plan the
+//!    machine's [`Layouts`] gives each install: a target whose layout needs the id of a pad, with
+//!    no pad known, skips its layout with a warning and still has the rest written;
 //! 5. saving, which only a run that is not `--dry-run` does, every changed file with its original
 //!    bytes held in memory, then reading each saved settings file back, then placing global
 //!    content. A failure at any step puts back what was written and fails the target.
@@ -31,8 +34,8 @@
 //!   them in, since enabling sees only what was staged before it.
 //! - **Every install of a target is written**, each with the translations of its own version; two
 //!   installs that would save different text to one file refuse the target.
-//! - **Profile-scoped native entries and semantic entries are not written here**: they depend on
-//!   the display at launch, which `launch` detects.
+//! - **Profile-scoped native entries are not written here**: they depend on the display at
+//!   launch, which `launch` detects. Layouts and hotkeys are, for the pads connected now.
 //! - **The read-back compares each key with what the file held in memory when it was staged**,
 //!   so it needs no second idea of what a value reads as; what the emulator drops when it loads
 //!   the file is `check-update`'s probe.
@@ -44,6 +47,7 @@
 mod changes;
 mod games;
 mod global;
+mod layouts;
 mod outcome;
 mod placements;
 mod render;
@@ -56,6 +60,7 @@ mod translate;
 use crate::adapters::{Adapter, ProcessList};
 use crate::intent::{Intent, Target};
 
+pub use layouts::{Layouts, NoLayouts};
 pub use outcome::{Change, Report, Status, TargetOutcome};
 pub use render::{json, text};
 pub use running::running_refusal;
@@ -92,6 +97,8 @@ pub struct Machine<'a> {
     pub adapters: &'a dyn Adapters,
     pub processes: &'a dyn ProcessList,
     pub gate: &'a dyn Fn(&str) -> Admission,
+    /// The layouts of the intent for each install, planned by whoever knows the pads.
+    pub layouts: &'a dyn Layouts,
 }
 
 /// Applies `intent` to the targets `request` names, or to all of them. A target that is refused
