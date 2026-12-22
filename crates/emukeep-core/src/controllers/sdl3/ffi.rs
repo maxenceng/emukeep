@@ -6,6 +6,7 @@
 
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::path::Path;
+use std::sync::Mutex;
 
 use libloading::Library;
 
@@ -21,6 +22,12 @@ const HINT_NORMAL: c_int = 1;
 /// `SDL_HINT_OVERRIDE`: the launch environment's `SDL_` variables, which SDL would have read
 /// from the process's own environment.
 const HINT_OVERRIDE: c_int = 2;
+
+/// `RTLD_NOLOAD` (glibc and musl): open a library only when it is loaded already.
+const RTLD_NOLOAD: c_int = 0x4;
+
+/// The bare names (`libSDL3.so.0`) the dynamic loader's own search answered in this process.
+static FOUND_BY_NAME: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 type JoystickId = u32;
 
@@ -136,6 +143,15 @@ impl Drop for Started<'_> {
 
 /// The pads the copy of libSDL3 at `path` lists, started with `setup`'s hints and environment.
 pub(super) fn enumerate(path: &Path, setup: &Setup) -> Result<Vec<ConnectedPad>, EnumerateError> {
+    let bare = bare_name(path);
+    if let Some(name) = bare
+        && already_answers(name)
+    {
+        return Err(EnumerateError::new(format!(
+            "{name}: a copy of libSDL3 loaded earlier, an emulator's own, answers to that name, so \
+             the dynamic loader would hand it back and not search for the host's"
+        )));
+    }
     // SAFETY: loading a library runs its initialisers, which is the point: it is the
     // emulator's own libSDL3, or the host's.
     let library = unsafe { Library::new(path) }.map_err(|err| {
@@ -148,11 +164,47 @@ pub(super) fn enumerate(path: &Path, setup: &Setup) -> Result<Vec<ConnectedPad>,
     // SAFETY: the library is leaked below, so it outlives every call through the functions.
     let api = unsafe { Api::load(&library) }
         .map_err(|err| EnumerateError::new(format!("{}: {err}", path.display())))?;
+    if let Some(name) = bare {
+        let mut found = FOUND_BY_NAME
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if !found.iter().any(|known| known == name) {
+            found.push(name.to_owned());
+        }
+    }
     let listed = list(&api, setup);
     // SDL starts threads and keeps state in the library that `SDL_Quit` does not promise to end,
     // so the library stays loaded for the rest of the process, as a program's own would.
     std::mem::forget(library);
     listed.map_err(|err| EnumerateError::new(format!("{}: {err}", path.display())))
+}
+
+/// The name of `path` when it is a bare file name, which the dynamic loader searches for.
+fn bare_name(path: &Path) -> Option<&str> {
+    path.to_str().filter(|name| !name.contains('/'))
+}
+
+/// Whether a library emukeep did not find by `name` is loaded already and answers to it. glibc
+/// matches a bare name against the soname of every library loaded, and every libSDL3 has the same
+/// soname, so an emulator's copy loaded earlier in this process would be handed back as the
+/// host's. A name the loader's own search answered before is the host's, and is not refused.
+fn already_answers(name: &str) -> bool {
+    let found = FOUND_BY_NAME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if found.iter().any(|known| known == name) {
+        return false;
+    }
+    drop(found);
+    // SAFETY: with `RTLD_NOLOAD` nothing is loaded and no initialiser runs; the handle, when one
+    // is returned, only takes a reference that dropping it gives back.
+    let loaded = unsafe {
+        libloading::os::unix::Library::open(
+            Some(name),
+            libloading::os::unix::RTLD_LAZY | RTLD_NOLOAD,
+        )
+    };
+    loaded.is_ok()
 }
 
 fn list(api: &Api, setup: &Setup) -> Result<Vec<ConnectedPad>, EnumerateError> {
@@ -171,10 +223,11 @@ fn list(api: &Api, setup: &Setup) -> Result<Vec<ConnectedPad>, EnumerateError> {
     }
     // SAFETY: the hints are set, which SDL needs before it starts.
     if !unsafe { (api.init)(INIT_FLAGS) } {
-        return Err(EnumerateError::new(format!(
-            "SDL would not start: {}",
-            api.error()
-        )));
+        let err = EnumerateError::new(format!("SDL would not start: {}", api.error()));
+        // SAFETY: SDL allows `SDL_Quit` after a failed start, and it stops what did start, as
+        // the library stays loaded for the next target.
+        unsafe { (api.quit)() };
+        return Err(err);
     }
     let _started = Started(api);
     // SAFETY: SDL is started. Updating once makes it look at what is connected now.
@@ -220,7 +273,7 @@ fn describe(api: &Api, order: usize, id: JoystickId) -> ConnectedPad {
         product,
         serial: serial_of(api, id),
         name: name.unwrap_or_default(),
-        kind: PadType::from_sdl(kind),
+        kind: pad_type(kind),
     }
 }
 
@@ -237,4 +290,23 @@ fn serial_of(api: &Api, id: JoystickId) -> Option<String> {
     // SAFETY: `joystick` was opened above and is not used again.
     unsafe { (api.close_joystick)(joystick) };
     serial.filter(|serial| !serial.is_empty())
+}
+
+/// The type for SDL's `SDL_GamepadType` number; a number SDL3 does not have yet is `Unknown`.
+fn pad_type(number: c_int) -> PadType {
+    match number {
+        1 => PadType::Standard,
+        2 => PadType::Xbox360,
+        3 => PadType::XboxOne,
+        4 => PadType::Ps3,
+        5 => PadType::Ps4,
+        6 => PadType::Ps5,
+        7 => PadType::SwitchPro,
+        8 => PadType::JoyConLeft,
+        9 => PadType::JoyConRight,
+        10 => PadType::JoyConPair,
+        11 => PadType::GameCube,
+        12 => PadType::Steam,
+        _ => PadType::Unknown,
+    }
 }

@@ -236,8 +236,10 @@ impl Reader<'_> {
                     if self.bytes[self.at..].starts_with(b"\\u") {
                         self.at += 2;
                         let second = self.hex4()?;
-                        let joined =
-                            0x10000 + ((first - 0xd800) << 10) + second.wrapping_sub(0xdc00);
+                        if !(0xdc00..0xe000).contains(&second) {
+                            return Err(self.fail("a bad surrogate pair"));
+                        }
+                        let joined = 0x10000 + ((first - 0xd800) << 10) + (second - 0xdc00);
                         char::from_u32(joined).ok_or_else(|| self.fail("a bad surrogate pair"))?
                     } else {
                         return Err(self.fail("a lone surrogate"));
@@ -317,6 +319,8 @@ mod tests {
             "tru",
             "{} x",
             "\"\\ud83c\"",
+            "\"\\ud800\\u0041\"",
+            "\"\\udbff\\uffff\"",
             "\"a\nb\"",
         ] {
             assert!(parse(text).is_err(), "{text:?}");
