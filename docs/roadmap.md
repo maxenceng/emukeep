@@ -55,7 +55,7 @@ touches diff clean against today's.
 
 - [x] #40 SDL3 layer and physical pad identity
 - [x] #41 `emukeep pads`
-- [ ] #43 controller layouts and hotkey sets
+- [x] #43 controller layouts and hotkey sets
 
 **Done when** padmode.py and controller_ds4.py can be deleted.
 

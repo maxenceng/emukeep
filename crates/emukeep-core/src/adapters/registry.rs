@@ -172,10 +172,7 @@ impl TargetCatalog for AdapterRegistry {
         };
         let mut problems = Vec::new();
         for target in targets {
-            match self.game_id_problem(target, id) {
-                None => return None,
-                Some(problem) => problems.push(problem),
-            }
+            problems.push(self.game_id_problem(target, id)?);
         }
         problems.into_iter().next()
     }

@@ -215,10 +215,8 @@ fn apply(report: &Report, args: &ApplyArgs<'_>) -> ExitCode {
         Targets::Each,
         &mut std::io::stderr(),
         |intent| {
-            if let Err(reason) = layouts::check_profile(intent, args.profile) {
-                return Err(reason);
-            }
-            Ok(sdl::on_this_machine(&host, |resolver| {
+            layouts::check_profile(intent, args.profile)?;
+            Ok::<_, String>(sdl::on_this_machine(&host, |resolver| {
                 let composed = layouts::Composed {
                     host: &host,
                     resolver,
@@ -235,11 +233,13 @@ fn apply(report: &Report, args: &ApplyArgs<'_>) -> ExitCode {
             }))
         },
     );
-    let Some(Ok(result)) = ran else {
-        if let Some(Err(reason)) = ran {
+    let result = match ran {
+        Some(Ok(result)) => result,
+        Some(Err(reason)) => {
             eprintln!("{reason}");
+            return ExitCode::FAILURE;
         }
-        return ExitCode::FAILURE;
+        None => return ExitCode::FAILURE,
     };
     let out = if args.json {
         apply::json(&result)

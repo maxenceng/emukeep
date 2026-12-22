@@ -329,12 +329,12 @@ impl DolphinAdapter {
                 section(file, system, &name, &device, layout)?;
             }
         }
-        if let (Some(set), Some(first)) = (plan.hotkeys.as_ref(), seats.first()) {
-            if let Some(device) = device(first, &plan.connected) {
-                let path = self.logical(install, "Hotkeys.ini")?;
-                let file = seat::own(files, &self.name, "Hotkeys.ini", &path, Format::Ini)?;
-                hotkeys(file, &device, set)?;
-            }
+        if let (Some(set), Some(first)) = (plan.hotkeys.as_ref(), seats.first())
+            && let Some(device) = device(first, &plan.connected)
+        {
+            let path = self.logical(install, "Hotkeys.ini")?;
+            let file = seat::own(files, &self.name, "Hotkeys.ini", &path, Format::Ini)?;
+            hotkeys(file, &device, set)?;
         }
         Ok(())
     }
