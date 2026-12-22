@@ -1,6 +1,7 @@
 use std::fs;
 
 use super::forms::{ControllerIdForm, written};
+use super::ids::{hex, zero_crc};
 use super::*;
 
 #[test]

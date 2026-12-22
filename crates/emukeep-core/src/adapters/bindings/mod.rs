@@ -23,11 +23,11 @@ mod staged;
 
 pub use forms::ControllerIdForm;
 pub(super) use forms::written;
-pub(super) use ids::{guid_from_hex, hex, zero_crc};
+pub(super) use ids::guid_from_hex;
 pub(super) use ini::{lines, unquoted};
 pub(super) use pack::{sdl_pad, with_pad};
 pub(super) use qt::controls;
-pub(super) use scan::{Occurrence, Scan, read_all, stage};
+pub(super) use scan::{Occurrence, read_all, stage};
 pub(super) use sdl_index::read as read_sdl_index;
 pub use staged::StagedFile;
 

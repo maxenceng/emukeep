@@ -4,7 +4,7 @@ use super::changes;
 use super::save::{Unsaved, save};
 use super::stage::stage;
 use super::{Admission, Machine, Request, Status, TargetOutcome};
-use crate::adapters::{AdapterError, RunState};
+use crate::adapters::{AdapterError, running_refusal};
 use crate::intent::{Intent, Target};
 
 /// Applies `intent` to the target `name`, which is `target` in the intent, and says how it ended.
@@ -33,18 +33,9 @@ pub(super) fn apply(
         };
         return TargetOutcome::new(name, status).because(reason.to_string());
     }
-    match adapter.is_running(machine.processes) {
-        RunState::Running => {
-            return TargetOutcome::new(name, Status::Refused).because(format!(
-                "{name} is running: close it first, as it would overwrite what apply writes when it exits"
-            ));
-        }
-        RunState::CannotList if !request.force => {
-            return TargetOutcome::new(name, Status::Refused).because(format!(
-                "whether {name} runs is not known, as the running processes could not be listed: close it, then run again with --force"
-            ));
-        }
-        RunState::NotRunning | RunState::Undeclared | RunState::CannotList => {}
+    let state = adapter.is_running(machine.processes);
+    if let Some(reason) = running_refusal(name, state, request.force, "apply") {
+        return TargetOutcome::new(name, Status::Refused).because(reason);
     }
     let mut warnings = match (machine.gate)(name) {
         Admission::Go { warnings } => warnings,
