@@ -18,13 +18,20 @@ pub const PROFILE_VARIABLE: &str = "EMUKEEP_PROFILE";
 /// binary: they hand it a fixture so the machine's own hardware never decides one.
 pub const SYSFS_VARIABLE: &str = "EMUKEEP_SYSFS";
 
-/// What the display is now. Read once for a command.
-pub fn detection() -> Detection {
+/// The root of sysfs: `/sys`, or what `EMUKEEP_SYSFS` points at. The `Host` reads the firmware
+/// under it, and detection the GPU.
+pub fn sysfs() -> PathBuf {
+    std::env::var_os(SYSFS_VARIABLE).map_or_else(|| PathBuf::from("/sys"), PathBuf::from)
+}
+
+/// What the display is now, on a machine that `deck` says is a Steam Deck or not (the `Host`'s
+/// verdict, the one rule for it). Read once for a command.
+pub fn detection(deck: bool) -> Detection {
     let env = |name: &str| std::env::var_os(name);
-    let sysfs = env(SYSFS_VARIABLE).map_or_else(|| PathBuf::from("/sys"), PathBuf::from);
     detect(&Sources {
         env: &env,
-        sysfs: &sysfs,
+        sysfs: &sysfs(),
+        deck,
         x11: &SystemX11,
         hyprland: &SystemHyprland,
     })

@@ -95,15 +95,42 @@ fn docked_unset_is_on_unless_the_device_is_the_deck_in_handheld_mode() {
     assert_eq!(flag(&deck(Device::Desktop)), docked_flag(1));
     assert_eq!(flag(&deck(Device::DeckDocked)), docked_flag(1));
     assert_eq!(flag(&deck(Device::DeckHandheld)), docked_flag(0));
-    let unknown = Wanted {
-        device: Reading::Unknown("no gamescope".to_owned()),
-        ..Wanted::nothing()
-    };
-    assert_eq!(flag(&unknown), docked_flag(1), "unknown is not handheld");
     // What the profile says wins over the device.
     assert_eq!(
         flag(&deck(Device::DeckHandheld).docked(true)),
         docked_flag(1)
+    );
+}
+
+#[test]
+fn an_unknown_device_leaves_the_docked_flag_alone_warns_and_counts_from_1080() {
+    let unknown = Wanted {
+        device: Reading::Unknown("no gamescope".to_owned()),
+        ..Wanted::nothing()
+    };
+
+    let found = eden(&unknown.clone().height(1440), None);
+
+    assert_eq!(
+        written(&found),
+        [text(QT, "Renderer", "resolution_setup", "2x")],
+        "the resolution only, no docked flag"
+    );
+    let warning = found.warnings.join("\n");
+    assert!(
+        warning.contains("use_docked_mode") && warning.contains("no gamescope"),
+        "{warning}"
+    );
+    let tall = eden(&unknown.clone().height(2160), None);
+    assert_eq!(
+        written(&tall)[0],
+        text(QT, "Renderer", "resolution_setup", "2x"),
+        "2160 from 1080 lines is 2x, from 720 it would be 3x"
+    );
+    // A profile that says still writes it.
+    assert_eq!(
+        written(&eden(&unknown.docked(false), None)).pop(),
+        Some(docked_flag(0))
     );
 }
 

@@ -134,8 +134,11 @@ pub trait Hyprland {
 pub struct Sources<'a> {
     /// Looks up an environment variable.
     pub env: &'a dyn Fn(&str) -> Option<OsString>,
-    /// The root of sysfs (`/sys`): DRM cards, PCI devices, hwmon and DMI.
+    /// The root of sysfs (`/sys`): DRM cards, PCI devices and hwmon.
     pub sysfs: &'a Path,
+    /// Whether the machine is a Steam Deck, which the adapters' `Host` tells from its firmware:
+    /// one rule for every context, handed in by the command line.
+    pub deck: bool,
     pub x11: &'a dyn X11,
     pub hyprland: &'a dyn Hyprland,
 }

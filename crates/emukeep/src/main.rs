@@ -8,7 +8,6 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use emukeep_core::adapters::{AdapterRegistry, Host, SystemProcesses};
 use emukeep_core::apply::{self, Request};
-use emukeep_core::display::Matched;
 use emukeep_core::doctor::{self, Feature, Machine, Report, SdlFinding, Targets};
 use emukeep_core::intent;
 
@@ -162,7 +161,7 @@ fn host() -> Host {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_default();
-    Host::from_env(&home, std::env::vars_os())
+    Host::from_env(&home, std::env::vars_os(), &display::sysfs())
 }
 
 /// The adapters of this machine.
@@ -176,10 +175,10 @@ fn registry() -> AdapterRegistry {
 fn examine(intent_flag: Option<&Path>, check_sdl: bool, profile: Option<&str>) -> Report {
     let env = |name: &str| std::env::var_os(name);
     let forced = display::forced(profile, &env);
-    let detection = display::detection();
+    let host = host();
+    let detection = display::detection(host.is_steam_deck());
     let matched = |intent: &intent::Intent| display::matched(intent, &detection, &forced);
     let registry = registry();
-    let host = host();
     let sdl = |_: &str, adapter: &dyn emukeep_core::adapters::Adapter| {
         if check_sdl {
             sdl::this_machine(&host, adapter)
@@ -217,7 +216,7 @@ fn apply(report: &Report, args: &ApplyArgs<'_>) -> ExitCode {
     let automap = automap::view(&adapters.emudeck());
     let env = |name: &str| std::env::var_os(name);
     let forced = display::forced(args.profile, &env);
-    let detection = display::detection();
+    let detection = display::detection(host.is_steam_deck());
     let ran = gate::gated(
         report,
         Feature::Apply,
@@ -238,9 +237,11 @@ fn apply(report: &Report, args: &ApplyArgs<'_>) -> ExitCode {
                     host: &host,
                     resolver,
                     automap: &automap,
-                    // With nothing matched the Switch's controller type stays undocked, as
-                    // before the display chose it.
-                    docked: matched.as_ref().is_some_and(Matched::docked),
+                    // With nothing matched, or a device too unknown to say, the Switch's
+                    // controller type stays undocked, as before the display chose it.
+                    docked: matched
+                        .as_ref()
+                        .is_some_and(|matched| matched.docked().unwrap_or(false)),
                 };
                 let machine = apply::Machine {
                     adapters: &adapters,

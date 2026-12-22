@@ -48,7 +48,8 @@ const BINDINGS: &[&str] = &[
 const PLAYERS: std::ops::RangeInclusive<u8> = 0..=7;
 
 /// The native keys `entry` writes. A profile owns the resolution it has a target for, the aspect
-/// it sets and the docked flag it sets, in `qt-config.ini` and in a game's file; a layout owns
+/// it sets and the docked flag whether it sets it or not (unset, it follows the device, and the
+/// Switch layouts follow it too), in `qt-config.ini` and in a game's file; a layout owns
 /// every binding of the players of `switch`, and the per-game profile name of each player that
 /// makes a game use an input profile. A system Eden does not emulate owns none.
 pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
@@ -58,7 +59,7 @@ pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
             let wanted = [
                 (profile.target.is_some(), "Renderer", "resolution_setup"),
                 (profile.aspect.is_some(), "Renderer", "aspect_ratio"),
-                (profile.docked.is_some(), "System", "use_docked_mode"),
+                (true, "System", "use_docked_mode"),
             ];
             [CONFIG, GAME_FILE]
                 .iter()

@@ -30,10 +30,19 @@ pub struct Matched {
 
 impl Matched {
     /// Whether the Switch emulators are docked: what the profile says, else on unless the device
-    /// is the Deck in handheld mode.
-    pub fn docked(&self) -> bool {
-        self.docked
-            .unwrap_or(self.detection.device.known() != Some(Device::DeckHandheld))
+    /// is the Deck in handheld mode. With neither, why the device is unknown: a guess would write
+    /// docked mode on a Deck held in hand, so the flag is not written.
+    pub fn docked(&self) -> Result<bool, String> {
+        if let Some(docked) = self.docked {
+            return Ok(docked);
+        }
+        match (
+            self.detection.device.known(),
+            self.detection.device.reason(),
+        ) {
+            (Some(device), _) => Ok(device != Device::DeckHandheld),
+            (None, reason) => Err(reason.unwrap_or("the device is unknown").to_owned()),
+        }
     }
 
     /// The detected output, when it is known.
@@ -454,12 +463,22 @@ mod tests {
                 .expect("the intent has a profile")
         };
 
-        assert!(!asked(&handheld, None).docked());
-        assert!(asked(&handheld, Some(true)).docked());
-        assert!(asked(&sized(1920, 1080), None).docked());
-        assert!(!asked(&sized(1920, 1080), Some(false)).docked());
-        // Unknown is not handheld.
-        assert!(asked(&unknown_output(), None).docked());
+        assert_eq!(asked(&handheld, None).docked(), Ok(false));
+        assert_eq!(asked(&handheld, Some(true)).docked(), Ok(true));
+        assert_eq!(asked(&sized(1920, 1080), None).docked(), Ok(true));
+        assert_eq!(asked(&sized(1920, 1080), Some(false)).docked(), Ok(false));
+        // An unknown output says nothing of the device.
+        assert_eq!(asked(&unknown_output(), None).docked(), Ok(true));
+        // An unknown device is not guessed, unless the profile says.
+        let unknown_device = Detection {
+            device: Reading::Unknown("the atom cannot be read".to_owned()),
+            ..sized(1280, 800)
+        };
+        assert_eq!(
+            asked(&unknown_device, None).docked(),
+            Err("the atom cannot be read".to_owned())
+        );
+        assert_eq!(asked(&unknown_device, Some(false)).docked(), Ok(false));
     }
 
     #[test]

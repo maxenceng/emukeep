@@ -24,7 +24,7 @@ pub fn detect(sources: &Sources<'_>) -> Detection {
     let set =
         |name: &str| -> Option<OsString> { (sources.env)(name).filter(|value| !value.is_empty()) };
     let text = |name: &str| set(name).map(|value| value.to_string_lossy().into_owned());
-    let deck = gpu::is_steam_deck(sources.sysfs);
+    let deck = sources.deck;
     let display = text("DISPLAY");
     let gpu = gpu::class(sources.sysfs);
     if set(GAMESCOPE).is_some() {
@@ -261,17 +261,27 @@ mod tests {
         }
     }
 
-    /// A machine whose firmware says it is `product` (a Deck when `Jupiter` or `Galileo`).
-    fn firmware(product: &str) -> tempfile::TempDir {
-        let sys = tempfile::tempdir().expect("temp dir");
-        let dmi = sys.path().join("devices/virtual/dmi/id");
-        fs::create_dir_all(&dmi).expect("dmi dir");
-        fs::write(dmi.join("board_vendor"), "Valve\n").expect("vendor");
-        fs::write(dmi.join("product_name"), format!("{product}\n")).expect("product");
-        sys
+    fn detect_with(
+        sys: &Path,
+        env: &[(&str, &str)],
+        x11: &FakeX11,
+        hyprland: &FakeHyprland,
+    ) -> Detection {
+        detect_as(false, sys, env, x11, hyprland)
     }
 
-    fn detect_with(
+    /// Detection on a Steam Deck.
+    fn detect_on_deck(
+        sys: &Path,
+        env: &[(&str, &str)],
+        x11: &FakeX11,
+        hyprland: &FakeHyprland,
+    ) -> Detection {
+        detect_as(true, sys, env, x11, hyprland)
+    }
+
+    fn detect_as(
+        deck: bool,
         sys: &Path,
         env: &[(&str, &str)],
         x11: &FakeX11,
@@ -285,6 +295,7 @@ mod tests {
         detect(&Sources {
             env: &lookup,
             sysfs: sys,
+            deck,
             x11,
             hyprland,
         })
@@ -296,14 +307,14 @@ mod tests {
 
     #[test]
     fn under_gamescope_the_screen_size_is_the_randr_one_and_the_atom_says_handheld() {
-        let sys = firmware("Jupiter");
+        let sys = tempfile::tempdir().expect("temp dir");
         let x11 = FakeX11 {
             screen: Ok(size(1280, 800)),
             external: Ok(Some(false)),
             ..FakeX11::default()
         };
 
-        let found = detect_with(
+        let found = detect_on_deck(
             sys.path(),
             &[
                 ("GAMESCOPE_WAYLAND_DISPLAY", "gamescope-0"),
@@ -323,14 +334,14 @@ mod tests {
 
     #[test]
     fn an_external_display_makes_a_deck_docked() {
-        let sys = firmware("Galileo");
+        let sys = tempfile::tempdir().expect("temp dir");
         let x11 = FakeX11 {
             screen: Ok(size(1920, 1080)),
             external: Ok(Some(true)),
             ..FakeX11::default()
         };
 
-        let found = detect_with(
+        let found = detect_on_deck(
             sys.path(),
             &[
                 ("GAMESCOPE_WAYLAND_DISPLAY", "gamescope-0"),
@@ -345,7 +356,7 @@ mod tests {
 
     #[test]
     fn a_deck_whose_atom_cannot_be_read_has_an_unknown_device_and_never_handheld() {
-        let sys = firmware("Jupiter");
+        let sys = tempfile::tempdir().expect("temp dir");
         let env = [
             ("GAMESCOPE_WAYLAND_DISPLAY", "gamescope-0"),
             ("DISPLAY", ":1"),
@@ -362,7 +373,7 @@ mod tests {
         };
 
         for x11 in [&missing, &broken] {
-            let found = detect_with(sys.path(), &env, x11, &no_hyprland());
+            let found = detect_on_deck(sys.path(), &env, x11, &no_hyprland());
             let reason = found.device.reason().expect("the device is unknown");
             assert!(reason.contains("GAMESCOPE_DISPLAY_IS_EXTERNAL"), "{reason}");
             // The size is still the screen's.
@@ -372,7 +383,7 @@ mod tests {
 
     #[test]
     fn gamescope_is_looked_at_before_hyprland_whose_variable_leaks_into_it() {
-        let sys = firmware("Jupiter");
+        let sys = tempfile::tempdir().expect("temp dir");
         let x11 = FakeX11 {
             screen: Ok(size(1280, 800)),
             external: Ok(Some(false)),
@@ -380,7 +391,7 @@ mod tests {
         };
         let hyprland = FakeHyprland(Ok(("DP-1".to_owned(), size(3440, 1440))));
 
-        let found = detect_with(
+        let found = detect_on_deck(
             sys.path(),
             &[
                 ("GAMESCOPE_WAYLAND_DISPLAY", "gamescope-0"),
@@ -538,9 +549,9 @@ mod tests {
 
     #[test]
     fn a_deck_outside_gamescope_has_an_unknown_device() {
-        let sys = firmware("Jupiter");
+        let sys = tempfile::tempdir().expect("temp dir");
 
-        let found = detect_with(
+        let found = detect_on_deck(
             sys.path(),
             &[("DISPLAY", ":0")],
             &FakeX11::default(),
@@ -557,7 +568,7 @@ mod tests {
 
     #[test]
     fn the_gpu_class_is_read_from_sysfs_whatever_the_display_is() {
-        let sys = firmware("Galileo");
+        let sys = tempfile::tempdir().expect("temp dir");
         let card = sys.path().join("class/drm/card0");
         fs::create_dir_all(card.join("device")).expect("card dir");
         fs::create_dir_all(sys.path().join("class/drm/card0-eDP-1")).expect("connector dir");
@@ -568,7 +579,7 @@ mod tests {
         .expect("status");
         fs::write(card.join("device/uevent"), "PCI_ID=1002:1435\n").expect("uevent");
 
-        let found = detect_with(sys.path(), &[], &FakeX11::default(), &no_hyprland());
+        let found = detect_on_deck(sys.path(), &[], &FakeX11::default(), &no_hyprland());
 
         assert_eq!(found.gpu, Reading::Known(GpuClass::DeckOled));
     }

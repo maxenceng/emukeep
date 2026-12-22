@@ -1,4 +1,4 @@
-//! The GPU class and the Steam Deck, read from sysfs.
+//! The GPU class, read from sysfs.
 //!
 //! The GPU is the DRM card with a connected connector (`class/drm/cardN-*/status`); with several,
 //! the one whose `boot_vga` is 1; with several still, or none, it is unknown. The Deck's own PCI
@@ -22,9 +22,6 @@ const DECK_OLED: &str = "1002:1435";
 /// Where Intel's integrated GPUs sit on the PCI bus.
 const INTEL_IGPU_SLOT: &str = "0000:00:02.0";
 
-/// The firmware's product names of a Steam Deck: the LCD and the OLED model.
-const DECK_PRODUCTS: [&str; 2] = ["Jupiter", "Galileo"];
-
 fn text(path: &Path) -> Option<String> {
     fs::read_to_string(path)
         .ok()
@@ -38,14 +35,6 @@ fn text_or_why(path: &Path) -> Result<Option<String>, String> {
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(err) => Err(format!("{} cannot be read: {err}", path.display())),
     }
-}
-
-/// Whether the firmware says this is a Steam Deck: board vendor Valve, product Jupiter or Galileo.
-pub(super) fn is_steam_deck(sysfs: &Path) -> bool {
-    let dmi = sysfs.join("devices/virtual/dmi/id");
-    text(&dmi.join("board_vendor")).as_deref() == Some("Valve")
-        && text(&dmi.join("product_name"))
-            .is_some_and(|name| DECK_PRODUCTS.contains(&name.as_str()))
 }
 
 /// The GPU class of the card that drives a display.
@@ -355,27 +344,5 @@ mod tests {
                 .is_some_and(|why| why.contains("connected"))
         );
         assert!(Sys::new().class().reason().is_some());
-    }
-
-    #[test]
-    fn the_deck_is_told_by_the_firmware_vendor_and_product() {
-        for (vendor, product, deck) in [
-            ("Valve", "Jupiter", true),
-            ("Valve", "Galileo", true),
-            ("Valve", "Index", false),
-            ("Other", "Jupiter", false),
-        ] {
-            let sys = Sys::new();
-            sys.put(
-                "devices/virtual/dmi/id/board_vendor",
-                &format!("{vendor}\n"),
-            );
-            sys.put(
-                "devices/virtual/dmi/id/product_name",
-                &format!("{product}\n"),
-            );
-            assert_eq!(is_steam_deck(sys.0.path()), deck, "{vendor} {product}");
-        }
-        assert!(!is_steam_deck(Sys::new().0.path()));
     }
 }

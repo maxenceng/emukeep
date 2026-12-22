@@ -263,7 +263,14 @@ pub struct Switch<'a> {
 impl Switch<'_> {
     pub fn display(self, matched: &Matched) -> ProfileEntries {
         let mut out = ProfileEntries::default();
-        let base = if matched.docked() { 1080 } else { 720 };
+        let docked = matched.docked();
+        // With the device unknown the target counts from the docked 1080 lines: the smaller
+        // multiplier, which a handheld Deck still runs.
+        let base = if *docked.as_ref().unwrap_or(&true) {
+            1080
+        } else {
+            720
+        };
         let tables = (self.adapter, self.install, self.tables);
         if let Some(multiplier) = render_multiplier(&mut out, tables, matched, base, self.max) {
             out.set(
@@ -281,12 +288,18 @@ impl Switch<'_> {
                 Value::String(word.to_owned()),
             );
         }
-        out.set(
-            self.adapter,
-            matched,
-            self.docked,
-            (self.docked_value)(matched.docked()),
-        );
+        match docked {
+            Ok(docked) => out.set(
+                self.adapter,
+                matched,
+                self.docked,
+                (self.docked_value)(docked),
+            ),
+            Err(why) => out.warn(format!(
+                "{}: `{}` is left as the file holds it and the render target counts from 1080 lines, as the device is unknown ({why}); set `docked` in profile `{}` to choose",
+                self.adapter, self.docked, matched.profile
+            )),
+        }
         out
     }
 }
