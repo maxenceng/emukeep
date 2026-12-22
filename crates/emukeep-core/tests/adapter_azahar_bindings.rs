@@ -117,3 +117,21 @@ fn a_second_identical_pad_is_the_next_port_of_the_same_guid() {
         "profiles\\1\\button_a=\"button:1,engine:sdl,guid:{DS4_USB},port:1\""
     )));
 }
+
+#[test]
+fn a_games_own_config_is_not_read_for_pads_as_azahar_reads_controls_from_the_global_config_only() {
+    let setup = setup();
+    let before = setup.found();
+    // `ConfigureInput` is not in the per-game dialog, and `QtConfig::ReadValues` reads
+    // `[Controls]` only for the global config, so a profile in a game's file is never used.
+    let global = fs::read_to_string(&setup.install.files["qt-config.ini"]).expect("read");
+    let game = setup.install.files["qt-config.ini"]
+        .with_file_name("custom")
+        .join("0004000000033500.ini");
+    fs::write(&game, global).expect("write the game's config");
+
+    let after = setup.found();
+
+    assert_eq!(after, before);
+    assert!(after.iter().all(|binding| binding.file != game));
+}

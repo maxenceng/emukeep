@@ -171,3 +171,108 @@ fn a_second_identical_pad_gets_the_next_port() {
         "player_0_button_a=\"engine:sdl,port:1,guid:{DS4_USB_EDEN},button:1\""
     )));
 }
+
+/// The `custom/<title id>.ini` Eden writes for a game that has its own input for player 1: the
+/// keys the real config holds for that player, with the profile the game names set (empty is the
+/// global input, as Eden writes it for a player that has none of its own).
+fn write_game(setup: &Setup, title: &str, profile: &str) -> PathBuf {
+    let real = fs::read_to_string(support::fixtures().join("codec/machine/eden/qt-config.ini"))
+        .expect("read the real config");
+    let mut text = String::from("[Controls]\n");
+    for line in real.lines().filter(|line| line.starts_with("player_0_")) {
+        if line.starts_with("player_0_profile_name") {
+            continue;
+        }
+        text.push_str(line);
+        text.push('\n');
+    }
+    let default = profile.is_empty();
+    text.push_str(&format!("player_0_profile_name\\default={default}\n"));
+    text.push_str(&format!("player_0_profile_name={profile}\n"));
+    let path = setup
+        .config()
+        .with_file_name("custom")
+        .join(format!("{title}.ini"));
+    fs::write(&path, text).expect("write the game's config");
+    path
+}
+
+#[test]
+fn a_games_own_input_is_a_binding_of_its_player() {
+    let setup = setup();
+    let game = write_game(&setup, "0100ABCD00000000", "Deck");
+
+    let found = setup.found();
+
+    let own = found
+        .iter()
+        .find(|binding| binding.file == game)
+        .expect("the game's binding");
+    assert_eq!(own.slot, Some(0));
+    assert_eq!(own.written, format!("guid:{DS4_BLUETOOTH},port:0"));
+}
+
+#[test]
+fn a_game_on_the_global_input_is_not_listed() {
+    let setup = setup();
+    let game = write_game(&setup, "0100ABCD00000000", "");
+
+    assert!(setup.found().iter().all(|binding| binding.file != game));
+}
+
+#[test]
+fn fixing_a_games_own_input_keeps_every_other_byte_and_the_global_config() {
+    let setup = setup();
+    let game = write_game(&setup, "0100ABCD00000000", "Deck");
+    let config = fs::read(setup.config()).expect("read");
+    let before = fs::read_to_string(&game).expect("read");
+    let binding = setup
+        .found()
+        .into_iter()
+        .find(|binding| binding.file == game)
+        .expect("the game's binding");
+    let pads = [pad(DS4_USB, "PS4 Controller")];
+
+    let staged = setup
+        .adapter
+        .stage_binding_fixes(
+            &setup.install,
+            &[fix_to(
+                &setup.adapter,
+                &setup.install,
+                &binding,
+                &pads,
+                &[0],
+            )],
+        )
+        .expect("stage");
+
+    assert_eq!(staged.len(), 1);
+    assert_eq!(staged[0].path, game);
+    assert_eq!(
+        String::from_utf8(staged[0].bytes.clone()).expect("UTF-8"),
+        before.replace(
+            &format!("guid:{DS4_BLUETOOTH}"),
+            &format!("guid:{DS4_USB_EDEN}")
+        )
+    );
+    assert_eq!(fs::read(setup.config()).expect("read"), config);
+}
+
+#[test]
+fn a_games_config_that_cannot_be_read_is_unreadable_and_not_missing() {
+    let setup = setup();
+    let game = setup
+        .config()
+        .with_file_name("custom")
+        .join("0100ABCD00000000.ini");
+    fs::create_dir(&game).expect("a directory where the file should be");
+
+    let bindings = setup.adapter.bindings(&setup.install).expect("bindings");
+
+    assert!(
+        bindings.unreadable.iter().any(|file| file.file == game),
+        "{:?}",
+        bindings.unreadable
+    );
+}
