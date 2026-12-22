@@ -6,9 +6,8 @@
 //! it is one binding of its player, counted by how many inputs hold it.
 
 use crate::adapters::bindings::{
-    Occurrence, controls, guid_from_hex, read_all, sdl_pad, stage, with_pad,
+    Occurrence, controls, entries, guid_from_hex, read_all, sdl_pad, stage, with_pad,
 };
-use std::fs;
 
 use crate::adapters::{
     AdapterError, BindingFix, Bindings, Install, StagedFile, StoredId, Unreadable,
@@ -51,26 +50,10 @@ fn files(install: &Install) -> (Vec<(std::path::PathBuf, Kind)>, Vec<Unreadable>
         .and_then(|config| config.parent())
         .map(|parent| parent.join("custom"));
     if let Some(folder) = folder {
-        match fs::read_dir(&folder) {
-            Ok(entries) => {
-                let mut games: Vec<std::path::PathBuf> = entries
-                    .filter_map(Result::ok)
-                    .map(|entry| entry.path())
-                    .filter(|path| path.extension().is_some_and(|ext| ext == "ini"))
-                    .collect();
-                games.sort();
-                found.extend(games.into_iter().map(|path| (path, Kind::Game)));
-            }
-            Err(err)
-                if matches!(
-                    err.kind(),
-                    std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
-                ) => {}
-            Err(err) => unreadable.push(Unreadable {
-                file: folder,
-                reason: err.to_string(),
-            }),
-        }
+        let games = entries(&folder, &mut unreadable)
+            .into_iter()
+            .filter(|path| path.extension().is_some_and(|ext| ext == "ini"));
+        found.extend(games.map(|path| (path, Kind::Game)));
     }
     (found, unreadable)
 }

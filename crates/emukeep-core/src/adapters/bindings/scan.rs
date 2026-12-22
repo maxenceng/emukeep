@@ -23,6 +23,36 @@ pub(crate) struct Occurrence {
 /// What `scan` makes of one file's bytes: its ids, or why none can be read from it at all.
 pub(crate) type Scan<'a> = &'a dyn Fn(&[u8]) -> Result<Vec<Occurrence>, String>;
 
+/// The entries of the folder `dir`, in name order; none when it is not there. A folder that is
+/// there and cannot be listed is put in `unreadable`, so its files are not taken for none.
+pub(crate) fn entries(dir: &Path, unreadable: &mut Vec<Unreadable>) -> Vec<PathBuf> {
+    match fs::read_dir(dir) {
+        Ok(entries) => {
+            let mut paths: Vec<PathBuf> = entries
+                .filter_map(Result::ok)
+                .map(|entry| entry.path())
+                .collect();
+            paths.sort();
+            paths
+        }
+        Err(err)
+            if matches!(
+                err.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            ) =>
+        {
+            Vec::new()
+        }
+        Err(err) => {
+            unreadable.push(Unreadable {
+                file: dir.to_owned(),
+                reason: err.to_string(),
+            });
+            Vec::new()
+        }
+    }
+}
+
 pub(crate) fn read_all(files: &[PathBuf], scan: Scan<'_>) -> Bindings {
     let mut bindings = Bindings::default();
     for file in files {

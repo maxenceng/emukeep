@@ -6,16 +6,18 @@
 //! of that name. Dolphin's reader ignores case in a section and a key, and a repeated key keeps
 //! its last value, so this does too.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::adapters::bindings::{Occurrence, lines, read_all, stage};
-use crate::adapters::{AdapterError, BindingFix, Bindings, Install, StagedFile, StoredId};
+use crate::adapters::bindings::{Occurrence, entries, lines, read_all, stage};
+use crate::adapters::{
+    AdapterError, BindingFix, Bindings, Install, StagedFile, StoredId, Unreadable,
+};
 
 const PAD_CONFIGS: [(&str, &str); 2] = [("GCPadNew.ini", "gcpad"), ("WiimoteNew.ini", "wiimote")];
 
-/// The files of `install` that hold pad ids, each with whether it is an active config.
-fn files(install: &Install) -> Vec<(PathBuf, Option<&'static str>)> {
+/// The files of `install` that hold pad ids, each with whether it is an active config. A folder of
+/// profiles that cannot be listed is one of the unreadable.
+fn files(install: &Install) -> (Vec<(PathBuf, Option<&'static str>)>, Vec<Unreadable>) {
     let mut found = Vec::new();
     let mut config: Option<PathBuf> = None;
     for (name, prefix) in PAD_CONFIGS {
@@ -24,23 +26,21 @@ fn files(install: &Install) -> Vec<(PathBuf, Option<&'static str>)> {
             found.push((path.clone(), Some(prefix)));
         }
     }
+    let mut unreadable = Vec::new();
     if let Some(config) = config {
         let mut profiles = Vec::new();
-        walk(&config.join("Profiles"), &mut profiles);
+        walk(&config.join("Profiles"), &mut profiles, &mut unreadable);
         profiles.sort();
         found.extend(profiles.into_iter().map(|path| (path, None)));
     }
-    found
+    (found, unreadable)
 }
 
 /// Every `.ini` below `dir`, at any depth.
-fn walk(dir: &Path, found: &mut Vec<PathBuf>) {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
-    for path in entries.filter_map(Result::ok).map(|entry| entry.path()) {
+fn walk(dir: &Path, found: &mut Vec<PathBuf>, unreadable: &mut Vec<Unreadable>) {
+    for path in entries(dir, unreadable) {
         if path.is_dir() {
-            walk(&path, found);
+            walk(&path, found, unreadable);
         } else if path.extension().is_some_and(|ext| ext == "ini") {
             found.push(path);
         }
@@ -48,8 +48,12 @@ fn walk(dir: &Path, found: &mut Vec<PathBuf>) {
 }
 
 pub(super) fn read(install: &Install) -> Bindings {
-    let mut all = Bindings::default();
-    for (path, prefix) in files(install) {
+    let (files, unreadable) = files(install);
+    let mut all = Bindings {
+        found: Vec::new(),
+        unreadable,
+    };
+    for (path, prefix) in files {
         let found = read_all(std::slice::from_ref(&path), &|bytes| {
             Ok(scan(bytes, prefix))
         });
@@ -65,7 +69,7 @@ pub(super) fn stage_fixes(
     fixes: &[BindingFix],
 ) -> Result<Vec<StagedFile>, AdapterError> {
     let mut staged = Vec::new();
-    for (path, prefix) in files(install) {
+    for (path, prefix) in files(install).0 {
         let mine: Vec<BindingFix> = fixes
             .iter()
             .filter(|fix| fix.binding.file == path)

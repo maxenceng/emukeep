@@ -12,14 +12,13 @@
 //! how `GamepadSDL3` is never written into a build that has none.
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::CONFIG;
 use super::installs::Location;
-use crate::adapters::bindings::{Occurrence, read_all, stage};
+use crate::adapters::bindings::{Occurrence, entries, read_all, stage};
 use crate::adapters::codec::{self, Format, json_strings};
-use crate::adapters::{AdapterError, BindingFix, Bindings, StagedFile, StoredId};
+use crate::adapters::{AdapterError, BindingFix, Bindings, StagedFile, StoredId, Unreadable};
 use crate::intent::{NativeKey, Value};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -31,32 +30,29 @@ enum Kind {
 }
 
 /// The files that hold pad ids: the global config, each game's own, each saved controller profile.
-fn files(location: &Location, global: &Path) -> Vec<(PathBuf, Kind)> {
+/// A folder of games or profiles that cannot be listed is one of the unreadable.
+fn files(location: &Location, global: &Path) -> (Vec<(PathBuf, Kind)>, Vec<Unreadable>) {
     let mut found = vec![(global.to_owned(), Kind::Global)];
-    let mut games: Vec<PathBuf> = fs::read_dir(location.games())
+    let mut unreadable = Vec::new();
+    let games = entries(&location.games(), &mut unreadable)
         .into_iter()
-        .flatten()
-        .filter_map(Result::ok)
-        .map(|entry| entry.path().join(CONFIG))
-        .filter(|path| path.is_file())
-        .collect();
-    games.sort();
-    found.extend(games.into_iter().map(|path| (path, Kind::Game)));
-    let mut profiles: Vec<PathBuf> = fs::read_dir(location.profiles().join("controller"))
+        .map(|game| game.join(CONFIG))
+        .filter(|path| path.is_file());
+    found.extend(games.map(|path| (path, Kind::Game)));
+    let profiles = entries(&location.profiles().join("controller"), &mut unreadable)
         .into_iter()
-        .flatten()
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| path.is_file() && path.extension().is_some_and(|ext| ext == "json"))
-        .collect();
-    profiles.sort();
-    found.extend(profiles.into_iter().map(|path| (path, Kind::Profile)));
-    found
+        .filter(|path| path.is_file() && path.extension().is_some_and(|ext| ext == "json"));
+    found.extend(profiles.map(|path| (path, Kind::Profile)));
+    (found, unreadable)
 }
 
 pub(super) fn read(location: &Location, global: &Path) -> Bindings {
-    let mut all = Bindings::default();
-    for (path, kind) in files(location, global) {
+    let (files, unreadable) = files(location, global);
+    let mut all = Bindings {
+        found: Vec::new(),
+        unreadable,
+    };
+    for (path, kind) in files {
         let found = read_all(std::slice::from_ref(&path), &|bytes| scan(bytes, kind));
         all.found.extend(found.found);
         all.unreadable.extend(found.unreadable);
@@ -71,7 +67,7 @@ pub(super) fn stage_fixes(
     fixes: &[BindingFix],
 ) -> Result<Vec<StagedFile>, AdapterError> {
     let mut staged = Vec::new();
-    for (path, kind) in files(location, global) {
+    for (path, kind) in files(location, global).0 {
         let mine: Vec<BindingFix> = fixes
             .iter()
             .filter(|fix| fix.binding.file == path)
