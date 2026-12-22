@@ -95,7 +95,7 @@ pub(crate) fn stage(
             file: path.display().to_string(),
             reason,
         };
-        let occurrences = scan(&original).map_err(&refuse)?;
+        let occurrences = scan(&original).map_err(refuse)?;
         let mut edits: Vec<(Range<usize>, String)> = Vec::new();
         for fix in fixes.iter().filter(|fix| fix.binding.file == path) {
             let binding = &fix.binding;

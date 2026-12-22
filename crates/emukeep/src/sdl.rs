@@ -30,6 +30,12 @@ const SYSTEM_DIRS: [&str; 6] = [
 
 /// What loading `adapter`'s SDL3 found, on this machine.
 pub fn this_machine(host: &Host, adapter: &dyn Adapter) -> SdlFinding {
+    on_this_machine(host, |resolver| finding(host, adapter, resolver))
+}
+
+/// Runs `use_it` with the resolver of this machine: it enumerates on the host, and inside a
+/// Flatpak's sandbox where the emulator's own libSDL3 does not load on the host.
+pub fn on_this_machine<T>(host: &Host, use_it: impl FnOnce(&Resolver<'_>) -> T) -> T {
     let sandbox = FlatpakEnumerator::system();
     let unavailable = Unavailable;
     let sandbox: &dyn PadEnumerator = match &sandbox {
@@ -40,8 +46,7 @@ pub fn this_machine(host: &Host, adapter: &dyn Adapter) -> SdlFinding {
         host: &Sdl3,
         sandbox,
     };
-    let resolver = resolver(host, &routed);
-    finding(host, adapter, &resolver)
+    use_it(&resolver(host, &routed))
 }
 
 /// The resolver for this machine, which keeps what it enumerates in the user's cache.

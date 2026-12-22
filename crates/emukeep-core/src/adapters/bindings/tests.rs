@@ -41,7 +41,7 @@ fn toy(bytes: &[u8]) -> Result<Vec<Occurrence>, String> {
                 slot: Some(0),
                 id: StoredId::Other(String::new()),
                 written: String::from_utf8_lossy(text).into_owned(),
-                spans: vec![start..start + text.len()],
+                spans: std::iter::once(start..start + text.len()).collect(),
             });
         }
         at += line.len();

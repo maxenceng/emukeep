@@ -13,7 +13,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::CONFIG;
 use super::installs::Location;
@@ -31,8 +31,8 @@ enum Kind {
 }
 
 /// The files that hold pad ids: the global config, each game's own, each saved controller profile.
-fn files(location: &Location, global: &PathBuf) -> Vec<(PathBuf, Kind)> {
-    let mut found = vec![(global.clone(), Kind::Global)];
+fn files(location: &Location, global: &Path) -> Vec<(PathBuf, Kind)> {
+    let mut found = vec![(global.to_owned(), Kind::Global)];
     let mut games: Vec<PathBuf> = fs::read_dir(location.games())
         .into_iter()
         .flatten()
@@ -54,7 +54,7 @@ fn files(location: &Location, global: &PathBuf) -> Vec<(PathBuf, Kind)> {
     found
 }
 
-pub(super) fn read(location: &Location, global: &PathBuf) -> Bindings {
+pub(super) fn read(location: &Location, global: &Path) -> Bindings {
     let mut all = Bindings::default();
     for (path, kind) in files(location, global) {
         let found = read_all(std::slice::from_ref(&path), &|bytes| scan(bytes, kind));
@@ -67,7 +67,7 @@ pub(super) fn read(location: &Location, global: &PathBuf) -> Bindings {
 pub(super) fn stage_fixes(
     target: &str,
     location: &Location,
-    global: &PathBuf,
+    global: &Path,
     fixes: &[BindingFix],
 ) -> Result<Vec<StagedFile>, AdapterError> {
     let mut staged = Vec::new();
