@@ -3,9 +3,11 @@
 
 use std::collections::BTreeMap;
 
-use super::{LayoutEntry, Order, order, resolve};
+use super::{Order, order, resolve};
 use crate::controllers::Roster;
-use crate::layout::{ConnectedFacts, HotkeySet, LayoutPlan, PlayerPad, PlayerPlan, SystemPlan};
+use crate::layout::{
+    ConnectedFacts, HotkeySet, LayoutEntry, LayoutPlan, PlayerPad, PlayerPlan, SystemPlan,
+};
 
 /// What the plan is made from, besides the pads.
 #[derive(Debug, Clone, Copy)]

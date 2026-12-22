@@ -352,3 +352,90 @@ fn a_boolean_is_written_in_the_capitals_the_file_uses() {
     g.set(&key(Some("A"), "On"), &Value::Boolean(true)).unwrap();
     assert_eq!(g.render(), "[A]\nOn = True\nNew = False\n");
 }
+
+fn text(value: &str) -> Value {
+    Value::String(value.to_owned())
+}
+
+#[test]
+fn a_key_repeated_to_bind_it_more_than_once_reads_every_value() {
+    let f = ini("[Pad1]\nCross = Keyboard/X\nCross = SDL-0/FaceSouth\nCircle = Keyboard/C\n");
+
+    assert_eq!(
+        f.get_all(&key(Some("Pad1"), "Cross")).unwrap(),
+        [text("Keyboard/X"), text("SDL-0/FaceSouth")]
+    );
+    assert_eq!(f.get_all(&key(Some("Pad1"), "Missing")).unwrap(), []);
+}
+
+#[test]
+fn a_key_is_made_to_hold_exactly_the_values_given_one_per_line_where_it_was() {
+    let mut f = ini(
+        "[Pad1]\nUp = a\nCross = Keyboard/X\nCross = SDL-0/FaceSouth\nCircle = c\n[Pad2]\nCross = other\n",
+    );
+
+    f.set_all(&key(Some("Pad1"), "Cross"), &[text("SDL-1/FaceSouth")])
+        .unwrap();
+
+    assert_eq!(
+        f.render(),
+        "[Pad1]\nUp = a\nCross = SDL-1/FaceSouth\nCircle = c\n[Pad2]\nCross = other\n"
+    );
+}
+
+#[test]
+fn values_a_key_holds_already_change_no_byte() {
+    let original = "[Hotkeys]\r\nOpenPauseMenu = SDL-0/Back & SDL-0/RightStick\r\nOpenPauseMenu = SDL-0/Guide\r\n";
+    let mut f = ini(original);
+
+    f.set_all(
+        &key(Some("Hotkeys"), "OpenPauseMenu"),
+        &[text("SDL-0/Back & SDL-0/RightStick"), text("SDL-0/Guide")],
+    )
+    .unwrap();
+
+    assert_eq!(f.render(), original);
+}
+
+#[test]
+fn several_values_are_written_as_several_lines_and_a_missing_key_is_added() {
+    let mut f = ini("[Pad1]\nUp = a\n");
+
+    f.set_all(
+        &key(Some("Pad1"), "Cross"),
+        &[text("k"), text("SDL-0/FaceSouth")],
+    )
+    .unwrap();
+    f.set_all(&key(Some("Pad1"), "Up"), &[text("a"), text("b")])
+        .unwrap();
+
+    assert_eq!(
+        f.render(),
+        "[Pad1]\nUp = a\nUp = b\nCross = k\nCross = SDL-0/FaceSouth\n"
+    );
+}
+
+#[test]
+fn no_values_removes_every_line_of_the_key() {
+    let mut f = ini("[Pad1]\nCross = a\nUp = u\nCross = b\n");
+
+    f.set_all(&key(Some("Pad1"), "Cross"), &[]).unwrap();
+
+    assert_eq!(f.render(), "[Pad1]\nUp = u\n");
+}
+
+#[test]
+fn a_format_that_has_one_value_per_key_refuses_several() {
+    let mut f = qt("[Controls]\nbutton_a=1\n");
+
+    assert!(
+        f.set_all(&key(Some("Controls"), "button_a"), &[text("1"), text("2")])
+            .is_err()
+    );
+    f.set_all(&key(Some("Controls"), "button_a"), &[text("2")])
+        .unwrap();
+    assert_eq!(
+        f.render(),
+        "[Controls]\nbutton_a=2\nbutton_a\\default=false\n"
+    );
+}

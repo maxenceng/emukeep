@@ -9,4 +9,4 @@ mod resolve;
 pub use defaults::{default_controls, default_hotkeys};
 pub use order::{Order, Players, order};
 pub use plan::{Wanted, plan};
-pub use resolve::{LayoutEntry, Nintendo, resolve};
+pub use resolve::resolve;

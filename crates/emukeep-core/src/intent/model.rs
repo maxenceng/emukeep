@@ -5,7 +5,8 @@ use std::fmt;
 use std::path::PathBuf;
 
 use super::problem::Place;
-pub use crate::layout::{Element, Hotkey};
+pub use crate::layout::{Element, Hotkey, Nintendo as NintendoButtons};
+use crate::layout::{LayoutEntry, Nintendo};
 
 /// The user's settings, loaded from an intent dir and checked as a whole.
 /// Only [`super::load`] builds one, so an `Intent` never holds a refused conflict.
@@ -276,19 +277,26 @@ pub struct Layout {
     pub at: Place,
 }
 
+impl Layout {
+    /// The layout as the contexts that resolve and render it read it.
+    pub fn entry(&self) -> LayoutEntry {
+        LayoutEntry {
+            system: self.system.clone(),
+            nintendo: self.nintendo.unwrap_or(Nintendo::Positions),
+            keep_keyboard: self.keep_keyboard.unwrap_or(false),
+            controls: self.controls.clone(),
+            families: self.families.clone(),
+            games: self.games.clone(),
+        }
+    }
+}
+
 /// The `[hotkeys]` table: the actions whose combo the intent sets.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HotkeyEntry {
     /// Action → the buttons of its combo, in the order they are pressed.
     pub combos: BTreeMap<Hotkey, Vec<Element>>,
     pub at: Place,
-}
-
-/// Whether Nintendo pads follow button positions or the labels printed on them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NintendoButtons {
-    Positions,
-    Labels,
 }
 
 /// A content file placed, or a code, patch or graphic pack enabled, by one target.

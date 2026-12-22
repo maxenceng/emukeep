@@ -186,6 +186,19 @@ impl KeyValueFile {
         Ok(found)
     }
 
+    /// Every line of `key` in `section`, in the file's order: a key repeated to bind it more than
+    /// once is on several.
+    fn lines_of(&self, section: Option<&str>, key: &str) -> Vec<usize> {
+        self.lines
+            .iter()
+            .enumerate()
+            .filter(|(_, line)| {
+                matches!(&line.kind, Kind::Entry(e) if e.key == key && e.section.as_deref() == section)
+            })
+            .map(|(ix, _)| ix)
+            .collect()
+    }
+
     fn raw(&self, entry: &Entry) -> &str {
         &self.text[entry.val_start..entry.val_end]
     }
@@ -605,6 +618,68 @@ impl Codec for KeyValueFile {
             self.lines.truncate(line);
         }
         self.rescan()
+    }
+
+    fn get_all(&self, key: &NativeKey) -> Result<Vec<Value>, CodecError> {
+        if self.dialect != Dialect::Ini {
+            return Ok(self.get(key)?.into_iter().collect());
+        }
+        Ok(self
+            .lines_of(key.section.as_deref(), &key.key)
+            .into_iter()
+            .filter_map(|ix| self.entry(ix))
+            .map(|e| scalar::infer(&self.dialect.decode(self.raw(e))))
+            .collect())
+    }
+
+    fn set_all(&mut self, key: &NativeKey, values: &[Value]) -> Result<(), CodecError> {
+        match (self.dialect, values) {
+            (Dialect::Ini, _) => {}
+            (_, []) => return self.unset(key),
+            (_, [one]) => return self.set(key, one),
+            _ => {
+                return Err(CodecError::new(
+                    &self.file,
+                    format!("`{}` holds one value in this format", key.key),
+                ));
+            }
+        }
+        let section = key.section.as_deref();
+        let held = self.lines_of(section, &key.key);
+        let raw_held: Vec<&str> = held
+            .iter()
+            .filter_map(|ix| self.entry(*ix))
+            .map(|e| self.raw(e))
+            .collect();
+        let wanted: Vec<String> = values
+            .iter()
+            .map(|value| self.dialect.encode(value, false, None))
+            .collect();
+        if raw_held == wanted.iter().map(String::as_str).collect::<Vec<_>>() {
+            return Ok(());
+        }
+        let Some(&first) = held.first() else {
+            for value in values {
+                self.add(key, value, false)?;
+            }
+            return Ok(());
+        };
+        let style = self.style(section);
+        let bodies: Vec<String> = wanted
+            .iter()
+            .map(|encoded| style.body(&key.key, encoded))
+            .collect();
+        let at = self.lines[first].start + bom_at(&self.text, self.lines[first].start);
+        for &line in held.iter().rev() {
+            let start = self.lines[line].start;
+            let range = start + bom_at(&self.text, start)..self.lines[line].next;
+            splice(&mut self.text, range, "");
+        }
+        self.rescan()?;
+        if bodies.is_empty() {
+            return Ok(());
+        }
+        self.insert_lines(at, &bodies)
     }
 
     fn render(&self) -> &str {

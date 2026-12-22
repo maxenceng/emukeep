@@ -5,31 +5,7 @@ use std::collections::BTreeMap;
 
 use super::default_controls;
 use crate::controllers::{ConnectedPad, Family, PadType};
-use crate::layout::{self, Element, FaceLabels, ResolvedLayout, SystemPlan};
-
-/// How the Nintendo face buttons of a system's defaults are placed.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum Nintendo {
-    /// The emulated A is the button on the right, whatever is printed on the pad.
-    #[default]
-    Positions,
-    /// The emulated A is the button the pad prints an A on.
-    Labels,
-}
-
-/// One layout of the intent, as `controllers` reads it: the intent hands it over as values.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct LayoutEntry {
-    pub system: String,
-    pub nintendo: Nintendo,
-    pub keep_keyboard: bool,
-    /// Control → element.
-    pub controls: BTreeMap<String, Element>,
-    /// Family name → the controls it maps differently.
-    pub families: BTreeMap<String, BTreeMap<String, Element>>,
-    /// Native game id → the controls it maps differently.
-    pub games: BTreeMap<String, BTreeMap<String, Element>>,
-}
+use crate::layout::{self, Element, FaceLabels, LayoutEntry, Nintendo, ResolvedLayout, SystemPlan};
 
 /// The layout `entry` gives a player on `pad`, as the one every game gets and one for each game
 /// the layout names. A player with no pad gets no family override. `None` for a system with no

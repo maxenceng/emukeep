@@ -6,11 +6,13 @@
 //! [`HotkeySet`] gives each [`Hotkey`] a combo of elements.
 
 mod element;
+mod entry;
 mod hotkey;
 mod plan;
 mod systems;
 
 pub use element::Element;
+pub use entry::{LayoutEntry, Nintendo};
 pub use hotkey::{Hotkey, HotkeySet};
 pub use plan::{
     ConnectedFacts, FaceLabels, LayoutPlan, PlayerPad, PlayerPlan, ResolvedLayout, SystemPlan,
