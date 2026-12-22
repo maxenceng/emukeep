@@ -8,6 +8,7 @@ use super::adapter::{
     ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
+use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
 use super::codec::{self, Format};
 use super::host::Host;
 use super::locate;
@@ -17,6 +18,7 @@ use super::version::{self, VersionTables};
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 
 mod binary;
+mod bindings;
 mod cheats;
 mod content;
 mod folders;
@@ -221,8 +223,22 @@ impl Adapter for AzaharAdapter {
         .creating_data_folder())
     }
 
+    fn bindings(&self, install: &Install) -> Result<Bindings, Unsupported> {
+        Ok(bindings::read(install))
+    }
+
+    fn stage_binding_fixes(
+        &self,
+        _: &Install,
+        fixes: &[BindingFix],
+    ) -> Result<Vec<StagedFile>, AdapterError> {
+        bindings::stage_fixes(&self.name, fixes)
+    }
+
     fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {
-        Err(Unsupported { what: "id rules" })
+        Ok(IdRules {
+            controller: ControllerIdForm::AzaharParam,
+        })
     }
 
     fn content_destination(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {
