@@ -31,10 +31,10 @@ pub fn ds4(order: usize) -> ConnectedPad {
         details: PadDetails {
             player_index: None,
             mapping: Some(
-                "03008fe54c050000cc09000000006800,PS4 Controller,a:b1,b:b2,back:b8,dpdown:h0.4,\
-                 dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b12,leftshoulder:b4,leftstick:b10,\
-                 lefttrigger:a3,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b11,\
-                 righttrigger:a4,rightx:a2,righty:a5,start:b9,x:b0,y:b3,"
+                "050000004c050000cc09000000006800,PS4 Controller,a:b0,b:b1,back:b4,dpdown:h0.4,\
+                 dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b5,leftshoulder:b9,leftstick:b7,\
+                 lefttrigger:a4,leftx:a0,lefty:a1,rightshoulder:b10,rightstick:b8,\
+                 righttrigger:a5,rightx:a2,righty:a3,start:b6,x:b2,y:b3,"
                     .to_owned(),
             ),
             labels: None,
