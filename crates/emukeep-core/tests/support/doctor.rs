@@ -12,7 +12,7 @@ use emukeep_core::adapters::{
     ProcessList, RunState, Unsupported,
 };
 use emukeep_core::apply::Adapters;
-use emukeep_core::doctor::{self, AdapterSource, AutoMapFinding, Machine, Report};
+use emukeep_core::doctor::{self, AdapterSource, AutoMapFinding, Machine, Report, SdlFinding};
 use emukeep_core::intent::{AdapterKind, NativeKey, SemanticEntry, Target, TargetCatalog};
 
 use super::contract::FakeProcesses;
@@ -60,7 +60,25 @@ impl Fixture {
         self.examine_finding(&AdapterRegistry::new(self.home.path()), automap)
     }
 
+    /// `doctor` on this machine, told by `sdl` what loading each target's SDL3 found.
+    pub fn examine_sdl(
+        &self,
+        adapters: &dyn AdapterSource,
+        sdl: &dyn Fn(&str, &dyn Adapter) -> SdlFinding,
+    ) -> Report {
+        self.examine_all(adapters, AutoMapFinding::NotInstalled, sdl)
+    }
+
     fn examine_finding(&self, adapters: &dyn AdapterSource, automap: AutoMapFinding) -> Report {
+        self.examine_all(adapters, automap, &|_, _| SdlFinding::NotChecked)
+    }
+
+    fn examine_all(
+        &self,
+        adapters: &dyn AdapterSource,
+        automap: AutoMapFinding,
+        sdl: &dyn Fn(&str, &dyn Adapter) -> SdlFinding,
+    ) -> Report {
         let home = self.home.path().to_owned();
         let env = move |name: &str| (name == "HOME").then(|| OsString::from(&home));
         doctor::examine(&Machine {
@@ -69,6 +87,7 @@ impl Fixture {
             adapters,
             processes: self.processes.as_ref(),
             automap,
+            sdl,
         })
     }
 }

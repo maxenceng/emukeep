@@ -170,7 +170,12 @@ impl<'a> Resolver<'a> {
         let by_name = SYSTEM_NAMES.map(PathBuf::from);
         for path in self.system.iter().chain(&by_name) {
             let library = Library::File(path.clone());
-            match self.attempt(&library, &stamp(&[path.clone()]), setup, devices.as_deref()) {
+            match self.attempt(
+                &library,
+                &stamp(std::slice::from_ref(path)),
+                setup,
+                devices.as_deref(),
+            ) {
                 Ok((pads, cached)) => {
                     let used = Used::Host {
                         library: path.clone(),

@@ -8,10 +8,11 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use emukeep_core::adapters::{AdapterRegistry, Host, SystemProcesses};
 use emukeep_core::apply::{self, Request};
-use emukeep_core::doctor::{self, Feature, Machine, Report, Targets};
+use emukeep_core::doctor::{self, Feature, Machine, Report, SdlFinding, Targets};
 
 mod automap;
 mod gate;
+mod sdl;
 
 /// Keeps your emulator settings across frontend resets, updates and controller changes.
 #[derive(Parser)]
@@ -50,13 +51,32 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Lists the pads a copy of libSDL3 sees, as JSON. emukeep runs this itself inside a Flatpak's
+    /// sandbox, where its own libSDL3 loads; it is not for people.
+    #[command(name = "sdl-enumerate", hide = true)]
+    SdlEnumerate {
+        /// A libSDL3 to try, in order; the first that loads is used.
+        #[arg(long = "library", value_name = "PATH")]
+        libraries: Vec<PathBuf>,
+        /// An SDL hint, as NAME=VALUE.
+        #[arg(long = "hint", value_name = "NAME=VALUE")]
+        hints: Vec<String>,
+        /// A variable of the launch environment, as NAME=VALUE.
+        #[arg(long = "env", value_name = "NAME=VALUE")]
+        env: Vec<String>,
+    },
 }
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    let report = examine(cli.intent.as_deref());
     match cli.command {
+        Command::SdlEnumerate {
+            libraries,
+            hints,
+            env,
+        } => sdl::enumerate_here(&libraries, &hints, &env),
         Command::Doctor { json } => {
+            let report = examine(cli.intent.as_deref(), true);
             let out = if json {
                 doctor::json(&report)
             } else {
@@ -75,29 +95,50 @@ fn main() -> ExitCode {
             dry_run,
             force,
             json,
-        } => apply(&report, &targets, dry_run, force, json),
+        } => apply(
+            &examine(cli.intent.as_deref(), false),
+            &targets,
+            dry_run,
+            force,
+            json,
+        ),
     }
 }
 
-/// The adapters of this machine.
-fn registry() -> AdapterRegistry {
+/// This machine, as the adapters and the SDL check read it.
+fn host() -> Host {
     // Without HOME a `~` path expands to a relative one, which the files check refuses.
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_default();
-    AdapterRegistry::on(Host::from_env(&home, std::env::vars_os()))
+    Host::from_env(&home, std::env::vars_os())
 }
 
-/// Every check, on this machine.
-fn examine(intent_flag: Option<&Path>) -> Report {
+/// The adapters of this machine.
+fn registry() -> AdapterRegistry {
+    AdapterRegistry::on(host())
+}
+
+/// Every check, on this machine. Whether SDL3 loads is looked into only when `check_sdl` is set:
+/// it loads libraries and may start a Flatpak's sandbox, which only `doctor` needs.
+fn examine(intent_flag: Option<&Path>, check_sdl: bool) -> Report {
     let env = |name: &str| std::env::var_os(name);
     let registry = registry();
+    let host = host();
+    let sdl = |_: &str, adapter: &dyn emukeep_core::adapters::Adapter| {
+        if check_sdl {
+            sdl::this_machine(&host, adapter)
+        } else {
+            SdlFinding::NotChecked
+        }
+    };
     doctor::examine(&Machine {
         intent_flag,
         env: &env,
         adapters: &registry,
         processes: &SystemProcesses::new(),
         automap: automap::finding(&registry.emudeck()),
+        sdl: &sdl,
     })
 }
 

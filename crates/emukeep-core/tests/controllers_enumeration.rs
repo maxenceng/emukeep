@@ -91,8 +91,8 @@ fn setup() -> Setup {
     )
 }
 
-fn resolver<'a>(fake: &'a Fake, system: &[PathBuf]) -> Resolver<'a> {
-    Resolver::new(fake, system.to_vec())
+fn resolver(fake: &Fake, system: Vec<PathBuf>) -> Resolver<'_> {
+    Resolver::new(fake, system)
 }
 
 #[test]
@@ -102,7 +102,7 @@ fn the_emulators_own_copy_is_used_when_it_loads() {
     let system = file(&dir.path().join("usr/lib/libSDL3.so.0"));
     let fake = Fake::that_loads(vec![file_lib(&own), file_lib(&system)]);
 
-    let found = resolver(&fake, &[system])
+    let found = resolver(&fake, vec![system])
         .enumerate(&source(3, vec![own.clone()]), &setup())
         .expect("pads");
 
@@ -118,7 +118,7 @@ fn the_hints_and_the_launch_environment_reach_the_enumeration() {
     let own = file(&dir.path().join("libSDL3.so"));
     let fake = Fake::that_loads(vec![file_lib(&own)]);
 
-    resolver(&fake, &[])
+    resolver(&fake, Vec::new())
         .enumerate(&source(3, vec![own]), &setup())
         .expect("pads");
 
@@ -143,7 +143,7 @@ fn the_host_copy_is_used_flagged_when_the_install_ships_none() {
     let system = file(&dir.path().join("usr/lib/libSDL3.so.0"));
     let fake = Fake::that_loads(vec![file_lib(&system)]);
 
-    let found = resolver(&fake, &[system.clone()])
+    let found = resolver(&fake, vec![system.clone()])
         .enumerate(&source(3, Vec::new()), &setup())
         .expect("pads");
 
@@ -164,7 +164,7 @@ fn the_host_copy_is_used_flagged_when_the_emulators_own_does_not_load_and_says_w
     let system = file(&dir.path().join("usr/lib/libSDL3.so.0"));
     let fake = Fake::that_loads(vec![file_lib(&system)]);
 
-    let found = resolver(&fake, &[system.clone()])
+    let found = resolver(&fake, vec![system.clone()])
         .enumerate(&source(3, vec![own.clone()]), &setup())
         .expect("pads");
 
@@ -185,7 +185,7 @@ fn the_host_copy_is_used_flagged_when_the_emulators_own_does_not_load_and_says_w
 fn the_loader_is_asked_for_the_system_library_by_name_when_no_file_is_known() {
     let fake = Fake::that_loads(vec![file_lib(Path::new("libSDL3.so.0"))]);
 
-    let found = resolver(&fake, &[])
+    let found = resolver(&fake, Vec::new())
         .enumerate(&source(3, Vec::new()), &setup())
         .expect("pads");
 
@@ -206,7 +206,7 @@ fn when_no_copy_loads_the_command_is_refused_naming_every_path_tried() {
     let system = file(&dir.path().join("usr/lib/libSDL3.so.0"));
     let fake = Fake::that_loads(Vec::new());
 
-    let refused = resolver(&fake, &[system.clone()])
+    let refused = resolver(&fake, vec![system.clone()])
         .enumerate(&source(3, vec![own.clone()]), &setup())
         .expect_err("nothing loads");
 
@@ -248,7 +248,7 @@ fn a_flatpaks_copy_that_does_not_load_on_the_host_is_enumerated_inside_its_sandb
     let system = file(&dir.path().join("usr/lib/libSDL3.so.0"));
     let fake = Fake::that_loads(vec![sandbox_lib(), file_lib(&system)]);
 
-    let found = resolver(&fake, &[system])
+    let found = resolver(&fake, vec![system])
         .enumerate(&flatpak(&bundled), &setup())
         .expect("pads");
 
@@ -273,7 +273,7 @@ fn a_flatpaks_copy_that_loads_on_the_host_is_not_run_in_the_sandbox() {
     let bundled = file(&dir.path().join("files/lib/libSDL3.so.0"));
     let fake = Fake::that_loads(vec![file_lib(&bundled), sandbox_lib()]);
 
-    let found = resolver(&fake, &[])
+    let found = resolver(&fake, Vec::new())
         .enumerate(&flatpak(&bundled), &setup())
         .expect("pads");
 
@@ -288,7 +288,7 @@ fn the_host_copy_is_used_flagged_only_when_the_sandbox_fails_too() {
     let system = file(&dir.path().join("usr/lib/libSDL3.so.0"));
     let fake = Fake::that_loads(vec![file_lib(&system)]);
 
-    let found = resolver(&fake, &[system.clone()])
+    let found = resolver(&fake, vec![system.clone()])
         .enumerate(&flatpak(&bundled), &setup())
         .expect("pads");
 
@@ -314,10 +314,10 @@ fn an_sdl2_emulator_is_enumerated_with_sdl3_and_marked_so() {
     let system = file(&dir.path().join("usr/lib/libSDL3.so.0"));
     let fake = Fake::that_loads(vec![file_lib(&system)]);
 
-    let sdl2 = resolver(&fake, &[system.clone()])
+    let sdl2 = resolver(&fake, vec![system.clone()])
         .enumerate(&source(2, Vec::new()), &setup())
         .expect("pads");
-    let sdl3 = resolver(&fake, &[system])
+    let sdl3 = resolver(&fake, vec![system])
         .enumerate(&source(3, Vec::new()), &setup())
         .expect("pads");
 
