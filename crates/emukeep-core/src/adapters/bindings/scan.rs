@@ -25,6 +25,8 @@ pub(crate) fn read_all(files: &[PathBuf], scan: &dyn Fn(&[u8]) -> Vec<Occurrence
     for file in files {
         match fs::read(file) {
             Ok(bytes) => merge(&mut bindings.found, file, scan(&bytes)),
+            // A file that is not there is no binding, and not one that cannot be read.
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
             Err(err) => bindings.unreadable.push(Unreadable {
                 file: file.clone(),
                 reason: err.to_string(),
