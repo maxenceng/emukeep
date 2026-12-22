@@ -60,6 +60,11 @@ impl Roster {
         }
     }
 
+    /// The machine the roster was made on.
+    pub fn hardware(&self) -> &Hardware {
+        &self.hardware
+    }
+
     /// Every connected pad, in the order SDL listed them.
     pub fn pads(&self) -> &[ConnectedPad] {
         &self.pads
@@ -75,20 +80,50 @@ impl Roster {
     /// found inside a pair, as that side alone: an emulator that reads the sides apart binds each
     /// by its own id while both are in hand. In enumeration order.
     pub fn candidates(&self, wanted: &PhysicalPad) -> Vec<&ConnectedPad> {
-        let mut members: Vec<usize> = Vec::new();
-        for group in &self.groups {
-            if group.pad.is_same_pad(wanted) {
-                members.extend(&group.members);
-            } else if group.pad.is_joy_con_pair() && !wanted.is_joy_con_pair() {
-                members.extend(group.members.iter().copied().filter(|&index| {
-                    self.pads[index]
-                        .physical(&self.hardware)
-                        .is_ok_and(|side| side.is_same_pad(wanted))
-                }));
-            }
-        }
+        let mut members: Vec<usize> = self
+            .candidate_groups(wanted)
+            .into_iter()
+            .flatten()
+            .collect();
         members.sort_unstable();
         members.into_iter().map(|index| &self.pads[index]).collect()
+    }
+
+    /// The physical pads `wanted` is, each as the indexes into [`Roster::pads`] of the connected
+    /// pads it is made of: a pair of Joy-Cons together, a single Joy-Con found inside a pair as
+    /// that side alone. Listed in the order SDL lists the pads.
+    pub fn candidate_groups(&self, wanted: &PhysicalPad) -> Vec<Vec<usize>> {
+        let mut found = Vec::new();
+        for group in &self.groups {
+            if group.pad.is_same_pad(wanted) {
+                found.push(group.members.clone());
+            } else if group.pad.is_joy_con_pair() && !wanted.is_joy_con_pair() {
+                found.extend(
+                    group
+                        .members
+                        .iter()
+                        .copied()
+                        .filter(|&index| {
+                            self.pads[index]
+                                .physical(&self.hardware)
+                                .is_ok_and(|side| side.is_same_pad(wanted))
+                        })
+                        .map(|index| vec![index]),
+                );
+            }
+        }
+        found.sort();
+        found
+    }
+
+    /// Every physical pad as the indexes into [`Roster::pads`] of the connected pads it is made
+    /// of, in the order SDL lists them: a pair of Joy-Cons together. A connected pad that names
+    /// no vendor is in none.
+    pub fn groups(&self) -> Vec<Vec<usize>> {
+        self.groups
+            .iter()
+            .map(|group| group.members.clone())
+            .collect()
     }
 
     /// The connected pads a binding's GUID names, or why it names none: it is a name only.

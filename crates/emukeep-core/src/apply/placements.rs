@@ -69,7 +69,7 @@ fn holds(source: &std::path::Path, destination: &std::path::Path) -> Result<bool
     }
     match fs::read(destination) {
         Ok(held) => Ok(held == wanted),
-        Err(err) if super::save::absent(&err) => Ok(false),
+        Err(err) if crate::adapters::restore::absent(&err) => Ok(false),
         Err(err) => Err(describe(AdapterError::Io {
             path: destination.to_owned(),
             message: err.to_string(),

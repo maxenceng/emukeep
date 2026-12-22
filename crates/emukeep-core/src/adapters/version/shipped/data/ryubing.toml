@@ -171,3 +171,19 @@ hints = ["SDL_JOYSTICK_HIDAPI_JOY_CONS=1", "SDL_JOYSTICK_HIDAPI_COMBINE_JOY_CONS
 from = "1.4.0"
 major = 3
 hints = ["SDL_JOYSTICK_HIDAPI_JOY_CONS=1", "SDL_JOYSTICK_HIDAPI_COMBINE_JOY_CONS=0"]
+
+# The form of a controller's id (`input_config[].id`, `player_input_assignments[].devices[].id`):
+# the SDL GUID with its CRC zeroed in .NET's layout after the pad's index. The two builds' text
+# differs only in the third group of a GUID that holds a name and no vendor (SDL2's `Guid` puts
+# the bytes of that group the other way round), which no pad with a vendor has. The last row has
+# no end: a newer build is taken to write what 1.4.0 does until its source is read.
+
+[[id_form]]
+id = "controller"
+until = "1.4.0"
+form = "sdl2"
+
+[[id_form]]
+id = "controller"
+from = "1.4.0"
+form = "sdl3"

@@ -3,8 +3,12 @@
 //! The adapter reads no other target and `doctor` names no frontend's types, so this crate, which
 //! holds them both, is where the one becomes the other.
 
+use std::collections::BTreeMap;
+
 use emukeep_core::adapters::{AutoMap, EmuDeckAdapter};
 use emukeep_core::doctor::{AutoMapFinding, AutoMapState};
+
+use crate::pads::{AutoMapState as PadsAutoMapState, AutoMapView};
 
 /// What reading AutoMap on this machine found.
 pub fn finding(emudeck: &EmuDeckAdapter) -> AutoMapFinding {
@@ -12,6 +16,30 @@ pub fn finding(emudeck: &EmuDeckAdapter) -> AutoMapFinding {
         Ok(None) => AutoMapFinding::NotInstalled,
         Ok(Some(states)) => AutoMapFinding::Read(states.into_iter().map(state).collect()),
         Err(err) => AutoMapFinding::Unreadable(err.to_string()),
+    }
+}
+
+/// What reading AutoMap on this machine found, as `pads` reads it: whether each emulator's pad
+/// bindings are rewritten at each launch, and which setting turns that off.
+pub fn view(emudeck: &EmuDeckAdapter) -> AutoMapView {
+    match emudeck.automap() {
+        Ok(None) => AutoMapView::Known(BTreeMap::new()),
+        Ok(Some(states)) => AutoMapView::Known(
+            states
+                .into_iter()
+                .map(|automap| {
+                    let setting = emudeck.automap_setting(automap.emulator);
+                    (
+                        automap.emulator.name().to_owned(),
+                        PadsAutoMapState {
+                            on: automap.on,
+                            setting,
+                        },
+                    )
+                })
+                .collect(),
+        ),
+        Err(err) => AutoMapView::Unreadable(err.to_string()),
     }
 }
 

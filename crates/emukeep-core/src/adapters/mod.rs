@@ -17,6 +17,7 @@ mod adapter;
 mod appimage;
 mod azahar;
 mod binary_version;
+mod bindings;
 mod cemu;
 pub mod codec;
 mod content;
@@ -35,6 +36,7 @@ mod metainfo;
 mod pcsx2;
 mod process;
 mod registry;
+pub mod restore;
 mod retroarch;
 mod ryubing;
 mod sdl;
@@ -49,6 +51,10 @@ pub use adapter::{
 };
 pub use appimage::{AppImageRuntime, Extracted, RunsImage, extract as extract_appimage};
 pub use azahar::AzaharAdapter;
+pub use bindings::{
+    BindingFix, Bindings, ControllerIdForm, PadFacts, StagedFile, StoredBinding, StoredId,
+    Unreadable,
+};
 pub use cemu::{
     AspectRatio, CemuAdapter, ChosenPresets, GraphicPackPreset, GraphicPackRules, PixelSize,
     PresetChoice, PresetPick,
@@ -68,3 +74,4 @@ pub use retroarch::RetroArchAdapter;
 pub use ryubing::RyubingAdapter;
 pub use sdl::{SandboxSource, SdlSource, Shipped};
 pub use stage::stage_entries;
+pub(crate) use stage::write_file;

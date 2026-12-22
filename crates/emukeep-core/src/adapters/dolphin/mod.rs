@@ -6,6 +6,7 @@ use super::adapter::{
     Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, IdRules, Install, OpenFile,
     ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
 };
+use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
 use super::codec::{self, Format};
 use super::host::Host;
 use super::process::{ProcessList, run_state, worse};
@@ -18,6 +19,7 @@ use keys::GAME_FILE;
 /// What the Qt and no-GUI builds are called in the process list.
 const PROCESSES: [&str; 2] = ["dolphin-emu", "dolphin-emu-nogui"];
 
+mod bindings;
 mod codes;
 mod content;
 mod game;
@@ -93,6 +95,18 @@ impl Adapter for DolphinAdapter {
             original,
             codec,
         })
+    }
+
+    fn bindings(&self, install: &Install) -> Result<Bindings, Unsupported> {
+        Ok(bindings::read(install))
+    }
+
+    fn stage_binding_fixes(
+        &self,
+        install: &Install,
+        fixes: &[BindingFix],
+    ) -> Result<Vec<StagedFile>, AdapterError> {
+        bindings::stage_fixes(&self.name, install, fixes)
     }
 
     fn game_settings(&self) -> GameSettings {
@@ -184,7 +198,9 @@ impl Adapter for DolphinAdapter {
     }
 
     fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {
-        Err(Unsupported { what: "id rules" })
+        Ok(IdRules {
+            controller: ControllerIdForm::DolphinDevice,
+        })
     }
 
     fn content_destination(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {

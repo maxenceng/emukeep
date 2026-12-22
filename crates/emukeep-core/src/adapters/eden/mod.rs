@@ -8,6 +8,7 @@ use super::adapter::{
     ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
+use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
 use super::codec::{self, Format};
 use super::host::Host;
 use super::locate;
@@ -18,6 +19,7 @@ use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 
 mod addons;
 mod binary;
+mod bindings;
 mod game;
 mod installs;
 mod keys;
@@ -219,8 +221,22 @@ impl Adapter for EdenAdapter {
         .linking(location.keys(), "keys"))
     }
 
+    fn bindings(&self, install: &Install) -> Result<Bindings, Unsupported> {
+        Ok(bindings::read(install))
+    }
+
+    fn stage_binding_fixes(
+        &self,
+        install: &Install,
+        fixes: &[BindingFix],
+    ) -> Result<Vec<StagedFile>, AdapterError> {
+        bindings::stage_fixes(&self.name, install, fixes)
+    }
+
     fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {
-        Err(Unsupported { what: "id rules" })
+        Ok(IdRules {
+            controller: ControllerIdForm::EdenParam,
+        })
     }
 
     fn content_destination(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {

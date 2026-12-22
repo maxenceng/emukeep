@@ -1,8 +1,10 @@
 //! The controllers context: which physical pads are connected, as SDL3 sees them.
 
+mod binding;
 mod cache;
 mod connected;
 mod devices;
+mod family;
 mod guid;
 mod physical;
 mod resolve;
@@ -13,9 +15,11 @@ mod sdl3;
 mod setup;
 mod wire;
 
+pub use binding::{Named, Stored, Unknown, Verdict, judge};
 pub use cache::{Cache, CacheKey, cache_dir};
 pub use connected::{ConnectedPad, PadType};
 pub use devices::fingerprint as input_devices;
+pub use family::Family;
 pub use guid::{BUS_BLUETOOTH, BUS_USB};
 pub use guid::{GuidError, SdlGuid};
 pub use physical::{Hardware, PhysicalPad, Unidentifiable};

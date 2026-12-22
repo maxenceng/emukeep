@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use super::bindings::{BindingFix, Bindings, ControllerIdForm, PadFacts, StagedFile};
 use super::codec::{Codec, CodecError};
 use super::content::PlacedFolder;
 use super::process::ProcessList;
@@ -196,7 +197,10 @@ impl ProbeRecipe {
 /// tables that hold the install's version. Its fields arrive with the adapters that have them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct IdRules {}
+pub struct IdRules {
+    /// How the install writes a controller's id.
+    pub controller: ControllerIdForm,
+}
 
 /// Which logical files a target keeps one game's settings in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -822,6 +826,44 @@ pub trait Adapter {
 
     /// How `install` writes controller and game ids.
     fn id_rules(&self, install: &Install) -> Result<IdRules, Unsupported>;
+
+    /// The pad ids `install`'s configs hold: each active controller's and each saved profile's,
+    /// with the file, the place in it and the player slot, which `pads` judges against the
+    /// connected pads. A file that is there and cannot be read is listed apart, never as no
+    /// binding. Nothing is written.
+    fn bindings(&self, _install: &Install) -> Result<Bindings, Unsupported> {
+        Err(Unsupported {
+            what: "pad bindings",
+        })
+    }
+
+    /// The id `install` writes for the connected pads at `members` (indexes into `pads`, which
+    /// lists every connected pad in the order SDL listed them), in the form its version writes;
+    /// `None` when it writes none for them: the install binds one pad where `members` are
+    /// several, or it does not write ids.
+    fn written_id(
+        &self,
+        install: &Install,
+        pads: &[PadFacts],
+        members: &[usize],
+    ) -> Option<String> {
+        let rules = self.id_rules(install).ok()?;
+        super::bindings::written(rules.controller, pads, members)
+    }
+
+    /// The files of `install` with each of `fixes` rewritten, in memory, from the bytes the
+    /// files hold now; every other byte is kept. A binding that is no longer in its file as it
+    /// was listed refuses the lot. Nothing is written: saving is the caller's.
+    fn stage_binding_fixes(
+        &self,
+        _install: &Install,
+        _fixes: &[BindingFix],
+    ) -> Result<Vec<StagedFile>, AdapterError> {
+        Err(Unsupported {
+            what: "pad bindings",
+        }
+        .into())
+    }
 
     /// Where `place_content` puts `relative`, a path under `files` (the intent's `files/`), once
     /// it has checked what placing checks: that the target takes content without a game, that

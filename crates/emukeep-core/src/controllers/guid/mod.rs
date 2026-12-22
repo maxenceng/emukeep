@@ -62,6 +62,11 @@ impl SdlGuid {
         Self(bytes)
     }
 
+    /// The 16 bytes of the GUID.
+    pub fn bytes(self) -> [u8; 16] {
+        self.0
+    }
+
     /// The text SDL writes: 32 lowercase hexadecimal digits.
     pub fn to_hex(self) -> String {
         self.0.iter().map(|byte| format!("{byte:02x}")).collect()

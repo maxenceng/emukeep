@@ -12,6 +12,7 @@ use emukeep_core::doctor::{self, Feature, Machine, Report, SdlFinding, Targets};
 
 mod automap;
 mod gate;
+mod pads;
 mod sdl;
 
 /// Keeps your emulator settings across frontend resets, updates and controller changes.
@@ -50,6 +51,27 @@ enum Command {
         /// Print the report as JSON.
         #[arg(long)]
         json: bool,
+    },
+    /// List every pad binding of the emulators, in their active configs and saved profiles, as ok,
+    /// drifted (the same pad on another connection), stale (no such pad is connected) or unknown.
+    /// With --fix, rewrite the drifted ones to the id the pad has now. Fails while a stale binding
+    /// remains, or when a fix was refused or failed.
+    Pads {
+        /// The targets to list; every emulator of the intent when none is named.
+        #[arg(value_name = "TARGET")]
+        targets: Vec<String>,
+        /// Rewrite each drifted binding. A target that runs, or that EmuDeck's AutoMap rewrites at
+        /// each launch, is refused and left as it is; the others are still fixed.
+        #[arg(long)]
+        fix: bool,
+        /// With --fix, also point each stale binding of an active config at the connected pad of
+        /// the same family in its player slot. A saved profile's stale binding is only reported.
+        #[arg(long, requires = "fix")]
+        yes: bool,
+        /// Write a target even when the running processes cannot be listed, so whether it runs is
+        /// not known. A target known to run is refused all the same.
+        #[arg(long)]
+        force: bool,
     },
     /// Lists the pads a copy of libSDL3 sees, as JSON. emukeep runs this itself inside a Flatpak's
     /// sandbox, where its own libSDL3 loads; it is not for people.
@@ -90,6 +112,20 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         }
+        Command::Pads {
+            targets,
+            fix,
+            yes,
+            force,
+        } => pads(
+            &examine(cli.intent.as_deref(), true),
+            &pads::Request {
+                targets: &targets,
+                fix,
+                yes,
+                force,
+            },
+        ),
         Command::Apply {
             targets,
             dry_run,
@@ -174,6 +210,53 @@ fn apply(report: &Report, targets: &[String], dry_run: bool, force: bool, json: 
         apply::text(&result)
     };
     let _ = std::io::stdout().write_all(out.as_bytes());
+    if result.succeeded() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+/// `pads`, once the intent loads and the checks of its feature pass: each target is gated on its
+/// own, so one whose SDL3 does not load does not stop the others.
+fn pads(report: &Report, request: &pads::Request<'_>) -> ExitCode {
+    let registry = registry();
+    let host = host();
+    let processes = SystemProcesses::new();
+    let automap = automap::view(&registry.emudeck());
+    let gate = |name: &str| -> pads::Gate {
+        let say = |check: &&doctor::Check| doctor::check_text(check).trim_end().to_owned();
+        match report.gate(Feature::Pads, Targets::One(name)) {
+            doctor::Gate::Go { warnings, .. } => Ok(warnings.iter().map(say).collect()),
+            doctor::Gate::Stop { missing } => Err(missing.iter().map(say).collect()),
+        }
+    };
+    let ran = gate::gated(
+        report,
+        Feature::Pads,
+        Targets::Each,
+        &mut std::io::stderr(),
+        |intent| {
+            sdl::on_this_machine(&host, |resolver| {
+                pads::run(
+                    intent.targets(),
+                    &pads::Machine {
+                        registry: &registry,
+                        host: &host,
+                        resolver,
+                        processes: &processes,
+                        automap: &automap,
+                        gate: &gate,
+                    },
+                    request,
+                )
+            })
+        },
+    );
+    let Some(result) = ran else {
+        return ExitCode::FAILURE;
+    };
+    let _ = std::io::stdout().write_all(pads::text(&result).as_bytes());
     if result.succeeded() {
         ExitCode::SUCCESS
     } else {

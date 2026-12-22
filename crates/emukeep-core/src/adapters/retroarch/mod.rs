@@ -17,6 +17,7 @@ use super::adapter::{
     OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
+use super::bindings::Bindings;
 use super::codec::{self, Format};
 use super::host::Host;
 use super::locate;
@@ -26,6 +27,7 @@ use super::version::{self, VersionTables};
 use crate::intent::{Content, NativeEntry, NativeKey, Scope, SemanticEntry, Value};
 
 mod binary;
+mod bindings;
 mod checks;
 mod content;
 mod cores;
@@ -301,6 +303,10 @@ impl Adapter for RetroArchAdapter {
                 seed("log_to_file", Value::Boolean(false)),
             ],
         ))
+    }
+
+    fn bindings(&self, install: &Install) -> Result<Bindings, Unsupported> {
+        Ok(bindings::read(install))
     }
 
     fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {

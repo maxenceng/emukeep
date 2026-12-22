@@ -14,9 +14,9 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
   DuckStation adapter, #39 `emukeep apply`, #38 EmuDeck and ES-DE frontend adapters.
 - Done: phase 3, remaining emulators: #31 Eden adapter, #32 Cemu adapter, #33 Azahar adapter,
   #36 RetroArch adapter, #37 Ryubing adapter.
-- Phase 4 under way: #40 SDL3 layer and physical pad identity done.
-- Ready to start: #42 display detection and #45 `check-update` probe engine. Build tickets #41,
-  #43, #44, #46–#50, #58–#63, #70, #75 and #76 are drafts; next in phase 4 is refining #41.
+- Phase 4 under way: #40 SDL3 layer and physical pad identity and #41 `emukeep pads` done.
+- Ready to start: #42 display detection and #45 `check-update` probe engine. Build tickets
+  #43, #44, #46–#50, #58–#63, #70, #75 and #76 are drafts; next in phase 4 is refining #43.
 
 ## Phase 0: import design (done)
 
@@ -54,7 +54,7 @@ touches diff clean against today's.
 ## Phase 4: controllers
 
 - [x] #40 SDL3 layer and physical pad identity
-- [ ] #41 `emukeep pads`
+- [x] #41 `emukeep pads`
 - [ ] #43 controller layouts and hotkey sets
 
 **Done when** padmode.py and controller_ds4.py can be deleted.

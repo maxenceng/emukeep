@@ -8,6 +8,7 @@ use super::adapter::{
     OtherConfig, ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
+use super::bindings::{Bindings, read_sdl_index};
 use super::codec::{self, Format};
 use super::content::{Resources, Unreadable};
 use super::host::Host;
@@ -292,6 +293,10 @@ impl Adapter for DuckstationAdapter {
                 seed("AutoUpdater", "CheckAtStartup", Value::Boolean(false)),
             ],
         ))
+    }
+
+    fn bindings(&self, install: &Install) -> Result<Bindings, Unsupported> {
+        Ok(read_sdl_index(install, CONFIG))
     }
 
     fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {

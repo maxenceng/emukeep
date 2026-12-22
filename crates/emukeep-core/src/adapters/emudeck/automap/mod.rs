@@ -26,6 +26,12 @@ impl AutoMapEmulator {
         }
     }
 
+    /// The setting in EmuDeck's `settings.json` that turns AutoMap off for the emulator, as the
+    /// person who opens the file reads it: `automap.yuzu` for Ryubing.
+    pub fn json_setting(self) -> String {
+        format!("automap.{}", self.json_key())
+    }
+
     /// The key under `automap` in `settings.json`. The app calls the Switch toggle `yuzu`.
     fn json_key(self) -> &'static str {
         match self {

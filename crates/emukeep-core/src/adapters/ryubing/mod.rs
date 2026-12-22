@@ -14,6 +14,7 @@ use super::adapter::{
     InstallKind, Mirrored, OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
+use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
 use super::codec::{self, Format};
 use super::host::Host;
 use super::locate;
@@ -23,6 +24,7 @@ use super::version::{self, VersionTables};
 use crate::intent::{Content, NativeEntry, NativeKey, Scope, SemanticEntry};
 
 mod binary;
+mod bindings;
 mod cheats;
 mod entries;
 mod game;
@@ -327,8 +329,44 @@ impl Adapter for RyubingAdapter {
         )
     }
 
-    fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {
-        Err(Unsupported { what: "id rules" })
+    fn bindings(&self, install: &Install) -> Result<Bindings, Unsupported> {
+        let location = self.location(install).ok_or(Unsupported {
+            what: "pad bindings of an install that is gone",
+        })?;
+        let global = self.file_path(install, CONFIG).map_err(|_| Unsupported {
+            what: "pad bindings of an install with no Config.json",
+        })?;
+        Ok(bindings::read(&location, &global))
+    }
+
+    fn stage_binding_fixes(
+        &self,
+        install: &Install,
+        fixes: &[BindingFix],
+    ) -> Result<Vec<StagedFile>, AdapterError> {
+        let location = self.located(install)?;
+        let global = self.file_path(install, CONFIG)?;
+        bindings::stage_fixes(&self.name, &location, &global, fixes)
+    }
+
+    fn id_rules(&self, install: &Install) -> Result<IdRules, Unsupported> {
+        // A build whose version is not known, or newer than the tables, takes the newest form.
+        let form = install
+            .version
+            .as_ref()
+            .and_then(
+                |version| match version::ryubing().id_form("controller", version) {
+                    version::Lookup::Found(row) => Some(row.form.as_str()),
+                    _ => None,
+                },
+            )
+            .unwrap_or("sdl3");
+        Ok(IdRules {
+            controller: match form {
+                "sdl2" => ControllerIdForm::RyubingSdl2,
+                _ => ControllerIdForm::RyubingSdl3,
+            },
+        })
     }
 
     fn content_destination(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {
