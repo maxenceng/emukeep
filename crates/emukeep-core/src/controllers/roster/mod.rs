@@ -71,14 +71,22 @@ impl Roster {
     }
 
     /// The connected pads that are the physical pad `wanted`: every one, when `wanted` has no
-    /// serial and several connected pads share its vendor and product. In enumeration order.
+    /// serial and several connected pads share its vendor and product. A single Joy-Con is also
+    /// found inside a pair, as that side alone: an emulator that reads the sides apart binds each
+    /// by its own id while both are in hand. In enumeration order.
     pub fn candidates(&self, wanted: &PhysicalPad) -> Vec<&ConnectedPad> {
-        let mut members: Vec<usize> = self
-            .groups
-            .iter()
-            .filter(|group| group.pad == *wanted)
-            .flat_map(|group| group.members.iter().copied())
-            .collect();
+        let mut members: Vec<usize> = Vec::new();
+        for group in &self.groups {
+            if group.pad.is_same_pad(wanted) {
+                members.extend(&group.members);
+            } else if group.pad.is_joy_con_pair() && !wanted.is_joy_con_pair() {
+                members.extend(group.members.iter().copied().filter(|&index| {
+                    self.pads[index]
+                        .physical(&self.hardware)
+                        .is_ok_and(|side| side.is_same_pad(wanted))
+                }));
+            }
+        }
         members.sort_unstable();
         members.into_iter().map(|index| &self.pads[index]).collect()
     }

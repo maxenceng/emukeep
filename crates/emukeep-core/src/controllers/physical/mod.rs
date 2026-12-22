@@ -4,9 +4,10 @@
 //! (a DS4 or DualSense over HIDAPI reports its MAC). The bus, the driver and version bytes and
 //! the CRC of an SDL GUID are details of one connection and are not part of it.
 //!
-//! Equality is the same-pad rule, so it is not transitive: a pad with no serial equals every pad
-//! of its vendor and product, which have serials that differ from each other. That is why a
-//! binding, whose GUID carries no serial, names every connected pad of its kind.
+//! The same-pad rule is [`PhysicalPad::is_same_pad`] and not `==`, because it is not transitive:
+//! a pad with no serial is the same pad as every pad of its vendor and product, whose serials
+//! differ from each other. That is why a binding, whose GUID carries no serial, names every
+//! connected pad of its kind. With no `PartialEq`, no `dedup` or `contains` can lean on it.
 
 use std::fmt;
 
@@ -165,8 +166,11 @@ fn serials_agree(one: &Option<String>, other: &Option<String>) -> bool {
     }
 }
 
-impl PartialEq for PhysicalPad {
-    fn eq(&self, other: &Self) -> bool {
+impl PhysicalPad {
+    /// Whether `self` and `other` are the same physical pad: the same vendor and product, and the
+    /// same serial when both have one; for a pair of Joy-Cons, the same serial of each side that
+    /// both know. On a Steam Deck the virtual pad was made the built-in one at construction.
+    pub fn is_same_pad(&self, other: &Self) -> bool {
         match (&self.identity, &other.identity) {
             (
                 Identity::Pad {

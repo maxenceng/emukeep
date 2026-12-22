@@ -86,7 +86,7 @@ fn a_left_and_a_right_joy_con_make_one_pad_found_by_the_pairs_guid() {
 }
 
 #[test]
-fn a_joy_con_in_a_pair_is_not_found_by_its_own_guid() {
+fn a_joy_con_in_a_pair_is_found_by_its_own_guid_as_that_side_alone() {
     let roster = Roster::new(
         vec![
             connected(0, NINTENDO, 0x2006, None),
@@ -95,9 +95,11 @@ fn a_joy_con_in_a_pair_is_not_found_by_its_own_guid() {
         &Hardware::other(),
     );
 
-    let found = roster.candidates_for_guid(&guid(0x03, NINTENDO, 0x2006));
+    let left = roster.candidates_for_guid(&guid(0x03, NINTENDO, 0x2006));
+    let right = roster.candidates_for_guid(&guid(0x05, NINTENDO, 0x2007));
 
-    assert!(found.expect("an identifiable id").is_empty());
+    assert_eq!(orders(left.expect("an identifiable id")), [0]);
+    assert_eq!(orders(right.expect("an identifiable id")), [1]);
 }
 
 #[test]
@@ -126,10 +128,13 @@ fn joy_cons_pair_in_enumeration_order_and_the_odd_one_stays_alone() {
     );
 
     let pairs = roster.candidates_for_guid(&guid(0x03, NINTENDO, 0x2008));
-    let alone = roster.candidates_for_guid(&guid(0x03, NINTENDO, 0x2006));
+    let lefts = roster.candidates_for_guid(&guid(0x03, NINTENDO, 0x2006));
 
+    // The first left pairs with the right; the second stays alone.
     assert_eq!(orders(pairs.expect("an identifiable id")), [0, 2]);
-    assert_eq!(orders(alone.expect("an identifiable id")), [1]);
+    assert_eq!(roster.physical_pads().len(), 2);
+    // A left's id names every left, the paired one as that side alone.
+    assert_eq!(orders(lefts.expect("an identifiable id")), [0, 1]);
 }
 
 #[test]
