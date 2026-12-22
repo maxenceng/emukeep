@@ -1,6 +1,6 @@
 //! The port through which the loader learns what the adapters know.
 
-use super::model::{DisplayProfile, Layout, NativeKey, TargetKind};
+use super::model::{DisplayProfile, HotkeyEntry, Layout, NativeKey, TargetKind};
 
 /// What a named adapter adapts. A generic target has no named adapter, so it is not one of these.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,6 +23,7 @@ impl From<AdapterKind> for TargetKind {
 pub enum SemanticEntry<'a> {
     Profile(&'a DisplayProfile),
     Layout(&'a Layout),
+    Hotkeys(&'a HotkeyEntry),
 }
 
 /// What the adapters know about targets, asked by the loader.
@@ -51,6 +52,25 @@ pub trait TargetCatalog {
     /// Why `id` is not a native id of `target`, when it is not; the loader refuses a game
     /// entry with it. `None` for an id the target accepts, and for a target that does not say.
     fn game_id_problem(&self, _target: &str, _id: &str) -> Option<String> {
+        None
+    }
+
+    /// Why `id` is not a native id of any target that renders a layout of `system`, when it is
+    /// not; the loader refuses a game override of the layout with it. A system more than one
+    /// target renders (Switch: Eden and Ryubing, which write ids another way) takes an id any of
+    /// them takes. `None` for an id they accept, and for a catalog that does not say.
+    fn layout_game_id_problem(&self, _system: &str, _id: &str) -> Option<String> {
+        None
+    }
+
+    /// Why `motion` is not a source every target that renders a layout of `system` can read, when
+    /// it is not; the loader refuses a layout, family or game naming it. `None` for a source they
+    /// all read, and for a catalog that does not say.
+    fn layout_motion_problem(
+        &self,
+        _system: &str,
+        _motion: crate::layout::Motion,
+    ) -> Option<String> {
         None
     }
 

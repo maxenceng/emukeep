@@ -14,6 +14,7 @@ fn pads() -> Vec<ConnectedPad> {
         serial: Some("aa:bb".to_owned()),
         name: "Wireless Controller".to_owned(),
         kind: PadType::Ps4,
+        details: Default::default(),
     }]
 }
 

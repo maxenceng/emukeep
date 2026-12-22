@@ -9,9 +9,11 @@ use clap::{Parser, Subcommand};
 use emukeep_core::adapters::{AdapterRegistry, Host, SystemProcesses};
 use emukeep_core::apply::{self, Request};
 use emukeep_core::doctor::{self, Feature, Machine, Report, SdlFinding, Targets};
+use emukeep_core::intent;
 
 mod automap;
 mod gate;
+mod layouts;
 mod pads;
 mod sdl;
 
@@ -48,6 +50,10 @@ enum Command {
         /// not known. A target known to run is refused all the same.
         #[arg(long)]
         force: bool,
+        /// The display profile whose docked flag decides the Switch's controller type. `default`
+        /// when none is named.
+        #[arg(long, value_name = "NAME")]
+        profile: Option<String>,
         /// Print the report as JSON.
         #[arg(long)]
         json: bool,
@@ -130,13 +136,17 @@ fn main() -> ExitCode {
             targets,
             dry_run,
             force,
+            profile,
             json,
         } => apply(
             &examine(cli.intent.as_deref(), false),
-            &targets,
-            dry_run,
-            force,
-            json,
+            &ApplyArgs {
+                targets: &targets,
+                dry_run,
+                force,
+                profile: profile.as_deref().unwrap_or(intent::DEFAULT_PROFILE),
+                json,
+            },
         ),
     }
 }
@@ -178,33 +188,63 @@ fn examine(intent_flag: Option<&Path>, check_sdl: bool) -> Report {
     })
 }
 
+/// What `apply` was asked on the command line.
+struct ApplyArgs<'a> {
+    targets: &'a [String],
+    dry_run: bool,
+    force: bool,
+    profile: &'a str,
+    json: bool,
+}
+
 /// `apply`, once the intent loads: each target is gated on its own, so one with no install does
 /// not stop the others.
-fn apply(report: &Report, targets: &[String], dry_run: bool, force: bool, json: bool) -> ExitCode {
+fn apply(report: &Report, args: &ApplyArgs<'_>) -> ExitCode {
     let adapters = registry();
+    let host = host();
     let processes = SystemProcesses::new();
     let gate = |name: &str| report.admission(name);
-    let machine = apply::Machine {
-        adapters: &adapters,
-        processes: &processes,
-        gate: &gate,
-    };
+    let automap = automap::view(&adapters.emudeck());
     let request = Request {
-        targets,
-        dry_run,
-        force,
+        targets: args.targets,
+        dry_run: args.dry_run,
+        force: args.force,
     };
     let ran = gate::gated(
         report,
         Feature::Apply,
         Targets::Each,
         &mut std::io::stderr(),
-        |intent| apply::run(intent, &machine, &request),
+        |intent| {
+            if let Some(problem) = intent.profile_problem(args.profile) {
+                return Err(problem);
+            }
+            Ok::<_, String>(sdl::on_this_machine(&host, |resolver| {
+                let composed = layouts::Composed {
+                    host: &host,
+                    resolver,
+                    automap: &automap,
+                    profile: args.profile,
+                };
+                let machine = apply::Machine {
+                    adapters: &adapters,
+                    processes: &processes,
+                    gate: &gate,
+                    layouts: &composed,
+                };
+                apply::run(intent, &machine, &request)
+            }))
+        },
     );
-    let Some(result) = ran else {
-        return ExitCode::FAILURE;
+    let result = match ran {
+        Some(Ok(result)) => result,
+        Some(Err(reason)) => {
+            eprintln!("{reason}");
+            return ExitCode::FAILURE;
+        }
+        None => return ExitCode::FAILURE,
     };
-    let out = if json {
+    let out = if args.json {
         apply::json(&result)
     } else {
         apply::text(&result)

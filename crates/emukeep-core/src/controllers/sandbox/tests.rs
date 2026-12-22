@@ -40,6 +40,7 @@ fn ds4() -> ConnectedPad {
         serial: None,
         name: "Wireless Controller".to_owned(),
         kind: PadType::Ps4,
+        details: Default::default(),
     }
 }
 

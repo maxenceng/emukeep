@@ -35,6 +35,12 @@ pub(super) fn of(adapter: &dyn Adapter, staged: &Staged) -> Result<Vec<Change>, 
                 changes.push(change);
             }
         }
+        for path in &install.layout_files {
+            let change = Change::Layout { path: path.clone() };
+            if !changes.contains(&change) {
+                changes.push(change);
+            }
+        }
         // Installs that share a folder or a file each stage what one write does.
         for change in &install.content {
             if !changes.contains(change) {

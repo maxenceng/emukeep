@@ -42,6 +42,17 @@ const BINDINGS: &[&str] = &[
     "SmallMotor",
 ];
 
+/// The `[Hotkeys]` keys the hotkey set writes.
+const HOTKEYS: &[&str] = &[
+    "PowerOff",
+    "OpenPauseMenu",
+    "SaveSelectedSaveState",
+    "LoadSelectedSaveState",
+    "SelectNextSaveStateSlot",
+    "SelectPreviousSaveStateSlot",
+    "ToggleFastForward",
+];
+
 /// The pad sections DuckStation has: two ports, each with a multitap of four
 /// (`NUM_CONTROLLER_AND_CARD_PORTS`).
 const PADS: std::ops::RangeInclusive<u8> = 1..=8;
@@ -52,6 +63,10 @@ const PADS: std::ops::RangeInclusive<u8> = 1..=8;
 /// profile. A system DuckStation does not emulate owns none.
 pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     match entry {
+        SemanticEntry::Hotkeys(_) => HOTKEYS
+            .iter()
+            .map(|key| NativeKey::new(CONFIG, Some("Hotkeys"), key))
+            .collect(),
         SemanticEntry::Profile(profile) => {
             let wanted = [
                 (profile.target.is_some(), "GPU", "ResolutionScale"),
@@ -67,13 +82,16 @@ pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
                 })
                 .collect()
         }
-        SemanticEntry::Layout(layout) if layout.system == "psx" => {
+        SemanticEntry::Layout(layout) if layout.system == "ps1" => {
             let bindings = PADS.flat_map(|n| {
                 BINDINGS
                     .iter()
                     .map(move |key| NativeKey::new(CONFIG, Some(&format!("Pad{n}")), key))
             });
+            let sources = ["SDL", "SDLControllerEnhancedMode"]
+                .map(|key| NativeKey::new(CONFIG, Some("InputSources"), key));
             bindings
+                .chain(sources)
                 .chain(
                     ["UseGameSettingsForController", "InputProfileName"]
                         .map(|key| NativeKey::new(GAME_FILE, Some("ControllerPorts"), key)),

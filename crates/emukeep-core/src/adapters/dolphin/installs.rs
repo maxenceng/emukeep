@@ -19,7 +19,13 @@ const METAINFO: &str = "share/metainfo/org.DolphinEmu.dolphin-emu.metainfo.xml";
 const BINARIES: [&str; 2] = ["dolphin-emu", "dolphin-emu-nogui"];
 
 /// The configs Dolphin keeps in its config dir, which are logical files of the same name.
-const CONFIGS: [&str; 4] = ["Dolphin.ini", "GFX.ini", "GCPadNew.ini", "WiimoteNew.ini"];
+const CONFIGS: [&str; 5] = [
+    "Dolphin.ini",
+    "GFX.ini",
+    "GCPadNew.ini",
+    "WiimoteNew.ini",
+    "Hotkeys.ini",
+];
 
 /// An install, and the directories of Dolphin's own that the [`Install`] does not name.
 #[derive(Debug, Clone)]

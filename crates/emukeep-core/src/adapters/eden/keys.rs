@@ -39,6 +39,9 @@ const BINDINGS: &[&str] = &[
     "motionright",
     "left_vibration_device",
     "right_vibration_device",
+    "vibration_enabled",
+    "connected",
+    "type",
 ];
 
 /// The players Eden has (`Settings::NativeButton` is per `players[8]`), counted from 0.
@@ -50,6 +53,7 @@ const PLAYERS: std::ops::RangeInclusive<u8> = 0..=7;
 /// makes a game use an input profile. A system Eden does not emulate owns none.
 pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     match entry {
+        SemanticEntry::Hotkeys(_) => vec![NativeKey::new(CONFIG, Some("UI"), super::layout::EXIT)],
         SemanticEntry::Profile(profile) => {
             let wanted = [
                 (profile.target.is_some(), "Renderer", "resolution_setup"),
@@ -79,7 +83,8 @@ pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
                     &format!("player_{n}_profile_name"),
                 )
             });
-            bindings.chain(profiles).collect()
+            let mouse = NativeKey::new(CONFIG, Some("Controls"), "mouse_panning");
+            bindings.chain(profiles).chain([mouse]).collect()
         }
         SemanticEntry::Layout(_) => Vec::new(),
     }

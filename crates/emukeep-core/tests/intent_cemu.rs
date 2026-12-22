@@ -229,6 +229,22 @@ fn a_native_entry_on_a_binding_a_layout_owns_is_refused_at_load_and_a_per_game_o
 }
 
 #[test]
+fn a_native_entry_on_a_setting_around_the_bindings_is_refused_as_the_layout_writes_the_whole_file()
+{
+    for setting in [
+        "[\"controllerProfiles/controller1.xml\".\"emulated_controller/controller\"]\nrumble = 1\n",
+        "[\"controllerProfiles/controller0.xml\".emulated_controller]\ntype = \"Wii U Pro Controller\"\n",
+        "[\"controllerProfiles/controller0.xml\".\"emulated_controller/controller/axis\"]\ndeadzone = 0.1\n",
+    ] {
+        let refused = files(LAYOUT, setting).expect_err("refused");
+        assert!(
+            refused[0].contains("written by layout `wiiu`"),
+            "{refused:?}"
+        );
+    }
+}
+
+#[test]
 fn the_catalog_reports_the_bindings_of_the_eight_controller_files_and_the_games_profile_names() {
     let registry = AdapterRegistry::new(Path::new("/path/to/home"));
     let intent = files(
@@ -272,7 +288,7 @@ fn the_catalog_reports_the_bindings_of_the_eight_controller_files_and_the_games_
         "a game profile has eight"
     );
     // A system Cemu does not emulate owns nothing.
-    let gamecube = files("[layout.gamecube]\nA = \"south\"\n", "").expect("loads");
+    let gamecube = files("[layout.gamecube]\na = \"south\"\n", "").expect("loads");
     assert!(
         registry
             .semantic_keys("cemu", SemanticEntry::Layout(&gamecube.layouts()[0]))

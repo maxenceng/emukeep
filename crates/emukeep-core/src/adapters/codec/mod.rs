@@ -83,6 +83,40 @@ pub trait Codec {
     /// Removes the entry. An absent one changes nothing.
     fn unset(&mut self, key: &NativeKey) -> Result<(), CodecError>;
 
+    /// Every value the entry holds, one per line it is on: a format that binds a key more than
+    /// once repeats it (PCSX2's `Cross`, once for the keyboard and once for the pad). The one
+    /// value the other formats hold, or none.
+    fn get_all(&self, key: &NativeKey) -> Result<Vec<Value>, CodecError> {
+        Ok(self.get(key)?.into_iter().collect())
+    }
+
+    /// Makes the entry hold exactly `values`, one per line, where its first line was; none removes
+    /// it. Values it holds already change no byte. A format that holds one value per key refuses
+    /// several.
+    fn set_all(&mut self, key: &NativeKey, values: &[Value]) -> Result<(), CodecError> {
+        match values {
+            [] => self.unset(key),
+            [one] => self.set(key, one),
+            _ => Err(CodecError::new(
+                "",
+                format!(
+                    "`{}` holds one value in this format, not {}",
+                    key.key,
+                    values.len()
+                ),
+            )),
+        }
+    }
+
+    /// Appends an empty object to the list at `section`, whose members are then set by key: how a
+    /// player's pad is added to a JSON list of them. A format with no lists refuses it.
+    fn push_object(&mut self, section: &str) -> Result<(), CodecError> {
+        Err(CodecError::new(
+            "",
+            format!("`{section}` is not a list this format can grow"),
+        ))
+    }
+
     /// The file as it now stands.
     fn render(&self) -> &str;
 

@@ -1,5 +1,7 @@
 //! `intent` reaches the adapters only through the `TargetCatalog` port it declares: no file under
-//! `src/intent/` names the `adapters` module. `doctor` reads every context and none reads it.
+//! `src/intent/` names the `adapters` module. `doctor` reads every context and none reads it. The
+//! layout vocabulary names no context, `apply` and the adapters name no `controllers` type, and
+//! `controllers` names no `intent` one.
 
 use std::fs;
 use std::path::Path;
@@ -114,5 +116,37 @@ fn adapters_do_not_depend_on_controllers() {
     assert!(
         offenders.is_empty(),
         "adapters names controllers in {offenders:?}"
+    );
+}
+
+/// The layout vocabulary is shared by every context and owned by none: it names none of them.
+#[test]
+fn the_layout_vocabulary_depends_on_no_context() {
+    for context in ["intent", "controllers", "adapters", "apply", "doctor"] {
+        let offenders = naming("layout", context);
+        assert!(
+            offenders.is_empty(),
+            "layout names {context} in {offenders:?}"
+        );
+    }
+}
+
+/// `apply` gets the layouts of the pads through the `Layouts` port the CLI implements.
+#[test]
+fn apply_does_not_depend_on_controllers() {
+    let offenders = naming("apply", "controllers");
+    assert!(
+        offenders.is_empty(),
+        "apply names controllers in {offenders:?}"
+    );
+}
+
+/// `controllers` is handed the intent's layouts as the shared vocabulary, never the intent itself.
+#[test]
+fn controllers_do_not_depend_on_intent() {
+    let offenders = naming("controllers", "intent");
+    assert!(
+        offenders.is_empty(),
+        "controllers names intent in {offenders:?}"
     );
 }

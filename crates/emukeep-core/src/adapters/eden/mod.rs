@@ -1,11 +1,12 @@
 //! The Eden adapter: Nintendo Switch, as an AppImage, the Flatpak and a native install keep it.
 
+use crate::layout::Motion;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::adapter::{
-    Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, IdRules, Install, OpenFile,
-    ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
+    Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, GlobalFiles, IdRules, Install,
+    OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
@@ -16,6 +17,14 @@ use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::sdl::SdlSource;
 use super::version::{self, VersionTables};
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
+use crate::layout::LayoutPlan;
+
+/// The systems whose layouts the adapter renders.
+pub(super) const LAYOUT_SYSTEMS: &[&str] = &[layout::SYSTEM];
+
+/// The motion sources Eden's layout writes: the pad's sensors (`<device>,motion:0`), a DSU server
+/// (`engine:cemuhookudp`), or none.
+pub(super) const MOTION_SOURCES: &[Motion] = &[Motion::Pad, Motion::Dsu, Motion::Off];
 
 mod addons;
 mod binary;
@@ -23,6 +32,8 @@ mod bindings;
 mod game;
 mod installs;
 mod keys;
+mod layout;
+mod mapping;
 mod mods;
 mod sections;
 
@@ -231,6 +242,41 @@ impl Adapter for EdenAdapter {
         fixes: &[BindingFix],
     ) -> Result<Vec<StagedFile>, AdapterError> {
         bindings::stage_fixes(&self.name, install, fixes)
+    }
+
+    fn layout_systems(&self) -> &'static [&'static str] {
+        LAYOUT_SYSTEMS
+    }
+
+    fn renders_hotkeys(&self) -> bool {
+        true
+    }
+
+    fn layout_needs_pad_id(&self) -> bool {
+        true
+    }
+
+    fn game_id_problem(&self, id: &str) -> Option<String> {
+        game::check(id).err()
+    }
+
+    fn stage_layout(
+        &self,
+        install: &Install,
+        plan: &LayoutPlan,
+        files: &mut GlobalFiles,
+    ) -> Result<(), AdapterError> {
+        self.stage_layouts(install, plan, files)
+    }
+
+    fn stage_layout_game(
+        &self,
+        install: &Install,
+        game: &str,
+        plan: &LayoutPlan,
+        files: &mut GameFiles,
+    ) -> Result<(), AdapterError> {
+        EdenAdapter::stage_layout_game(self, install, game, plan, files)
     }
 
     fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {

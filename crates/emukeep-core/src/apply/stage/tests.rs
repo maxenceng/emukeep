@@ -24,6 +24,7 @@ fn writing(text: &str) -> StagedInstall {
         expected: Vec::new(),
         global_folders: Vec::new(),
         content: Vec::new(),
+        layout_files: Vec::new(),
     }
 }
 

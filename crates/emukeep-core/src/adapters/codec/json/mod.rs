@@ -254,6 +254,27 @@ impl Codec for JsonFile {
         self.reparse()
     }
 
+    fn push_object(&mut self, section: &str) -> Result<(), CodecError> {
+        let segments = path::segments(Some(section));
+        let Walk::Found(node) = self.walk(&segments)? else {
+            return Err(CodecError::new(
+                &self.file,
+                format!("`{section}` is not in the file"),
+            ));
+        };
+        let Kind::Array(container) = &node.kind else {
+            return Err(CodecError::at(
+                &self.file,
+                self.line(node.start),
+                format!("`{section}` holds {}, not a list", node.kind.describe()),
+            ));
+        };
+        let layout = edit::Layout::of(&self.text, container);
+        let (range, with) = edit::append(&self.text, container, &layout, "{}");
+        splice(&mut self.text, range, &with);
+        self.reparse()
+    }
+
     fn render(&self) -> &str {
         &self.text
     }

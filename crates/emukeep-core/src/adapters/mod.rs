@@ -34,6 +34,7 @@ mod inilines;
 mod locate;
 mod metainfo;
 mod pcsx2;
+mod player_slot;
 mod process;
 mod registry;
 pub mod restore;

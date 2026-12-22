@@ -44,7 +44,7 @@ pub(super) fn apply(
             return TargetOutcome::new(name, Status::Refused).because(missing.join("; "));
         }
     };
-    let staged = match stage(adapter.as_ref(), intent, name, installs) {
+    let staged = match stage(adapter.as_ref(), intent, machine.layouts, name, installs) {
         Ok(staged) => staged,
         Err(reason) => {
             return TargetOutcome::new(name, Status::Refused)

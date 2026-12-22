@@ -5,6 +5,11 @@ use std::fmt;
 use std::path::PathBuf;
 
 use super::problem::Place;
+use crate::layout::LayoutEntry;
+pub use crate::layout::{Element, Hotkey, Motion, Nintendo, Override};
+
+/// The display profile used when none matches and none is named.
+pub const DEFAULT_PROFILE: &str = "default";
 
 /// The user's settings, loaded from an intent dir and checked as a whole.
 /// Only [`super::load`] builds one, so an `Intent` never holds a refused conflict.
@@ -15,6 +20,8 @@ pub struct Intent {
     pub(super) entries: Vec<NativeEntry>,
     pub(super) profiles: Vec<DisplayProfile>,
     pub(super) layouts: Vec<Layout>,
+    pub(super) hotkeys: Option<HotkeyEntry>,
+    pub(super) players: Vec<String>,
     pub(super) content: Vec<ContentRef>,
 }
 
@@ -50,9 +57,53 @@ impl Intent {
         &self.profiles
     }
 
+    /// Whether the display profile `name` is docked. A profile the intent does not have, or one
+    /// with no flag, is not.
+    pub fn docked(&self, name: &str) -> bool {
+        self.profiles
+            .iter()
+            .find(|profile| profile.name == name)
+            .and_then(|profile| profile.docked)
+            .unwrap_or(false)
+    }
+
+    /// Why the intent has no display profile `name`, when it has none. [`DEFAULT_PROFILE`] is
+    /// always there, as the profile used when none is named, even with no such table.
+    pub fn profile_problem(&self, name: &str) -> Option<String> {
+        if name == DEFAULT_PROFILE || self.profiles.iter().any(|profile| profile.name == name) {
+            return None;
+        }
+        let known: Vec<&str> = self.profiles.iter().map(|p| p.name.as_str()).collect();
+        Some(format!(
+            "the intent has no display profile `{name}`: expected {}",
+            if known.is_empty() {
+                "none, it has no profile".to_owned()
+            } else {
+                known.join(", ")
+            }
+        ))
+    }
+
     /// Controller layouts, one per emulated system.
     pub fn layouts(&self) -> &[Layout] {
         &self.layouts
+    }
+
+    /// The hotkey set, when the intent has a `[hotkeys]` table: the combos it overrides, the
+    /// others being the defaults.
+    pub fn hotkeys(&self) -> Option<&HotkeyEntry> {
+        self.hotkeys.as_ref()
+    }
+
+    /// The families of pads the order of the players is forced to, as `players` names them;
+    /// empty when it forces none.
+    pub fn players(&self) -> &[String] {
+        &self.players
+    }
+
+    /// The layouts as the contexts that resolve and render them read them, one per system.
+    pub fn layout_entries(&self) -> Vec<crate::layout::LayoutEntry> {
+        self.layouts.iter().map(Layout::entry).collect()
     }
 
     /// Content files placed or enabled.
@@ -250,60 +301,49 @@ pub enum Aspect {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Layout {
     pub system: String,
-    pub nintendo: Option<NintendoButtons>,
+    pub nintendo: Option<Nintendo>,
     pub keep_keyboard: Option<bool>,
+    pub motion: Option<Motion>,
     /// Emulated control → element.
     pub controls: BTreeMap<String, Element>,
-    /// Controller family → the controls it maps differently.
-    pub families: BTreeMap<String, BTreeMap<String, Element>>,
-    /// Native game id → the controls it maps differently.
-    pub games: BTreeMap<String, BTreeMap<String, Element>>,
+    /// Controller family → the controls and motion it changes.
+    pub families: BTreeMap<String, Override>,
+    /// Native game id → the controls and motion it changes.
+    pub games: BTreeMap<String, Override>,
     pub at: Place,
 }
 
-/// Whether Nintendo pads follow button positions or the labels printed on them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NintendoButtons {
-    Positions,
-    Labels,
+impl Layout {
+    /// Whether the layout, one of its families or one of its games names a motion source.
+    pub fn names_motion(&self) -> bool {
+        self.motion.is_some()
+            || self
+                .families
+                .values()
+                .chain(self.games.values())
+                .any(|changes| changes.motion.is_some())
+    }
+
+    /// The layout as the contexts that resolve and render it read it.
+    pub fn entry(&self) -> LayoutEntry {
+        LayoutEntry {
+            system: self.system.clone(),
+            nintendo: self.nintendo.unwrap_or(Nintendo::Positions),
+            keep_keyboard: self.keep_keyboard.unwrap_or(false),
+            motion: self.motion,
+            controls: self.controls.clone(),
+            families: self.families.clone(),
+            games: self.games.clone(),
+        }
+    }
 }
 
-/// SDL3 positional gamepad elements, by the names the intent uses.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Element {
-    South,
-    East,
-    West,
-    North,
-    DpadUp,
-    DpadDown,
-    DpadLeft,
-    DpadRight,
-    L1,
-    R1,
-    L2,
-    R2,
-    L3,
-    R3,
-    Back,
-    Start,
-    Guide,
-    Misc1,
-    Paddle1,
-    Paddle2,
-    Paddle3,
-    Paddle4,
-    Touchpad,
-    LeftStick,
-    RightStick,
-    LeftStickUp,
-    LeftStickDown,
-    LeftStickLeft,
-    LeftStickRight,
-    RightStickUp,
-    RightStickDown,
-    RightStickLeft,
-    RightStickRight,
+/// The `[hotkeys]` table: the actions whose combo the intent sets.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HotkeyEntry {
+    /// Action → the buttons of its combo, in the order they are pressed.
+    pub combos: BTreeMap<Hotkey, Vec<Element>>,
+    pub at: Place,
 }
 
 /// A content file placed, or a code, patch or graphic pack enabled, by one target.

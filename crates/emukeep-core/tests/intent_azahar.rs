@@ -126,7 +126,7 @@ fn a_native_entry_on_a_binding_a_3ds_layout_owns_is_refused_at_load() {
     let refused = files(layout, pad);
     assert!(refused.expect_err("refused")[0].contains("written by layout `3ds`"));
     // A layout of another system does not own them.
-    assert!(files("[layout.gamecube]\nA = \"south\"\n", pad).is_ok());
+    assert!(files("[layout.gamecube]\na = \"south\"\n", pad).is_ok());
 }
 
 #[test]
@@ -161,7 +161,7 @@ fn the_catalog_reports_the_resolution_of_a_profile_and_the_bindings_of_a_3ds_lay
     }
     assert!(pads.iter().all(|key| key.file == "qt-config.ini"));
     // A system Azahar does not emulate owns nothing.
-    let gamecube = files("[layout.gamecube]\nA = \"south\"\n", "").expect("loads");
+    let gamecube = files("[layout.gamecube]\na = \"south\"\n", "").expect("loads");
     assert!(
         registry
             .semantic_keys("azahar", SemanticEntry::Layout(&gamecube.layouts()[0]))

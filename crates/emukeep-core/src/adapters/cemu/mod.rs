@@ -6,12 +6,13 @@
 //! has none. Graphic packs are global: placing one puts its folder under `graphicPacks/`, and
 //! enabling one is an `<Entry>` of `settings.xml`, with the presets chosen ([`packs`]).
 
+use crate::layout::Motion;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::adapter::{
-    Adapter, AdapterError, CloseMethod, GameSettings, GlobalFiles, IdRules, Install, OpenFile,
-    ProbeRecipe, RunState, StartMode, Unsupported, read_file,
+    Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, GlobalFiles, IdRules, Install,
+    OpenFile, ProbeRecipe, RunState, StartMode, Unsupported, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
@@ -22,6 +23,7 @@ use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::sdl::SdlSource;
 use super::version::{VersionScheme, VersionTables};
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
+use crate::layout::LayoutPlan;
 
 mod binary;
 mod bindings;
@@ -30,12 +32,20 @@ mod game;
 mod ini;
 mod installs;
 mod keys;
+mod layout;
 mod packs;
 mod profile;
 mod rules;
 
 pub use choose::{AspectRatio, ChosenPresets, PixelSize, PresetChoice, PresetPick};
 pub use rules::{GraphicPackPreset, GraphicPackRules};
+
+/// The systems whose layouts the adapter renders.
+pub(super) const LAYOUT_SYSTEMS: &[&str] = &[layout::SYSTEM];
+
+/// The motion sources Cemu's layout writes: the pad's sensors (`<motion>` of the SDL controller), a
+/// DSU server (a `DSUController` beside it, as EmuDeck's gyro profile has), or none.
+pub(super) const MOTION_SOURCES: &[Motion] = &[Motion::Pad, Motion::Dsu, Motion::Off];
 
 /// The logical file of a game's own profile, which is `gameProfiles/<title id>.ini` of the
 /// config folder.
@@ -282,6 +292,37 @@ impl Adapter for CemuAdapter {
                 ),
             ],
         ))
+    }
+
+    fn layout_systems(&self) -> &'static [&'static str] {
+        LAYOUT_SYSTEMS
+    }
+
+    fn layout_needs_pad_id(&self) -> bool {
+        true
+    }
+
+    fn game_id_problem(&self, id: &str) -> Option<String> {
+        game::check(id).err()
+    }
+
+    fn stage_layout(
+        &self,
+        install: &Install,
+        plan: &LayoutPlan,
+        files: &mut GlobalFiles,
+    ) -> Result<(), AdapterError> {
+        self.stage_layouts(install, plan, files)
+    }
+
+    fn stage_layout_game(
+        &self,
+        install: &Install,
+        game: &str,
+        plan: &LayoutPlan,
+        files: &mut GameFiles,
+    ) -> Result<(), AdapterError> {
+        CemuAdapter::stage_layout_game(self, install, game, plan, files)
     }
 
     fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {

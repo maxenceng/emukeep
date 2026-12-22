@@ -9,12 +9,13 @@
 //! wider entries into the narrower files the intent names ([`Adapter::mirror`] for folders,
 //! [`Adapter::inherited`] for games).
 
+use crate::layout::Motion;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::adapter::{
-    Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, IdRules, Install, Mirrored,
-    OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
+    Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, GlobalFiles, IdRules, Install,
+    Mirrored, OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::bindings::Bindings;
@@ -25,6 +26,7 @@ use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::sdl::SdlSource;
 use super::version::{self, VersionTables};
 use crate::intent::{Content, NativeEntry, NativeKey, Scope, SemanticEntry, Value};
+use crate::layout::LayoutPlan;
 
 mod binary;
 mod bindings;
@@ -36,6 +38,7 @@ mod game;
 mod installs;
 mod keys;
 mod kv;
+mod layout;
 mod names;
 mod paths;
 mod refuse;
@@ -43,6 +46,12 @@ mod shadow;
 
 use names::{CONFIG, Logical};
 use paths::Setup;
+
+/// The systems whose layouts the adapter renders.
+pub(super) const LAYOUT_SYSTEMS: &[&str] = &[layout::SYSTEM];
+
+/// The motion sources the layout writes: none, as the systems it renders have no motion.
+pub(super) const MOTION_SOURCES: &[Motion] = &[];
 
 /// The native keys a semantic entry of RetroArch writes.
 pub(super) fn owned_keys(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
@@ -303,6 +312,37 @@ impl Adapter for RetroArchAdapter {
                 seed("log_to_file", Value::Boolean(false)),
             ],
         ))
+    }
+
+    fn layout_systems(&self) -> &'static [&'static str] {
+        LAYOUT_SYSTEMS
+    }
+
+    fn renders_hotkeys(&self) -> bool {
+        true
+    }
+
+    fn game_id_problem(&self, id: &str) -> Option<String> {
+        game::check(id).err()
+    }
+
+    fn stage_layout(
+        &self,
+        install: &Install,
+        plan: &LayoutPlan,
+        files: &mut GlobalFiles,
+    ) -> Result<(), AdapterError> {
+        self.stage_layouts(install, plan, files)
+    }
+
+    fn stage_layout_game(
+        &self,
+        install: &Install,
+        game: &str,
+        plan: &LayoutPlan,
+        files: &mut GameFiles,
+    ) -> Result<(), AdapterError> {
+        RetroArchAdapter::stage_layout_game(self, install, game, plan, files)
     }
 
     fn bindings(&self, install: &Install) -> Result<Bindings, Unsupported> {

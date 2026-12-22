@@ -233,3 +233,30 @@ fn a_type_change_rewrites_the_value() {
     f.set(&key(None, "a"), &Value::Integer(5)).unwrap();
     assert_eq!(f.render(), "{\"a\": 5}");
 }
+
+#[test]
+fn an_object_pushed_on_a_list_gets_its_members_set_by_key() {
+    let mut f = open(
+        Format::Json,
+        "c.json",
+        "{\n  \"pads\": [\n    {\n      \"id\": \"a\"\n    }\n  ]\n}\n",
+    )
+    .unwrap();
+
+    f.push_object("pads").unwrap();
+    f.set(
+        &NativeKey::new("c.json", Some("pads/1"), "id"),
+        &Value::String("b".into()),
+    )
+    .unwrap();
+    f.set(
+        &NativeKey::new("c.json", Some("pads/1/motion"), "enable_motion"),
+        &Value::Boolean(true),
+    )
+    .unwrap();
+
+    assert_eq!(
+        f.render(),
+        "{\n  \"pads\": [\n    {\n      \"id\": \"a\"\n    },\n    {\n      \"id\": \"b\",\n      \"motion\": {\n        \"enable_motion\": true\n      }\n    }\n  ]\n}\n"
+    );
+}

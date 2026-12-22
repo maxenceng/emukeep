@@ -1,11 +1,12 @@
 //! The DuckStation adapter: PlayStation, as an AppImage, the Flatpak and a native install keep it.
 
+use crate::layout::Motion;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::adapter::{
-    Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, IdRules, Install, OpenFile,
-    OtherConfig, ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
+    Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, GlobalFiles, IdRules, Install,
+    OpenFile, OtherConfig, ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::bindings::{Bindings, read_sdl_index};
@@ -17,6 +18,13 @@ use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::sdl::SdlSource;
 use super::version::{self, VersionTables};
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
+use crate::layout::LayoutPlan;
+
+/// The systems whose layouts the adapter renders.
+pub(super) const LAYOUT_SYSTEMS: &[&str] = &[layout::SYSTEM];
+
+/// The motion sources the layout writes: none, as the systems it renders have no motion.
+pub(super) const MOTION_SOURCES: &[Motion] = &[];
 
 mod binary;
 mod cht;
@@ -27,6 +35,7 @@ mod game;
 mod ini;
 mod installs;
 mod keys;
+mod layout;
 
 /// The logical file of a game's own settings.
 const GAME_FILE: &str = "GameSettings.ini";
@@ -293,6 +302,37 @@ impl Adapter for DuckstationAdapter {
                 seed("AutoUpdater", "CheckAtStartup", Value::Boolean(false)),
             ],
         ))
+    }
+
+    fn layout_systems(&self) -> &'static [&'static str] {
+        LAYOUT_SYSTEMS
+    }
+
+    fn renders_hotkeys(&self) -> bool {
+        true
+    }
+
+    fn game_id_problem(&self, id: &str) -> Option<String> {
+        game::check(id).err()
+    }
+
+    fn stage_layout(
+        &self,
+        install: &Install,
+        plan: &LayoutPlan,
+        files: &mut GlobalFiles,
+    ) -> Result<(), AdapterError> {
+        self.stage_layouts(install, plan, files)
+    }
+
+    fn stage_layout_game(
+        &self,
+        install: &Install,
+        game: &str,
+        plan: &LayoutPlan,
+        files: &mut GameFiles,
+    ) -> Result<(), AdapterError> {
+        DuckstationAdapter::stage_layout_game(self, install, game, plan, files)
     }
 
     fn bindings(&self, install: &Install) -> Result<Bindings, Unsupported> {

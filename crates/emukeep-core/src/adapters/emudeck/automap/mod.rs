@@ -32,6 +32,19 @@ impl AutoMapEmulator {
         format!("automap.{}", self.json_key())
     }
 
+    /// The emulator the intent and the report call `name`, when AutoMap rewrites its bindings.
+    pub fn named(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|emulator| emulator.name() == name)
+    }
+
+    /// The key of `settings.json` that holds the toggle, as an entry of the intent names it: an
+    /// entry setting it to false turns AutoMap off for the emulator.
+    pub fn json_toggle(self) -> NativeKey {
+        NativeKey::new(JSON, Some("automap"), self.json_key())
+    }
+
     /// The key under `automap` in `settings.json`. The app calls the Switch toggle `yuzu`.
     fn json_key(self) -> &'static str {
         match self {

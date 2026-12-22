@@ -18,6 +18,7 @@ fn connected(order: usize, vendor: u16, product: u16, serial: Option<&str>) -> C
         serial: serial.map(str::to_owned),
         name: format!("pad {order}"),
         kind: PadType::Unknown,
+        details: Default::default(),
     }
 }
 

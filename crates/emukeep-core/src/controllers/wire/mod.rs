@@ -1,9 +1,10 @@
 //! The pads as JSON: what the in-sandbox enumeration prints for emukeep to read back, and what the
 //! cache keeps.
 
-use super::{ConnectedPad, PadType, SdlGuid};
+use super::{ConnectedPad, PadDetails, PadType, SdlGuid};
 use crate::json;
 use crate::json_read::{self, Json};
+use crate::layout::{Face, FaceLabels};
 
 /// `pads` as the `"pads"` array of the output.
 pub(super) fn pads_json(pads: &[ConnectedPad]) -> String {
@@ -13,7 +14,7 @@ pub(super) fn pads_json(pads: &[ConnectedPad]) -> String {
 
 fn pad_json(pad: &ConnectedPad) -> String {
     format!(
-        "{{\"order\":{},\"guid\":{},\"vendor\":{},\"product\":{},\"serial\":{},\"name\":{},\"type\":{}}}",
+        "{{\"order\":{},\"guid\":{},\"vendor\":{},\"product\":{},\"serial\":{},\"name\":{},\"type\":{},\"player_index\":{},\"mapping\":{},\"labels\":{},\"sensors\":{}}}",
         pad.order,
         json::string(&pad.guid.to_hex()),
         pad.vendor,
@@ -21,7 +22,46 @@ fn pad_json(pad: &ConnectedPad) -> String {
         json::optional(pad.serial.as_deref()),
         json::string(&pad.name),
         json::string(type_id(pad.kind)),
+        pad.details
+            .player_index
+            .map_or_else(|| "null".to_owned(), |index| index.to_string()),
+        json::optional(pad.details.mapping.as_deref()),
+        json::optional(pad.details.labels.map(labels_text).as_deref()),
+        pad.details
+            .sensors
+            .map_or_else(|| "null".to_owned(), |found| found.to_string()),
     )
+}
+
+/// Face labels as four letters, south, east, west and north: `abxy` for an Xbox pad.
+fn labels_text(labels: FaceLabels) -> String {
+    [labels.south, labels.east, labels.west, labels.north]
+        .map(|face| match face {
+            Face::A => 'a',
+            Face::B => 'b',
+            Face::X => 'x',
+            Face::Y => 'y',
+        })
+        .iter()
+        .collect()
+}
+
+fn labels_from(text: &str) -> Option<FaceLabels> {
+    let face = |letter: char| match letter {
+        'a' => Some(Face::A),
+        'b' => Some(Face::B),
+        'x' => Some(Face::X),
+        'y' => Some(Face::Y),
+        _ => None,
+    };
+    let mut letters = text.chars().map(face);
+    let labels = FaceLabels {
+        south: letters.next()??,
+        east: letters.next()??,
+        west: letters.next()??,
+        north: letters.next()??,
+    };
+    letters.next().is_none().then_some(labels)
 }
 
 /// What the enumeration mode prints: the library it used, as the sandbox saw its path, and the
@@ -76,6 +116,41 @@ fn read_pad(item: &Json) -> Result<ConnectedPad, String> {
         None => return Err("a pad has no `serial`".to_owned()),
     };
     let kind = text("type")?;
+    // What SDL says beyond who the pad is was not always written: an older cache has none.
+    let optional_text = |name: &str| -> Result<Option<String>, String> {
+        match item.get(name) {
+            None => Ok(None),
+            Some(value) if value.is_null() => Ok(None),
+            Some(value) => Ok(Some(
+                value
+                    .as_str()
+                    .ok_or_else(|| format!("a pad's `{name}` is not text"))?
+                    .to_owned(),
+            )),
+        }
+    };
+    let player_index = match item.get("player_index") {
+        None => None,
+        Some(value) if value.is_null() => None,
+        Some(value) => Some(
+            value
+                .as_i64()
+                .and_then(|n| u32::try_from(n).ok())
+                .ok_or("a pad's `player_index` is not in range")?,
+        ),
+    };
+    let sensors = match item.get("sensors") {
+        None => None,
+        Some(value) if value.is_null() => None,
+        Some(value) => Some(
+            value
+                .as_bool()
+                .ok_or("a pad's `sensors` is not true or false")?,
+        ),
+    };
+    let labels = optional_text("labels")?
+        .map(|text| labels_from(&text).ok_or_else(|| format!("`{text}` are not face labels")))
+        .transpose()?;
     Ok(ConnectedPad {
         order: usize::try_from(number("order", i64::from(u32::MAX))?)
             .map_err(|_| "a pad's `order` is too large".to_owned())?,
@@ -87,6 +162,12 @@ fn read_pad(item: &Json) -> Result<ConnectedPad, String> {
         serial,
         name: text("name")?.to_owned(),
         kind: type_from_id(kind).ok_or_else(|| format!("`{kind}` is not a pad type"))?,
+        details: PadDetails {
+            player_index,
+            mapping: optional_text("mapping")?,
+            labels,
+            sensors,
+        },
     })
 }
 

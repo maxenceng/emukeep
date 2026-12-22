@@ -18,6 +18,7 @@ use super::pcsx2::{self, Pcsx2Adapter};
 use super::retroarch::{self, RetroArchAdapter};
 use super::ryubing::{self, RyubingAdapter};
 use crate::intent::{AdapterKind, NativeKey, SemanticEntry, Target, TargetCatalog, TargetKind};
+use crate::layout::Motion;
 
 /// Every adapter there is: the named ones, and the generic file adapter for any other target.
 #[derive(Debug, Clone)]
@@ -159,6 +160,27 @@ impl TargetCatalog for AdapterRegistry {
         }
     }
 
+    fn layout_game_id_problem(&self, system: &str, id: &str) -> Option<String> {
+        let mut problems = Vec::new();
+        for (target, _) in layout_targets(system) {
+            problems.push(self.game_id_problem(target, id)?);
+        }
+        problems.into_iter().next()
+    }
+
+    fn layout_motion_problem(&self, system: &str, motion: Motion) -> Option<String> {
+        layout_targets(system)
+            .into_iter()
+            .find(|(_, sources)| !sources.contains(&motion))
+            .map(|(target, sources)| {
+                format!(
+                    "{target} cannot read motion from \"{}\": expected {}",
+                    motion.name(),
+                    Motion::names(sources)
+                )
+            })
+    }
+
     fn game_key_problem(&self, target: &str, key: &NativeKey) -> Option<String> {
         match named(target)? {
             Named::Eden => eden::game_key_problem(key),
@@ -186,6 +208,37 @@ impl TargetCatalog for AdapterRegistry {
 }
 
 /// The targets that have a named adapter, by the name the intent gives them.
+/// Each named emulator that renders layouts: the systems it renders, by the names the intent gives
+/// them, and the motion sources it reads. A new adapter that renders a layout is added here as
+/// well as to [`named`].
+const LAYOUT_TARGETS: [(&str, &[&str], &[Motion]); 8] = [
+    ("dolphin", dolphin::LAYOUT_SYSTEMS, dolphin::MOTION_SOURCES),
+    ("pcsx2", pcsx2::LAYOUT_SYSTEMS, pcsx2::MOTION_SOURCES),
+    (
+        "duckstation",
+        duckstation::LAYOUT_SYSTEMS,
+        duckstation::MOTION_SOURCES,
+    ),
+    ("eden", eden::LAYOUT_SYSTEMS, eden::MOTION_SOURCES),
+    ("cemu", cemu::LAYOUT_SYSTEMS, cemu::MOTION_SOURCES),
+    ("azahar", azahar::LAYOUT_SYSTEMS, azahar::MOTION_SOURCES),
+    (
+        "retroarch",
+        retroarch::LAYOUT_SYSTEMS,
+        retroarch::MOTION_SOURCES,
+    ),
+    ("ryubing", ryubing::LAYOUT_SYSTEMS, ryubing::MOTION_SOURCES),
+];
+
+/// The named emulators that render a layout of `system`, each with the motion sources it reads.
+fn layout_targets(system: &str) -> Vec<(&'static str, &'static [Motion])> {
+    LAYOUT_TARGETS
+        .iter()
+        .filter(|(_, systems, _)| systems.contains(&system))
+        .map(|(target, _, sources)| (*target, *sources))
+        .collect()
+}
+
 enum Named {
     Dolphin,
     Pcsx2,

@@ -1,3 +1,5 @@
+players = ["playstation", "steam"]
+
 [frontend.emudeck."settings.sh"]
 doSetupDolphin = false
 
@@ -22,13 +24,16 @@ target = "display"
 
 [layout.gamecube]
 nintendo = "positions"
-A = "south"
-B = "west"
-Z = "r1"
-Stick = "left_stick"
+a = "south"
+b = "west"
+z = "r1"
+main_stick = "left_stick"
 
-[layout.gamecube.family.deck]
-Z = "paddle1"
+[layout.gamecube.family.steam]
+z = "paddle1"
 
 [layout.gamecube.game.GALE01]
-Z = "l1"
+z = "l1"
+
+[hotkeys]
+quit = ["back", "guide"]

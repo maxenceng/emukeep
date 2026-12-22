@@ -41,6 +41,18 @@ const BINDINGS: &[&str] = &[
     "SmallMotor",
 ];
 
+/// The `[Hotkeys]` keys the hotkey set writes: shut down, the pause menu, the two save state
+/// actions, the two slot ones and turbo.
+const HOTKEYS: &[&str] = &[
+    "ShutdownVM",
+    "OpenPauseMenu",
+    "SaveStateToSlot",
+    "LoadStateFromSlot",
+    "NextSaveStateSlot",
+    "PreviousSaveStateSlot",
+    "ToggleTurbo",
+];
+
 /// The pad sections PCSX2 has: two ports, each with a multitap of four.
 const PADS: std::ops::RangeInclusive<u8> = 1..=8;
 
@@ -50,6 +62,10 @@ const PADS: std::ops::RangeInclusive<u8> = 1..=8;
 /// owns none.
 pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     match entry {
+        SemanticEntry::Hotkeys(_) => HOTKEYS
+            .iter()
+            .map(|key| NativeKey::new(CONFIG, Some("Hotkeys"), key))
+            .collect(),
         SemanticEntry::Profile(profile) => {
             let wanted = [
                 (profile.target.is_some(), "upscale_multiplier"),
@@ -71,7 +87,10 @@ pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
                     .iter()
                     .map(move |key| NativeKey::new(CONFIG, Some(&format!("Pad{n}")), key))
             });
+            let sources = ["SDL", "SDLControllerEnhancedMode"]
+                .map(|key| NativeKey::new(CONFIG, Some("InputSources"), key));
             bindings
+                .chain(sources)
                 .chain([NativeKey::new(
                     GAME_FILE,
                     Some("EmuCore"),

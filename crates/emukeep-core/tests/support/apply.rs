@@ -40,6 +40,7 @@ pub fn run<S: AdapterSource + Adapters>(
             adapters: source,
             processes: fixture.processes.as_ref(),
             gate: &gate,
+            layouts: &NoLayouts,
         },
         &Request {
             targets: &names,
@@ -101,6 +102,7 @@ pub fn run_admitted<S: Adapters + AdapterSource>(
             adapters: source,
             processes: fixture.processes.as_ref(),
             gate: &|_| apply::Admission::Go { warnings: vec![] },
+            layouts: &NoLayouts,
         },
         &Request {
             targets: &[],
@@ -108,4 +110,31 @@ pub fn run_admitted<S: Adapters + AdapterSource>(
             force: flags.force,
         },
     )
+}
+
+/// No layout is planned: a machine whose pads are not asked about, in a test of something else.
+/// Every target is given one player with no pad and no system, so no layout is written.
+pub struct NoLayouts;
+
+impl apply::Layouts for NoLayouts {
+    fn plan(
+        &self,
+        _: &emukeep_core::intent::Intent,
+        _: &str,
+        _: &dyn emukeep_core::adapters::Adapter,
+        _: &emukeep_core::adapters::Install,
+    ) -> Result<emukeep_core::layout::LayoutPlan, String> {
+        Ok(emukeep_core::layout::LayoutPlan {
+            connected: Vec::new(),
+            players: vec![emukeep_core::layout::PlayerPlan {
+                slot: 0,
+                pad: None,
+                handheld: false,
+                systems: std::collections::BTreeMap::new(),
+            }],
+            hotkeys: None,
+            docked: false,
+            warnings: Vec::new(),
+        })
+    }
 }

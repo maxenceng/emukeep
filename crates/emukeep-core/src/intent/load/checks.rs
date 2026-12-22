@@ -58,7 +58,10 @@ impl Loader<'_> {
 
     pub(super) fn check_default_profile(&mut self) {
         if let Some(first) = self.profiles.first()
-            && !self.profiles.iter().any(|p| p.name == "default")
+            && !self
+                .profiles
+                .iter()
+                .any(|p| p.name == super::super::model::DEFAULT_PROFILE)
         {
             let at = first.at.clone();
             self.problem(at, "display profiles are defined but none is named `default`, which is used when none matches");

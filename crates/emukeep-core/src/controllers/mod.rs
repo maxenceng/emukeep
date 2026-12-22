@@ -6,6 +6,7 @@ mod connected;
 mod devices;
 mod family;
 mod guid;
+mod layouts;
 mod physical;
 mod resolve;
 mod roster;
@@ -17,11 +18,15 @@ mod wire;
 
 pub use binding::{Named, Stored, Unknown, Verdict, judge};
 pub use cache::{Cache, CacheKey, cache_dir};
-pub use connected::{ConnectedPad, PadType};
+pub use connected::{ConnectedPad, PadDetails, PadType};
 pub use devices::fingerprint as input_devices;
 pub use family::Family;
 pub use guid::{BUS_BLUETOOTH, BUS_USB};
 pub use guid::{GuidError, SdlGuid};
+pub use layouts::{
+    Order, Players, Wanted, default_controls, default_hotkeys, forced_order, hotkeys, order, plan,
+    resolve, under_steam,
+};
 pub use physical::{Hardware, PhysicalPad, Unidentifiable};
 pub use resolve::{Enumeration, Refused, Resolver, Tried, Used, system_libraries};
 pub use roster::Roster;

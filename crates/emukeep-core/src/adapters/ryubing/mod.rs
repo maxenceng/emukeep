@@ -6,6 +6,7 @@
 //! names an enum key takes at each version, is checked before a value is written ([`entries`]).
 //! Mods and cheats are content ([`mods`], [`cheats`]).
 
+use crate::layout::Motion;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -22,6 +23,14 @@ use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::sdl::SdlSource;
 use super::version::{self, VersionTables};
 use crate::intent::{Content, NativeEntry, NativeKey, Scope, SemanticEntry};
+use crate::layout::LayoutPlan;
+
+/// The systems whose layouts the adapter renders.
+pub(super) const LAYOUT_SYSTEMS: &[&str] = &[layout::SYSTEM];
+
+/// The motion sources Ryubing's layout writes: the pad's sensors (`GamepadDriver`), a DSU server
+/// (`CemuHook`), or none.
+pub(super) const MOTION_SOURCES: &[Motion] = &[Motion::Pad, Motion::Dsu, Motion::Off];
 
 mod binary;
 mod bindings;
@@ -32,6 +41,7 @@ mod games;
 mod globals;
 mod installs;
 mod keys;
+mod layout;
 mod mods;
 mod schema;
 
@@ -347,6 +357,37 @@ impl Adapter for RyubingAdapter {
         let location = self.located(install)?;
         let global = self.file_path(install, CONFIG)?;
         bindings::stage_fixes(&self.name, &location, &global, fixes)
+    }
+
+    fn layout_systems(&self) -> &'static [&'static str] {
+        LAYOUT_SYSTEMS
+    }
+
+    fn layout_needs_pad_id(&self) -> bool {
+        true
+    }
+
+    fn game_id_problem(&self, id: &str) -> Option<String> {
+        game::check(id).err()
+    }
+
+    fn stage_layout(
+        &self,
+        install: &Install,
+        plan: &LayoutPlan,
+        files: &mut GlobalFiles,
+    ) -> Result<(), AdapterError> {
+        self.stage_layouts(install, plan, files)
+    }
+
+    fn stage_layout_game(
+        &self,
+        install: &Install,
+        game: &str,
+        plan: &LayoutPlan,
+        files: &mut GameFiles,
+    ) -> Result<(), AdapterError> {
+        RyubingAdapter::stage_layout_game(self, install, game, plan, files)
     }
 
     fn id_rules(&self, install: &Install) -> Result<IdRules, Unsupported> {

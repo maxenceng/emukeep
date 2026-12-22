@@ -103,7 +103,7 @@ fn place_folders(staged: &Staged, backups: &[Backup]) -> Result<(), Unsaved> {
 }
 
 /// Reopens each saved settings file of `install` and compares each staged key with what the file
-/// now reads.
+/// now reads, and each file a layout wrote with the text staged.
 fn read_back(adapter: &dyn Adapter, install: &StagedInstall) -> Result<(), String> {
     for expected in &install.expected {
         let Some(staged) = install.staged_file(expected) else {
@@ -119,6 +119,19 @@ fn read_back(adapter: &dyn Adapter, install: &StagedInstall) -> Result<(), Strin
                     expected.path.display()
                 ));
             }
+        }
+    }
+    for path in &install.layout_files {
+        let Some(staged) = install.changed().filter(|file| file.path == *path).last() else {
+            continue;
+        };
+        let found = std::fs::read_to_string(path)
+            .map_err(|err| format!("{} could not be read after saving: {err}", path.display()))?;
+        if found != staged.codec.render() {
+            return Err(format!(
+                "{} reads differently after saving than what was staged: the file changed under emukeep or its codec did not keep what was written",
+                path.display()
+            ));
         }
     }
     Ok(())

@@ -21,12 +21,13 @@ const PLAYERS: std::ops::Range<u8> = 0..8;
 /// controller's `<mappings>`.
 const MAPPINGS: std::ops::Range<u8> = 0..27;
 
-/// The native keys `entry` writes. A layout owns every binding of the controller files of
-/// `wiiu` and the per-game profile name of each player that makes a game use a controller
+/// The native keys `entry` writes. A layout owns every binding and setting of the controller
+/// files of `wiiu`, which it writes whole, and the per-game profile name of each player that makes a game use a controller
 /// profile (`[Controller] controller1` to `controller8` of `GameProfile::Load`, which count from
 /// 1). A system Cemu does not emulate owns none.
 pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     match entry {
+        SemanticEntry::Hotkeys(_) => Vec::new(),
         SemanticEntry::Layout(layout) if layout.system == "wiiu" => {
             let bindings = PLAYERS.flat_map(|player| {
                 MAPPINGS.flat_map(move |mapping| {
@@ -41,6 +42,39 @@ pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
                     })
                 })
             });
+            // The layout writes each player's whole profile file, so the settings around the
+            // bindings are its own too: a native entry on them would be replaced unseen.
+            let settings = PLAYERS.flat_map(|player| {
+                let file = format!("controllerProfiles/controller{player}.xml");
+                let top = ["type", "toggle_display"]
+                    .map(|key| NativeKey::new(&file, Some("emulated_controller"), key));
+                let device = [
+                    "api",
+                    "uuid",
+                    "display_name",
+                    "motion",
+                    "rumble",
+                    "ip",
+                    "port",
+                ]
+                .map(|key| NativeKey::new(&file, Some("emulated_controller/controller"), key));
+                let ranges = ["axis", "rotation", "trigger"]
+                    .into_iter()
+                    .flat_map(move |axis| {
+                        let file = format!("controllerProfiles/controller{player}.xml");
+                        ["deadzone", "range"].map(|key| {
+                            NativeKey::new(
+                                &file,
+                                Some(&format!("emulated_controller/controller/{axis}")),
+                                key,
+                            )
+                        })
+                    });
+                top.into_iter()
+                    .chain(device)
+                    .chain(ranges)
+                    .collect::<Vec<_>>()
+            });
             let profiles = PLAYERS.map(|player| {
                 NativeKey::new(
                     GAME_FILE,
@@ -48,7 +82,7 @@ pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
                     &format!("controller{}", player + 1),
                 )
             });
-            bindings.chain(profiles).collect()
+            bindings.chain(settings).chain(profiles).collect()
         }
         SemanticEntry::Layout(_) | SemanticEntry::Profile(_) => Vec::new(),
     }
