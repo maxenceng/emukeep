@@ -12,6 +12,7 @@ libloading.workspace = true
 miniz_oxide.workspace = true
 toml.workspace = true
 toml_edit.workspace = true
+x11rb.workspace = true
 # A scratch folder for what an AppImage is asked to extract, removed when dropped.
 tempfile.workspace = true
 
