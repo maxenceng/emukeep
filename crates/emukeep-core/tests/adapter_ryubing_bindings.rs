@@ -197,7 +197,7 @@ fn an_id_that_is_not_an_index_and_a_guid_is_one_that_cannot_be_read() {
 
     assert!(matches!(
         setup.at("Ryujinx/Config.json", "input_config[0]").id,
-        StoredId::Other(_)
+        StoredId::Opaque(_)
     ));
 }
 

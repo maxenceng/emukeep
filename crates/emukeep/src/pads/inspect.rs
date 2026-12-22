@@ -114,7 +114,7 @@ fn stored(binding: &StoredBinding) -> Stored {
             StoredId::JoyConPair => Named::JoyConPair,
             StoredId::Name(name) => Named::Name(name.clone()),
             StoredId::Index(index) => Named::Index(*index),
-            StoredId::Other(reason) => Named::Opaque(reason.clone()),
+            StoredId::Opaque(reason) => Named::Opaque(reason.clone()),
         },
         written: binding.written.clone(),
         slot: binding.slot,

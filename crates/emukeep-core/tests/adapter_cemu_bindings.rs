@@ -92,7 +92,7 @@ fn an_uuid_that_is_not_an_index_and_a_guid_is_listed_as_one_that_cannot_be_read(
 
     let bindings = adapter.bindings(&adapter.installs()[0]).expect("bindings");
 
-    assert!(matches!(bindings.found[0].id, StoredId::Other(_)));
+    assert!(matches!(bindings.found[0].id, StoredId::Opaque(_)));
 }
 
 #[test]

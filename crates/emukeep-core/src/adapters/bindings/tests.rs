@@ -39,7 +39,7 @@ fn toy(bytes: &[u8]) -> Result<Vec<Occurrence>, String> {
             found.push(Occurrence {
                 place: format!("line {}", number + 1),
                 slot: Some(0),
-                id: StoredId::Other(String::new()),
+                id: StoredId::Opaque(String::new()),
                 written: String::from_utf8_lossy(text).into_owned(),
                 spans: std::iter::once(start..start + text.len()).collect(),
             });
@@ -54,7 +54,7 @@ fn binding(file: &std::path::Path, place: &str, written: &str) -> StoredBinding 
         file: file.to_owned(),
         place: place.to_owned(),
         slot: Some(0),
-        id: StoredId::Other(String::new()),
+        id: StoredId::Opaque(String::new()),
         written: written.to_owned(),
         uses: 1,
     }

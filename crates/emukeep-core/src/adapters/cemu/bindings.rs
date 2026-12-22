@@ -102,7 +102,7 @@ fn id_of(text: &str) -> StoredId {
         .filter(|(index, _)| !index.is_empty() && index.bytes().all(|b| b.is_ascii_digit()))
         .and_then(|(_, guid)| guid_from_hex(guid))
         .map_or_else(
-            || StoredId::Other(format!("`{text}` is not `<index>_<32 hexadecimal digits>`")),
+            || StoredId::Opaque(format!("`{text}` is not `<index>_<32 hexadecimal digits>`")),
             StoredId::Guid,
         )
 }

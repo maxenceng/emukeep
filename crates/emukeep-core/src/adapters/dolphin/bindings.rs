@@ -134,10 +134,10 @@ fn id_of(text: &str) -> StoredId {
         {
             StoredId::Name(name.to_owned())
         }
-        (Some("SDL"), _, _) => StoredId::Other(format!("`{text}` is not `SDL/<index>/<name>`")),
-        (Some(backend), _, _) => StoredId::Other(format!(
+        (Some("SDL"), _, _) => StoredId::Opaque(format!("`{text}` is not `SDL/<index>/<name>`")),
+        (Some(backend), _, _) => StoredId::Opaque(format!(
             "a device of the `{backend}` input backend, not an SDL pad"
         )),
-        _ => StoredId::Other(format!("`{text}` names no input backend")),
+        _ => StoredId::Opaque(format!("`{text}` names no input backend")),
     }
 }

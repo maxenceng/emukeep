@@ -66,7 +66,7 @@ fn scan(bytes: &[u8]) -> Vec<Occurrence> {
             place: format!("[Controls] profiles\\{profile}"),
             slot: (profile == active).then_some(0),
             id: guid_from_hex(guid).map_or_else(
-                || StoredId::Other(format!("`{guid}` is not a GUID of 32 hexadecimal digits")),
+                || StoredId::Opaque(format!("`{guid}` is not a GUID of 32 hexadecimal digits")),
                 StoredId::Guid,
             ),
             written: format!("guid:{guid},port:{port}"),

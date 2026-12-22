@@ -172,10 +172,10 @@ fn id_of(text: &str) -> StoredId {
     match text.split_once('_') {
         Some((left, right)) => match (single(left), single(right)) {
             (Ok(_), Ok(_)) => StoredId::JoyConPair,
-            _ => StoredId::Other(format!("`{text}` is not two ids joined by `_`")),
+            _ => StoredId::Opaque(format!("`{text}` is not two ids joined by `_`")),
         },
         None => guid_of(text).map_or_else(
-            || StoredId::Other(format!("`{text}` is not `<index>-<GUID>`")),
+            || StoredId::Opaque(format!("`{text}` is not `<index>-<GUID>`")),
             StoredId::Guid,
         ),
     }

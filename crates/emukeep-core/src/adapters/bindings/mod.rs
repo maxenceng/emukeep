@@ -55,7 +55,7 @@ pub enum StoredId {
     Index(usize),
     /// An id that names no pad emukeep can match, with why: a device of another input backend,
     /// or an id that could not be read.
-    Other(String),
+    Opaque(String),
 }
 
 /// One id a config holds, the same in every place of its slot of its file that holds it.

@@ -69,7 +69,7 @@ fn the_balance_boards_device_is_not_a_players_and_another_backend_is_not_sdl() {
             .all(|binding| !binding.place.contains("BalanceBoard"))
     );
     let other = find(&bindings.found, "WiimoteNew.ini", "[Wiimote2] Device");
-    assert!(matches!(&other.id, StoredId::Other(why) if why.contains("evdev")));
+    assert!(matches!(&other.id, StoredId::Opaque(why) if why.contains("evdev")));
 }
 
 #[test]
