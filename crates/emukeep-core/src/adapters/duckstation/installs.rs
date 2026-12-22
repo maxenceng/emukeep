@@ -12,6 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::{binary, ini};
+use crate::adapters::Shipped as SdlShipped;
 use crate::adapters::content::Resource;
 use crate::adapters::locate::Located;
 use crate::adapters::version::{Version, VersionScheme};
@@ -143,6 +144,18 @@ impl Located for Location {
 }
 
 impl Location {
+    /// What the install ships that SDL can be loaded from: a Flatpak's `/app`. An AppImage is not
+    /// unpacked, and a native install's libraries are the system's.
+    pub fn sdl_shipped(&self) -> SdlShipped {
+        match &self.origin {
+            Origin::Flatpak(files) => SdlShipped::Flatpak {
+                app_id: APP_ID.to_owned(),
+                files: files.clone(),
+            },
+            Origin::AppImage(_) | Origin::Native(_) => SdlShipped::Nothing,
+        }
+    }
+
     pub fn kind(&self) -> InstallKind {
         match self.origin {
             Origin::AppImage(_) => InstallKind::AppImage,

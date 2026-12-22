@@ -6,7 +6,8 @@ use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
 use super::{
-    DroppedKey, EnumTable, IdForm, KeyRename, Mirror, TableError, VersionTables, WordTable,
+    DroppedKey, EnumTable, IdForm, KeyRename, Mirror, SdlTable, TableError, VersionTables,
+    WordTable,
 };
 use crate::adapters::version::{Version, VersionRange, VersionScheme};
 use crate::intent::{NativeKey, Value};
@@ -27,12 +28,14 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
         dropped: Vec::new(),
         id_forms: Vec::new(),
         mirrors: Vec::new(),
+        sdl: Vec::new(),
     };
     // Each kind of table with the line its entries start on, to name them in an overlap.
     let mut enums = Vec::new();
     let mut words = Vec::new();
     let mut renames = Vec::new();
     let mut id_forms = Vec::new();
+    let mut sdl = Vec::new();
     for (name, value) in root.get_ref().iter() {
         match name.get_ref().as_ref() {
             "enum" => {
@@ -93,17 +96,24 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
                     tables.mirrors.push(mirror);
                 }
             }
+            "sdl" => {
+                for entry in reader.entries(value)? {
+                    let row = reader.sdl(&entry)?;
+                    sdl.push(("sdl".to_owned(), row.range.clone(), entry.line));
+                    tables.sdl.push(row);
+                }
+            }
             other => {
                 return Err(reader.error(
                     name.span().start,
                     format!(
-                        "unknown table `{other}`: expected enum, word, rename, dropped, id_form or mirror"
+                        "unknown table `{other}`: expected enum, word, rename, dropped, id_form, mirror or sdl"
                     ),
                 ));
             }
         }
     }
-    for ranges in [enums, words, renames, id_forms] {
+    for ranges in [enums, words, renames, id_forms, sdl] {
         check_overlaps(&ranges)?;
     }
     Ok(tables)
@@ -146,6 +156,8 @@ struct Fields {
     twin_key: Option<String>,
     values: Option<BTreeMap<String, Value>>,
     words: Option<Vec<String>>,
+    major: Option<i64>,
+    hints: Option<Vec<(String, String)>>,
     from: Option<Version>,
     until: Option<Version>,
 }
@@ -216,6 +228,8 @@ impl Reader<'_> {
                 "twin_key" => out.twin_key = Some(self.string(name_text, value)?),
                 "values" => out.values = Some(self.values(value)?),
                 "words" => out.words = Some(self.words(value)?),
+                "major" => out.major = Some(self.integer(name_text, value)?),
+                "hints" => out.hints = Some(self.hints(value)?),
                 "from" => out.from = Some(self.version(name_text, value)?),
                 _ => out.until = Some(self.version(name_text, value)?),
             }
@@ -325,6 +339,28 @@ impl Reader<'_> {
         })
     }
 
+    fn sdl(&self, entry: &Entry<'_>) -> Result<SdlTable, TableError> {
+        let kind = "an sdl";
+        let fields = self.fields(kind, &["major", "hints", "from", "until"], entry)?;
+        let range = self.range(&fields, entry)?;
+        let major = match self.need(kind, "major", fields.major, entry)? {
+            2 => 2,
+            3 => 3,
+            _ => {
+                return Err(TableError {
+                    line: entry.line,
+                    message: "`major` must be 2 or 3: the SDL the emulator reads input through"
+                        .into(),
+                });
+            }
+        };
+        Ok(SdlTable {
+            range,
+            major,
+            hints: fields.hints.unwrap_or_default(),
+        })
+    }
+
     fn id_form(&self, entry: &Entry<'_>) -> Result<IdForm, TableError> {
         let kind = "an id_form";
         let fields = self.fields(kind, &["id", "form", "from", "until"], entry)?;
@@ -341,6 +377,38 @@ impl Reader<'_> {
             DeValue::String(text) => Ok(text.to_string()),
             _ => Err(self.error(value.span().start, format!("`{name}` must be a string"))),
         }
+    }
+
+    fn integer(&self, name: &str, value: &Spanned<DeValue<'_>>) -> Result<i64, TableError> {
+        match value.get_ref() {
+            DeValue::Integer(n) => n
+                .to_string()
+                .parse()
+                .map_err(|_| self.error(value.span().start, "number out of range")),
+            _ => Err(self.error(value.span().start, format!("`{name}` must be a number"))),
+        }
+    }
+
+    /// A list of `NAME=VALUE` strings.
+    fn hints(&self, value: &Spanned<DeValue<'_>>) -> Result<Vec<(String, String)>, TableError> {
+        let DeValue::Array(items) = value.get_ref() else {
+            return Err(self.error(value.span().start, "`hints` must be a list of strings"));
+        };
+        items
+            .iter()
+            .map(|item| {
+                let text = self.string("hints", item)?;
+                match text.split_once('=') {
+                    Some((name, value)) if !name.is_empty() => {
+                        Ok((name.to_owned(), value.to_owned()))
+                    }
+                    _ => Err(self.error(
+                        item.span().start,
+                        format!("`{text}` is not a hint: write it NAME=VALUE"),
+                    )),
+                }
+            })
+            .collect()
     }
 
     fn version(&self, name: &str, value: &Spanned<DeValue<'_>>) -> Result<Version, TableError> {

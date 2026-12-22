@@ -33,9 +33,6 @@ const SH: &str = "settings.sh";
 /// AppImage itself.
 const PROCESSES: [&str; 3] = ["emudeck", "EmuDeck", "EmuDeck.AppImage"];
 
-/// What a Steam Deck's firmware calls itself: the LCD model and the OLED one.
-const DECK_PRODUCTS: [&str; 2] = ["Jupiter", "Galileo"];
-
 /// The adapter of the target called `name` in the intent.
 #[derive(Debug, Clone)]
 pub struct EmuDeckAdapter {
@@ -66,11 +63,7 @@ impl EmuDeckAdapter {
             Err(AdapterError::NotFound { .. }) => codec::open(Format::Shell, SH, "")?,
             Err(err) => return Err(err),
         };
-        let deck = self
-            .host
-            .product_name
-            .as_deref()
-            .is_some_and(|product| DECK_PRODUCTS.contains(&product));
+        let deck = self.host.is_steam_deck();
         automap::read(version::emudeck(), json.codec.as_ref(), sh.as_ref(), deck).map(Some)
     }
 }

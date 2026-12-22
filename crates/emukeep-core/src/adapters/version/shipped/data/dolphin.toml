@@ -82,3 +82,34 @@ file = "Dolphin.ini"
 section = "Core"
 key = "BBDumpPort"
 from = "2609-207"
+
+# The SDL Dolphin reads input through (`Source/Core/InputCommon/ControllerInterface/SDL/SDL.cpp`),
+# checked at every tag from 2407 to 2609b. SDL2 up to 2506; SDL3 from 2509 (6da3f5f26a "InputCommon:
+# Update to use SDL3", 2025-06-07). Only hints that change which pads SDL lists, or how, are kept:
+# - from 2512, `SDL_JOYSTICK_HIDAPI_GAMECUBE` is 1 unless a Wii U GameCube adapter is set on a
+#   serial port, in which case Dolphin drives the adapter itself and sets 0;
+# - from 2603, the hints are config values, `[SDL_Hints]` of Dolphin.ini, whose defaults combine the
+#   Joy-Cons into one pad, held sideways.
+# These are the defaults: what a user sets in `[SDL_Hints]`, and a configured Wii U adapter, are not
+# read yet, so such a setup is enumerated as a default one.
+
+[[sdl]]
+from = "2407"
+until = "2509"
+major = 2
+
+[[sdl]]
+from = "2509"
+until = "2512"
+major = 3
+
+[[sdl]]
+from = "2512"
+until = "2603"
+major = 3
+hints = ["SDL_JOYSTICK_HIDAPI_GAMECUBE=1"]
+
+[[sdl]]
+from = "2603"
+major = 3
+hints = ["SDL_JOYSTICK_HIDAPI_COMBINE_JOY_CONS=1", "SDL_JOYSTICK_HIDAPI_VERTICAL_JOY_CONS=0", "SDL_JOYSTICK_HIDAPI_GAMECUBE=1"]

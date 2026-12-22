@@ -171,3 +171,13 @@ fn mcd_folder_auto_manage_is_dropped_from_2_7_64() {
     assert_eq!(dropped("2.9.226").as_deref(), Some("2.7.64"));
     assert_eq!(dropped("2.10").as_deref(), Some("2.7.64"));
 }
+
+#[test]
+fn pcsx2_reads_sdl3_from_2_3_198() {
+    let major = |at: &str| pcsx2().sdl(Some(&version(at))).map(|row| row.major);
+
+    assert_eq!(major("2.0.0"), Some(2));
+    assert_eq!(major("2.3.197"), Some(2));
+    assert_eq!(major("2.3.198"), Some(3));
+    assert_eq!(major("2.9.258"), Some(3));
+}

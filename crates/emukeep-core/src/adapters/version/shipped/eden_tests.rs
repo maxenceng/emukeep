@@ -77,3 +77,13 @@ fn the_keys_only_the_global_file_holds_are_dropped_from_the_first_release_after_
         );
     }
 }
+
+#[test]
+fn eden_reads_sdl2_in_every_release_checked_and_sdl3_after_0_2_1() {
+    let major = |at: &str| eden().sdl(Some(&version(at))).map(|row| row.major);
+
+    assert_eq!(major("0.0.3-rc1"), Some(2));
+    assert_eq!(major("0.2.1"), Some(2));
+    assert_eq!(major("0.2.2-rc1"), Some(3));
+    assert_eq!(eden().sdl(None).map(|row| row.major), Some(3));
+}

@@ -14,9 +14,11 @@ use crate::intent::{self, Intent, Target, TargetCatalog};
 
 pub use pads::{AutoMapFinding, AutoMapState};
 pub use render::{check_text, json, text};
+pub use sdl::{SdlFinding, SdlInstall, SdlResult};
 
 mod pads;
 mod render;
+mod sdl;
 mod targets;
 mod translations;
 
@@ -31,6 +33,10 @@ pub struct Machine<'a> {
     /// What reading EmuDeck's AutoMap found, which the command that runs `doctor` reads and hands
     /// in: this context reads no frontend itself.
     pub automap: AutoMapFinding,
+    /// What loading a target's SDL3 found, asked for each target of the intent with its adapter:
+    /// the command that runs `doctor` loads the library, so this context names no `controllers`
+    /// type. Whether it loads is only asked once the intent has loaded.
+    pub sdl: &'a dyn Fn(&str, &dyn Adapter) -> SdlFinding,
 }
 
 /// The adapters, as `doctor` reaches them: the catalog the intent loads with, and the adapter of
@@ -284,6 +290,11 @@ pub fn examine(machine: &Machine<'_>) -> Report {
     let target_checks = intent
         .as_ref()
         .and_then(|intent| targets::checks(machine, intent));
+    // Asked once, listed under the two features that list the pads.
+    let sdl_checks = intent
+        .as_ref()
+        .map(|intent| sdl::checks(machine, intent))
+        .unwrap_or_default();
     let features = Feature::ALL
         .into_iter()
         .map(|feature| {
@@ -297,9 +308,20 @@ pub fn examine(machine: &Machine<'_>) -> Report {
                         .flatten()
                         .cloned()
                         .chain(pads::checks(&machine.automap))
+                        .chain(sdl_checks.iter().cloned())
                         .collect(),
                 ),
-                (Some(_), Feature::Apply | Feature::Launch) => {
+                (Some(_), Feature::Launch) => {
+                    target_checks.clone().map_or(Usage::NotUsed, |checks| {
+                        Usage::Used(
+                            checks
+                                .into_iter()
+                                .chain(sdl_checks.iter().cloned())
+                                .collect(),
+                        )
+                    })
+                }
+                (Some(_), Feature::Apply) => {
                     target_checks.clone().map_or(Usage::NotUsed, Usage::Used)
                 }
                 // Their checks arrive with the features; until then nothing uses them.

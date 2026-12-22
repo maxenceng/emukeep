@@ -62,3 +62,57 @@ fn no_context_depends_on_doctor() {
         );
     }
 }
+
+/// `unsafe` is denied by the workspace lints, and allowed in one module: the SDL3 FFI.
+#[test]
+fn only_the_sdl3_ffi_is_allowed_unsafe() {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = Vec::new();
+    rust_files(&src, &mut files);
+    let mut allowing: Vec<String> = Vec::new();
+    for file in files {
+        let text = fs::read_to_string(&file).expect("read a source file");
+        let relative = file
+            .strip_prefix(&src)
+            .expect("under src")
+            .display()
+            .to_string();
+        let allows = text.contains("allow(unsafe_code)");
+        let uses = text.contains("unsafe {")
+            || text.contains("unsafe fn")
+            || text.contains("unsafe extern");
+        let is_ffi = relative == "controllers/sdl3/ffi.rs";
+        assert!(
+            !uses || is_ffi,
+            "{relative} uses `unsafe` outside the SDL3 FFI"
+        );
+        if allows {
+            allowing.push(relative);
+        }
+    }
+    assert_eq!(
+        allowing,
+        ["controllers/sdl3/mod.rs"],
+        "the one `#[allow(unsafe_code)]` is on the FFI module"
+    );
+}
+
+/// Whether SDL3 loads reaches `doctor` as a value the CLI hands in.
+#[test]
+fn doctor_does_not_depend_on_controllers() {
+    let offenders = naming("doctor", "controllers");
+    assert!(
+        offenders.is_empty(),
+        "doctor names controllers in {offenders:?}"
+    );
+}
+
+/// `controllers` reads an install's SDL source from the adapters, never the other way round.
+#[test]
+fn adapters_do_not_depend_on_controllers() {
+    let offenders = naming("adapters", "controllers");
+    assert!(
+        offenders.is_empty(),
+        "adapters names controllers in {offenders:?}"
+    );
+}

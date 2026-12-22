@@ -161,3 +161,14 @@ fn emudeck_mirrors_each_automap_toggle_into_its_settings_sh_variable() {
         );
     }
 }
+
+#[test]
+fn cemu_reads_sdl2_in_every_release_and_sdl3_from_the_next() {
+    let version = |text: &str| VersionScheme::Dotted.parse(text).expect("a version");
+    let major = |at: &str| cemu().sdl(Some(&version(at))).map(|row| row.major);
+
+    assert_eq!(major("2.0"), Some(2));
+    assert_eq!(major("2.6"), Some(2));
+    assert_eq!(major("2.7"), Some(3));
+    assert_eq!(cemu().sdl(None).map(|row| row.major), Some(3));
+}

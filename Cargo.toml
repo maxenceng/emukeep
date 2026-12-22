@@ -18,10 +18,12 @@ toml = { version = "1.2", default-features = false, features = ["std", "parse", 
 # Spans of every entry (Document::parse keeps them), so TOML edits splice bytes like the other codecs.
 toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
 tempfile = "3"
+# Loads libSDL3 at run time (dlopen), the emulator's own copy when it ships one, so no SDL is linked in.
+libloading = "0.9"
 # Pure Rust inflate, with no default features (no SIMD checksum): reads the deflated entries of the zip files emulators ship.
 miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
 
-# `deny`, not `forbid`: the SDL3 FFI ticket adds a scoped #[allow(unsafe_code)].
+# `deny`, not `forbid`: the SDL3 FFI (`controllers::sdl3`) holds the only scoped #[allow(unsafe_code)].
 [workspace.lints.rust]
 unsafe_code = "deny"
 

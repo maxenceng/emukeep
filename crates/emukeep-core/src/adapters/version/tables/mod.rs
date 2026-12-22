@@ -95,6 +95,17 @@ pub struct Mirror {
     pub twin: NativeKey,
 }
 
+/// The SDL an emulator reads input through in one range of versions, and the hints it sets
+/// before SDL starts: what `pads` must enumerate with to see the pads as the emulator does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SdlTable {
+    pub range: VersionRange,
+    /// The SDL major version the emulator reads input through: 2 or 3.
+    pub major: u8,
+    /// The hints, as `(name, value)` in the order the emulator sets them.
+    pub hints: Vec<(String, String)>,
+}
+
 /// All the tables of one target.
 ///
 /// The tables keep the [`VersionScheme`] they were parsed with, and that scheme is the target's:
@@ -110,6 +121,7 @@ pub struct VersionTables {
     dropped: Vec<DroppedKey>,
     id_forms: Vec<IdForm>,
     mirrors: Vec<Mirror>,
+    sdl: Vec<SdlTable>,
 }
 
 /// Why a table is refused: the file it is compiled from, the line, and what is wrong.
@@ -296,6 +308,19 @@ impl VersionTables {
             .map(|mirror| &mirror.twin)
     }
 
+    /// The SDL the target reads input through at `version`. A version that is not known, or is
+    /// newer than every row, gets the newest row: SDL moves forward, and an emulator's hints are
+    /// the likelier to hold for a later build than for an earlier one.
+    pub fn sdl(&self, version: Option<&Version>) -> Option<&SdlTable> {
+        version
+            .and_then(|version| self.sdl.iter().find(|row| row.range.contains(version)))
+            .or_else(|| {
+                self.sdl
+                    .iter()
+                    .max_by(|a, b| a.range.from.cmp(&b.range.from))
+            })
+    }
+
     /// The form the ids called `id` take in `version`.
     pub fn id_form(&self, id: &str, version: &Version) -> Lookup<&IdForm> {
         lookup(&self.id_forms, |f| (f.id == id, &f.range), version)
@@ -335,5 +360,7 @@ fn lookup<'a, T>(
     }
 }
 
+#[cfg(test)]
+mod sdl_tests;
 #[cfg(test)]
 mod tests;

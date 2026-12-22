@@ -19,7 +19,9 @@ use super::adapter::{
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::codec::{self, Format};
 use super::host::Host;
+use super::locate;
 use super::process::{ProcessList, run_state, runs_executable, worse};
+use super::sdl::SdlSource;
 use super::version::{self, VersionTables};
 use crate::intent::{Content, NativeEntry, NativeKey, Scope, SemanticEntry, Value};
 
@@ -74,6 +76,25 @@ impl RetroArchAdapter {
     }
 }
 
+impl RetroArchAdapter {
+    /// The joypad driver `install`'s `retroarch.cfg` names; `None` when it names none or the file
+    /// is not there yet.
+    fn joypad_driver(&self, install: &Install) -> Result<Option<String>, AdapterError> {
+        let Some(path) = install.files.get(CONFIG) else {
+            return Ok(None);
+        };
+        if !path.exists() {
+            return Ok(None);
+        }
+        let open = self.open(install, CONFIG)?;
+        let key = NativeKey::new(CONFIG, None, "input_joypad_driver");
+        Ok(match open.codec.get(&key)? {
+            Some(Value::String(driver)) => Some(driver),
+            _ => None,
+        })
+    }
+}
+
 impl Adapter for RetroArchAdapter {
     fn target(&self) -> &str {
         &self.name
@@ -88,6 +109,28 @@ impl Adapter for RetroArchAdapter {
             .iter()
             .map(|location| location.install(self.runtime.as_ref()))
             .collect()
+    }
+
+    /// The SDL of the joypad driver `retroarch.cfg` names: `sdl2` or `sdl3`, else none. A config
+    /// that cannot be read is taken to name `sdl2`, EmuDeck's, so `doctor` still checks it rather
+    /// than going quiet; one that is not there yet is RetroArch's default, `udev`.
+    fn sdl_source(&self, install: &Install) -> Option<SdlSource> {
+        let major = match self.joypad_driver(install) {
+            Ok(Some(driver)) if driver == "sdl3" => 3,
+            Ok(Some(driver)) if driver == "sdl2" => 2,
+            Ok(_) => return None,
+            Err(_) => 2,
+        };
+        let table = version::retroarch().sdl(install.version.as_ref())?;
+        let location = locate::find(
+            installs::locations(&self.host),
+            install,
+            self.runtime.as_ref(),
+        )?;
+        Some(SdlSource {
+            major,
+            ..SdlSource::new(table, &location.shipped())
+        })
     }
 
     fn file_path(&self, install: &Install, file: &str) -> Result<PathBuf, AdapterError> {

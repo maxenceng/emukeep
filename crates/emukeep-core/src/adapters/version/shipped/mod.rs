@@ -19,6 +19,11 @@ pub const SHIPPED: &[ShippedTable] = &[
         text: include_str!("data/azahar.toml"),
     },
     ShippedTable {
+        name: "cemu",
+        scheme: VersionScheme::Dotted,
+        text: include_str!("data/cemu.toml"),
+    },
+    ShippedTable {
         name: "eden",
         scheme: VersionScheme::DottedRc,
         text: include_str!("data/eden.toml"),
@@ -59,6 +64,12 @@ pub const SHIPPED: &[ShippedTable] = &[
 pub fn azahar() -> &'static VersionTables {
     static AZAHAR: OnceLock<VersionTables> = OnceLock::new();
     AZAHAR.get_or_init(|| shipped("azahar"))
+}
+
+/// Cemu's tables, which hold only the SDL it reads input through.
+pub fn cemu() -> &'static VersionTables {
+    static CEMU: OnceLock<VersionTables> = OnceLock::new();
+    CEMU.get_or_init(|| shipped("cemu"))
 }
 
 /// Eden's tables.

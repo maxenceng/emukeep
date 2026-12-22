@@ -13,6 +13,7 @@ use super::content::Resources;
 use super::host::Host;
 use super::locate;
 use super::process::{ProcessList, run_state, runs_executable, worse};
+use super::sdl::SdlSource;
 use super::version::{self, VersionTables};
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 
@@ -90,6 +91,11 @@ impl Adapter for Pcsx2Adapter {
             .iter()
             .map(|location| location.install(self.runtime.as_ref()))
             .collect()
+    }
+
+    fn sdl_source(&self, install: &Install) -> Option<SdlSource> {
+        let table = version::pcsx2().sdl(install.version.as_ref())?;
+        Some(SdlSource::new(table, &self.location(install)?.shipped()))
     }
 
     fn open(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError> {

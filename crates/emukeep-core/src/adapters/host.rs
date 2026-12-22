@@ -7,6 +7,9 @@ use std::path::{Path, PathBuf};
 /// Where the firmware says the machine's product name is.
 const DMI_PRODUCT_NAME: &str = "/sys/devices/virtual/dmi/id/product_name";
 
+/// What a Steam Deck's firmware calls itself: the LCD model and the OLED one.
+const DECK_PRODUCTS: [&str; 2] = ["Jupiter", "Galileo"];
+
 /// Where the user's home is, which variables are set, what is on `PATH` and where the system's
 /// Flatpak installation is. [`Host::at`] is a machine with nothing set and no system installs.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,6 +59,13 @@ impl Host {
                 .map(|name| name.trim().to_owned()),
             ..Self::at(home)
         }
+    }
+
+    /// Whether this is a Steam Deck: its firmware calls it `Jupiter` (LCD) or `Galileo` (OLED).
+    pub fn is_steam_deck(&self) -> bool {
+        self.product_name
+            .as_deref()
+            .is_some_and(|product| DECK_PRODUCTS.contains(&product))
     }
 
     /// The first of `names` that a directory of `PATH` holds as a file, looked for directory by

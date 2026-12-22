@@ -5,6 +5,8 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub mod adapters;
 pub mod apply;
+pub mod controllers;
 pub mod doctor;
 pub mod intent;
 mod json;
+mod json_read;

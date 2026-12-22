@@ -13,7 +13,9 @@ use std::path::{Path, PathBuf};
 use super::binary;
 use crate::adapters::locate::Located;
 use crate::adapters::version::{Version, VersionScheme};
-use crate::adapters::{AppImageRuntime, Host, Install, InstallKind, appimage, flatpak, metainfo};
+use crate::adapters::{
+    AppImageRuntime, Host, Install, InstallKind, Shipped, appimage, flatpak, metainfo,
+};
 
 /// Azahar's app id: the Flatpak's, and what its metainfo file is named after.
 pub(super) const FLATPAK_ID: &str = "org.azahar_emu.Azahar";
@@ -94,6 +96,18 @@ impl Located for Location {
 }
 
 impl Location {
+    /// What the install ships that SDL can be loaded from: a Flatpak's `/app`. An AppImage is not
+    /// unpacked, and a native install's libraries are the system's.
+    pub fn shipped(&self) -> Shipped {
+        match &self.origin {
+            Origin::Flatpak(files) => Shipped::Flatpak {
+                app_id: FLATPAK_ID.to_owned(),
+                files: files.clone(),
+            },
+            Origin::AppImage(_) | Origin::Native(_) => Shipped::Nothing,
+        }
+    }
+
     pub fn kind(&self) -> InstallKind {
         match self.origin {
             Origin::AppImage(_) => InstallKind::AppImage,
