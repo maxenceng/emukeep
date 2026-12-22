@@ -130,9 +130,10 @@ pub struct Report {
 }
 
 impl Report {
-    /// Whether the run succeeded: no stale binding remains, no fix was refused or failed, and
-    /// every file could be read and every pad listed. A drifted binding left by a run that did
-    /// not ask to fix it is not a failure.
+    /// Whether the run succeeded: no stale binding of an active config remains, no fix was
+    /// refused or failed, and every file could be read and every pad listed. A drifted binding
+    /// left by a run that did not ask to fix it is not a failure, nor is a stale binding of a
+    /// saved profile, which may be kept for a pad not connected now.
     pub fn succeeded(&self) -> bool {
         self.targets.iter().all(|target| match &target.state {
             TargetState::Refused(_) => false,
@@ -151,6 +152,7 @@ impl Line {
     fn is_acceptable(&self) -> bool {
         match (&self.verdict, &self.change) {
             (_, Change::Refused(_) | Change::Failed(_)) => false,
+            (Some(Verdict::Stale { .. }), _) if self.binding.slot.is_none() => true,
             (Some(Verdict::Stale { .. }), change) => *change == Change::Done,
             _ => true,
         }

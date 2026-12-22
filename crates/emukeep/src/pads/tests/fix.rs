@@ -151,7 +151,7 @@ fn a_stale_binding_with_no_pad_of_its_family_in_the_slot_stays_stale() {
 }
 
 #[test]
-fn a_saved_profiles_stale_binding_is_only_reported_even_with_yes() {
+fn a_saved_profiles_stale_binding_is_only_reported_even_with_yes_and_does_not_fail_the_run() {
     let machine = Machine1::cemu();
     let profile = machine.profiles().join("Deck-P1.xml");
     fs::copy(fixtures().join("codec/emudeck/cemu/Deck-P1.xml"), &profile).expect("copy");
@@ -173,6 +173,10 @@ fn a_saved_profiles_stale_binding_is_only_reported_even_with_yes() {
     );
     assert_ne!(line.change, Change::Done);
     assert_eq!(fs::read(&profile).expect("read"), before);
+    assert!(
+        report.succeeded(),
+        "a saved profile's stale binding is kept for a pad not connected now: it does not fail the run; {report:?}"
+    );
 }
 
 #[test]
