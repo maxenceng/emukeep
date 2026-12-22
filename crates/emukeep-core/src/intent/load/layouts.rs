@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use toml::Spanned;
 use toml::de::DeValue;
 
-use super::super::model::{Element, Hotkey, HotkeyEntry, Layout, NintendoButtons};
+use super::super::model::{Element, Hotkey, HotkeyEntry, Layout, Motion, Nintendo, Override};
 use super::{Loader, Source};
 use crate::layout::{self, Kind, System};
 
@@ -35,6 +35,7 @@ impl Loader<'_> {
                 system: system.name.to_owned(),
                 nintendo: None,
                 keep_keyboard: None,
+                motion: None,
                 controls: BTreeMap::new(),
                 families: BTreeMap::new(),
                 games: BTreeMap::new(),
@@ -49,8 +50,8 @@ impl Loader<'_> {
                             value,
                             "\"positions\" or \"labels\"",
                             |s| match s {
-                                "positions" => Some(NintendoButtons::Positions),
-                                "labels" => Some(NintendoButtons::Labels),
+                                "positions" => Some(Nintendo::Positions),
+                                "labels" => Some(Nintendo::Labels),
                                 _ => None,
                             },
                         );
@@ -58,6 +59,7 @@ impl Loader<'_> {
                     "keep_keyboard" => {
                         layout.keep_keyboard = self.boolean(source, "keep_keyboard", value);
                     }
+                    "motion" => layout.motion = self.motion(source, system, value),
                     "family" => layout.families = self.overrides(source, system, value, true),
                     "game" => layout.games = self.overrides(source, system, value, false),
                     control => {
@@ -71,15 +73,46 @@ impl Loader<'_> {
         }
     }
 
-    /// The `family` or `game` table of a layout: the controls each named family or game maps
-    /// differently.
+    /// The motion source of a layout, a family or a game: refused for a system with no motion,
+    /// and for a source a target of the system cannot read.
+    fn motion(
+        &mut self,
+        source: &Source,
+        system: &System,
+        value: &Spanned<DeValue<'_>>,
+    ) -> Option<Motion> {
+        let motion = self.choice(
+            source,
+            "motion",
+            value,
+            "\"pad\", \"dsu\" or \"off\"",
+            Motion::named,
+        )?;
+        let problem = if !layout::has_motion(system.name) {
+            Some(format!(
+                "`{}` has no motion: a motion source is for {}",
+                system.name,
+                layout::motion_systems()
+            ))
+        } else {
+            self.catalog.layout_motion_problem(system.name, motion)
+        };
+        if let Some(problem) = problem {
+            self.problem(source.place(value.span()), problem);
+            return None;
+        }
+        Some(motion)
+    }
+
+    /// The `family` or `game` table of a layout: the controls and the motion each named family
+    /// or game changes.
     fn overrides(
         &mut self,
         source: &Source,
         system: &System,
         value: &Spanned<DeValue<'_>>,
         families: bool,
-    ) -> BTreeMap<String, BTreeMap<String, Element>> {
+    ) -> BTreeMap<String, Override> {
         let kind = if families { "family" } else { "game" };
         let mut out = BTreeMap::new();
         let Some(table) = self.table(source, kind, value) else {
@@ -101,13 +134,17 @@ impl Loader<'_> {
             let Some(controls) = self.table(source, &format!("{kind}.{id}"), controls) else {
                 continue;
             };
-            let mut mapped = BTreeMap::new();
+            let mut changes = Override::default();
             for item in controls.iter() {
-                if let Some(element) = self.control(source, system, item) {
-                    mapped.insert(item.0.get_ref().to_string(), element);
+                if item.0.get_ref() == "motion" {
+                    changes.motion = self.motion(source, system, item.1);
+                } else if let Some(element) = self.control(source, system, item) {
+                    changes
+                        .controls
+                        .insert(item.0.get_ref().to_string(), element);
                 }
             }
-            out.insert(id, mapped);
+            out.insert(id, changes);
         }
         out
     }

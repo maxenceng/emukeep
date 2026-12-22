@@ -12,12 +12,15 @@ mod plan;
 mod systems;
 
 pub use element::Element;
-pub use entry::{LayoutEntry, Nintendo};
+pub use entry::{LayoutEntry, Motion, Nintendo, Override};
 pub use hotkey::{Hotkey, HotkeySet};
 pub use plan::{
     ConnectedFacts, FaceLabels, LayoutPlan, PlayerPad, PlayerPlan, ResolvedLayout, SystemPlan,
 };
-pub use systems::{Control, Face, Kind, SYSTEMS, System, element_problem, system, system_names};
+pub use systems::{
+    Control, Face, Kind, SYSTEMS, System, default_motion, element_problem, has_motion,
+    motion_systems, system, system_names,
+};
 
 /// The families of pads the intent names, besides a pad by its vendor and product
 /// (`054c:09cc`).

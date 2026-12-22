@@ -1,6 +1,7 @@
 //! The calls into libSDL3. Every `unsafe` block says what it relies on.
 //!
-//! The signatures are SDL3's (`SDL_init.h`, `SDL_hints.h`, `SDL_joystick.h`, `SDL_gamepad.h`).
+//! The signatures are SDL3's (`SDL_init.h`, `SDL_hints.h`, `SDL_joystick.h`, `SDL_gamepad.h`,
+//! `SDL_sensor.h`).
 //! SDL3's `bool` is a C `bool`, its `SDL_JoystickID` a `Uint32` and its `SDL_GUID` sixteen bytes
 //! returned by value.
 
@@ -58,6 +59,9 @@ struct Api {
     player_index_for_id: unsafe extern "C" fn(JoystickId) -> c_int,
     mapping_for_id: unsafe extern "C" fn(JoystickId) -> *mut c_char,
     label_for_type: unsafe extern "C" fn(c_int, c_int) -> c_int,
+    open_gamepad: unsafe extern "C" fn(JoystickId) -> *mut c_void,
+    close_gamepad: unsafe extern "C" fn(*mut c_void),
+    gamepad_has_sensor: unsafe extern "C" fn(*mut c_void, c_int) -> bool,
 }
 
 /// The function `name` of `library`, which must have the type `T`.
@@ -100,6 +104,9 @@ impl Api {
                 player_index_for_id: symbol(library, "SDL_GetJoystickPlayerIndexForID")?,
                 mapping_for_id: symbol(library, "SDL_GetGamepadMappingForID")?,
                 label_for_type: symbol(library, "SDL_GetGamepadButtonLabelForType")?,
+                open_gamepad: symbol(library, "SDL_OpenGamepad")?,
+                close_gamepad: symbol(library, "SDL_CloseGamepad")?,
+                gamepad_has_sensor: symbol(library, "SDL_GamepadHasSensor")?,
             })
         }
     }
@@ -307,7 +314,30 @@ fn details_of(api: &Api, id: JoystickId, kind: c_int) -> PadDetails {
         player_index: u32::try_from(index).ok(),
         mapping: mapping.filter(|mapping| !mapping.is_empty()),
         labels: face_labels(api, kind),
+        sensors: sensors_of(api, id),
     }
+}
+
+/// `SDL_SENSOR_ACCEL` to `SDL_SENSOR_GYRO_R`: an accelerometer or a gyro, of the pad or of the
+/// left or right half of a pair of Joy-Cons.
+const MOTION_SENSORS: [c_int; 6] = [1, 2, 3, 4, 5, 6];
+
+/// Whether SDL reads a gyro or an accelerometer on joystick `id`; `None` when it cannot open it
+/// as a gamepad.
+fn sensors_of(api: &Api, id: JoystickId) -> Option<bool> {
+    // SAFETY: SDL is started and `id` is listed; a null gamepad is a failure to open it, or a
+    // joystick that is no gamepad.
+    let gamepad = unsafe { (api.open_gamepad)(id) };
+    if gamepad.is_null() {
+        return None;
+    }
+    let found = MOTION_SENSORS
+        .iter()
+        // SAFETY: `gamepad` is open until it is closed below; the call only reads.
+        .any(|sensor| unsafe { (api.gamepad_has_sensor)(gamepad, *sensor) });
+    // SAFETY: `gamepad` was opened above and is closed once.
+    unsafe { (api.close_gamepad)(gamepad) };
+    Some(found)
 }
 
 /// The letters SDL prints on a pad of type `kind`'s four face buttons, or `None` when SDL gives

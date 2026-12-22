@@ -204,3 +204,32 @@ fn with_no_pad_the_layout_is_skipped_with_a_warning_naming_the_target() {
     );
     assert_eq!(fixture.home.read(CONFIG), before);
 }
+
+#[test]
+fn a_dsu_motion_reads_emudecks_gyro_server_and_off_removes_the_motion_keys() {
+    let fixture = eden("[layout.switch]\nmotion = \"dsu\"\n");
+
+    run(&fixture, &pads(), Flags::default());
+
+    let text = fixture.home.read(CONFIG);
+    let dsu =
+        "\"engine:cemuhookudp,guid:0000000000000000000000007f000001,port:26760,pad:0,motion:0\"";
+    assert_eq!(line(&text, "player_0_motionleft"), dsu);
+    assert_eq!(line(&text, "player_0_motionright"), dsu);
+    let again = run(&fixture, &pads(), Flags::default());
+    assert_eq!(again.targets[0].status, Status::Unchanged, "{again:?}");
+
+    fixture.intent_file("emukeep.toml", "[layout.switch]\nmotion = \"off\"\n");
+    run(&fixture, &pads(), Flags::default());
+    let text = fixture.home.read(CONFIG);
+    assert!(
+        !text.lines().any(|l| l.starts_with("player_0_motionleft")),
+        "{text}"
+    );
+    assert!(
+        !text.lines().any(|l| l.starts_with("player_0_motionright")),
+        "{text}"
+    );
+    // The other bindings stay.
+    assert!(text.contains("player_0_button_a="), "{text}");
+}

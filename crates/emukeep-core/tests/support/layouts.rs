@@ -38,27 +38,40 @@ pub fn ds4(order: usize) -> ConnectedPad {
                     .to_owned(),
             ),
             labels: None,
+            sensors: Some(true),
         },
     }
+}
+
+/// `pad` as a pad SDL reads no motion sensor on.
+pub fn without_sensors(mut pad: ConnectedPad) -> ConnectedPad {
+    pad.details.sensors = Some(false);
+    pad
 }
 
 impl Layouts for Pads {
     fn plan(
         &self,
         intent: &Intent,
-        _: &str,
-        _: &dyn emukeep_core::adapters::Adapter,
+        target: &str,
+        adapter: &dyn emukeep_core::adapters::Adapter,
         _: &emukeep_core::adapters::Install,
     ) -> Result<LayoutPlan, String> {
         let roster = self
             .pads
             .as_ref()
             .map(|pads| Roster::new(pads.clone(), &Hardware::other()));
-        let entries = intent.layout_entries();
+        let systems = adapter.layout_systems();
+        let entries: Vec<_> = intent
+            .layout_entries()
+            .into_iter()
+            .filter(|entry| systems.contains(&entry.system.as_str()))
+            .collect();
         let set = intent.hotkeys().map(|entry| hotkeys(&entry.combos));
         Ok(plan(
             roster.as_ref(),
             &Wanted {
+                target,
                 layouts: &entries,
                 hotkeys: set.as_ref(),
                 order: Order {

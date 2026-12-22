@@ -1,7 +1,7 @@
 //! The pad bindings PCSX2 and DuckStation share: `SDL-<n>/<element>` values in `[PadN]` and
 //! `[Hotkeys]`, which an INI file holds one per line.
 
-use super::{self as seat, Axis, Seat, Source, Stick};
+use super::{self as player_slot, Axis, PlayerSlot, Source, Stick};
 use crate::adapters::AdapterError;
 use crate::adapters::adapter::OpenFile;
 use crate::intent::Value;
@@ -44,15 +44,15 @@ const STICKS: [(&str, [&str; 4]); 2] = [
     ("right_stick", ["RUp", "RRight", "RDown", "RLeft"]),
 ];
 
-/// The hotkeys of `set` bound on the pad of `seat`.
+/// The hotkeys of `set` bound on the pad of `player`.
 pub(in crate::adapters) fn hotkeys(
     file: &mut OpenFile,
-    seat: &Seat<'_>,
+    player: &PlayerSlot<'_>,
     set: &HotkeySet,
     keep_keyboard: bool,
     kind: &PadKind,
 ) -> Result<(), AdapterError> {
-    let index = seat.sdl_index();
+    let index = player.sdl_index();
     for (hotkey, key) in kind.hotkeys {
         let Some(combo) = set.combo(*hotkey) else {
             continue;
@@ -62,7 +62,7 @@ pub(in crate::adapters) fn hotkeys(
             .map(|element| binding(index, *element))
             .collect::<Vec<_>>()
             .join(" & ");
-        seat::bind(file, "Hotkeys", key, &[joined], &|line| {
+        player_slot::bind(file, "Hotkeys", key, &[joined], &|line| {
             keep_keyboard && is_keyboard(line)
         })?;
     }
@@ -72,13 +72,13 @@ pub(in crate::adapters) fn hotkeys(
 /// The bindings of one player's `[PadN]`.
 pub(in crate::adapters) fn pad(
     file: &mut OpenFile,
-    seat: &Seat<'_>,
+    player: &PlayerSlot<'_>,
     layout: &ResolvedLayout,
     kind: &PadKind,
 ) -> Result<(), AdapterError> {
-    let section = format!("Pad{}", seat.slot + 1);
-    let index = seat.sdl_index();
-    seat::put(
+    let section = format!("Pad{}", player.slot + 1);
+    let index = player.sdl_index();
+    player_slot::put(
         file,
         &section,
         "Type",
@@ -92,7 +92,7 @@ pub(in crate::adapters) fn pad(
             .map(|element| binding(index, *element))
             .into_iter()
             .collect();
-        seat::bind(file, &section, key, &ours, &keep)?;
+        player_slot::bind(file, &section, key, &ours, &keep)?;
     }
     for (control, keys) in STICKS {
         let element = layout.controls.get(control).copied();
@@ -101,12 +101,12 @@ pub(in crate::adapters) fn pad(
                 .map(|element| stick_binding(index, element, direction))
                 .into_iter()
                 .collect();
-            seat::bind(file, &section, key, &ours, &keep)?;
+            player_slot::bind(file, &section, key, &ours, &keep)?;
         }
     }
     for motor in ["LargeMotor", "SmallMotor"] {
         let ours = [format!("SDL-{index}/{motor}")];
-        seat::bind(file, &section, motor, &ours, &keep)?;
+        player_slot::bind(file, &section, motor, &ours, &keep)?;
     }
     Ok(())
 }

@@ -1,11 +1,14 @@
 //! Giving each control of a system its element for one player: the shipped defaults, then the
-//! intent's layout, then the override of the pad's family, then the override of the game.
+//! intent's layout, then the override of the pad's family (a maker's, then a model's), then the
+//! override of the game. The motion source resolves the same way, from the system's default.
 
 use std::collections::BTreeMap;
 
 use super::default_controls;
 use crate::controllers::{ConnectedPad, Family, PadType};
-use crate::layout::{self, Element, FaceLabels, LayoutEntry, Nintendo, ResolvedLayout, SystemPlan};
+use crate::layout::{
+    self, Element, FaceLabels, LayoutEntry, Nintendo, Override, ResolvedLayout, SystemPlan,
+};
 
 /// The layout `entry` gives a player on `pad`, as the one every game gets and one for each game
 /// the layout names. A player with no pad gets no family override. `None` for a system with no
@@ -25,26 +28,37 @@ pub fn resolve(entry: &LayoutEntry, pad: Option<&ConnectedPad>) -> Option<System
         }
     }
     controls.extend(entry.controls.clone());
-    for (name, family) in &entry.families {
-        if pad.is_some_and(|pad| in_family(name, pad)) {
-            controls.extend(family.clone());
-        }
+    // `None` leaves the emulator's motion as it is: the system has none, or neither its default
+    // nor the layout names a source.
+    let mut motion = entry.motion.or(layout::default_motion(system.name));
+    // A maker's family applies before a model's (`054c:09cc`), so the model's wins.
+    let mut families: Vec<(&String, &Override)> = entry
+        .families
+        .iter()
+        .filter(|(name, _)| pad.is_some_and(|pad| in_family(name, pad)))
+        .collect();
+    families.sort_by_key(|(name, _)| name.contains(':'));
+    for (_, family) in families {
+        controls.extend(family.controls.clone());
+        motion = family.motion.or(motion);
     }
-    let resolved = |controls| ResolvedLayout {
+    let resolved = |controls, motion| ResolvedLayout {
         controls,
         keep_keyboard: entry.keep_keyboard,
+        motion,
     };
     let games = entry
         .games
         .iter()
         .map(|(id, own)| {
             let mut game = controls.clone();
-            game.extend(own.clone());
-            (id.clone(), resolved(game))
+            game.extend(own.controls.clone());
+            let game_motion = own.motion.or(motion);
+            (id.clone(), resolved(game, game_motion))
         })
         .collect();
     Some(SystemPlan {
-        global: resolved(controls),
+        global: resolved(controls, motion),
         games,
     })
 }
@@ -72,6 +86,7 @@ fn face_labels(pad: Option<&ConnectedPad>) -> FaceLabels {
 mod tests {
     use super::*;
     use crate::controllers::{PadDetails, SdlGuid};
+    use crate::layout::Motion;
 
     fn pad(vendor: u16, product: u16, kind: PadType) -> ConnectedPad {
         ConnectedPad {
@@ -90,6 +105,20 @@ mod tests {
         LayoutEntry {
             system: system.to_owned(),
             ..LayoutEntry::default()
+        }
+    }
+
+    fn changes<const N: usize>(controls: [(String, Element); N]) -> Override {
+        Override {
+            controls: controls.into(),
+            motion: None,
+        }
+    }
+
+    fn motion(motion: Motion) -> Override {
+        Override {
+            controls: BTreeMap::new(),
+            motion: Some(motion),
         }
     }
 
@@ -127,9 +156,10 @@ mod tests {
     fn a_family_override_beats_the_layout_and_applies_to_a_pad_of_the_family_only() {
         let mut layout = entry("gamecube");
         layout.controls.insert("z".into(), Element::L1);
-        layout
-            .families
-            .insert("steam".into(), [("z".to_owned(), Element::Paddle1)].into());
+        layout.families.insert(
+            "steam".into(),
+            changes([("z".to_owned(), Element::Paddle1)]),
+        );
         let deck = pad(0x28de, 0x1205, PadType::Steam);
         let dualshock = pad(0x054c, 0x09cc, PadType::Ps4);
 
@@ -145,12 +175,13 @@ mod tests {
     #[test]
     fn a_game_override_beats_the_family_override() {
         let mut layout = entry("gamecube");
-        layout
-            .families
-            .insert("steam".into(), [("z".to_owned(), Element::Paddle1)].into());
+        layout.families.insert(
+            "steam".into(),
+            changes([("z".to_owned(), Element::Paddle1)]),
+        );
         layout
             .games
-            .insert("GALE01".into(), [("z".to_owned(), Element::R2)].into());
+            .insert("GALE01".into(), changes([("z".to_owned(), Element::R2)]));
         let deck = pad(0x28de, 0x1205, PadType::Steam);
 
         let plan = resolve(&layout, Some(&deck)).expect("a layout");
@@ -166,7 +197,7 @@ mod tests {
         let mut layout = entry("gamecube");
         layout
             .families
-            .insert("054c:09cc".into(), [("z".to_owned(), Element::L1)].into());
+            .insert("054c:09cc".into(), changes([("z".to_owned(), Element::L1)]));
 
         let ds4 = resolve(&layout, Some(&pad(0x054c, 0x09cc, PadType::Ps4))).expect("a layout");
         let ds5 = resolve(&layout, Some(&pad(0x054c, 0x0ce6, PadType::Ps5))).expect("a layout");
@@ -232,11 +263,71 @@ mod tests {
     fn keep_keyboard_is_carried_to_every_resolved_layout() {
         let mut layout = entry("ps2");
         layout.keep_keyboard = true;
-        layout.games.insert("X_1".into(), BTreeMap::new());
+        layout.games.insert("X_1".into(), Override::default());
 
         let plan = resolve(&layout, None).expect("a layout");
 
         assert!(plan.global.keep_keyboard);
         assert!(plan.games["X_1"].keep_keyboard);
+    }
+
+    #[test]
+    fn a_models_family_override_beats_its_makers_whatever_the_names_sort_as() {
+        let mut layout = entry("gamecube");
+        layout.families.insert(
+            "playstation".into(),
+            changes([("z".to_owned(), Element::L1)]),
+        );
+        layout
+            .families
+            .insert("054c:09cc".into(), changes([("z".to_owned(), Element::R1)]));
+        let dualshock = pad(0x054c, 0x09cc, PadType::Ps4);
+        let dualsense = pad(0x054c, 0x0ce6, PadType::Ps5);
+
+        let on_ds4 = resolve(&layout, Some(&dualshock)).expect("a layout");
+        let on_ds5 = resolve(&layout, Some(&dualsense)).expect("a layout");
+
+        assert_eq!(control(&on_ds4.global, "z"), Some(Element::R1));
+        assert_eq!(control(&on_ds5.global, "z"), Some(Element::L1));
+    }
+
+    #[test]
+    fn motion_defaults_to_the_pad_for_wii_u_and_switch_and_is_left_alone_elsewhere() {
+        let motion_of = |system: &str| {
+            resolve(&entry(system), None)
+                .expect("a layout")
+                .global
+                .motion
+        };
+
+        assert_eq!(motion_of("wiiu"), Some(Motion::Pad));
+        assert_eq!(motion_of("switch"), Some(Motion::Pad));
+        assert_eq!(motion_of("wii"), None);
+        assert_eq!(motion_of("3ds"), None);
+        assert_eq!(motion_of("gamecube"), None);
+        assert_eq!(motion_of("ps2"), None);
+    }
+
+    #[test]
+    fn motion_resolves_from_the_layout_then_the_family_then_the_game() {
+        let mut layout = entry("switch");
+        layout.motion = Some(Motion::Dsu);
+        layout.families.insert("steam".into(), motion(Motion::Pad));
+        layout
+            .games
+            .insert("0100000000010000".into(), motion(Motion::Off));
+        layout
+            .games
+            .insert("0100000000020000".into(), Override::default());
+        let deck = pad(0x28de, 0x1205, PadType::Steam);
+        let dualshock = pad(0x054c, 0x09cc, PadType::Ps4);
+
+        let on_ds4 = resolve(&layout, Some(&dualshock)).expect("a layout");
+        let on_deck = resolve(&layout, Some(&deck)).expect("a layout");
+
+        assert_eq!(on_ds4.global.motion, Some(Motion::Dsu));
+        assert_eq!(on_deck.global.motion, Some(Motion::Pad));
+        assert_eq!(on_deck.games["0100000000010000"].motion, Some(Motion::Off));
+        assert_eq!(on_deck.games["0100000000020000"].motion, Some(Motion::Pad));
     }
 }

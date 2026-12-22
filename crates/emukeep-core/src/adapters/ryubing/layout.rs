@@ -6,9 +6,9 @@ use super::{CONFIG, RyubingAdapter};
 use crate::adapters::adapter::{Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile};
 use crate::adapters::bindings::ControllerIdForm;
 use crate::adapters::codec::Format;
-use crate::adapters::seat::{self, Seat, Source, Stick};
+use crate::adapters::player_slot::{self, PlayerSlot, Source, Stick};
 use crate::intent::{NativeKey, Value};
-use crate::layout::{Element, FaceLabels, LayoutPlan, ResolvedLayout};
+use crate::layout::{Element, FaceLabels, LayoutPlan, Motion, ResolvedLayout};
 
 /// The system Ryubing renders a layout of.
 pub(super) const SYSTEM: &str = "switch";
@@ -46,11 +46,11 @@ fn button(element: Element, labels: FaceLabels) -> &'static str {
         Source::Button(19) => "Paddle4",
         Source::Button(20) => "Touchpad",
         Source::Half {
-            axis: seat::Axis::LeftTrigger,
+            axis: player_slot::Axis::LeftTrigger,
             ..
         } => "LeftTrigger",
         Source::Half {
-            axis: seat::Axis::RightTrigger,
+            axis: player_slot::Axis::RightTrigger,
             ..
         } => "RightTrigger",
         _ => "Unbound",
@@ -158,6 +158,38 @@ impl NewValue {
     }
 }
 
+/// The values of an item's `motion` that `motion` writes: none to leave them as they are. A DSU
+/// server is the one EmuDeck's `GyroDSU` serves the Deck's gyro on, slot 0 at 127.0.0.1:26760.
+fn motion_values(motion: Option<Motion>) -> Vec<(&'static str, Value)> {
+    let backend = |name: &str| ("motion_backend", Value::String(name.to_owned()));
+    match motion {
+        None => Vec::new(),
+        Some(Motion::Pad) => vec![
+            backend("GamepadDriver"),
+            ("enable_motion", Value::Boolean(true)),
+        ],
+        Some(Motion::Dsu) => vec![
+            backend("CemuHook"),
+            ("dsu_server_host", Value::String("127.0.0.1".to_owned())),
+            ("dsu_server_port", Value::Integer(26760)),
+            ("slot", Value::Integer(0)),
+            ("alt_slot", Value::Integer(0)),
+            ("mirror_input", Value::Boolean(false)),
+            ("enable_motion", Value::Boolean(true)),
+        ],
+        Some(Motion::Off) => vec![("enable_motion", Value::Boolean(false))],
+    }
+}
+
+/// Whether item `index` of `input_config` is a pad's: its `backend` is one of the gamepad ones.
+fn is_gamepad(file: &OpenFile, index: usize) -> Result<bool, AdapterError> {
+    let key = NativeKey::new(CONFIG, Some(&format!("input_config/{index}")), "backend");
+    Ok(matches!(
+        file.codec.get(&key)?,
+        Some(Value::String(backend)) if backend.starts_with("Gamepad")
+    ))
+}
+
 /// The index of the item of `player` in `input_config`, when the list has one; `Ok(None)` when it
 /// has not.
 fn item_of(file: &OpenFile, names: &[&str]) -> Result<Option<usize>, AdapterError> {
@@ -198,26 +230,35 @@ impl RyubingAdapter {
         &self,
         install: &Install,
         plan: &LayoutPlan,
-        seat: &Seat<'_>,
+        player: &PlayerSlot<'_>,
         layout: &ResolvedLayout,
         file: &mut OpenFile,
     ) -> Result<bool, AdapterError> {
-        let Some(id) = seat::pad_id(self, install, plan, seat) else {
+        let Some(id) = player_slot::pad_id(self, install, plan, player) else {
             return Ok(false);
         };
-        let handheld = !plan.docked && seat.slot == 0 && seat.builtin;
-        let player = if handheld {
+        let handheld = player.handheld;
+        let index_name = if handheld {
             "Handheld".to_owned()
         } else {
-            format!("Player{}", seat.slot + 1)
+            format!("Player{}", player.slot + 1)
         };
-        let names = if seat.slot == 0 {
+        let names = if player.slot == 0 {
             vec!["Player1", "Handheld"]
         } else {
-            vec![player.as_str()]
+            vec![index_name.as_str()]
         };
         let index = match item_of(file, &names)? {
-            Some(index) => index,
+            // A pad's item keeps the settings it has; a keyboard's has none of a pad's, which
+            // Ryubing needs (a stick with no range is dead, an item with no motion is refused),
+            // so it is given what a new one starts with.
+            Some(index) if is_gamepad(file, index)? => index,
+            Some(index) => {
+                for (section, key, new) in NEW {
+                    set(file, index, section, key, new.value())?;
+                }
+                index
+            }
             None => {
                 file.codec.push_object("input_config")?;
                 let index = items(file) - 1;
@@ -231,7 +272,7 @@ impl RyubingAdapter {
             Ok(ControllerIdForm::RyubingSdl2) => "GamepadSDL2",
             _ => "GamepadSDL3",
         };
-        let labels = seat
+        let labels = player
             .pad
             .and_then(|pad| pad.labels)
             .unwrap_or(FaceLabels::XBOX);
@@ -255,9 +296,12 @@ impl RyubingAdapter {
             "controller_type",
             Value::String(kind.to_owned()),
         )?;
-        set(file, index, "", "player_index", Value::String(player))?;
+        set(file, index, "", "player_index", Value::String(index_name))?;
         for (section, key, value) in values(layout, labels) {
             set(file, index, section, key, value)?;
+        }
+        for (key, value) in motion_values(layout.motion) {
+            set(file, index, "motion", key, value)?;
         }
         Ok(true)
     }
@@ -268,8 +312,8 @@ impl RyubingAdapter {
         plan: &LayoutPlan,
         files: &mut GlobalFiles,
     ) -> Result<(), AdapterError> {
-        let seats = seat::seats(plan);
-        if !seats.iter().any(|seat| seat.layout(SYSTEM).is_some()) {
+        let players = player_slot::players(plan);
+        if !players.iter().any(|player| player.layout(SYSTEM).is_some()) {
             return Ok(());
         }
         let path = install
@@ -279,17 +323,17 @@ impl RyubingAdapter {
                 target: self.name.clone(),
                 file: CONFIG.to_owned(),
             })?;
-        let file = seat::own(files, &self.name, CONFIG, path, Format::Json)?;
+        let file = player_slot::own(files, &self.name, CONFIG, path, Format::Json)?;
         let mut warnings = Vec::new();
-        for seat in seats.iter().take(PLAYERS) {
-            let Some(layout) = seat.layout(SYSTEM) else {
+        for player in players.iter().take(PLAYERS) {
+            let Some(layout) = player.layout(SYSTEM) else {
                 continue;
             };
-            if !self.player(install, plan, seat, layout, file)? {
+            if !self.player(install, plan, player, layout, file)? {
                 warnings.push(format!(
                     "the Switch layout of {} is skipped for player {}: no id for the pad",
                     self.name,
-                    seat.slot + 1
+                    player.slot + 1
                 ));
             }
         }
@@ -304,26 +348,27 @@ impl RyubingAdapter {
         plan: &LayoutPlan,
         files: &mut GameFiles,
     ) -> Result<(), AdapterError> {
-        let seats = seat::seats(plan);
-        if !seats
+        let players = player_slot::players(plan);
+        if !players
             .iter()
-            .any(|seat| seat.game_layout(SYSTEM, id).is_some())
+            .any(|player| player.game_layout(SYSTEM, id).is_some())
         {
             return Ok(());
         }
         let path = self.game_file(install, id, CONFIG)?;
-        let file = seat::settings_with(files, &path, || self.open_game(install, id, CONFIG))?;
+        let file =
+            player_slot::settings_with(files, &path, || self.open_game(install, id, CONFIG))?;
         let key = NativeKey::new(CONFIG, None, "use_input_global_config");
         file.codec.set(&key, &Value::Boolean(false))?;
         let mut warnings = Vec::new();
-        for seat in seats.iter().take(PLAYERS) {
-            let Some(layout) = seat.game_layout(SYSTEM, id) else {
+        for player in players.iter().take(PLAYERS) {
+            let Some(layout) = player.game_layout(SYSTEM, id) else {
                 continue;
             };
-            if !self.player(install, plan, seat, layout, file)? {
+            if !self.player(install, plan, player, layout, file)? {
                 warnings.push(format!(
                     "the layout of `{id}` is skipped for player {}: no id for the pad",
-                    seat.slot + 1
+                    player.slot + 1
                 ));
             }
         }

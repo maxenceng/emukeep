@@ -7,7 +7,7 @@ use super::RetroArchAdapter;
 use super::names::CONFIG;
 use crate::adapters::adapter::{AdapterError, GameFiles, GlobalFiles, Install, OpenFile};
 use crate::adapters::codec::Format;
-use crate::adapters::seat::{self, Axis, Seat, Source, Stick};
+use crate::adapters::player_slot::{self, Axis, PlayerSlot, Source, Stick};
 use crate::intent::Value;
 use crate::layout::{Element, Hotkey, HotkeySet, LayoutPlan, ResolvedLayout};
 
@@ -110,20 +110,20 @@ fn axis_text(axis: Axis, positive: bool) -> String {
 
 /// Sets `key` to the text `value`.
 fn put(file: &mut OpenFile, key: &str, value: &str) -> Result<(), AdapterError> {
-    seat::put_top(file, key, Value::String(value.to_owned()))
+    player_slot::put_top(file, key, Value::String(value.to_owned()))
 }
 
 /// The bindings of one player: what each control is on the pad, and the pad.
-fn player(
+fn bind_player(
     file: &mut OpenFile,
-    seat: &Seat<'_>,
+    player: &PlayerSlot<'_>,
     layout: &ResolvedLayout,
 ) -> Result<(), AdapterError> {
-    let n = seat.slot + 1;
+    let n = player.slot + 1;
     put(
         file,
         &format!("input_player{n}_joypad_index"),
-        &seat.sdl_index().to_string(),
+        &player.sdl_index().to_string(),
     )?;
     let mut bind = |name: &str, source: Option<Source>| -> Result<(), AdapterError> {
         let (button, axis) = source.map_or_else(|| ("nul".to_owned(), "nul".to_owned()), forms);
@@ -167,8 +167,8 @@ impl RetroArchAdapter {
         plan: &LayoutPlan,
         files: &mut GlobalFiles,
     ) -> Result<(), AdapterError> {
-        let seats = seat::seats(plan);
-        let mapped = seats.iter().any(|seat| seat.layout(SYSTEM).is_some());
+        let players = player_slot::players(plan);
+        let mapped = players.iter().any(|player| player.layout(SYSTEM).is_some());
         if !mapped && plan.hotkeys.is_none() {
             return Ok(());
         }
@@ -179,10 +179,10 @@ impl RetroArchAdapter {
                 target: self.name.clone(),
                 file: CONFIG.to_owned(),
             })?;
-        let config = seat::own(files, &self.name, CONFIG, path, Format::RetroArchCfg)?;
+        let config = player_slot::own(files, &self.name, CONFIG, path, Format::RetroArchCfg)?;
         let driver = config
             .codec
-            .get(&seat::key_of(config, None, "input_joypad_driver"))?;
+            .get(&player_slot::key_of(config, None, "input_joypad_driver"))?;
         if driver != Some(Value::String(DRIVER.to_owned())) {
             files.warnings.push(format!(
                 "`{}` is skipped: its joypad driver is not `{DRIVER}`, whose button numbers the layout is written in; set `input_joypad_driver` to `{DRIVER}` as a native entry",
@@ -191,9 +191,9 @@ impl RetroArchAdapter {
             return Ok(());
         }
         let mut warnings = Vec::new();
-        for seat in seats.iter().take(PLAYERS) {
-            if let Some(layout) = seat.layout(SYSTEM) {
-                player(config, seat, layout)?;
+        for player in players.iter().take(PLAYERS) {
+            if let Some(layout) = player.layout(SYSTEM) {
+                bind_player(config, player, layout)?;
             }
         }
         if let Some(set) = plan.hotkeys.as_ref() {
@@ -210,10 +210,10 @@ impl RetroArchAdapter {
         plan: &LayoutPlan,
         files: &mut GameFiles,
     ) -> Result<(), AdapterError> {
-        let seats = seat::seats(plan);
-        if !seats
+        let players = player_slot::players(plan);
+        if !players
             .iter()
-            .any(|seat| seat.game_layout(SYSTEM, id).is_some())
+            .any(|player| player.game_layout(SYSTEM, id).is_some())
         {
             return Ok(());
         }
@@ -231,10 +231,11 @@ impl RetroArchAdapter {
             return Ok(());
         }
         for path in overrides {
-            let file = seat::beside(files, &self.name, "override", &path, Format::RetroArchCfg)?;
-            for seat in seats.iter().take(PLAYERS) {
-                if let Some(layout) = seat.game_layout(SYSTEM, id) {
-                    player(file, seat, layout)?;
+            let file =
+                player_slot::beside(files, &self.name, "override", &path, Format::RetroArchCfg)?;
+            for player in players.iter().take(PLAYERS) {
+                if let Some(layout) = player.game_layout(SYSTEM, id) {
+                    bind_player(file, player, layout)?;
                 }
             }
         }

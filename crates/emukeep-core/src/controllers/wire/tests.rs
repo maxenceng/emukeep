@@ -88,6 +88,7 @@ fn the_details_sdl_gives_a_pad_read_back_whole() {
         player_index: Some(2),
         mapping: Some("0300,PS4 Controller,a:b0,dpup:h0.1,".to_owned()),
         labels: Some(FaceLabels::NINTENDO),
+        sensors: Some(false),
     };
 
     let (_, read) = read_output(&output("x", std::slice::from_ref(&detailed))).expect("output");

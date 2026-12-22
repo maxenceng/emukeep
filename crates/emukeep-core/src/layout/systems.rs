@@ -4,7 +4,7 @@
 //! with underscores, and they say what the control is on the emulated pad, so one layout serves
 //! every emulator of its system.
 
-use super::Element;
+use super::{Element, Motion};
 
 /// What a control takes: a button takes any element but a whole stick, a stick takes a whole one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -266,6 +266,28 @@ const PLAYSTATION: &[Control] = &[
 ];
 
 /// The system the intent calls `name`.
+/// Whether a layout of `system` may name a motion source: the systems whose pads have motion.
+pub fn has_motion(system: &str) -> bool {
+    matches!(system, "wii" | "wiiu" | "switch" | "3ds")
+}
+
+/// The motion source a system's layout writes when it names none: the pad for the Wii U and the
+/// Switch, whose games aim and steer with the gyro. `None` elsewhere: no motion is turned on, and
+/// the Wii's and the 3DS's emulators keep the motion they have.
+pub fn default_motion(system: &str) -> Option<Motion> {
+    matches!(system, "wiiu" | "switch").then_some(Motion::Pad)
+}
+
+/// The systems a layout may name a motion source for, for a message that lists them.
+pub fn motion_systems() -> String {
+    SYSTEMS
+        .iter()
+        .filter(|system| has_motion(system.name))
+        .map(|system| system.name)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 pub fn system(name: &str) -> Option<&'static System> {
     SYSTEMS.iter().find(|system| system.name == name)
 }

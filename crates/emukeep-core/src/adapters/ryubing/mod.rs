@@ -6,6 +6,7 @@
 //! names an enum key takes at each version, is checked before a value is written ([`entries`]).
 //! Mods and cheats are content ([`mods`], [`cheats`]).
 
+use crate::layout::Motion;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -23,6 +24,13 @@ use super::sdl::SdlSource;
 use super::version::{self, VersionTables};
 use crate::intent::{Content, NativeEntry, NativeKey, Scope, SemanticEntry};
 use crate::layout::LayoutPlan;
+
+/// The systems whose layouts the adapter renders.
+pub(super) const LAYOUT_SYSTEMS: &[&str] = &[layout::SYSTEM];
+
+/// The motion sources Ryubing's layout writes: the pad's sensors (`GamepadDriver`), a DSU server
+/// (`CemuHook`), or none.
+pub(super) const MOTION_SOURCES: &[Motion] = &[Motion::Pad, Motion::Dsu, Motion::Off];
 
 mod binary;
 mod bindings;
@@ -352,7 +360,7 @@ impl Adapter for RyubingAdapter {
     }
 
     fn layout_systems(&self) -> &'static [&'static str] {
-        &[layout::SYSTEM]
+        LAYOUT_SYSTEMS
     }
 
     fn layout_needs_pad_id(&self) -> bool {

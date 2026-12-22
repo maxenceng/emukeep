@@ -5,9 +5,9 @@
 use super::{AzaharAdapter, CONFIG};
 use crate::adapters::adapter::{AdapterError, GameFiles, GlobalFiles, Install};
 use crate::adapters::codec::Format;
-use crate::adapters::seat::{self, Source, Stick};
+use crate::adapters::player_slot::{self, Source, Stick};
 use crate::intent::Value;
-use crate::layout::{Element, LayoutPlan};
+use crate::layout::{Element, LayoutPlan, Motion};
 
 /// The system Azahar renders a layout of.
 pub(super) const SYSTEM: &str = "3ds";
@@ -70,6 +70,19 @@ fn stick(device: &str, element: Element) -> Option<String> {
     ))
 }
 
+/// Azahar's motion device for `motion`: the pad's sensors through SDL, the DSU server its
+/// `udp_input_*` settings name (EmuDeck's `GyroDSU`), or its own default, which tilts with the
+/// mouse and reads no sensor. `None` leaves the device as it is.
+fn motion_device(device: &str, motion: Option<Motion>) -> Option<String> {
+    Some(match motion? {
+        Motion::Pad => device.to_owned(),
+        Motion::Dsu => "engine:cemuhookudp".to_owned(),
+        Motion::Off => {
+            "engine:motion_emu,update_period:100,sensitivity:0.01,tilt_clamp:90.0".to_owned()
+        }
+    })
+}
+
 impl AzaharAdapter {
     pub(super) fn stage_layouts(
         &self,
@@ -77,25 +90,25 @@ impl AzaharAdapter {
         plan: &LayoutPlan,
         files: &mut GlobalFiles,
     ) -> Result<(), AdapterError> {
-        let seats = seat::seats(plan);
-        let Some(first) = seats.first() else {
+        let players = player_slot::players(plan);
+        let Some(first) = players.first() else {
             return Ok(());
         };
         let Some(layout) = first.layout(SYSTEM) else {
             return Ok(());
         };
-        for seat in seats
+        for player in players
             .iter()
             .skip(1)
-            .filter(|seat| seat.layout(SYSTEM).is_some())
+            .filter(|player| player.layout(SYSTEM).is_some())
         {
             files.warnings.push(format!(
                 "player {} of the 3DS layout is not written for {}: the 3DS has one player",
-                seat.slot + 1,
+                player.slot + 1,
                 self.name
             ));
         }
-        let Some(id) = seat::pad_id(self, install, plan, first) else {
+        let Some(id) = player_slot::pad_id(self, install, plan, first) else {
             files.warnings.push(format!(
                 "the 3DS layout of {} is skipped: no id for the pad of player 1",
                 self.name
@@ -110,20 +123,21 @@ impl AzaharAdapter {
                 target: self.name.clone(),
                 file: CONFIG.to_owned(),
             })?;
-        let config = seat::own(files, &self.name, CONFIG, path, Format::QtIni)?;
+        let config = player_slot::own(files, &self.name, CONFIG, path, Format::QtIni)?;
         // The profile the emulator uses is the one `profile` selects, counted from 0.
-        let selected = match config
-            .codec
-            .get(&seat::key_of(config, Some("Controls"), "profile"))?
-        {
-            Some(Value::Integer(n)) => n,
-            _ => 0,
-        };
+        let selected =
+            match config
+                .codec
+                .get(&player_slot::key_of(config, Some("Controls"), "profile"))?
+            {
+                Some(Value::Integer(n)) => n,
+                _ => 0,
+            };
         let profile = |key: &str| format!("profiles\\{}\\{key}", selected + 1);
         for (control, key) in BUTTONS.iter().chain([&RIGHT]) {
             if let Some(element) = layout.controls.get(*control) {
                 let value = Value::String(button(&device, *element));
-                seat::put(config, "Controls", &profile(key), value)?;
+                player_slot::put(config, "Controls", &profile(key), value)?;
             }
         }
         for (control, key) in [("circle_pad", "circle_pad"), ("c_stick", "c_stick")] {
@@ -132,8 +146,16 @@ impl AzaharAdapter {
                 .get(control)
                 .and_then(|element| stick(&device, *element))
             {
-                seat::put(config, "Controls", &profile(key), Value::String(value))?;
+                player_slot::put(config, "Controls", &profile(key), Value::String(value))?;
             }
+        }
+        if let Some(value) = motion_device(&device, layout.motion) {
+            player_slot::put(
+                config,
+                "Controls",
+                &profile("motion_device"),
+                Value::String(value),
+            )?;
         }
         Ok(())
     }
@@ -145,10 +167,10 @@ impl AzaharAdapter {
         plan: &LayoutPlan,
         files: &mut GameFiles,
     ) -> Result<(), AdapterError> {
-        let seats = seat::seats(plan);
-        if seats
+        let players = player_slot::players(plan);
+        if players
             .iter()
-            .any(|seat| seat.game_layout(SYSTEM, id).is_some())
+            .any(|player| player.game_layout(SYSTEM, id).is_some())
         {
             files.warnings.push(format!(
                 "the layout of `{id}` is not written for {}: Azahar has no per-game input, so the layout of the system is used",

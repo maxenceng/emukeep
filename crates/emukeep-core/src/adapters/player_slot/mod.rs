@@ -1,4 +1,4 @@
-//! What every adapter that renders a layout shares: the players of a plan as seats, the SDL
+//! What every adapter that renders a layout shares: the players of a plan as players, the SDL
 //! source an element is, and a file of the target opened for editing in the run.
 
 pub(super) mod sdl_ini;
@@ -16,17 +16,18 @@ use crate::intent::{NativeKey, Value};
 use crate::layout::{ConnectedFacts, LayoutPlan, PlayerPlan, ResolvedLayout};
 
 /// One player of a plan, with the pad that serves them.
-pub(super) struct Seat<'a> {
+pub(super) struct PlayerSlot<'a> {
     /// Zero for player 1.
     pub slot: usize,
     pub pad: Option<&'a ConnectedFacts>,
-    pub builtin: bool,
+    /// Whether the player is the Switch's handheld mode, which the plan decides.
+    pub handheld: bool,
     /// The pads of the plan that serve the player: one, or a left and a right Joy-Con.
     pub members: &'a [usize],
     pub player: &'a PlayerPlan,
 }
 
-impl<'a> Seat<'a> {
+impl<'a> PlayerSlot<'a> {
     /// The number SDL lists the pad under, which PCSX2 and DuckStation bind by; the player's slot
     /// when no pad is known, which binds the nth pad that appears.
     pub fn sdl_index(&self) -> usize {
@@ -45,17 +46,17 @@ impl<'a> Seat<'a> {
 }
 
 /// The players of `plan` in order.
-pub(super) fn seats(plan: &LayoutPlan) -> Vec<Seat<'_>> {
+pub(super) fn players(plan: &LayoutPlan) -> Vec<PlayerSlot<'_>> {
     plan.players
         .iter()
-        .map(|player| Seat {
+        .map(|player| PlayerSlot {
             slot: player.slot,
             pad: player
                 .pad
                 .as_ref()
                 .and_then(|pad| pad.members.first())
                 .and_then(|first| plan.connected.get(*first)),
-            builtin: player.pad.as_ref().is_some_and(|pad| pad.builtin),
+            handheld: player.handheld,
             members: player
                 .pad
                 .as_ref()
@@ -178,6 +179,26 @@ pub(super) fn put(
     Ok(())
 }
 
+/// Removes `key` of `section`, when the file has it.
+pub(super) fn remove(file: &mut OpenFile, section: &str, key: &str) -> Result<(), AdapterError> {
+    let at = key_of(file, Some(section), key);
+    file.codec.unset(&at)?;
+    Ok(())
+}
+
+/// Sets `key` of `section` to `value`, or removes it for `None`.
+pub(super) fn put_or_remove(
+    file: &mut OpenFile,
+    section: &str,
+    key: &str,
+    value: Option<Value>,
+) -> Result<(), AdapterError> {
+    match value {
+        Some(value) => put(file, section, key, value),
+        None => remove(file, section, key),
+    }
+}
+
 /// Sets the key `key` that is above any section to `value`.
 pub(super) fn put_top(file: &mut OpenFile, key: &str, value: Value) -> Result<(), AdapterError> {
     let at = key_of(file, None, key);
@@ -185,15 +206,15 @@ pub(super) fn put_top(file: &mut OpenFile, key: &str, value: Value) -> Result<()
     Ok(())
 }
 
-/// The id `adapter` writes for the pad of `seat` in `install`, in the form its version writes;
-/// `None` when the seat has no pad or the install writes none for it.
+/// The id `adapter` writes for the pad of `player` in `install`, in the form its version writes;
+/// `None` when the player has no pad or the install writes none for it.
 pub(super) fn pad_id(
     adapter: &dyn Adapter,
     install: &Install,
     plan: &LayoutPlan,
-    seat: &Seat<'_>,
+    player: &PlayerSlot<'_>,
 ) -> Option<String> {
-    if seat.members.is_empty() {
+    if player.members.is_empty() {
         return None;
     }
     let pads: Vec<PadFacts> = plan
@@ -204,7 +225,7 @@ pub(super) fn pad_id(
             name: pad.name.clone(),
         })
         .collect();
-    adapter.written_id(install, &pads, seat.members)
+    adapter.written_id(install, &pads, player.members)
 }
 
 /// The file at `path` among the game's settings files, opened with `open` and added when the

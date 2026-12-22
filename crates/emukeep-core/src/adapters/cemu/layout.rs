@@ -7,9 +7,9 @@ use std::path::PathBuf;
 use super::{CemuAdapter, GAME_FILE, installs};
 use crate::adapters::adapter::{Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile};
 use crate::adapters::codec::{self, Format};
-use crate::adapters::seat::{self, Axis, Seat, Source};
+use crate::adapters::player_slot::{self, Axis, PlayerSlot, Source};
 use crate::intent::Value;
-use crate::layout::{Element, LayoutPlan, ResolvedLayout};
+use crate::layout::{Element, LayoutPlan, Motion, ResolvedLayout};
 
 /// The system Cemu renders a layout of.
 pub(super) const SYSTEM: &str = "wiiu";
@@ -93,8 +93,8 @@ fn code(source: Source) -> u8 {
             if positive { 38 + n } else { 44 + n }
         }
         Source::Whole(stick) => match stick {
-            crate::adapters::seat::Stick::Left => 7,
-            crate::adapters::seat::Stick::Right => 8,
+            crate::adapters::player_slot::Stick::Left => 7,
+            crate::adapters::player_slot::Stick::Right => 8,
         },
     }
 }
@@ -133,23 +133,47 @@ fn mappings(kind: Kind, layout: &ResolvedLayout) -> Vec<(u8, u8)> {
     found
 }
 
-/// The `<controller>` blocks of `text` that are not an SDL pad's, which `keep_keyboard` keeps.
-fn other_devices(text: &str) -> String {
-    let mut kept = String::new();
+/// The `<controller>` blocks of `text`, each in emukeep's own line ends: the whole text is given
+/// the file's at the end, and a block kept with them would gain a carriage return on each run.
+fn blocks(text: &str) -> Vec<String> {
+    let mut found = Vec::new();
     let mut rest = text;
     while let Some(start) = rest.find("\t<controller>") {
         let Some(end) = rest[start..].find("</controller>") else {
             break;
         };
         let end = start + end + "</controller>".len();
-        let block = &rest[start..end];
-        if !block.contains("<api>SDLController</api>") {
-            kept.push_str(block);
-            kept.push('\n');
-        }
+        found.push(format!("{}\n", rest[start..end].replace("\r\n", "\n")));
         rest = rest[end..].trim_start_matches(['\r', '\n']);
     }
-    kept
+    found
+}
+
+fn is_api(block: &str, api: &str) -> bool {
+    block.contains(&format!("<api>{api}</api>"))
+}
+
+/// The DSU server a profile reads motion from: slot 0 at 127.0.0.1:26760, where EmuDeck's
+/// `GyroDSU` serves the Deck's gyro, as EmuDeck's own gyro profile has it.
+const DSU_BLOCK: &str = "\t<controller>\n\t\t<api>DSUController</api>\n\t\t<uuid>0</uuid>\n\t\t<display_name>Controller 1</display_name>\n\t\t<motion>true</motion>\n\t\t<ip>127.0.0.1</ip>\n\t\t<port>26760</port>\n\t\t<mappings />\n\t</controller>\n";
+
+/// What the profile's motion is: whether the SDL pad reads its own sensors, and the DSU block
+/// beside it, if any. `None` keeps what `existing` has, for a pad SDL reads no sensor on.
+fn motion_of(motion: Option<Motion>, existing: &[String]) -> (bool, Option<String>) {
+    match motion {
+        Some(Motion::Pad) => (true, None),
+        Some(Motion::Dsu) => (false, Some(DSU_BLOCK.to_owned())),
+        Some(Motion::Off) => (false, None),
+        None => (
+            existing.iter().any(|block| {
+                is_api(block, "SDLController") && block.contains("<motion>true</motion>")
+            }),
+            existing
+                .iter()
+                .find(|block| is_api(block, "DSUController"))
+                .cloned(),
+        ),
+    }
 }
 
 /// The profile file as emukeep writes it, for the pad `uuid` named `name`.
@@ -161,11 +185,16 @@ fn render(
     existing: &str,
     eol: &str,
 ) -> String {
+    let existing = blocks(existing);
+    let (sdl_motion, dsu) = motion_of(layout.motion, &existing);
     let mut text = String::new();
     text.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<emulated_controller>\n");
     text.push_str(&format!("\t<type>{}</type>\n", kind.name()));
     if matches!(kind, Kind::GamePad) {
         text.push_str("\t<toggle_display>0</toggle_display>\n");
+    }
+    if let Some(dsu) = dsu {
+        text.push_str(&dsu);
     }
     text.push_str("\t<controller>\n\t\t<api>SDLController</api>\n");
     text.push_str(&format!("\t\t<uuid>{uuid}</uuid>\n"));
@@ -173,8 +202,10 @@ fn render(
         "\t\t<display_name>{}</display_name>\n",
         escape(name)
     ));
-    // The motion is on for the games that aim with it, and the rumble is off.
-    text.push_str("\t\t<motion>true</motion>\n\t\t<rumble>0</rumble>\n");
+    // The motion as the layout's source says, and the rumble off.
+    text.push_str(&format!(
+        "\t\t<motion>{sdl_motion}</motion>\n\t\t<rumble>0</rumble>\n"
+    ));
     for axis in ["axis", "rotation", "trigger"] {
         text.push_str(&format!(
             "\t\t<{axis}>\n\t\t\t<deadzone>{DEADZONE}</deadzone>\n\t\t\t<range>1</range>\n\t\t</{axis}>\n"
@@ -188,7 +219,13 @@ fn render(
     }
     text.push_str("\t\t</mappings>\n\t</controller>\n");
     if layout.keep_keyboard {
-        text.push_str(&other_devices(existing));
+        // The keyboard and other devices; the SDL pad is written above, and a DSU server is the
+        // motion's.
+        for block in &existing {
+            if !is_api(block, "SDLController") && !is_api(block, "DSUController") {
+                text.push_str(block);
+            }
+        }
     }
     text.push_str("</emulated_controller>\n");
     if eol == "\r\n" {
@@ -226,20 +263,20 @@ impl CemuAdapter {
         Ok(config.join(installs::PROFILES).join(format!("{name}.xml")))
     }
 
-    /// Stages `seat`'s profile `name` for `layout`, when the pad has an id.
+    /// Stages `player`'s profile `name` for `layout`, when the pad has an id.
     fn stage_profile(
         &self,
         install: &Install,
         plan: &LayoutPlan,
-        seat: &Seat<'_>,
+        player: &PlayerSlot<'_>,
         layout: &ResolvedLayout,
         file: &mut OpenFile,
     ) -> Result<bool, AdapterError> {
         let _ = install;
-        let Some(uuid) = seat::pad_id(self, install, plan, seat) else {
+        let Some(uuid) = player_slot::pad_id(self, install, plan, player) else {
             return Ok(false);
         };
-        let name = seat.pad.map_or("", |pad| pad.name.as_str());
+        let name = player.pad.map_or("", |pad| pad.name.as_str());
         let eol = if file.original.contains("\r\n") {
             "\r\n"
         } else {
@@ -248,7 +285,7 @@ impl CemuAdapter {
         let existing = file.codec.render().to_owned();
         replace(
             file,
-            &render(Kind::of(seat.slot), &uuid, name, layout, &existing, eol),
+            &render(Kind::of(player.slot), &uuid, name, layout, &existing, eol),
         )?;
         Ok(true)
     }
@@ -259,17 +296,18 @@ impl CemuAdapter {
         plan: &LayoutPlan,
         files: &mut GlobalFiles,
     ) -> Result<(), AdapterError> {
-        for seat in seat::seats(plan) {
-            let Some(layout) = seat.layout(SYSTEM) else {
+        for player in player_slot::players(plan) {
+            let Some(layout) = player.layout(SYSTEM) else {
                 continue;
             };
-            let path = self.profile_path(install, &format!("controller{}", seat.slot))?;
-            let file = seat::own(files, &self.name, "controllerProfiles", &path, Format::Xml)?;
-            if !self.stage_profile(install, plan, &seat, layout, file)? {
+            let path = self.profile_path(install, &format!("controller{}", player.slot))?;
+            let file =
+                player_slot::own(files, &self.name, "controllerProfiles", &path, Format::Xml)?;
+            if !self.stage_profile(install, plan, &player, layout, file)? {
                 files.warnings.push(format!(
                     "the Wii U layout of {} is skipped for player {}: no id for the pad",
                     self.name,
-                    seat.slot + 1
+                    player.slot + 1
                 ));
             }
         }
@@ -283,16 +321,17 @@ impl CemuAdapter {
         plan: &LayoutPlan,
         files: &mut GameFiles,
     ) -> Result<(), AdapterError> {
-        let seats = seat::seats(plan);
+        let players = player_slot::players(plan);
         let mut selected = Vec::new();
-        for seat in &seats {
-            let Some(layout) = seat.game_layout(SYSTEM, id) else {
+        for player in &players {
+            let Some(layout) = player.game_layout(SYSTEM, id) else {
                 continue;
             };
-            let path = self.profile_path(install, &profile_name(id, seat.slot))?;
-            let file = seat::beside(files, &self.name, "controllerProfiles", &path, Format::Xml)?;
-            if self.stage_profile(install, plan, seat, layout, file)? {
-                selected.push(seat.slot);
+            let path = self.profile_path(install, &profile_name(id, player.slot))?;
+            let file =
+                player_slot::beside(files, &self.name, "controllerProfiles", &path, Format::Xml)?;
+            if self.stage_profile(install, plan, player, layout, file)? {
+                selected.push(player.slot);
             }
         }
         if selected.is_empty() {
@@ -300,9 +339,9 @@ impl CemuAdapter {
         }
         let game = self.game_file(install, id, GAME_FILE)?;
         let settings =
-            seat::settings_with(files, &game, || self.open_game(install, id, GAME_FILE))?;
+            player_slot::settings_with(files, &game, || self.open_game(install, id, GAME_FILE))?;
         for slot in selected {
-            seat::put(
+            player_slot::put(
                 settings,
                 "Controller",
                 &format!("controller{}", slot + 1),

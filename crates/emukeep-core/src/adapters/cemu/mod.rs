@@ -6,6 +6,7 @@
 //! has none. Graphic packs are global: placing one puts its folder under `graphicPacks/`, and
 //! enabling one is an `<Entry>` of `settings.xml`, with the presets chosen ([`packs`]).
 
+use crate::layout::Motion;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -38,6 +39,13 @@ mod rules;
 
 pub use choose::{AspectRatio, ChosenPresets, PixelSize, PresetChoice, PresetPick};
 pub use rules::{GraphicPackPreset, GraphicPackRules};
+
+/// The systems whose layouts the adapter renders.
+pub(super) const LAYOUT_SYSTEMS: &[&str] = &[layout::SYSTEM];
+
+/// The motion sources Cemu's layout writes: the pad's sensors (`<motion>` of the SDL controller), a
+/// DSU server (a `DSUController` beside it, as EmuDeck's gyro profile has), or none.
+pub(super) const MOTION_SOURCES: &[Motion] = &[Motion::Pad, Motion::Dsu, Motion::Off];
 
 /// The logical file of a game's own profile, which is `gameProfiles/<title id>.ini` of the
 /// config folder.
@@ -287,7 +295,7 @@ impl Adapter for CemuAdapter {
     }
 
     fn layout_systems(&self) -> &'static [&'static str] {
-        &[layout::SYSTEM]
+        LAYOUT_SYSTEMS
     }
 
     fn layout_needs_pad_id(&self) -> bool {

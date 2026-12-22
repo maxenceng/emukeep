@@ -63,6 +63,17 @@ pub trait TargetCatalog {
         None
     }
 
+    /// Why `motion` is not a source every target that renders a layout of `system` can read, when
+    /// it is not; the loader refuses a layout, family or game naming it. `None` for a source they
+    /// all read, and for a catalog that does not say.
+    fn layout_motion_problem(
+        &self,
+        _system: &str,
+        _motion: crate::layout::Motion,
+    ) -> Option<String> {
+        None
+    }
+
     /// Why `key` cannot be set for a game of `target`, when it cannot: the target reads it only
     /// from its global file. The loader refuses the entry with it. `None` for a key a game's
     /// file can hold, and for a target that does not say.

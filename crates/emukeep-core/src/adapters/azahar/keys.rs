@@ -51,13 +51,18 @@ pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
             .iter()
             .map(|file| NativeKey::new(file, Some("Renderer"), "resolution_factor"))
             .collect(),
-        SemanticEntry::Layout(layout) if layout.system == "3ds" => PROFILES
-            .flat_map(|n| {
-                BINDINGS.iter().map(move |key| {
-                    NativeKey::new(CONFIG, Some("Controls"), &format!("profiles\\{n}\\{key}"))
+        SemanticEntry::Layout(layout) if layout.system == "3ds" => {
+            // The motion device is the layout's only when it names a motion source: the 3DS has
+            // none by default, and Azahar's own is kept.
+            let motion = layout.names_motion().then_some("motion_device");
+            PROFILES
+                .flat_map(|n| {
+                    BINDINGS.iter().copied().chain(motion).map(move |key| {
+                        NativeKey::new(CONFIG, Some("Controls"), &format!("profiles\\{n}\\{key}"))
+                    })
                 })
-            })
-            .collect(),
+                .collect()
+        }
         SemanticEntry::Profile(_) | SemanticEntry::Layout(_) => Vec::new(),
     }
 }

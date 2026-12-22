@@ -60,7 +60,7 @@ mod translate;
 use crate::adapters::{Adapter, ProcessList};
 use crate::intent::{Intent, Target};
 
-pub use layouts::{Layouts, NoLayouts};
+pub use layouts::Layouts;
 pub use outcome::{Change, Report, Status, TargetOutcome};
 pub use render::{json, text};
 pub use running::running_refusal;

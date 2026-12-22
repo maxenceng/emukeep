@@ -6,7 +6,7 @@ use emukeep_core::apply::Status;
 use support::apply::{Flags, machine, registry};
 use support::doctor::{Fixture, snapshot};
 use support::hooks::{Drifting, Hooking};
-use support::layouts::{Pads, ds4, run, run_with};
+use support::layouts::{Pads, ds4, run, run_with, without_sensors};
 
 const PROFILE: &str = ".config/Cemu/controllerProfiles/controller0.xml";
 
@@ -295,4 +295,79 @@ fn a_dry_run_lists_the_profile_files_the_layout_would_write_and_writes_none() {
         "{report:?}"
     );
     assert_eq!(snapshot(fixture.home.path()), before);
+}
+
+#[test]
+fn a_crlf_profile_keeping_its_keyboard_block_is_unchanged_on_a_second_run() {
+    let fixture = cemu("[layout.wiiu]\nkeep_keyboard = true\n");
+    let keyboard = "\t<controller>\r\n\t\t<api>Keyboard</api>\r\n\t\t<uuid>keyboard</uuid>\r\n\t\t<mappings />\r\n\t</controller>\r\n";
+    std::fs::write(
+        fixture.home.path().join(PROFILE),
+        format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n<emulated_controller>\r\n\t<type>Wii U GamePad</type>\r\n{keyboard}</emulated_controller>\r\n"
+        ),
+    )
+    .expect("write the profile");
+
+    let first = run(&fixture, &pads(), Flags::default());
+    let again = run(&fixture, &pads(), Flags::default());
+
+    assert_eq!(first.targets[0].status, Status::Written, "{first:?}");
+    let text = fixture.home.read(PROFILE);
+    assert!(text.contains("<api>Keyboard</api>\r\n"), "{text:?}");
+    assert!(!text.contains("\r\r"), "{text:?}");
+    assert_eq!(again.targets[0].status, Status::Unchanged, "{again:?}");
+}
+
+#[test]
+fn a_dsu_motion_puts_a_dsu_server_beside_the_pad_and_turns_the_pads_own_motion_off() {
+    let fixture = cemu("[layout.wiiu]\nmotion = \"dsu\"\n");
+
+    let report = run(&fixture, &pads(), Flags::default());
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    let text = fixture.home.read(PROFILE);
+    let dsu = text.find("<api>DSUController</api>").expect("a DSU server");
+    let sdl = text.find("<api>SDLController</api>").expect("the pad");
+    assert!(dsu < sdl, "{text}");
+    assert!(
+        text.contains("<ip>127.0.0.1</ip>") && text.contains("<port>26760</port>"),
+        "{text}"
+    );
+    assert!(
+        text[sdl..].contains("<motion>false</motion>"),
+        "the pad's own motion is off: {text}"
+    );
+    let again = run(&fixture, &pads(), Flags::default());
+    assert_eq!(again.targets[0].status, Status::Unchanged, "{again:?}");
+
+    // Off drops the server and leaves the pad's motion off.
+    fixture.intent_file("emukeep.toml", "[layout.wiiu]\nmotion = \"off\"\n");
+    run(&fixture, &pads(), Flags::default());
+    let text = fixture.home.read(PROFILE);
+    assert!(!text.contains("DSUController"), "{text}");
+    assert!(text.contains("<motion>false</motion>"), "{text}");
+}
+
+#[test]
+fn a_pad_with_no_sensor_keeps_the_motion_the_profile_had_with_a_warning_naming_the_target() {
+    let fixture = cemu("[layout.wiiu]\nmotion = \"dsu\"\n");
+    run(&fixture, &pads(), Flags::default());
+    fixture.intent_file("emukeep.toml", "[layout.wiiu]\n");
+    let sensorless = Pads {
+        pads: Some(vec![without_sensors(ds4(0))]),
+        docked: false,
+    };
+
+    let report = run(&fixture, &sensorless, Flags::default());
+
+    let text = fixture.home.read(PROFILE);
+    assert!(text.contains("<api>DSUController</api>"), "{text}");
+    assert!(
+        report.targets[0].warnings.iter().any(|w| w
+            .contains("no motion sensor SDL can read: the wiiu motion of cemu is left as it is")),
+        "{report:?}"
+    );
+    // The rest of the layout is still written.
+    assert!(text.contains("<api>SDLController</api>"), "{text}");
 }

@@ -4,9 +4,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use emukeep_core::intent::{
-    AdapterKind, Aspect, Content, Device, Element, GpuClass, Hotkey, Intent, NativeKey,
-    NintendoButtons, Problem, RenderTarget, Scope, SemanticEntry, Setting, TargetCatalog,
-    TargetKind, Value, load,
+    AdapterKind, Aspect, Content, Device, Element, GpuClass, Hotkey, Intent, NativeKey, Nintendo,
+    Problem, RenderTarget, Scope, SemanticEntry, Setting, TargetCatalog, TargetKind, Value, load,
 };
 
 /// Knows dolphin, retroarch and cemu as emulators, emudeck and esde as frontends.
@@ -171,18 +170,24 @@ fn a_fixture_with_every_entry_kind_loads_into_the_model() {
     // layouts, with family and game overrides
     let gamecube = &intent.layouts()[0];
     assert_eq!(gamecube.system, "gamecube");
-    assert_eq!(gamecube.nintendo, Some(NintendoButtons::Positions));
+    assert_eq!(gamecube.nintendo, Some(Nintendo::Positions));
     assert_eq!(gamecube.controls.get("a"), Some(&Element::South));
     assert_eq!(
         gamecube.controls.get("main_stick"),
         Some(&Element::LeftStick)
     );
     assert_eq!(
-        gamecube.families.get("steam"),
+        gamecube
+            .families
+            .get("steam")
+            .map(|changes| &changes.controls),
         Some(&BTreeMap::from([("z".to_owned(), Element::Paddle1)]))
     );
     assert_eq!(
-        gamecube.games.get("GALE01"),
+        gamecube
+            .games
+            .get("GALE01")
+            .map(|changes| &changes.controls),
         Some(&BTreeMap::from([("z".to_owned(), Element::L1)]))
     );
 

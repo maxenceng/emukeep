@@ -129,3 +129,64 @@ fn with_no_pad_the_layout_is_skipped_with_a_warning_naming_the_target() {
     );
     assert_eq!(fixture.home.read(CONFIG), before);
 }
+
+#[test]
+fn a_keyboard_item_for_player_one_is_given_what_a_pads_item_needs() {
+    let fixture = ryubing("[layout.switch]\n");
+    let path = fixture.home.path().join(CONFIG);
+    let text = std::fs::read_to_string(&path).expect("the config");
+    let from = text
+        .find("      \"deadzone_left\"")
+        .expect("the pad settings");
+    let to = text.find("      \"led\": {").expect("the led settings");
+    let keyboard = format!("{}{}", &text[..from], &text[to..]).replace(
+        "\"backend\": \"GamepadSDL3\"",
+        "\"backend\": \"WindowKeyboard\"",
+    );
+    std::fs::write(&path, &keyboard).expect("write the keyboard item");
+
+    let report = run(&fixture, &pads(), Flags::default());
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    let text = fixture.home.read(CONFIG);
+    for line in [
+        "\"backend\": \"GamepadSDL3\"",
+        "\"range_left\": 1",
+        "\"deadzone_left\": 0.1",
+        "\"trigger_threshold\": 0.5",
+        "\"motion_backend\": \"GamepadDriver\"",
+        "\"enable_rumble\": false",
+    ] {
+        assert!(text.contains(line), "{line} is not in\n{text}");
+    }
+    assert_eq!(text.matches("\"player_index\": \"Player1\"").count(), 1);
+}
+
+#[test]
+fn a_dsu_motion_reads_emudecks_gyro_server_and_off_turns_motion_off() {
+    let fixture = ryubing("[layout.switch]\nmotion = \"dsu\"\n");
+
+    run(&fixture, &pads(), Flags::default());
+
+    let text = fixture.home.read(CONFIG);
+    for line in [
+        "\"motion_backend\": \"CemuHook\"",
+        "\"dsu_server_host\": \"127.0.0.1\"",
+        "\"dsu_server_port\": 26760",
+        "\"enable_motion\": true",
+    ] {
+        assert!(text.contains(line), "{line} is not in\n{text}");
+    }
+    let again = run(&fixture, &pads(), Flags::default());
+    assert_eq!(again.targets[0].status, Status::Unchanged, "{again:?}");
+
+    fixture.intent_file("emukeep.toml", "[layout.switch]\nmotion = \"off\"\n");
+    run(&fixture, &pads(), Flags::default());
+    assert!(
+        fixture
+            .home
+            .read(CONFIG)
+            .contains("\"enable_motion\": false"),
+        "motion is off"
+    );
+}

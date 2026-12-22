@@ -1,7 +1,8 @@
 //! Loading layouts, the hotkey set and the player order: what is refused when the intent loads.
 
 use emukeep_core::intent::{
-    AdapterKind, Element, Hotkey, Intent, NativeKey, Problem, SemanticEntry, TargetCatalog, load,
+    AdapterKind, Element, Hotkey, Intent, Motion, NativeKey, Problem, SemanticEntry, TargetCatalog,
+    load,
 };
 
 /// Knows dolphin as an emulator, with the 6-character game ids it takes.
@@ -18,6 +19,12 @@ impl TargetCatalog for FakeCatalog {
 
     fn layout_game_id_problem(&self, system: &str, id: &str) -> Option<String> {
         (system == "gamecube" && id.len() != 6).then(|| format!("`{id}` is not a Game ID"))
+    }
+
+    fn layout_motion_problem(&self, system: &str, motion: Motion) -> Option<String> {
+        (system == "wii" && motion == Motion::Dsu).then(|| {
+            "dolphin cannot read motion from \"dsu\": expected \"pad\", \"off\"".to_owned()
+        })
     }
 }
 
@@ -119,8 +126,8 @@ fn a_layout_with_every_kind_of_override_loads() {
 
     let gamecube = &intent.layouts()[0];
     assert_eq!(gamecube.controls["a"], Element::East);
-    assert_eq!(gamecube.families["steam"]["z"], Element::Paddle1);
-    assert_eq!(gamecube.games["GALE01"]["z"], Element::L1);
+    assert_eq!(gamecube.families["steam"].controls["z"], Element::Paddle1);
+    assert_eq!(gamecube.games["GALE01"].controls["z"], Element::L1);
     assert_eq!(gamecube.keep_keyboard, Some(true));
 }
 
@@ -187,4 +194,55 @@ fn a_player_that_is_not_a_family_is_refused() {
 
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].contains("`ds4` is not a family of pads: expected playstation"));
+}
+
+#[test]
+fn a_motion_source_is_read_for_the_layout_a_family_and_a_game() {
+    let intent = load_toml(
+        "[layout.switch]\nmotion = \"dsu\"\n[layout.switch.family.playstation]\nmotion = \"pad\"\n[layout.switch.game.0100000000010000]\nmotion = \"off\"\na = \"south\"\n[layout.wii]\nmotion = \"pad\"\n[layout.3ds]\nmotion = \"off\"\n",
+    )
+    .expect("loads");
+
+    let switch = &intent.layouts()[0];
+    assert_eq!(switch.motion, Some(Motion::Dsu));
+    assert_eq!(switch.families["playstation"].motion, Some(Motion::Pad));
+    assert_eq!(switch.games["0100000000010000"].motion, Some(Motion::Off));
+    assert_eq!(
+        switch.games["0100000000010000"].controls["a"],
+        Element::South
+    );
+    assert!(switch.names_motion());
+    assert_eq!(intent.layouts()[1].motion, Some(Motion::Pad));
+}
+
+#[test]
+fn motion_on_a_system_with_none_is_refused_naming_the_systems_that_have_it() {
+    for text in [
+        "[layout.gamecube]\nmotion = \"pad\"\n",
+        "[layout.ps2.family.xbox]\nmotion = \"off\"\n",
+    ] {
+        let found = problems(text);
+
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].contains("has no motion: a motion source is for wii, wiiu, switch, 3ds"),
+            "{found:?}"
+        );
+    }
+}
+
+#[test]
+fn an_unknown_source_or_one_an_emulator_of_the_system_cannot_read_is_refused() {
+    let unknown = problems("[layout.wiiu]\nmotion = \"gyro\"\n");
+    assert!(
+        unknown[0].contains("\"pad\", \"dsu\" or \"off\""),
+        "{unknown:?}"
+    );
+
+    let unread = problems("[layout.wii.game.RMGE01]\nmotion = \"dsu\"\n");
+    assert_eq!(unread.len(), 1, "{unread:?}");
+    assert!(
+        unread[0].contains("dolphin cannot read motion from \"dsu\": expected \"pad\", \"off\""),
+        "{unread:?}"
+    );
 }

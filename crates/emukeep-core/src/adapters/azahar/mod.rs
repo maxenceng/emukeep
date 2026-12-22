@@ -1,5 +1,6 @@
 //! The Azahar adapter: Nintendo 3DS, as an AppImage, the Flatpak and a native install keep it.
 
+use crate::layout::Motion;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -17,6 +18,13 @@ use super::sdl::SdlSource;
 use super::version::{self, VersionTables};
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 use crate::layout::LayoutPlan;
+
+/// The systems whose layouts the adapter renders.
+pub(super) const LAYOUT_SYSTEMS: &[&str] = &[layout::SYSTEM];
+
+/// The motion sources Azahar's layout writes: the pad's sensors (`engine:sdl`), a DSU server
+/// (`engine:cemuhookudp`), or none (its default, `engine:motion_emu`, which reads the mouse).
+pub(super) const MOTION_SOURCES: &[Motion] = &[Motion::Pad, Motion::Dsu, Motion::Off];
 
 mod binary;
 mod bindings;
@@ -238,7 +246,7 @@ impl Adapter for AzaharAdapter {
     }
 
     fn layout_systems(&self) -> &'static [&'static str] {
-        &[layout::SYSTEM]
+        LAYOUT_SYSTEMS
     }
 
     fn layout_needs_pad_id(&self) -> bool {

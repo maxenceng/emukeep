@@ -40,6 +40,39 @@ pub fn is_built_in(pad: &ConnectedPad, roster: &Roster) -> bool {
             || (pad.product == STEAM_VIRTUAL && roster.hardware().is_steam_deck()))
 }
 
+/// Whether the run is under Steam: Steam said so in the environment (`steam_env`, its
+/// `SteamVirtualGamepadInfo`), or one of the pads listed is Steam's virtual pad.
+pub fn under_steam(roster: Option<&Roster>, steam_env: bool) -> bool {
+    steam_env
+        || roster.is_some_and(|roster| {
+            roster
+                .pads()
+                .iter()
+                .any(|pad| pad.vendor == VALVE && pad.product == STEAM_VIRTUAL)
+        })
+}
+
+/// The forced order: the family `player1` (`EMUKEEP_PLAYER1`) names as player 1, then the
+/// intent's `players` without their first mention of that family, which would be a second player
+/// of it. A `player1` that names no family is left out, with the reason as the warning.
+pub fn forced_order(player1: Option<&str>, players: &[String]) -> (Vec<String>, Option<String>) {
+    let mut forced: Vec<String> = players.to_vec();
+    let Some(first) = player1.filter(|name| !name.is_empty()) else {
+        return (forced, None);
+    };
+    if let Some(problem) = crate::layout::family_problem(first) {
+        return (
+            forced,
+            Some(format!("EMUKEEP_PLAYER1 is left out: {problem}")),
+        );
+    }
+    if let Some(at) = forced.iter().position(|name| name == first) {
+        forced.remove(at);
+    }
+    forced.insert(0, first.to_owned());
+    (forced, None)
+}
+
 /// The players of `roster`, at most four, in the order `how` says.
 pub fn order(roster: &Roster, how: &Order<'_>) -> Players {
     let pads = roster.pads();
@@ -244,5 +277,43 @@ mod tests {
         let found = players(vec![virtual_pad, ds4(1)], false, &[]);
 
         assert_eq!(found.players, [vec![1], vec![0]]);
+    }
+
+    #[test]
+    fn player1_replaces_the_first_mention_of_its_family_and_comes_first() {
+        let players: Vec<String> = ["playstation", "steam"].map(str::to_owned).to_vec();
+
+        let (forced, warning) = forced_order(Some("steam"), &players);
+
+        assert_eq!(forced, ["steam", "playstation"]);
+        assert_eq!(warning, None);
+        assert_eq!(forced_order(None, &players).0, players);
+        assert_eq!(forced_order(Some(""), &players).0, players);
+    }
+
+    #[test]
+    fn a_player1_that_is_no_family_is_left_out_naming_the_valid_ones() {
+        let (forced, warning) = forced_order(Some("playstaion"), &[]);
+
+        assert!(forced.is_empty());
+        let warning = warning.expect("a warning");
+        assert!(
+            warning.contains("`playstaion`") && warning.contains("playstation, xbox"),
+            "{warning}"
+        );
+    }
+
+    #[test]
+    fn steam_in_the_environment_or_its_virtual_pad_listed_is_under_steam() {
+        let plain = Roster::new(vec![ds4(0)], &Hardware::steam_deck());
+        let virtual_pad = Roster::new(
+            vec![pad(0, 0x28de, 0x11ff, PadType::Xbox360)],
+            &Hardware::steam_deck(),
+        );
+
+        assert!(under_steam(Some(&plain), true));
+        assert!(!under_steam(Some(&plain), false));
+        assert!(under_steam(Some(&virtual_pad), false));
+        assert!(!under_steam(None, false));
     }
 }

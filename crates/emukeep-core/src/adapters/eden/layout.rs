@@ -5,9 +5,9 @@ use super::mapping::{self, Raw};
 use super::{CONFIG, EdenAdapter, GAME_FILE};
 use crate::adapters::adapter::{Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile};
 use crate::adapters::codec::Format;
-use crate::adapters::seat::{self, Seat};
+use crate::adapters::player_slot::{self, PlayerSlot};
 use crate::intent::Value;
-use crate::layout::{Hotkey, LayoutPlan, ResolvedLayout};
+use crate::layout::{Hotkey, LayoutPlan, Motion, ResolvedLayout};
 
 /// The system Eden renders a layout of.
 pub(super) const SYSTEM: &str = "switch";
@@ -98,8 +98,24 @@ impl Device {
         )
     }
 
+    /// The motion of the pad's own sensors.
     fn motion(&self) -> String {
         format!("{},motion:0", self.0)
+    }
+}
+
+/// The motion of slot 0 of the DSU server at 127.0.0.1:26760, as EmuDeck writes it for `GyroDSU`
+/// (the guid is the server's address).
+const DSU_MOTION: &str =
+    "engine:cemuhookudp,guid:0000000000000000000000007f000001,port:26760,pad:0,motion:0";
+
+/// The value both motion keys of a player get for `motion`: `None` to leave them as they are,
+/// `Some(None)` to remove them, which turns motion off as Eden then reads its keyboard default.
+fn motion_value(device: &Device, motion: Option<Motion>) -> Option<Option<String>> {
+    match motion? {
+        Motion::Pad => Some(Some(device.motion())),
+        Motion::Dsu => Some(Some(DSU_MOTION.to_owned())),
+        Motion::Off => Some(None),
     }
 }
 
@@ -107,20 +123,19 @@ impl EdenAdapter {
     /// The `player_N_*` values of one player: key and value, not yet prefixed.
     fn bindings(
         &self,
-        seat: &Seat<'_>,
+        player: &PlayerSlot<'_>,
         device: &Device,
         mapping: &str,
         layout: &ResolvedLayout,
-        plan: &LayoutPlan,
-    ) -> Vec<(String, String)> {
-        let mut found: Vec<(String, String)> = Vec::new();
+    ) -> Vec<(String, Option<String>)> {
+        let mut found: Vec<(String, Option<String>)> = Vec::new();
         for (control, key) in BUTTONS {
             if let Some(raw) = layout
                 .controls
                 .get(control)
                 .and_then(|element| mapping::raw(mapping, *element))
             {
-                found.push((key.to_owned(), device.button(raw)));
+                found.push((key.to_owned(), Some(device.button(raw))));
             }
         }
         for (control, key) in [("left_stick", "lstick"), ("right_stick", "rstick")] {
@@ -129,34 +144,35 @@ impl EdenAdapter {
                 .get(control)
                 .and_then(|element| mapping::stick_axes(mapping, *element));
             if let Some((x, y)) = axes {
-                found.push((key.to_owned(), device.stick(x, y)));
+                found.push((key.to_owned(), Some(device.stick(x, y))));
             }
         }
-        found.push(("motionleft".to_owned(), device.motion()));
-        found.push(("motionright".to_owned(), device.motion()));
-        found.push(("connected".to_owned(), "true".to_owned()));
-        found.push(("vibration_enabled".to_owned(), "true".to_owned()));
-        // The Pro Controller when docked, the Handheld controller only when undocked with the
-        // Deck's own pad as player 1.
-        let handheld = !plan.docked && seat.slot == 0 && seat.builtin;
+        if let Some(value) = motion_value(device, layout.motion) {
+            found.push(("motionleft".to_owned(), value.clone()));
+            found.push(("motionright".to_owned(), value));
+        }
+        found.push(("connected".to_owned(), Some("true".to_owned())));
+        found.push(("vibration_enabled".to_owned(), Some("true".to_owned())));
+        // The Handheld controller when the plan says the player is handheld, else the Pro
+        // Controller.
         found.push((
             "type".to_owned(),
-            if handheld { "4" } else { "0" }.to_owned(),
+            Some(if player.handheld { "4" } else { "0" }.to_owned()),
         ));
         found
     }
 
-    /// The device and mapping of the pad of `seat`, or the reason the pad is refused.
+    /// The device and mapping of the pad of `player`, or the reason the pad is refused.
     fn device_of(
         &self,
         install: &Install,
         plan: &LayoutPlan,
-        seat: &Seat<'_>,
+        player: &PlayerSlot<'_>,
     ) -> Result<Option<(Device, String)>, AdapterError> {
-        let Some(id) = seat::pad_id(self, install, plan, seat) else {
+        let Some(id) = player_slot::pad_id(self, install, plan, player) else {
             return Ok(None);
         };
-        let pad = seat.pad.expect("a pad has an id");
+        let pad = player.pad.expect("a pad has an id");
         let Some(mapping) = pad.mapping.clone() else {
             return Err(AdapterError::FileRefused {
                 target: self.name.clone(),
@@ -176,8 +192,8 @@ impl EdenAdapter {
         plan: &LayoutPlan,
         files: &mut GlobalFiles,
     ) -> Result<(), AdapterError> {
-        let seats = seat::seats(plan);
-        let wants = seats.iter().any(|seat| seat.layout(SYSTEM).is_some());
+        let players = player_slot::players(plan);
+        let wants = players.iter().any(|player| player.layout(SYSTEM).is_some());
         let quit = plan
             .hotkeys
             .as_ref()
@@ -192,26 +208,26 @@ impl EdenAdapter {
                 target: self.name.clone(),
                 file: CONFIG.to_owned(),
             })?;
-        let config = seat::own(files, &self.name, CONFIG, path, Format::QtIni)?;
+        let config = player_slot::own(files, &self.name, CONFIG, path, Format::QtIni)?;
         let mut mouse = false;
-        for seat in &seats {
-            let Some(layout) = seat.layout(SYSTEM) else {
+        for player in &players {
+            let Some(layout) = player.layout(SYSTEM) else {
                 continue;
             };
-            let Some((device, mapping)) = self.device_of(install, plan, seat)? else {
+            let Some((device, mapping)) = self.device_of(install, plan, player)? else {
                 continue;
             };
             mouse |= layout.keep_keyboard;
-            for (key, value) in self.bindings(seat, &device, &mapping, layout, plan) {
-                let key = format!("player_{}_{key}", seat.slot);
-                seat::put(config, "Controls", &key, scalar(&value))?;
+            for (key, value) in self.bindings(player, &device, &mapping, layout) {
+                let key = format!("player_{}_{key}", player.slot);
+                player_slot::put_or_remove(config, "Controls", &key, value.as_deref().map(scalar))?;
             }
         }
         if wants {
-            seat::put(config, "Controls", "mouse_panning", Value::Boolean(mouse))?;
+            player_slot::put(config, "Controls", "mouse_panning", Value::Boolean(mouse))?;
         }
         if let Some(combo) = quit {
-            let warning = self.quit_shortcut(config, &seats, combo)?;
+            let warning = self.quit_shortcut(config, &players, combo)?;
             files.warnings.extend(warning);
         }
         Ok(())
@@ -222,10 +238,10 @@ impl EdenAdapter {
     fn quit_shortcut(
         &self,
         config: &mut OpenFile,
-        seats: &[Seat<'_>],
+        players: &[PlayerSlot<'_>],
         combo: &[crate::layout::Element],
     ) -> Result<Option<String>, AdapterError> {
-        let Some(layout) = seats.first().and_then(|seat| seat.layout(SYSTEM)) else {
+        let Some(layout) = players.first().and_then(|player| player.layout(SYSTEM)) else {
             return Ok(Some(format!(
                 "the quit hotkey is not written for {}: its shortcut is a sequence of Switch buttons, which only a `[layout.switch]` says the elements are",
                 self.name
@@ -246,7 +262,7 @@ impl EdenAdapter {
             };
             names.push(shortcut_name(control).unwrap_or_default());
         }
-        seat::put(config, "UI", EXIT, Value::String(names.join("+")))?;
+        player_slot::put(config, "UI", EXIT, Value::String(names.join("+")))?;
         Ok(None)
     }
 
@@ -268,41 +284,47 @@ impl EdenAdapter {
             .ok_or(crate::adapters::Unsupported {
                 what: "an input profile of an install with no config folder",
             })?;
-        let seats = seat::seats(plan);
+        let players = player_slot::players(plan);
         let mut selected = Vec::new();
-        for seat in &seats {
-            let Some(layout) = seat.game_layout(SYSTEM, id) else {
+        for player in &players {
+            let Some(layout) = player.game_layout(SYSTEM, id) else {
                 continue;
             };
-            let Some((device, mapping)) = self.device_of(install, plan, seat)? else {
+            let Some((device, mapping)) = self.device_of(install, plan, player)? else {
                 continue;
             };
             // One input profile file holds one player's pad.
-            let path = if seat.slot == 0 {
+            let path = if player.slot == 0 {
                 profile_path.clone()
             } else {
-                profile_path.with_file_name(format!("{name}-{}.ini", seat.slot + 1))
+                profile_path.with_file_name(format!("{name}-{}.ini", player.slot + 1))
             };
-            let profile = seat::beside(files, &self.name, "input profile", &path, Format::QtIni)?;
-            for (key, value) in self.bindings(seat, &device, &mapping, layout, plan) {
+            let profile =
+                player_slot::beside(files, &self.name, "input profile", &path, Format::QtIni)?;
+            for (key, value) in self.bindings(player, &device, &mapping, layout) {
                 if key == "connected" || key == "vibration_enabled" {
                     continue;
                 }
-                seat::put(profile, "Controls", &key, scalar(&value))?;
+                player_slot::put_or_remove(
+                    profile,
+                    "Controls",
+                    &key,
+                    value.as_deref().map(scalar),
+                )?;
             }
             let stem = path
                 .file_stem()
                 .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
-            selected.push((seat.slot, stem));
+            selected.push((player.slot, stem));
         }
         if selected.is_empty() {
             return Ok(());
         }
         let game = self.game_file(install, id, GAME_FILE)?;
         let settings =
-            seat::settings_with(files, &game, || self.open_game(install, id, GAME_FILE))?;
+            player_slot::settings_with(files, &game, || self.open_game(install, id, GAME_FILE))?;
         for (slot, stem) in selected {
-            seat::put(
+            player_slot::put(
                 settings,
                 "Controls",
                 &format!("player_{slot}_profile_name"),

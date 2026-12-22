@@ -4,8 +4,8 @@
 use super::{CONFIG, GAME_FILE, Pcsx2Adapter};
 use crate::adapters::adapter::{Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile};
 use crate::adapters::codec::Format;
-use crate::adapters::seat;
-use crate::adapters::seat::sdl_ini::{self, PadKind};
+use crate::adapters::player_slot;
+use crate::adapters::player_slot::sdl_ini::{self, PadKind};
 use crate::intent::Value;
 use crate::layout::{Hotkey, LayoutPlan};
 
@@ -41,8 +41,8 @@ impl Pcsx2Adapter {
         plan: &LayoutPlan,
         files: &mut GlobalFiles,
     ) -> Result<(), AdapterError> {
-        let seats = seat::seats(plan);
-        let has_layout = seats.iter().any(|seat| seat.layout(SYSTEM).is_some());
+        let players = player_slot::players(plan);
+        let has_layout = players.iter().any(|player| player.layout(SYSTEM).is_some());
         let hotkeys = plan.hotkeys.as_ref();
         if !has_layout && hotkeys.is_none() {
             return Ok(());
@@ -54,17 +54,17 @@ impl Pcsx2Adapter {
                 target: self.name.clone(),
                 file: CONFIG.to_owned(),
             })?;
-        let config = seat::own(files, &self.name, CONFIG, path, Format::Ini)?;
+        let config = player_slot::own(files, &self.name, CONFIG, path, Format::Ini)?;
         sources(config)?;
-        for seat in &seats {
-            if let Some(layout) = seat.layout(SYSTEM) {
-                sdl_ini::pad(config, seat, layout, &KIND)?;
+        for player in &players {
+            if let Some(layout) = player.layout(SYSTEM) {
+                sdl_ini::pad(config, player, layout, &KIND)?;
             }
         }
-        if let (Some(set), Some(first)) = (hotkeys, seats.first()) {
-            let keep = seats
+        if let (Some(set), Some(first)) = (hotkeys, players.first()) {
+            let keep = players
                 .iter()
-                .find_map(|seat| seat.layout(SYSTEM))
+                .find_map(|player| player.layout(SYSTEM))
                 .is_some_and(|layout| layout.keep_keyboard);
             sdl_ini::hotkeys(config, first, set, keep, &KIND)?;
         }
@@ -78,10 +78,10 @@ impl Pcsx2Adapter {
         plan: &LayoutPlan,
         files: &mut GameFiles,
     ) -> Result<(), AdapterError> {
-        let seats = seat::seats(plan);
-        if !seats
+        let players = player_slot::players(plan);
+        if !players
             .iter()
-            .any(|seat| seat.game_layout(SYSTEM, id).is_some())
+            .any(|player| player.game_layout(SYSTEM, id).is_some())
         {
             return Ok(());
         }
@@ -93,27 +93,27 @@ impl Pcsx2Adapter {
             .folders()?;
         let name = profile_name(id);
         let profile_path = folders.input_profiles.join(format!("{name}.ini"));
-        let profile = seat::beside(
+        let profile = player_slot::beside(
             files,
             &self.name,
             "input profile",
             &profile_path,
             Format::Ini,
         )?;
-        for seat in &seats {
-            if let Some(layout) = seat.game_layout(SYSTEM, id) {
-                sdl_ini::pad(profile, seat, layout, &KIND)?;
+        for player in &players {
+            if let Some(layout) = player.game_layout(SYSTEM, id) {
+                sdl_ini::pad(profile, player, layout, &KIND)?;
             }
         }
-        if let (Some(set), Some(first)) = (plan.hotkeys.as_ref(), seats.first()) {
+        if let (Some(set), Some(first)) = (plan.hotkeys.as_ref(), players.first()) {
             let keep = first
                 .game_layout(SYSTEM, id)
                 .is_some_and(|layout| layout.keep_keyboard);
             sdl_ini::hotkeys(profile, first, set, keep, &KIND)?;
         }
         let game = self.game_file(install, id, GAME_FILE)?;
-        let settings = seat::beside(files, &self.name, GAME_FILE, &game, Format::Ini)?;
-        seat::put(settings, "EmuCore", "InputProfileName", Value::String(name))?;
+        let settings = player_slot::beside(files, &self.name, GAME_FILE, &game, Format::Ini)?;
+        player_slot::put(settings, "EmuCore", "InputProfileName", Value::String(name))?;
         Ok(())
     }
 }
@@ -121,7 +121,7 @@ impl Pcsx2Adapter {
 /// Turns the SDL input source on, which every binding needs.
 fn sources(file: &mut OpenFile) -> Result<(), AdapterError> {
     for key in ["SDL", "SDLControllerEnhancedMode"] {
-        seat::put(file, "InputSources", key, Value::Boolean(true))?;
+        player_slot::put(file, "InputSources", key, Value::Boolean(true))?;
     }
     Ok(())
 }

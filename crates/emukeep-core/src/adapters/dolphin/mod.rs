@@ -1,5 +1,6 @@
 //! The Dolphin adapter: GameCube and Wii, as the Flatpak and a native install keep them.
 
+use crate::layout::Motion;
 use std::path::{Path, PathBuf};
 
 use super::adapter::{
@@ -16,6 +17,14 @@ use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 
 use crate::layout::LayoutPlan;
 use keys::GAME_FILE;
+
+/// The systems whose layouts the adapter renders.
+pub(super) const LAYOUT_SYSTEMS: &[&str] = layout::SYSTEM_NAMES;
+
+/// The motion sources Dolphin's layout writes: the pad's own sensors through SDL, or none. A DSU
+/// server is not, as Dolphin names its device after what the server reports, which emukeep
+/// cannot know before Dolphin runs.
+pub(super) const MOTION_SOURCES: &[Motion] = &[Motion::Pad, Motion::Off];
 
 /// What the Qt and no-GUI builds are called in the process list.
 const PROCESSES: [&str; 2] = ["dolphin-emu", "dolphin-emu-nogui"];
@@ -100,7 +109,7 @@ impl Adapter for DolphinAdapter {
     }
 
     fn layout_systems(&self) -> &'static [&'static str] {
-        layout::SYSTEM_NAMES
+        LAYOUT_SYSTEMS
     }
 
     fn renders_hotkeys(&self) -> bool {

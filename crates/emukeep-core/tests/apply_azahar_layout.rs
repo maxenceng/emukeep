@@ -107,3 +107,29 @@ fn with_no_pad_the_layout_is_skipped_with_a_warning_naming_the_target() {
     );
     assert_eq!(fixture.home.read(CONFIG), before);
 }
+
+#[test]
+fn a_motion_source_sets_the_profiles_motion_device_and_none_named_leaves_it() {
+    let fixture = azahar("[layout.3ds]\n");
+    run(&fixture, &pads(), Flags::default());
+    assert!(
+        !fixture.home.read(CONFIG).contains("motion_device"),
+        "the 3DS keeps its motion when the layout names no source"
+    );
+
+    fixture.intent_file("emukeep.toml", "[layout.3ds]\nmotion = \"pad\"\n");
+    run(&fixture, &pads(), Flags::default());
+    let text = fixture.home.read(CONFIG);
+    assert_eq!(
+        line(&text, "profiles\\1\\motion_device"),
+        format!("\"engine:sdl,guid:{GUID},port:0\"")
+    );
+
+    fixture.intent_file("emukeep.toml", "[layout.3ds]\nmotion = \"dsu\"\n");
+    run(&fixture, &pads(), Flags::default());
+    let text = fixture.home.read(CONFIG);
+    assert_eq!(
+        line(&text, "profiles\\1\\motion_device"),
+        "\"engine:cemuhookudp\""
+    );
+}

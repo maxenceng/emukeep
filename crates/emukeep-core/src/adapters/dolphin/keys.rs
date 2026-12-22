@@ -132,7 +132,17 @@ pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
         }
         SemanticEntry::Layout(layout) => match layout.system.as_str() {
             "gamecube" => bindings("GCPadNew.ini", "GCPad", GAMECUBE, "PadProfile"),
-            "wii" => bindings("WiimoteNew.ini", "Wiimote", WII, "WiimoteProfile"),
+            "wii" => {
+                // The motion keys are the layout's only when it names a motion source: the Wii
+                // has none by default, and Dolphin's own are kept.
+                let motion = layout.names_motion().then_some(&super::layout::MOTION[..]);
+                let keys: Vec<&str> = WII
+                    .iter()
+                    .copied()
+                    .chain(motion.into_iter().flatten().map(|(key, _)| *key))
+                    .collect();
+                bindings("WiimoteNew.ini", "Wiimote", &keys, "WiimoteProfile")
+            }
             _ => Vec::new(),
         },
     }

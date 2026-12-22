@@ -5,8 +5,11 @@ use std::fmt;
 use std::path::PathBuf;
 
 use super::problem::Place;
-pub use crate::layout::{Element, Hotkey, Nintendo as NintendoButtons};
-use crate::layout::{LayoutEntry, Nintendo};
+use crate::layout::LayoutEntry;
+pub use crate::layout::{Element, Hotkey, Motion, Nintendo, Override};
+
+/// The display profile used when none matches and none is named.
+pub const DEFAULT_PROFILE: &str = "default";
 
 /// The user's settings, loaded from an intent dir and checked as a whole.
 /// Only [`super::load`] builds one, so an `Intent` never holds a refused conflict.
@@ -52,6 +55,33 @@ impl Intent {
     /// Display profiles in file order, which is the order they are matched in.
     pub fn profiles(&self) -> &[DisplayProfile] {
         &self.profiles
+    }
+
+    /// Whether the display profile `name` is docked. A profile the intent does not have, or one
+    /// with no flag, is not.
+    pub fn docked(&self, name: &str) -> bool {
+        self.profiles
+            .iter()
+            .find(|profile| profile.name == name)
+            .and_then(|profile| profile.docked)
+            .unwrap_or(false)
+    }
+
+    /// Why the intent has no display profile `name`, when it has none. [`DEFAULT_PROFILE`] is
+    /// always there, as the profile used when none is named, even with no such table.
+    pub fn profile_problem(&self, name: &str) -> Option<String> {
+        if name == DEFAULT_PROFILE || self.profiles.iter().any(|profile| profile.name == name) {
+            return None;
+        }
+        let known: Vec<&str> = self.profiles.iter().map(|p| p.name.as_str()).collect();
+        Some(format!(
+            "the intent has no display profile `{name}`: expected {}",
+            if known.is_empty() {
+                "none, it has no profile".to_owned()
+            } else {
+                known.join(", ")
+            }
+        ))
     }
 
     /// Controller layouts, one per emulated system.
@@ -271,24 +301,36 @@ pub enum Aspect {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Layout {
     pub system: String,
-    pub nintendo: Option<NintendoButtons>,
+    pub nintendo: Option<Nintendo>,
     pub keep_keyboard: Option<bool>,
+    pub motion: Option<Motion>,
     /// Emulated control → element.
     pub controls: BTreeMap<String, Element>,
-    /// Controller family → the controls it maps differently.
-    pub families: BTreeMap<String, BTreeMap<String, Element>>,
-    /// Native game id → the controls it maps differently.
-    pub games: BTreeMap<String, BTreeMap<String, Element>>,
+    /// Controller family → the controls and motion it changes.
+    pub families: BTreeMap<String, Override>,
+    /// Native game id → the controls and motion it changes.
+    pub games: BTreeMap<String, Override>,
     pub at: Place,
 }
 
 impl Layout {
+    /// Whether the layout, one of its families or one of its games names a motion source.
+    pub fn names_motion(&self) -> bool {
+        self.motion.is_some()
+            || self
+                .families
+                .values()
+                .chain(self.games.values())
+                .any(|changes| changes.motion.is_some())
+    }
+
     /// The layout as the contexts that resolve and render it read it.
     pub fn entry(&self) -> LayoutEntry {
         LayoutEntry {
             system: self.system.clone(),
             nintendo: self.nintendo.unwrap_or(Nintendo::Positions),
             keep_keyboard: self.keep_keyboard.unwrap_or(false),
+            motion: self.motion,
             controls: self.controls.clone(),
             families: self.families.clone(),
             games: self.games.clone(),

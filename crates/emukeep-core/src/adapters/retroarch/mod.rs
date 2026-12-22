@@ -9,6 +9,7 @@
 //! wider entries into the narrower files the intent names ([`Adapter::mirror`] for folders,
 //! [`Adapter::inherited`] for games).
 
+use crate::layout::Motion;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -45,6 +46,12 @@ mod shadow;
 
 use names::{CONFIG, Logical};
 use paths::Setup;
+
+/// The systems whose layouts the adapter renders.
+pub(super) const LAYOUT_SYSTEMS: &[&str] = &[layout::SYSTEM];
+
+/// The motion sources the layout writes: none, as the systems it renders have no motion.
+pub(super) const MOTION_SOURCES: &[Motion] = &[];
 
 /// The native keys a semantic entry of RetroArch writes.
 pub(super) fn owned_keys(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
@@ -308,7 +315,7 @@ impl Adapter for RetroArchAdapter {
     }
 
     fn layout_systems(&self) -> &'static [&'static str] {
-        &[layout::SYSTEM]
+        LAYOUT_SYSTEMS
     }
 
     fn renders_hotkeys(&self) -> bool {

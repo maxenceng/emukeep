@@ -14,7 +14,7 @@ pub(super) fn pads_json(pads: &[ConnectedPad]) -> String {
 
 fn pad_json(pad: &ConnectedPad) -> String {
     format!(
-        "{{\"order\":{},\"guid\":{},\"vendor\":{},\"product\":{},\"serial\":{},\"name\":{},\"type\":{},\"player_index\":{},\"mapping\":{},\"labels\":{}}}",
+        "{{\"order\":{},\"guid\":{},\"vendor\":{},\"product\":{},\"serial\":{},\"name\":{},\"type\":{},\"player_index\":{},\"mapping\":{},\"labels\":{},\"sensors\":{}}}",
         pad.order,
         json::string(&pad.guid.to_hex()),
         pad.vendor,
@@ -27,6 +27,9 @@ fn pad_json(pad: &ConnectedPad) -> String {
             .map_or_else(|| "null".to_owned(), |index| index.to_string()),
         json::optional(pad.details.mapping.as_deref()),
         json::optional(pad.details.labels.map(labels_text).as_deref()),
+        pad.details
+            .sensors
+            .map_or_else(|| "null".to_owned(), |found| found.to_string()),
     )
 }
 
@@ -136,6 +139,15 @@ fn read_pad(item: &Json) -> Result<ConnectedPad, String> {
                 .ok_or("a pad's `player_index` is not in range")?,
         ),
     };
+    let sensors = match item.get("sensors") {
+        None => None,
+        Some(value) if value.is_null() => None,
+        Some(value) => Some(
+            value
+                .as_bool()
+                .ok_or("a pad's `sensors` is not true or false")?,
+        ),
+    };
     let labels = optional_text("labels")?
         .map(|text| labels_from(&text).ok_or_else(|| format!("`{text}` are not face labels")))
         .transpose()?;
@@ -154,6 +166,7 @@ fn read_pad(item: &Json) -> Result<ConnectedPad, String> {
             player_index,
             mapping: optional_text("mapping")?,
             labels,
+            sensors,
         },
     })
 }

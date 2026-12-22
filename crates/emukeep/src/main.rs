@@ -9,6 +9,7 @@ use clap::{Parser, Subcommand};
 use emukeep_core::adapters::{AdapterRegistry, Host, SystemProcesses};
 use emukeep_core::apply::{self, Request};
 use emukeep_core::doctor::{self, Feature, Machine, Report, SdlFinding, Targets};
+use emukeep_core::intent;
 
 mod automap;
 mod gate;
@@ -143,7 +144,7 @@ fn main() -> ExitCode {
                 targets: &targets,
                 dry_run,
                 force,
-                profile: profile.as_deref().unwrap_or(layouts::DEFAULT_PROFILE),
+                profile: profile.as_deref().unwrap_or(intent::DEFAULT_PROFILE),
                 json,
             },
         ),
@@ -215,7 +216,9 @@ fn apply(report: &Report, args: &ApplyArgs<'_>) -> ExitCode {
         Targets::Each,
         &mut std::io::stderr(),
         |intent| {
-            layouts::check_profile(intent, args.profile)?;
+            if let Some(problem) = intent.profile_problem(args.profile) {
+                return Err(problem);
+            }
             Ok::<_, String>(sdl::on_this_machine(&host, |resolver| {
                 let composed = layouts::Composed {
                     host: &host,

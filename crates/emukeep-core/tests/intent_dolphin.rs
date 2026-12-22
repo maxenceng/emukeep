@@ -125,3 +125,26 @@ fn the_catalog_reports_the_keys_of_a_profile_and_a_layout_including_their_per_ga
             .is_empty()
     );
 }
+
+fn with_emukeep(emukeep: &str) -> Result<Intent, Vec<String>> {
+    let dir = tempfile::tempdir().expect("temp dir");
+    std::fs::create_dir_all(dir.path().join("emulators")).expect("create emulators/");
+    std::fs::write(dir.path().join("emulators/dolphin.toml"), "").expect("dolphin.toml");
+    std::fs::write(dir.path().join("emukeep.toml"), emukeep).expect("emukeep.toml");
+    let registry = AdapterRegistry::new(Path::new("/path/to/home"));
+    load(dir.path(), &registry)
+        .map_err(|problems| problems.iter().map(ToString::to_string).collect())
+}
+
+#[test]
+fn a_wii_layout_reading_motion_from_a_dsu_server_is_refused_as_dolphin_cannot_name_its_device() {
+    let refused = with_emukeep("[layout.wii]\nmotion = \"dsu\"\n").expect_err("refused");
+
+    assert!(
+        refused[0].contains("dolphin cannot read motion from \"dsu\": expected \"pad\", \"off\""),
+        "{refused:?}"
+    );
+    assert!(with_emukeep("[layout.wii]\nmotion = \"pad\"\n").is_ok());
+    // The Switch's emulators both read one.
+    assert!(with_emukeep("[layout.switch]\nmotion = \"dsu\"\n").is_ok());
+}

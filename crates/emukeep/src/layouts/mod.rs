@@ -4,13 +4,14 @@
 //! `apply` names no `controllers` type and `controllers` names no intent one, so this crate, which
 //! holds them both, joins them. It also holds what only the whole machine knows: EmuDeck's
 //! AutoMap, which rewrites an emulator's bindings at each launch and so refuses the layouts of
-//! that emulator, the docked flag of the display profile `--profile` names, and the order a
-//! person forces with `EMUKEEP_PLAYER1`.
+//! that emulator, the display profile `--profile` names, whose docked flag the intent gives, and
+//! the variable `EMUKEEP_PLAYER1`, which the controllers context turns into the forced order.
 
-use emukeep_core::adapters::{Adapter, Host, Install};
+use emukeep_core::adapters::{Adapter, AutoMapEmulator, Host, Install};
 use emukeep_core::apply::Layouts;
 use emukeep_core::controllers::{
-    Hardware, Order, Resolver, Roster, Wanted, hotkeys as hotkey_set, plan,
+    Hardware, Order, Resolver, Roster, Wanted, forced_order, hotkeys as hotkey_set, plan,
+    under_steam,
 };
 use emukeep_core::intent::{Intent, Scope, Setting, Value};
 use emukeep_core::layout::LayoutPlan;
@@ -21,9 +22,6 @@ use crate::sdl;
 /// The variable that forces the family of player 1.
 pub const PLAYER1: &str = "EMUKEEP_PLAYER1";
 
-/// The display profile used when `--profile` names none.
-pub const DEFAULT_PROFILE: &str = "default";
-
 /// Everything `apply` needs from this machine to plan layouts.
 pub struct Composed<'a> {
     pub host: &'a Host,
@@ -33,40 +31,11 @@ pub struct Composed<'a> {
     pub profile: &'a str,
 }
 
-/// Whether the display profile `name` is docked. A profile the intent does not have, or one with
-/// no flag, is not.
-pub fn docked(intent: &Intent, name: &str) -> bool {
-    intent
-        .profiles()
-        .iter()
-        .find(|profile| profile.name == name)
-        .and_then(|profile| profile.docked)
-        .unwrap_or(false)
-}
-
-/// The profile `name` asks for, or the reason the intent has none by that name. `default` is
-/// always allowed, as the profile that is used when none is named, even with no such profile.
-pub fn check_profile(intent: &Intent, name: &str) -> Result<(), String> {
-    if name == DEFAULT_PROFILE || intent.profiles().iter().any(|profile| profile.name == name) {
-        return Ok(());
-    }
-    let known: Vec<&str> = intent.profiles().iter().map(|p| p.name.as_str()).collect();
-    Err(format!(
-        "the intent has no display profile `{name}`: expected {}",
-        if known.is_empty() {
-            "none, it has no profile".to_owned()
-        } else {
-            known.join(", ")
-        }
-    ))
-}
-
-/// Whether an entry of the intent turns AutoMap off for `target` in the same run. The setting is
-/// the toggle in EmuDeck's `settings.json`, the Switch one being `yuzu`.
+/// Whether an entry of the intent turns AutoMap off for `target` in the same run, by setting the
+/// toggle EmuDeck's adapter names to false.
 fn turned_off_by_intent(intent: &Intent, target: &str) -> bool {
-    let toggle = match target {
-        "ryubing" => "yuzu",
-        other => other,
+    let Some(toggle) = AutoMapEmulator::named(target).map(AutoMapEmulator::json_toggle) else {
+        return false;
     };
     intent.entries().iter().any(|entry| {
         let off = match &entry.setting {
@@ -74,10 +43,7 @@ fn turned_off_by_intent(intent: &Intent, target: &str) -> bool {
             Setting::Set(Value::String(text)) => text == "false",
             _ => false,
         };
-        off && entry.scope == Scope::Global
-            && entry.key.file == "settings.json"
-            && entry.key.section.as_deref() == Some("automap")
-            && entry.key.key == toggle
+        off && entry.scope == Scope::Global && entry.key == toggle
     })
 }
 
@@ -95,6 +61,21 @@ impl Composed<'_> {
             "AutoMap is on for {target}: EmuDeck rewrites its pad bindings at each launch and would undo the layout; turn it off with {}",
             state.setting
         ))
+    }
+
+    /// The warning that AutoMap may undo the layout of `target`, when EmuDeck's settings could not
+    /// be read to say whether it is on.
+    fn automap_unknown(&self, intent: &Intent, target: &str) -> Option<String> {
+        let AutoMapView::Unreadable(why) = self.automap else {
+            return None;
+        };
+        (AutoMapEmulator::named(target).is_some() && !turned_off_by_intent(intent, target)).then(
+            || {
+                format!(
+                    "whether EmuDeck's AutoMap is on for {target} is not known, as its settings could not be read ({why}): AutoMap would undo the layout at the next launch"
+                )
+            },
+        )
     }
 
     /// The roster of `install`, read with the SDL3 its adapter says it reads input through.
@@ -118,37 +99,38 @@ impl Layouts for Composed<'_> {
             return Err(reason);
         }
         let roster = self.roster(adapter, install);
-        let entries = intent.layout_entries();
+        let systems = adapter.layout_systems();
+        let entries: Vec<_> = intent
+            .layout_entries()
+            .into_iter()
+            .filter(|entry| systems.contains(&entry.system.as_str()))
+            .collect();
         let set = intent.hotkeys().map(|entry| hotkey_set(&entry.combos));
-        let mut forced: Vec<String> = self
+        let player1 = self
             .host
             .env
             .get(PLAYER1)
-            .and_then(|family| family.to_str())
-            .filter(|family| !family.is_empty())
-            .map(str::to_owned)
-            .into_iter()
-            .collect();
-        forced.extend(intent.players().iter().cloned());
-        let under_steam = self.host.env.contains_key("SteamVirtualGamepadInfo")
-            || roster.as_ref().is_some_and(|roster| {
-                roster
-                    .pads()
-                    .iter()
-                    .any(|pad| pad.vendor == 0x28de && pad.product == 0x11ff)
-            });
-        Ok(plan(
+            .and_then(|family| family.to_str());
+        let (forced, ignored) = forced_order(player1, intent.players());
+        let steam_env = self.host.env.contains_key("SteamVirtualGamepadInfo");
+        let mut planned = plan(
             roster.as_ref(),
             &Wanted {
+                target,
                 layouts: &entries,
                 hotkeys: set.as_ref(),
                 order: Order {
-                    under_steam,
+                    under_steam: under_steam(roster.as_ref(), steam_env),
                     forced: &forced,
                 },
-                docked: docked(intent, self.profile),
+                docked: intent.docked(self.profile),
             },
-        ))
+        );
+        planned.warnings.extend(ignored);
+        planned
+            .warnings
+            .extend(self.automap_unknown(intent, target));
+        Ok(planned)
     }
 }
 
@@ -179,18 +161,18 @@ mod tests {
     fn a_profile_names_the_docked_flag_and_default_or_a_missing_flag_is_undocked() {
         let intent = load(PROFILES);
 
-        assert!(docked(&intent, "tv"));
-        assert!(!docked(&intent, "deck"));
-        assert!(!docked(&intent, DEFAULT_PROFILE));
+        assert!(intent.docked("tv"));
+        assert!(!intent.docked("deck"));
+        assert!(!intent.docked(intent::DEFAULT_PROFILE));
     }
 
     #[test]
     fn a_profile_the_intent_lacks_is_refused_naming_the_ones_it_has() {
         let intent = load(PROFILES);
 
-        assert_eq!(check_profile(&intent, "default"), Ok(()));
-        assert_eq!(check_profile(&intent, "tv"), Ok(()));
-        let reason = check_profile(&intent, "couch").expect_err("no such profile");
+        assert_eq!(intent.profile_problem("default"), None);
+        assert_eq!(intent.profile_problem("tv"), None);
+        let reason = intent.profile_problem("couch").expect("no such profile");
         assert!(
             reason.contains("`couch`") && reason.contains("default, tv, deck"),
             "{reason}"
@@ -215,7 +197,7 @@ mod tests {
             host: &host,
             resolver: &resolver,
             automap: view,
-            profile: DEFAULT_PROFILE,
+            profile: intent::DEFAULT_PROFILE,
         }
         .automap_refusal(intent, "dolphin")
     }
@@ -238,5 +220,31 @@ mod tests {
         let intent = load("[frontend.emudeck.\"settings.json\".automap]\ndolphin = false\n");
 
         assert_eq!(refusal(&intent, &view(true)), None);
+    }
+
+    #[test]
+    fn unreadable_automap_settings_warn_that_automap_may_undo_the_layout() {
+        let intent = load("");
+        let host = Host::at(std::path::Path::new("/nonexistent"));
+        let enumerator = emukeep_core::controllers::Sdl3;
+        let resolver = Resolver::new(&enumerator, Vec::new());
+        let view = AutoMapView::Unreadable("settings.json is not JSON".to_owned());
+        let composed = Composed {
+            host: &host,
+            resolver: &resolver,
+            automap: &view,
+            profile: intent::DEFAULT_PROFILE,
+        };
+
+        let warning = composed
+            .automap_unknown(&intent, "dolphin")
+            .expect("a warning");
+
+        assert!(
+            warning.contains("dolphin") && warning.contains("settings.json is not JSON"),
+            "{warning}"
+        );
+        assert_eq!(composed.automap_unknown(&intent, "pcsx2"), None);
+        assert_eq!(composed.automap_refusal(&intent, "dolphin"), None);
     }
 }

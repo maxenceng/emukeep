@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{Element, Face, HotkeySet};
+use super::{Element, Face, HotkeySet, Motion};
 
 /// The letter SDL gives each face button of a pad, as the A, B, X or Y it counts as: SDL labels a
 /// PlayStation pad's cross like an Xbox pad's A, and a Nintendo pad's east button A.
@@ -82,6 +82,9 @@ pub struct ResolvedLayout {
     pub controls: BTreeMap<String, Element>,
     /// Whether the player's keyboard and mouse bindings stay.
     pub keep_keyboard: bool,
+    /// Where the emulated motion reads from. `None` leaves the emulator's motion as it is: the
+    /// system has none, or the motion would read a pad that has no sensors.
+    pub motion: Option<Motion>,
 }
 
 /// One system's layout for one player: the one every game gets, and each game that maps
@@ -100,6 +103,9 @@ pub struct PlayerPlan {
     pub slot: usize,
     /// `None` when no pad serves the player: none is connected or SDL3 could not list them.
     pub pad: Option<PlayerPad>,
+    /// Whether the player is the Switch's handheld mode: player 1 on the Deck's own pad with the
+    /// Switch undocked. Every other player is a Pro Controller.
+    pub handheld: bool,
     /// By the name of the system.
     pub systems: BTreeMap<String, SystemPlan>,
 }

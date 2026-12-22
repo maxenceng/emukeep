@@ -137,3 +137,34 @@ fn with_no_pad_the_layout_is_skipped_with_a_warning_naming_the_target_and_nothin
         "{report:?}"
     );
 }
+
+#[test]
+fn a_wii_layout_reading_the_pads_motion_binds_its_accelerometer_and_gyro_and_off_removes_them() {
+    let fixture = dolphin("[layout.wii]\nmotion = \"pad\"\n");
+    let file = format!("{CONFIG}/WiimoteNew.ini");
+
+    let report = run(&fixture, &pads(), Flags::default());
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    let text = fixture.home.read(&file);
+    let wiimote1 = &text[..text.find("[Wiimote2]").unwrap_or(text.len())];
+    assert!(
+        wiimote1.contains("IMUAccelerometer/Up = `Accel Up`\n"),
+        "{wiimote1}"
+    );
+    assert!(
+        wiimote1.contains("IMUGyroscope/Yaw Right = `Gyro Yaw Right`\n"),
+        "{wiimote1}"
+    );
+    let again = run(&fixture, &pads(), Flags::default());
+    assert_eq!(again.targets[0].status, Status::Unchanged, "{again:?}");
+
+    fixture.intent_file("emukeep.toml", "[layout.wii]\nmotion = \"off\"\n");
+    run(&fixture, &pads(), Flags::default());
+    let text = fixture.home.read(&file);
+    let wiimote1 = &text[..text.find("[Wiimote2]").unwrap_or(text.len())];
+    assert!(!wiimote1.contains("IMUAccelerometer/"), "{wiimote1}");
+    assert!(!wiimote1.contains("IMUGyroscope/"), "{wiimote1}");
+    // Only the players written: the other remotes keep theirs.
+    assert!(text.contains("IMUAccelerometer/Up"), "{text}");
+}

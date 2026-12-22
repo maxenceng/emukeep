@@ -7,9 +7,11 @@ use super::DolphinAdapter;
 use super::keys::GAME_FILE;
 use crate::adapters::adapter::{Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile};
 use crate::adapters::codec::Format;
-use crate::adapters::seat::{self, Axis, Seat, Source, Stick};
+use crate::adapters::player_slot::{self, Axis, PlayerSlot, Source, Stick};
 use crate::intent::Value;
-use crate::layout::{ConnectedFacts, Element, Hotkey, HotkeySet, LayoutPlan, ResolvedLayout};
+use crate::layout::{
+    ConnectedFacts, Element, Hotkey, HotkeySet, LayoutPlan, Motion, ResolvedLayout,
+};
 
 /// How `Hotkeys.ini` names each action of the set.
 pub(super) const HOTKEYS: &[(Hotkey, &str)] = &[
@@ -139,6 +141,38 @@ const SYSTEMS: [System; 2] = [
     },
 ];
 
+/// The Wii Remote's motion keys and the input of the SDL pad each reads when the motion source is
+/// the pad: its accelerometer and gyro, by the names Dolphin's SDL backend gives their axes.
+pub(super) const MOTION: [(&str, &str); 12] = [
+    ("IMUAccelerometer/Up", "Accel Up"),
+    ("IMUAccelerometer/Down", "Accel Down"),
+    ("IMUAccelerometer/Left", "Accel Left"),
+    ("IMUAccelerometer/Right", "Accel Right"),
+    ("IMUAccelerometer/Forward", "Accel Forward"),
+    ("IMUAccelerometer/Backward", "Accel Backward"),
+    ("IMUGyroscope/Pitch Up", "Gyro Pitch Up"),
+    ("IMUGyroscope/Pitch Down", "Gyro Pitch Down"),
+    ("IMUGyroscope/Roll Left", "Gyro Roll Left"),
+    ("IMUGyroscope/Roll Right", "Gyro Roll Right"),
+    ("IMUGyroscope/Yaw Left", "Gyro Yaw Left"),
+    ("IMUGyroscope/Yaw Right", "Gyro Yaw Right"),
+];
+
+/// Writes the Wii Remote motion of `section` for `motion`: the pad's sensors, or none, which
+/// removes the keys as Dolphin's own default has them. `None` leaves them as they are; a DSU server
+/// is refused when the intent loads.
+fn motion(file: &mut OpenFile, section: &str, motion: Option<Motion>) -> Result<(), AdapterError> {
+    for (key, input) in MOTION {
+        let at = player_slot::key_of(file, Some(section), key);
+        match motion {
+            Some(Motion::Pad) => file.codec.set(&at, &Value::String(quoted(input)))?,
+            Some(Motion::Off) => file.codec.unset(&at)?,
+            Some(Motion::Dsu) | None => {}
+        }
+    }
+    Ok(())
+}
+
 /// The systems Dolphin renders a layout of.
 pub(super) const SYSTEM_NAMES: &[&str] = &["gamecube", "wii"];
 
@@ -223,10 +257,10 @@ fn stick_input(element: Element, direction: &str) -> String {
     format!("`{side} {letter}{sign}`")
 }
 
-/// The device of the pad of `seat`: Dolphin counts the pads of one name, in the order SDL lists
+/// The device of the pad of `player`: Dolphin counts the pads of one name, in the order SDL lists
 /// them.
-fn device(seat: &Seat<'_>, connected: &[ConnectedFacts]) -> Option<String> {
-    let pad = seat.pad?;
+fn device(player: &PlayerSlot<'_>, connected: &[ConnectedFacts]) -> Option<String> {
+    let pad = player.pad?;
     let earlier = connected
         .iter()
         .filter(|other| other.name == pad.name && other.order < pad.order)
@@ -249,7 +283,7 @@ fn bind(
     ours: &str,
     keep: bool,
 ) -> Result<(), AdapterError> {
-    let at = seat::key_of(file, Some(section), key);
+    let at = player_slot::key_of(file, Some(section), key);
     let held = file.codec.get(&at)?.map(|value| match value {
         Value::String(text) => text,
         other => format!("{other:?}"),
@@ -273,13 +307,16 @@ fn section(
     device: &str,
     layout: &ResolvedLayout,
 ) -> Result<(), AdapterError> {
-    let at = seat::key_of(file, Some(name), "Device");
+    let at = player_slot::key_of(file, Some(name), "Device");
     file.codec.set(&at, &Value::String(device.to_owned()))?;
     for (key, value) in system.settings {
         file.codec.set(
-            &seat::key_of(file, Some(name), key),
+            &player_slot::key_of(file, Some(name), key),
             &Value::String((*value).to_owned()),
         )?;
+    }
+    if system.name == "wii" {
+        motion(file, name, layout.motion)?;
     }
     for (control, place) in system.places {
         let Some(element) = layout.controls.get(*control).copied() else {
@@ -315,25 +352,25 @@ impl DolphinAdapter {
         plan: &LayoutPlan,
         files: &mut GlobalFiles,
     ) -> Result<(), AdapterError> {
-        let seats = seat::seats(plan);
+        let players = player_slot::players(plan);
         for system in &SYSTEMS {
-            for seat in &seats {
+            for player in &players {
                 let (Some(layout), Some(device)) =
-                    (seat.layout(system.name), device(seat, &plan.connected))
+                    (player.layout(system.name), device(player, &plan.connected))
                 else {
                     continue;
                 };
                 let path = self.logical(install, system.file)?;
-                let file = seat::own(files, &self.name, system.file, &path, Format::Ini)?;
-                let name = format!("{}{}", system.section, seat.slot + 1);
+                let file = player_slot::own(files, &self.name, system.file, &path, Format::Ini)?;
+                let name = format!("{}{}", system.section, player.slot + 1);
                 section(file, system, &name, &device, layout)?;
             }
         }
-        if let (Some(set), Some(first)) = (plan.hotkeys.as_ref(), seats.first())
+        if let (Some(set), Some(first)) = (plan.hotkeys.as_ref(), players.first())
             && let Some(device) = device(first, &plan.connected)
         {
             let path = self.logical(install, "Hotkeys.ini")?;
-            let file = seat::own(files, &self.name, "Hotkeys.ini", &path, Format::Ini)?;
+            let file = player_slot::own(files, &self.name, "Hotkeys.ini", &path, Format::Ini)?;
             hotkeys(file, &device, set)?;
         }
         Ok(())
@@ -346,14 +383,14 @@ impl DolphinAdapter {
         plan: &LayoutPlan,
         files: &mut GameFiles,
     ) -> Result<(), AdapterError> {
-        let seats = seat::seats(plan);
+        let players = player_slot::players(plan);
         let game = self.game_file(install, id, GAME_FILE)?;
         for system in &SYSTEMS {
             let mut selected: Vec<(usize, String)> = Vec::new();
-            for seat in &seats {
+            for player in &players {
                 let (Some(layout), Some(device)) = (
-                    seat.game_layout(system.name, id),
-                    device(seat, &plan.connected),
+                    player.game_layout(system.name, id),
+                    device(player, &plan.connected),
                 ) else {
                     continue;
                 };
@@ -366,24 +403,24 @@ impl DolphinAdapter {
                     .join(system.section)
                     .join(format!("{name}.ini"));
                 // One profile file holds one player's pad, so each player has a file of their own.
-                let own = if seat.slot == 0 {
+                let own = if player.slot == 0 {
                     path.clone()
                 } else {
-                    path.with_file_name(format!("{name}-{}.ini", seat.slot + 1))
+                    path.with_file_name(format!("{name}-{}.ini", player.slot + 1))
                 };
-                let profile = seat::beside(files, &self.name, "profile", &own, Format::Ini)?;
+                let profile = player_slot::beside(files, &self.name, "profile", &own, Format::Ini)?;
                 section(profile, system, "Profile", &device, layout)?;
                 let stem = own
                     .file_stem()
                     .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
-                selected.push((seat.slot, stem));
+                selected.push((player.slot, stem));
             }
             if selected.is_empty() {
                 continue;
             }
-            let settings = seat::beside(files, &self.name, GAME_FILE, &game, Format::Ini)?;
+            let settings = player_slot::beside(files, &self.name, GAME_FILE, &game, Format::Ini)?;
             for (slot, stem) in selected {
-                seat::put(
+                player_slot::put(
                     settings,
                     "Controls",
                     &format!("{}{}", system.selector, slot + 1),
@@ -409,7 +446,7 @@ impl DolphinAdapter {
 
 /// `Hotkeys.ini`: each action is the combo on the first player's pad.
 fn hotkeys(file: &mut OpenFile, device: &str, set: &HotkeySet) -> Result<(), AdapterError> {
-    let at = seat::key_of(file, Some("Hotkeys"), "Device");
+    let at = player_slot::key_of(file, Some("Hotkeys"), "Device");
     file.codec.set(&at, &Value::String(device.to_owned()))?;
     for (hotkey, key) in HOTKEYS {
         let Some(combo) = set.combo(*hotkey) else {
@@ -422,7 +459,7 @@ fn hotkeys(file: &mut OpenFile, device: &str, set: &HotkeySet) -> Result<(), Ada
             .join("+");
         let value = format!("@({inner})");
         file.codec.set(
-            &seat::key_of(file, Some("Hotkeys"), key),
+            &player_slot::key_of(file, Some("Hotkeys"), key),
             &Value::String(value),
         )?;
     }

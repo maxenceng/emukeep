@@ -13,9 +13,9 @@ pub use catalog::{AdapterKind, SemanticEntry, TargetCatalog};
 pub use load::load;
 pub use locate::{IntentDir, IntentDirSource, LocateError, locate};
 pub use model::{
-    Aspect, Content, ContentRef, Device, DisplayProfile, Element, Enabling, FileFormat,
-    GenericFile, GpuClass, Hotkey, HotkeyEntry, Intent, Layout, NativeEntry, NativeKey,
-    NintendoButtons, ProcessSpec, ProfileMatch, RenderTarget, Scope, Setting, Target, TargetKind,
-    Value,
+    Aspect, Content, ContentRef, DEFAULT_PROFILE, Device, DisplayProfile, Element, Enabling,
+    FileFormat, GenericFile, GpuClass, Hotkey, HotkeyEntry, Intent, Layout, Motion, NativeEntry,
+    NativeKey, Nintendo, ProcessSpec, ProfileMatch, RenderTarget, Scope, Setting, Target,
+    TargetKind, Value,
 };
 pub use problem::{Place, Problem};

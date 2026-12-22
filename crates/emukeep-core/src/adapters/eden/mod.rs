@@ -1,5 +1,6 @@
 //! The Eden adapter: Nintendo Switch, as an AppImage, the Flatpak and a native install keep it.
 
+use crate::layout::Motion;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -17,6 +18,13 @@ use super::sdl::SdlSource;
 use super::version::{self, VersionTables};
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 use crate::layout::LayoutPlan;
+
+/// The systems whose layouts the adapter renders.
+pub(super) const LAYOUT_SYSTEMS: &[&str] = &[layout::SYSTEM];
+
+/// The motion sources Eden's layout writes: the pad's sensors (`<device>,motion:0`), a DSU server
+/// (`engine:cemuhookudp`), or none.
+pub(super) const MOTION_SOURCES: &[Motion] = &[Motion::Pad, Motion::Dsu, Motion::Off];
 
 mod addons;
 mod binary;
@@ -237,7 +245,7 @@ impl Adapter for EdenAdapter {
     }
 
     fn layout_systems(&self) -> &'static [&'static str] {
-        &[layout::SYSTEM]
+        LAYOUT_SYSTEMS
     }
 
     fn renders_hotkeys(&self) -> bool {

@@ -25,29 +25,6 @@ pub trait Layouts {
     ) -> Result<LayoutPlan, String>;
 }
 
-/// No layout is planned: a machine whose pads are not asked about, as in a test of something else.
-/// Every target is given a plan with no system in it, so no layout is written.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct NoLayouts;
-
-impl Layouts for NoLayouts {
-    fn plan(
-        &self,
-        _: &Intent,
-        _: &str,
-        _: &dyn Adapter,
-        _: &Install,
-    ) -> Result<LayoutPlan, String> {
-        Ok(LayoutPlan {
-            connected: Vec::new(),
-            players: Vec::new(),
-            hotkeys: None,
-            docked: false,
-            warnings: Vec::new(),
-        })
-    }
-}
-
 /// Whether the intent asks `adapter` for a layout or the hotkeys.
 pub(super) fn wanted(adapter: &dyn Adapter, intent: &Intent) -> bool {
     let systems = adapter.layout_systems();

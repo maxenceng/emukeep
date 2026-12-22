@@ -1,5 +1,6 @@
 //! The DuckStation adapter: PlayStation, as an AppImage, the Flatpak and a native install keep it.
 
+use crate::layout::Motion;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -18,6 +19,12 @@ use super::sdl::SdlSource;
 use super::version::{self, VersionTables};
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 use crate::layout::LayoutPlan;
+
+/// The systems whose layouts the adapter renders.
+pub(super) const LAYOUT_SYSTEMS: &[&str] = &[layout::SYSTEM];
+
+/// The motion sources the layout writes: none, as the systems it renders have no motion.
+pub(super) const MOTION_SOURCES: &[Motion] = &[];
 
 mod binary;
 mod cht;
@@ -298,7 +305,7 @@ impl Adapter for DuckstationAdapter {
     }
 
     fn layout_systems(&self) -> &'static [&'static str] {
-        &[layout::SYSTEM]
+        LAYOUT_SYSTEMS
     }
 
     fn renders_hotkeys(&self) -> bool {

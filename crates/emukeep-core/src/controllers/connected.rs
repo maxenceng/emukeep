@@ -47,6 +47,9 @@ pub struct PadDetails {
     pub mapping: Option<String>,
     /// The letters SDL prints on the pad's face buttons.
     pub labels: Option<FaceLabels>,
+    /// Whether SDL reads a gyro or an accelerometer on the pad; `None` when it could not say, as
+    /// for a pad it could not open or a cache written before it was asked.
+    pub sensors: Option<bool>,
 }
 
 impl ConnectedPad {

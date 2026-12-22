@@ -101,3 +101,14 @@ fn a_pad_name_is_put_in_a_family_by_the_maker_it_names() {
     assert!(Family::of_name("8bitdo pro 2").holds(&own));
     assert!(!Family::of_name("8BitDo SN30").holds(&own));
 }
+
+#[test]
+fn every_maker_the_intent_may_name_is_a_maker_family_here() {
+    for name in crate::layout::FAMILIES {
+        let family = Family::named(name);
+        assert!(
+            family.is_some() && !matches!(family, Some(Family::Other(_))),
+            "`{name}` is a family the intent names but not a maker here"
+        );
+    }
+}
