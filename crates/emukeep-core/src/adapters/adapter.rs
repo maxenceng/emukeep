@@ -7,9 +7,11 @@ use std::path::{Path, PathBuf};
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, PadFacts, StagedFile};
 use super::codec::{Codec, CodecError};
 use super::content::PlacedFolder;
+use super::display::{Displayed, PackPresets};
 use super::process::ProcessList;
 use super::sdl::SdlSource;
 use super::version::{Version, VersionScheme, VersionTables};
+use crate::display::Matched;
 use crate::intent::{Content, Enabling, NativeEntry, NativeKey, Value};
 use crate::layout::LayoutPlan;
 
@@ -816,6 +818,35 @@ pub trait Adapter {
     /// Nothing by default.
     fn mirror(&self, _entries: &[NativeEntry]) -> Result<Mirrored, AdapterError> {
         Ok(Mirrored::default())
+    }
+
+    /// The native entries the matched display profile writes in `install`: the render target as the
+    /// install's own resolution, the aspect and, for a Switch emulator, the docked flag, each in
+    /// the words of the install's version (an enum by name, which the version tables translate).
+    /// A profile that asks for nothing the target has, or a target that has no display setting,
+    /// gives none; what could not be written, or was written less than asked, is a warning.
+    /// Nothing is written: the caller stages the entries with the global ones.
+    fn display_entries(
+        &self,
+        _install: &Install,
+        _display: &Matched,
+    ) -> Result<Displayed, AdapterError> {
+        Ok(Displayed::default())
+    }
+
+    /// The presets the matched display profile chooses in the graphic pack `enabling` names, for a
+    /// target that chooses a resolution by the preset of a pack (Cemu). `files` is what the run
+    /// staged, which may hold the pack. A pack with no resolution presets gets none and no
+    /// warning; one with none for the size is named in a warning. The caller keeps the presets
+    /// the intent names itself beside these. None by default.
+    fn display_presets(
+        &self,
+        _install: &Install,
+        _files: &GlobalFiles,
+        _enabling: &Enabling,
+        _display: &Matched,
+    ) -> Result<PackPresets, AdapterError> {
+        Ok(PackPresets::default())
     }
 
     /// The systems whose layouts the target renders, by the names the intent gives them. None

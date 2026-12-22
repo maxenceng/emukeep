@@ -23,6 +23,8 @@ pub struct Matched {
     pub target: Option<RenderTarget>,
     pub aspect: Option<Aspect>,
     pub docked: Option<bool>,
+    /// Where the profile is in the intent; empty for the `default` an intent with no profile has.
+    pub at: Place,
     pub detection: Detection,
 }
 
@@ -123,6 +125,7 @@ pub fn match_profile(
         target: chosen.target,
         aspect: chosen.aspect,
         docked: chosen.docked,
+        at: chosen.at,
         detection: detection.clone(),
     })
 }

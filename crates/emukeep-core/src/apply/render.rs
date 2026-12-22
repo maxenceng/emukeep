@@ -18,6 +18,13 @@ pub fn text(report: &Report) -> String {
     if report.dry_run {
         out.push_str("dry run, nothing is written\n");
     }
+    if let Some(display) = &report.display {
+        let _ = writeln!(
+            out,
+            "display profile `{}`: {}",
+            display.profile, display.why
+        );
+    }
     for target in &report.targets {
         let head = format!(
             "{:<width$}{}",
@@ -46,8 +53,18 @@ pub fn text(report: &Report) -> String {
 /// The whole report as one line of JSON.
 pub fn json(report: &Report) -> String {
     let targets: Vec<String> = report.targets.iter().map(target_json).collect();
+    let display = report.display.as_ref().map_or_else(
+        || "null".to_owned(),
+        |display| {
+            format!(
+                r#"{{"profile":{},"why":{}}}"#,
+                string(&display.profile),
+                string(&display.why)
+            )
+        },
+    );
     format!(
-        "{{\"schema_version\":{SCHEMA_VERSION},\"dry_run\":{},\"succeeded\":{},\"targets\":[{}]}}\n",
+        "{{\"schema_version\":{SCHEMA_VERSION},\"dry_run\":{},\"succeeded\":{},\"display\":{display},\"targets\":[{}]}}\n",
         report.dry_run,
         report.succeeded(),
         targets.join(",")

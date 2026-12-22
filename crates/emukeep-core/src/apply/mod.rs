@@ -34,8 +34,12 @@
 //!   them in, since enabling sees only what was staged before it.
 //! - **Every install of a target is written**, each with the translations of its own version; two
 //!   installs that would save different text to one file refuse the target.
-//! - **Profile-scoped native entries are not written here**: they depend on the display at
-//!   launch, which `launch` detects. Layouts and hotkeys are, for the pads connected now.
+//! - **The matched display profile is written with the global entries**, as a request that
+//!   carries one: its native entries, then what its adapter turns its render target, aspect and
+//!   docked flag into, all translated for each install's version, inherited by a game's file
+//!   where the adapter copies global entries into it, and read back like any entry. A key a
+//!   native entry also names is that entry's. A profile that did not match is left out, and its
+//!   keys stay as the files hold them. A request with no display writes no profile at all.
 //! - **The read-back compares each key with what the file held in memory when it was staged**,
 //!   so it needs no second idea of what a value reads as; what the emulator drops when it loads
 //!   the file is `check-update`'s probe.
@@ -58,10 +62,11 @@ mod target;
 mod translate;
 
 use crate::adapters::{Adapter, ProcessList};
+use crate::display::Matched;
 use crate::intent::{Intent, Target};
 
 pub use layouts::Layouts;
-pub use outcome::{Change, Report, Status, TargetOutcome};
+pub use outcome::{Change, DisplayUsed, Report, Status, TargetOutcome};
 pub use render::{json, text};
 pub use running::running_refusal;
 
@@ -72,6 +77,9 @@ pub struct Request<'a> {
     pub targets: &'a [String],
     pub dry_run: bool,
     pub force: bool,
+    /// The display profile that matched what is detected, which is written with the global
+    /// entries; `None` writes none, and a profile's entries and render target are left alone.
+    pub display: Option<&'a Matched>,
 }
 
 /// What a check found about one target before it is written.
@@ -114,6 +122,10 @@ pub fn run(intent: &Intent, machine: &Machine<'_>, request: &Request<'_>) -> Rep
     names.retain(|name| seen.insert(*name));
     Report {
         dry_run: request.dry_run,
+        display: request.display.map(|matched| DisplayUsed {
+            profile: matched.profile.clone(),
+            why: matched.why.clone(),
+        }),
         targets: names
             .into_iter()
             .map(|name| match intent.targets().get(name) {

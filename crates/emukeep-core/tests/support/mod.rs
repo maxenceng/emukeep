@@ -9,6 +9,7 @@ pub mod appimage;
 pub mod apply;
 pub mod azahar;
 pub mod contract;
+pub mod display;
 pub mod doctor;
 pub mod duckstation;
 pub mod edits;

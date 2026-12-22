@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 use super::Change;
 use super::stage::describe;
 use crate::adapters::{Adapter, GlobalFiles, Install, OpenFile, PlacedFolder};
-use crate::intent::{Content, ContentRef, Intent, Scope};
+use crate::display::Matched;
+use crate::intent::{Content, ContentRef, Enabling, Intent, Scope};
 
 /// What staging the global content of a target in one install left.
 pub(super) struct StagedGlobal {
@@ -36,16 +37,27 @@ pub(super) fn stage(
     name: &str,
     install: &Install,
     own: Vec<OpenFile>,
+    display: Option<&Matched>,
 ) -> Result<StagedGlobal, String> {
     let files = intent.files_dir();
     let mut staged = GlobalFiles::new(own);
     let mut changes = Vec::new();
     for item in contents(intent, name, &files) {
         let before = snapshot(&staged);
+        let content = match (&item.content, display) {
+            (Content::Enable(enabling), Some(matched)) => Content::Enable(with_display(
+                adapter,
+                install,
+                &mut staged,
+                enabling,
+                matched,
+            )?),
+            _ => item.content.clone(),
+        };
         adapter
-            .stage_global_content(install, &mut staged, &files, &item.content)
+            .stage_global_content(install, &mut staged, &files, &content)
             .map_err(describe)?;
-        changes.extend(gained(&item.content, &before, &snapshot(&staged)));
+        changes.extend(gained(&content, &before, &snapshot(&staged)));
     }
     Ok(StagedGlobal {
         // A file opened to be edited and left as it is is not saved.
@@ -53,6 +65,31 @@ pub(super) fn stage(
         folders: staged.folders,
         warnings: staged.warnings,
         changes,
+    })
+}
+
+/// `enabling` with the presets the matched display profile chooses in its pack beside the ones the
+/// intent names, which win; what the adapter found to say goes to `staged`.
+fn with_display(
+    adapter: &dyn Adapter,
+    install: &Install,
+    staged: &mut GlobalFiles,
+    enabling: &Enabling,
+    matched: &Matched,
+) -> Result<Enabling, String> {
+    let chosen = adapter
+        .display_presets(install, staged, enabling, matched)
+        .map_err(describe)?;
+    for warning in chosen.warnings {
+        if !staged.warnings.contains(&warning) {
+            staged.warnings.push(warning);
+        }
+    }
+    let mut presets = chosen.presets;
+    presets.extend(enabling.presets.clone());
+    Ok(Enabling {
+        name: enabling.name.clone(),
+        presets,
     })
 }
 

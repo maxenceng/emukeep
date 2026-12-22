@@ -154,3 +154,22 @@ fn azahar_reads_input_through_sdl2_in_every_release() {
         assert_eq!((row.major, row.hints.len()), (2, 0), "{at}");
     }
 }
+
+#[test]
+fn azahar_offers_ten_times_the_resolution_up_to_2126_0_and_eighteen_from_2126_1() {
+    let key = NativeKey::new("qt-config.ini", Some("Renderer"), "resolution_factor");
+    let max = |at: &str| match azahar().scale(&key, &azahar().version(at).expect("a version")) {
+        Lookup::Found(table) => Some(table.max),
+        Lookup::Unknown | Lookup::NotTabled => None,
+    };
+
+    assert_eq!(max("2120"), Some(10));
+    assert_eq!(max("2126.0"), Some(10));
+    assert_eq!(max("2126.1"), Some(18));
+    assert_eq!(max("2127.1.1"), Some(18));
+    assert_eq!(
+        max("2127.1.2"),
+        None,
+        "nothing after 2127.1.1 is vouched for"
+    );
+}

@@ -202,6 +202,13 @@ impl TargetCatalog for AdapterRegistry {
         matches!(named(target), Some(Named::Cemu))
     }
 
+    fn semantic_presets(&self, target: &str, entry: SemanticEntry<'_>) -> Vec<String> {
+        match named(target) {
+            Some(Named::Cemu) => cemu::owned_presets(entry),
+            _ => Vec::new(),
+        }
+    }
+
     fn game_content_problem(&self, target: &str, id: &str) -> Option<String> {
         matches!(named(target), Some(Named::Cemu)).then(|| cemu::game_content_problem(id))
     }

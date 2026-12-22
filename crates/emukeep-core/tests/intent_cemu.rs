@@ -302,3 +302,31 @@ fn the_catalog_reports_the_bindings_of_the_eight_controller_files_and_the_games_
             .is_empty()
     );
 }
+
+const PRESET: &str = "enable = [{ name = \"BreathOfTheWild/Graphics\", presets = { Resolution = \"1920x1080\" } }]\n";
+
+#[test]
+fn an_enable_that_chooses_the_resolution_preset_while_a_profile_sets_a_target_is_refused() {
+    let refused = files("[profile.default]\ntarget = \"1440p\"\n", PRESET)
+        .expect_err("two inputs for the resolution preset");
+
+    assert_eq!(refused.len(), 1, "{refused:?}");
+    assert!(
+        refused[0].contains("`Resolution`")
+            && refused[0].contains("display profile `default`")
+            && refused[0].contains("emulators/cemu.toml:1"),
+        "{refused:?}"
+    );
+}
+
+#[test]
+fn the_same_enable_is_fine_with_a_profile_that_sets_no_target_or_none_at_all() {
+    files("[profile.default]\naspect = \"native\"\n", PRESET).expect("no target set");
+    files("", PRESET).expect("no profile");
+    // Another category is the user's own.
+    files(
+        "[profile.default]\ntarget = \"1440p\"\n",
+        "enable = [{ name = \"P\", presets = { Shadows = \"High\" } }]\n",
+    )
+    .expect("another category");
+}

@@ -5,9 +5,11 @@ use std::path::PathBuf;
 use super::layouts::{self, Layouts, Planned};
 use super::placements::{self, Placement};
 use super::{Change, games, global, translate};
+use crate::adapters::display::Displayed;
 use crate::adapters::{
     Adapter, AdapterError, GameFiles, Install, OpenFile, PlacedFolder, stage_entries,
 };
+use crate::display::Matched;
 use crate::intent::{Intent, NativeEntry, NativeKey, Scope};
 
 /// What a target's files hold once the intent is in them, in memory, for each install.
@@ -102,15 +104,32 @@ pub(super) fn stage(
     adapter: &dyn Adapter,
     intent: &Intent,
     layouts: &dyn Layouts,
+    display: Option<&Matched>,
     name: &str,
     installs: Vec<Install>,
 ) -> Result<Staged, String> {
-    let global: Vec<&NativeEntry> = intent
+    // The matched profile's native entries are written as global ones: one key may not be both,
+    // which the loader refuses, so none of them is overridden here.
+    let named: Vec<&NativeEntry> = intent
         .entries()
         .iter()
-        .filter(|e| e.target == name && e.scope == Scope::Global)
+        .filter(|e| {
+            e.target == name
+                && match &e.scope {
+                    Scope::Global => true,
+                    Scope::Profile(profile) => {
+                        display.is_some_and(|matched| matched.profile == *profile)
+                    }
+                    Scope::Game { .. } => false,
+                }
+        })
         .collect();
-    let judged = intent.entries_of(name);
+    let mut judged = intent.entries_of(name);
+    judged.extend(
+        named
+            .iter()
+            .filter(|entry| matches!(entry.scope, Scope::Profile(_))),
+    );
     let mut staged = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
     for install in installs {
@@ -119,6 +138,26 @@ pub(super) fn stage(
                 warnings.push(warning);
             }
         }
+        // What the profile's render target, aspect and docked flag come to in this install, but
+        // for a key the intent names itself.
+        let shown = match display {
+            Some(matched) => adapter
+                .display_entries(&install, matched)
+                .map_err(describe)?,
+            None => Displayed::default(),
+        };
+        let own_keys: Vec<&NativeKey> = named.iter().map(|entry| &entry.key).collect();
+        let shown_entries: Vec<NativeEntry> = shown
+            .entries
+            .into_iter()
+            .filter(|entry| !own_keys.contains(&&entry.key))
+            .collect();
+        for warning in shown.warnings {
+            if !warnings.contains(&warning) {
+                warnings.push(warning);
+            }
+        }
+        let global: Vec<&NativeEntry> = named.iter().copied().chain(&shown_entries).collect();
         let translated = translate::entries(adapter, &install, &global)?;
         let mut entries = translated.entries;
         // What the target keeps in two files is written to both in this one run, which is saved
@@ -131,7 +170,7 @@ pub(super) fn stage(
             }
         }
         let own = stage_entries(adapter, &install, &entries).map_err(describe)?;
-        let global = global::stage(adapter, intent, name, &install, own)?;
+        let global = global::stage(adapter, intent, name, &install, own, display)?;
         for warning in global.warnings {
             if !warnings.contains(&warning) {
                 warnings.push(warning);

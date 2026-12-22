@@ -12,11 +12,13 @@ use super::appimage::{AppImageRuntime, RunsImage};
 use super::bindings::{Bindings, read_sdl_index};
 use super::codec::{self, Format};
 use super::content::Resources;
+use super::display::Displayed;
 use super::host::Host;
 use super::locate;
 use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::sdl::SdlSource;
 use super::version::{self, VersionTables};
+use crate::display::Matched;
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 use crate::layout::LayoutPlan;
 
@@ -27,6 +29,7 @@ pub(super) const LAYOUT_SYSTEMS: &[&str] = &[layout::SYSTEM];
 pub(super) const MOTION_SOURCES: &[Motion] = &[];
 
 mod content;
+mod display;
 mod game;
 mod ini;
 mod installs;
@@ -223,6 +226,14 @@ impl Adapter for Pcsx2Adapter {
                 ),
             ],
         ))
+    }
+
+    fn display_entries(
+        &self,
+        install: &Install,
+        display: &Matched,
+    ) -> Result<Displayed, AdapterError> {
+        self.display(install, display)
     }
 
     fn layout_systems(&self) -> &'static [&'static str] {

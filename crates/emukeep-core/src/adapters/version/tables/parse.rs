@@ -6,8 +6,8 @@ use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
 use super::{
-    DroppedKey, EnumTable, IdForm, KeyRename, Mirror, SdlTable, TableError, VersionTables,
-    WordTable,
+    DroppedKey, EnumTable, IdForm, KeyRename, Mirror, ScaleTable, SdlTable, TableError,
+    VersionTables, WordTable,
 };
 use crate::adapters::version::{Version, VersionRange, VersionScheme};
 use crate::intent::{NativeKey, Value};
@@ -23,6 +23,7 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
     let mut tables = VersionTables {
         scheme,
         enums: Vec::new(),
+        scales: Vec::new(),
         words: Vec::new(),
         renames: Vec::new(),
         dropped: Vec::new(),
@@ -32,6 +33,7 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
     };
     // Each kind of table with the line its entries start on, to name them in an overlap.
     let mut enums = Vec::new();
+    let mut scales = Vec::new();
     let mut words = Vec::new();
     let mut renames = Vec::new();
     let mut id_forms = Vec::new();
@@ -43,6 +45,13 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
                     let table = reader.enum_table(&entry)?;
                     enums.push((table.key.to_string(), table.range.clone(), entry.line));
                     tables.enums.push(table);
+                }
+            }
+            "scale" => {
+                for entry in reader.entries(value)? {
+                    let table = reader.scale_table(&entry)?;
+                    scales.push((table.key.to_string(), table.range.clone(), entry.line));
+                    tables.scales.push(table);
                 }
             }
             "word" => {
@@ -107,13 +116,13 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
                 return Err(reader.error(
                     name.span().start,
                     format!(
-                        "unknown table `{other}`: expected enum, word, rename, dropped, id_form, mirror or sdl"
+                        "unknown table `{other}`: expected enum, scale, word, rename, dropped, id_form, mirror or sdl"
                     ),
                 ));
             }
         }
     }
-    for ranges in [enums, words, renames, id_forms, sdl] {
+    for ranges in [enums, scales, words, renames, id_forms, sdl] {
         check_overlaps(&ranges)?;
     }
     Ok(tables)
@@ -157,6 +166,7 @@ struct Fields {
     values: Option<BTreeMap<String, Value>>,
     words: Option<Vec<String>>,
     major: Option<i64>,
+    max: Option<i64>,
     hints: Option<Vec<(String, String)>>,
     from: Option<Version>,
     until: Option<Version>,
@@ -229,6 +239,7 @@ impl Reader<'_> {
                 "values" => out.values = Some(self.values(value)?),
                 "words" => out.words = Some(self.words(value)?),
                 "major" => out.major = Some(self.integer(name_text, value)?),
+                "max" => out.max = Some(self.integer(name_text, value)?),
                 "hints" => out.hints = Some(self.hints(value)?),
                 "from" => out.from = Some(self.version(name_text, value)?),
                 _ => out.until = Some(self.version(name_text, value)?),
@@ -276,6 +287,28 @@ impl Reader<'_> {
             key: NativeKey::new(&file, fields.section.as_deref(), &key),
             range,
             values: self.need(kind, "values", fields.values, entry)?,
+        })
+    }
+
+    fn scale_table(&self, entry: &Entry<'_>) -> Result<ScaleTable, TableError> {
+        let kind = "a scale";
+        let allowed = ["file", "section", "key", "max", "from", "until"];
+        let fields = self.fields(kind, &allowed, entry)?;
+        let range = self.range(&fields, entry)?;
+        let file = self.need(kind, "file", fields.file, entry)?;
+        let key = self.need(kind, "key", fields.key, entry)?;
+        let max = self.need(kind, "max", fields.max, entry)?;
+        let max = u32::try_from(max)
+            .ok()
+            .filter(|max| *max > 0)
+            .ok_or_else(|| TableError {
+                line: entry.line,
+                message: "`max` is a whole number above 0".into(),
+            })?;
+        Ok(ScaleTable {
+            key: NativeKey::new(&file, fields.section.as_deref(), &key),
+            range,
+            max,
         })
     }
 
