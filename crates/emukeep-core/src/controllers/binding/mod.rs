@@ -122,10 +122,18 @@ pub fn judge(
     {
         return Verdict::Ok;
     }
-    let chosen = stored.slot.unwrap_or(0).min(groups.len() - 1);
-    Verdict::Drifted {
-        to: groups[chosen].clone(),
-    }
+    // The pad of the binding's own player slot when it is the same physical pad, as players are
+    // the physical pads in the order SDL lists them; else the identical pads are taken in player
+    // order, and past the last one, the last one.
+    let in_own_slot = stored
+        .slot
+        .and_then(|slot| roster.groups().into_iter().nth(slot))
+        .filter(|group| groups.contains(group));
+    let to = in_own_slot.unwrap_or_else(|| {
+        let chosen = stored.slot.unwrap_or(0).min(groups.len() - 1);
+        groups[chosen].clone()
+    });
+    Verdict::Drifted { to }
 }
 
 /// The connected pad of the player slot `slot`, when it is of `family`: players are the physical

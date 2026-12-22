@@ -209,6 +209,17 @@ fn a_drifted_binding_of_identical_pads_goes_to_the_pad_of_its_slot() {
 }
 
 #[test]
+fn a_drifted_binding_of_identical_pads_behind_another_pad_goes_to_the_pad_of_its_slot() {
+    let roster = roster(vec![xbox(0), ds4(1), ds4(2)]);
+
+    let second = judge(&roster, &by_guid(SONY, DS4, "id-old", Some(1)), &produced);
+    let third = judge(&roster, &by_guid(SONY, DS4, "id-old", Some(2)), &produced);
+
+    assert_eq!(second, Verdict::Drifted { to: vec![1] });
+    assert_eq!(third, Verdict::Drifted { to: vec![2] });
+}
+
+#[test]
 fn a_joy_con_pair_binding_is_drifted_to_both_sides_and_a_side_binding_to_that_side() {
     let roster = roster(vec![
         pad(0, NINTENDO, 0x2006, "Joy-Con (L)", PadType::JoyConLeft),
@@ -280,7 +291,8 @@ fn a_binding_by_name_is_judged_among_the_pads_of_that_name() {
     );
 
     assert_eq!(ok, Verdict::Ok);
-    assert_eq!(drifted, Verdict::Drifted { to: vec![2] });
+    // Player 2 is the first PS4 pad, behind the Xbox one.
+    assert_eq!(drifted, Verdict::Drifted { to: vec![1] });
     assert_eq!(
         stale,
         Verdict::Stale {
