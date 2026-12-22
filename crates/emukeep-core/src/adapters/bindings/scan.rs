@@ -20,11 +20,20 @@ pub(crate) struct Occurrence {
 }
 
 /// The bindings of `files`, found by `scan`. A file that cannot be read is listed as such.
-pub(crate) fn read_all(files: &[PathBuf], scan: &dyn Fn(&[u8]) -> Vec<Occurrence>) -> Bindings {
+/// What `scan` makes of one file's bytes: its ids, or why none can be read from it at all.
+pub(crate) type Scan<'a> = &'a dyn Fn(&[u8]) -> Result<Vec<Occurrence>, String>;
+
+pub(crate) fn read_all(files: &[PathBuf], scan: Scan<'_>) -> Bindings {
     let mut bindings = Bindings::default();
     for file in files {
         match fs::read(file) {
-            Ok(bytes) => merge(&mut bindings.found, file, scan(&bytes)),
+            Ok(bytes) => match scan(&bytes) {
+                Ok(found) => merge(&mut bindings.found, file, found),
+                Err(reason) => bindings.unreadable.push(Unreadable {
+                    file: file.clone(),
+                    reason,
+                }),
+            },
             // A file that is not there is no binding, and not one that cannot be read.
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
             Err(err) => bindings.unreadable.push(Unreadable {
@@ -66,7 +75,7 @@ fn merge(found: &mut Vec<StoredBinding>, file: &Path, occurrences: Vec<Occurrenc
 pub(crate) fn stage(
     target: &str,
     fixes: &[BindingFix],
-    scan: &dyn Fn(&[u8]) -> Vec<Occurrence>,
+    scan: Scan<'_>,
     render: &dyn Fn(&str, &str) -> Option<String>,
 ) -> Result<Vec<StagedFile>, AdapterError> {
     let mut paths: Vec<&Path> = Vec::new();
@@ -81,12 +90,12 @@ pub(crate) fn stage(
             path: path.to_owned(),
             message: err.to_string(),
         })?;
-        let occurrences = scan(&original);
         let refuse = |reason: String| AdapterError::FileRefused {
             target: target.to_owned(),
             file: path.display().to_string(),
             reason,
         };
+        let occurrences = scan(&original).map_err(&refuse)?;
         let mut edits: Vec<(Range<usize>, String)> = Vec::new();
         for fix in fixes.iter().filter(|fix| fix.binding.file == path) {
             let binding = &fix.binding;

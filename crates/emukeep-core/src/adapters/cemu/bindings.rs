@@ -37,7 +37,7 @@ pub(super) fn read(install: &Install) -> Bindings {
     let files = files(install);
     let mut all = Bindings::default();
     for (path, slot) in files {
-        let found = read_all(std::slice::from_ref(&path), &|bytes| scan(bytes, slot));
+        let found = read_all(std::slice::from_ref(&path), &|bytes| Ok(scan(bytes, slot)));
         all.found.extend(found.found);
         all.unreadable.extend(found.unreadable);
     }
@@ -61,7 +61,7 @@ pub(super) fn stage_fixes(
             staged.extend(stage(
                 target,
                 &mine,
-                &|bytes| scan(bytes, slot),
+                &|bytes| Ok(scan(bytes, slot)),
                 &|_, new| Some(new.to_owned()),
             )?);
         }

@@ -3,6 +3,9 @@
 
 mod edit;
 mod tree;
+mod walk;
+
+pub use walk::{JsonString, json_strings};
 
 use crate::intent::{NativeKey, Value};
 

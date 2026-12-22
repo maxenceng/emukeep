@@ -30,7 +30,9 @@ fn files(install: &Install) -> Vec<(std::path::PathBuf, bool)> {
 pub(super) fn read(install: &Install) -> Bindings {
     let mut all = Bindings::default();
     for (path, active) in files(install) {
-        let found = read_all(std::slice::from_ref(&path), &|bytes| scan(bytes, active));
+        let found = read_all(std::slice::from_ref(&path), &|bytes| {
+            Ok(scan(bytes, active))
+        });
         all.found.extend(found.found);
         all.unreadable.extend(found.unreadable);
     }
@@ -53,7 +55,7 @@ pub(super) fn stage_fixes(
             staged.extend(stage(
                 target,
                 &mine,
-                &|bytes| scan(bytes, active),
+                &|bytes| Ok(scan(bytes, active)),
                 &|pack, new| with_pad(pack, new),
             )?);
         }

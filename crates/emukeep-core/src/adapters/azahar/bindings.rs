@@ -17,7 +17,7 @@ pub(super) fn read(install: &Install) -> Bindings {
         .files
         .get(CONFIG)
         .map_or_else(Bindings::default, |path| {
-            read_all(std::slice::from_ref(path), &scan)
+            read_all(std::slice::from_ref(path), &|bytes| Ok(scan(bytes)))
         })
 }
 
@@ -28,7 +28,9 @@ pub(super) fn stage_fixes(
     if fixes.is_empty() {
         return Ok(Vec::new());
     }
-    stage(target, fixes, &scan, &|pack, new| with_pad(pack, new))
+    stage(target, fixes, &|bytes| Ok(scan(bytes)), &|pack, new| {
+        with_pad(pack, new)
+    })
 }
 
 /// The number of the profile an input of `profiles\<N>\<input>` belongs to.

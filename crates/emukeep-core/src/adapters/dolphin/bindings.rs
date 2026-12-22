@@ -50,7 +50,9 @@ fn walk(dir: &Path, found: &mut Vec<PathBuf>) {
 pub(super) fn read(install: &Install) -> Bindings {
     let mut all = Bindings::default();
     for (path, prefix) in files(install) {
-        let found = read_all(std::slice::from_ref(&path), &|bytes| scan(bytes, prefix));
+        let found = read_all(std::slice::from_ref(&path), &|bytes| {
+            Ok(scan(bytes, prefix))
+        });
         all.found.extend(found.found);
         all.unreadable.extend(found.unreadable);
     }
@@ -73,7 +75,7 @@ pub(super) fn stage_fixes(
             staged.extend(stage(
                 target,
                 &mine,
-                &|bytes| scan(bytes, prefix),
+                &|bytes| Ok(scan(bytes, prefix)),
                 &|_, new| Some(new.to_owned()),
             )?);
         }

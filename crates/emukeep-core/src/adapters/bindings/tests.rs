@@ -27,7 +27,7 @@ fn a_value_loses_its_quotes_only_when_it_has_both() {
     assert_eq!(&text[unquoted(text, found[2].value.clone())], b"z\"");
 }
 
-fn toy(bytes: &[u8]) -> Vec<Occurrence> {
+fn toy(bytes: &[u8]) -> Result<Vec<Occurrence>, String> {
     // Every `id=<text>` line is one id in the place named by its line number.
     let mut at = 0;
     let mut found = Vec::new();
@@ -45,7 +45,7 @@ fn toy(bytes: &[u8]) -> Vec<Occurrence> {
         }
         at += line.len();
     }
-    found
+    Ok(found)
 }
 
 fn binding(file: &std::path::Path, place: &str, written: &str) -> StoredBinding {

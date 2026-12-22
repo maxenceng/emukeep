@@ -33,6 +33,7 @@ mod xml;
 mod yaml;
 
 pub use error::CodecError;
+pub use json::{JsonString, json_strings};
 pub(super) use scalar::{infer as infer_value, same_as_text};
 pub use xml::XmlDocument;
 

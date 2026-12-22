@@ -204,6 +204,11 @@ impl Location {
         self.base.join("games")
     }
 
+    /// The folder of saved profiles: `controller/*.json` and `keyboard/*.json`.
+    pub fn profiles(&self) -> PathBuf {
+        self.base.join("profiles")
+    }
+
     /// The game's `mods.json`, which turns its mods off.
     pub fn mods_json(&self, id: &str) -> PathBuf {
         self.games().join(id).join("mods.json")
