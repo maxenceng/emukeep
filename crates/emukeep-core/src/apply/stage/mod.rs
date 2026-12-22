@@ -105,9 +105,15 @@ pub(super) fn stage(
         .iter()
         .filter(|e| e.target == name && e.scope == Scope::Global)
         .collect();
+    let judged = intent.entries_of(name);
     let mut staged = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
     for install in installs {
+        for warning in adapter.check_entries(&install, &judged).map_err(describe)? {
+            if !warnings.contains(&warning) {
+                warnings.push(warning);
+            }
+        }
         let translated = translate::entries(adapter, &install, &global)?;
         let mut entries = translated.entries;
         // What the target keeps in two files is written to both in this one run, which is saved

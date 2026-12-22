@@ -34,6 +34,17 @@ impl Intent {
         &self.entries
     }
 
+    /// The native entries of `target` that hold whatever the display profile: its global ones and
+    /// its games'. What an adapter judges before anything is written.
+    pub fn entries_of(&self, target: &str) -> Vec<&NativeEntry> {
+        self.entries
+            .iter()
+            .filter(|entry| {
+                entry.target == target && matches!(entry.scope, Scope::Global | Scope::Game { .. })
+            })
+            .collect()
+    }
+
     /// Display profiles in file order, which is the order they are matched in.
     pub fn profiles(&self) -> &[DisplayProfile] {
         &self.profiles

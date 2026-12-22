@@ -73,6 +73,11 @@ impl StandIn {
         self.member("usr/bin/retroarch", bytes.as_bytes())
     }
 
+    /// Holds the executable of a Ryubing AppImage, with the version resource a build carries.
+    pub fn ryubing_release(self, version: &str) -> Self {
+        self.member("usr/lib/Ryujinx", &super::ryubing::binary(version))
+    }
+
     /// The images and patterns the runtime was asked to extract, in order.
     pub fn asked(&self) -> Vec<(PathBuf, String)> {
         self.asked.lock().expect("lock").clone()

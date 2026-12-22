@@ -15,6 +15,7 @@ pub mod edits;
 pub mod homes;
 pub mod hooks;
 pub mod retroarch;
+pub mod ryubing;
 
 use emukeep_core::adapters::codec::Format;
 

@@ -1,0 +1,12 @@
+Fixture home for the Ryubing adapter: a ryujinx binary on PATH (usr/bin/ryujinx, version 1.4.0) and the config under ~/.config/Ryujinx. Config.json is written the way Ryubing writes it (snake_case keys, two-space indent, the layout of the build's own defaults with one controller) and every personal value is replaced: the game folder is /path/to/games/switch and the pad id is a placeholder. games/ holds two games' own files, which are whole copies of the global one: 01007300020fa000 with a resolution of 2 and 21:9, 0100000000010000 with the docked flag off. mods/contents/ holds mods of the two games (`exefs` and `romfs` holding placeholder text) and a cheat file `0123456789ABCDEF.txt` with two cheats, one of them on in `enabled.txt`. mods.json is not here: it names the folders by absolute path, so a test writes one for its own temp home. The executable is a placeholder of a few bytes that holds what the real one holds of its version: the UTF-16 version resource of the Ryujinx assembly (ProductName Ryujinx, ProductVersion 1.4.0+a2b8127), between the resources of two other assemblies. It is not a program. 
+
+Files:
+  .config/Ryujinx/Config.json
+  .config/Ryujinx/games/0100000000010000/Config.json
+  .config/Ryujinx/games/01007300020fa000/Config.json
+  .config/Ryujinx/mods/contents/0100000000010000/Widescreen/romfs/data.txt
+  .config/Ryujinx/mods/contents/01007300020fa000/Textures/exefs/main.pchtxt
+  .config/Ryujinx/mods/contents/01007300020fa000/Widescreen/exefs/main.pchtxt
+  .config/Ryujinx/mods/contents/01007300020fa000/cheats/0123456789ABCDEF.txt
+  .config/Ryujinx/mods/contents/01007300020fa000/cheats/enabled.txt
+  usr/bin/ryujinx

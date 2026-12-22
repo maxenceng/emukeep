@@ -44,6 +44,11 @@ pub const SHIPPED: &[ShippedTable] = &[
         text: include_str!("data/retroarch.toml"),
     },
     ShippedTable {
+        name: "ryubing",
+        scheme: VersionScheme::Dotted,
+        text: include_str!("data/ryubing.toml"),
+    },
+    ShippedTable {
         name: "pcsx2",
         scheme: VersionScheme::DottedTag,
         text: include_str!("data/pcsx2.toml"),
@@ -92,6 +97,12 @@ pub fn retroarch() -> &'static VersionTables {
     RETROARCH.get_or_init(|| shipped("retroarch"))
 }
 
+/// Ryubing's tables.
+pub fn ryubing() -> &'static VersionTables {
+    static RYUBING: OnceLock<VersionTables> = OnceLock::new();
+    RYUBING.get_or_init(|| shipped("ryubing"))
+}
+
 fn shipped(name: &str) -> VersionTables {
     let table = SHIPPED
         .iter()
@@ -113,5 +124,7 @@ mod eden_tests;
 mod pcsx2_tests;
 #[cfg(test)]
 mod retroarch_tests;
+#[cfg(test)]
+mod ryubing_tests;
 #[cfg(test)]
 mod tests;

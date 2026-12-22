@@ -4,7 +4,7 @@
 //! whether the target runs and declines what it does not know. [`GenericFileAdapter`] handles
 //! any target the intent declares with `[paths]`; [`DolphinAdapter`] knows Dolphin's installs,
 //! files, per-game files and codes, and [`Pcsx2Adapter`] PCSX2's, with its patches and cheats, and [`DuckstationAdapter`]
-//! DuckStation's, with its `.cht` patches and cheats, and [`EdenAdapter`] Eden's, with its per-game files and mod folders, and [`AzaharAdapter`] Azahar's, with its per-game files, cheat files, mods and textures, and [`CemuAdapter`] Cemu's, with its game profiles and graphic packs. The frontends have theirs: [`EmuDeckAdapter`]
+//! DuckStation's, with its `.cht` patches and cheats, and [`EdenAdapter`] Eden's, with its per-game files and mod folders, and [`AzaharAdapter`] Azahar's, with its per-game files, cheat files, mods and textures, and [`CemuAdapter`] Cemu's, with its game profiles and graphic packs, and [`RyubingAdapter`] Ryubing's, with its global and per-game `Config.json`, mods and cheats. The frontends have theirs: [`EmuDeckAdapter`]
 //! keeps the app's `settings.json` and the `settings.sh` its launchers read in step, and reads
 //! AutoMap; [`EsDeAdapter`] places content files into ES-DE's `custom_systems/`.
 //! What an AppImage holds is read through [`AppImageRuntime`]. The [`AdapterRegistry`] hands out the adapter
@@ -36,6 +36,7 @@ mod pcsx2;
 mod process;
 mod registry;
 mod retroarch;
+mod ryubing;
 mod stage;
 pub mod version;
 mod zip;
@@ -63,4 +64,5 @@ pub use pcsx2::Pcsx2Adapter;
 pub use process::{ProcessList, SystemProcesses};
 pub use registry::AdapterRegistry;
 pub use retroarch::RetroArchAdapter;
+pub use ryubing::RyubingAdapter;
 pub use stage::stage_entries;

@@ -24,11 +24,15 @@ pub(super) fn of(adapter: &dyn Adapter, staged: &Staged) -> Result<Vec<Change>, 
                     keys.push(key.to_string());
                 }
             }
-            if !keys.is_empty() {
-                changes.push(Change::Keys {
-                    path: expected.path.clone(),
-                    keys,
-                });
+            let change = Change::Keys {
+                path: expected.path.clone(),
+                keys,
+            };
+            // Installs that share a file each stage what one write does.
+            if matches!(&change, Change::Keys { keys, .. } if !keys.is_empty())
+                && !changes.contains(&change)
+            {
+                changes.push(change);
             }
         }
         // Installs that share a folder or a file each stage what one write does.

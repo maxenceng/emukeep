@@ -1,0 +1,156 @@
+# Ryubing (https://git.ryujinx.app/projects/Ryubing), checked against the source of the tags 1.3.3,
+# 1.4.0 and Canary-1.4.15, with the enums also read at 1.3.1, 1.3.2 and every Canary tag
+# from 1.4.1 to 1.4.17 (`src/Ryujinx/Systems/Configuration/ConfigurationFileFormat.cs` for the keys, the
+# enum of each key where its type is declared, `src/Ryujinx.Common/Configuration/Hid/InputBackendType.cs`
+# for `input_config` backends). The tarballs of Canary 1.4.15, 1.4.0 and 1.3.3 were read for their
+# version text and not run.
+#
+# A key that takes a word is an enum Ryubing writes by name (`TypedStringEnumConverter` through
+# 1.3.3, `JsonStringEnumConverter` from 1.4.0), and a word it does not have is not the file's
+# to hold: through 1.3.3 Ryubing falls back to the first name of the enum with a warning, and from 1.4.0
+# the whole file fails to load, so Ryubing renames it to `Config.json.<time>.invalid` and starts on
+# defaults. The words are the enum's names, in the case Ryubing writes them. An alias the enum has
+# is a word as well (`SDL2` is `SDL3` from 1.4.0).
+#
+# Four settings are enums that Ryubing stores as numbers in every version, `vsync_mode`,
+# `hide_cursor`, `dram_size` and `multiplayer_mode`: the adapter takes the number for them, so
+# they have no words here.
+#
+# The hotkeys all take a word of one enum (`Configuration/Hid/Key.cs`), which is the same at 1.3.3,
+# 1.4.0, Canary 1.4.15 and 1.4.17, so one row called `*` is every key of `hotkeys`. The pads' words
+# but `backend` are not here (a button's depend on the device): they are written with a warning.
+#
+# A range runs from `from` up to, not including, `until`. No range goes past 1.4.18, as nothing from
+# Canary 1.4.18 on is read: a newer build is unknown until its source is read and the ranges
+# extended, and a word written for one is written with a warning. A build from 1.3.3 on and before
+# 1.4.0 is stable 1.3.x, and the numbers of Canary builds continue stable 1.4.0's.
+# `system_language` lost `Polish` and `Thai` between Canary 1.4.4 and 1.4.5.
+
+[[word]]
+file = "Config.json"
+key = "anti_aliasing"
+from = "1.3.3"
+until = "1.4.18"
+words = ["None", "Fxaa", "SmaaLow", "SmaaMedium", "SmaaHigh", "SmaaUltra"]
+
+[[word]]
+file = "Config.json"
+key = "aspect_ratio"
+from = "1.3.3"
+until = "1.4.18"
+words = ["Fixed4x3", "Fixed16x9", "Fixed16x10", "Fixed21x9", "Fixed32x9", "Stretched"]
+
+[[word]]
+file = "Config.json"
+key = "backend_threading"
+from = "1.3.3"
+until = "1.4.18"
+words = ["Auto", "Off", "On"]
+
+[[word]]
+file = "Config.json"
+key = "focus_lost_action_type"
+from = "1.3.3"
+until = "1.4.18"
+words = ["DoNothing", "BlockInput", "MuteAudio", "BlockInputAndMuteAudio", "PauseEmulation"]
+
+[[word]]
+file = "Config.json"
+key = "graphics_backend"
+from = "1.3.3"
+until = "1.4.18"
+words = ["Vulkan", "OpenGl"]
+
+[[word]]
+file = "Config.json"
+key = "logging_graphics_debug_level"
+from = "1.3.3"
+until = "1.4.18"
+words = ["None", "Error", "Slowdowns", "All"]
+
+[[word]]
+file = "Config.json"
+key = "memory_manager_mode"
+from = "1.3.3"
+until = "1.4.18"
+words = ["SoftwarePageTable", "HostMapped", "HostMappedUnsafe"]
+
+[[word]]
+file = "Config.json"
+key = "scaling_filter"
+from = "1.3.3"
+until = "1.4.18"
+words = ["Bilinear", "Nearest", "Fsr", "Area"]
+
+[[word]]
+file = "Config.json"
+key = "system_region"
+from = "1.3.3"
+until = "1.4.18"
+words = ["Japan", "USA", "Europe", "Australia", "China", "Korea", "Taiwan"]
+
+[[word]]
+file = "Config.json"
+key = "update_checker_type"
+from = "1.3.3"
+until = "1.4.18"
+words = ["Off", "PromptAtStartup", "CheckInBackground"]
+
+[[word]]
+file = "Config.json"
+key = "audio_backend"
+from = "1.3.3"
+until = "1.4.0"
+words = ["Dummy", "OpenAl", "SoundIo", "SDL2"]
+
+[[word]]
+file = "Config.json"
+key = "audio_backend"
+from = "1.4.0"
+until = "1.4.18"
+words = ["Dummy", "OpenAl", "SoundIo", "SDL3", "AudioToolbox", "SDL2"]
+
+[[word]]
+file = "Config.json"
+key = "system_language"
+from = "1.3.3"
+until = "1.4.0"
+words = ["Japanese", "AmericanEnglish", "French", "German", "Italian", "Spanish", "Chinese", "Korean", "Dutch", "Portuguese", "Russian", "Taiwanese", "BritishEnglish", "CanadianFrench", "LatinAmericanSpanish", "SimplifiedChinese", "TraditionalChinese", "BrazilianPortuguese"]
+
+[[word]]
+file = "Config.json"
+key = "system_language"
+from = "1.4.0"
+until = "1.4.5"
+words = ["Japanese", "AmericanEnglish", "French", "German", "Italian", "Spanish", "Chinese", "Korean", "Dutch", "Portuguese", "Russian", "Taiwanese", "BritishEnglish", "CanadianFrench", "LatinAmericanSpanish", "SimplifiedChinese", "TraditionalChinese", "BrazilianPortuguese", "Polish", "Thai"]
+
+[[word]]
+file = "Config.json"
+key = "system_language"
+from = "1.4.5"
+until = "1.4.18"
+words = ["Japanese", "AmericanEnglish", "French", "German", "Italian", "Spanish", "Chinese", "Korean", "Dutch", "Portuguese", "Russian", "Taiwanese", "BritishEnglish", "CanadianFrench", "LatinAmericanSpanish", "SimplifiedChinese", "TraditionalChinese", "BrazilianPortuguese"]
+
+[[word]]
+file = "Config.json"
+section = "input_config/*"
+key = "backend"
+from = "1.3.3"
+until = "1.4.0"
+words = ["WindowKeyboard", "GamepadSDL2"]
+
+[[word]]
+file = "Config.json"
+section = "input_config/*"
+key = "backend"
+from = "1.4.0"
+until = "1.4.18"
+words = ["WindowKeyboard", "GamepadSDL2", "GamepadSDL3"]
+
+[[word]]
+file = "Config.json"
+section = "hotkeys"
+key = "*"
+from = "1.3.3"
+until = "1.4.18"
+words = ["Unknown", "ShiftLeft", "ShiftRight", "ControlLeft", "ControlRight", "AltLeft", "AltRight", "WinLeft", "WinRight", "Menu", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14", "F15", "F16", "F17", "F18", "F19", "F20", "F21", "F22", "F23", "F24", "F25", "F26", "F27", "F28", "F29", "F30", "F31", "F32", "F33", "F34", "F35", "Up", "Down", "Left", "Right", "Enter", "Escape", "Space", "Tab", "BackSpace", "Insert", "Delete", "PageUp", "PageDown", "Home", "End", "CapsLock", "ScrollLock", "PrintScreen", "Pause", "NumLock", "Clear", "Keypad0", "Keypad1", "Keypad2", "Keypad3", "Keypad4", "Keypad5", "Keypad6", "Keypad7", "Keypad8", "Keypad9", "KeypadDivide", "KeypadMultiply", "KeypadSubtract", "KeypadAdd", "KeypadDecimal", "KeypadEnter", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "Number0", "Number1", "Number2", "Number3", "Number4", "Number5", "Number6", "Number7", "Number8", "Number9", "Tilde", "Grave", "Minus", "Plus", "BracketLeft", "BracketRight", "Semicolon", "Quote", "Comma", "Period", "Slash", "BackSlash", "Unbound"]

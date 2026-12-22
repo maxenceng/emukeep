@@ -20,6 +20,8 @@ pub enum InstallKind {
     Flatpak,
     Native,
     Portable,
+    /// An archive unpacked into a folder of the user's, such as the one EmuDeck unpacks.
+    Tarball,
 }
 
 /// One install of a target found on this machine.
@@ -111,6 +113,11 @@ pub struct ProbeRecipe {
     /// Folders of the user's that the probe links into the scratch data folder: what the target
     /// asks for on every start without them, such as keys.
     pub link: Vec<ProbeLink>,
+    /// Arguments the build is started with, after its own command: a build that needs one to load
+    /// its config and save it without opening a window. Empty for a target that starts bare.
+    pub args: Vec<String>,
+    /// Environment the build is started with besides the probe's own, by name and value.
+    pub env: Vec<(String, String)>,
 }
 
 /// A folder of the user's that a probe links into its scratch data folder rather than copying,
@@ -133,7 +140,25 @@ impl ProbeRecipe {
             create_config_folder: false,
             create_data_folder: false,
             link: Vec::new(),
+            args: Vec::new(),
+            env: Vec::new(),
         }
+    }
+
+    /// The same recipe, starting the build with `args`.
+    #[must_use]
+    pub fn with_args(self, args: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        Self {
+            args: args.into_iter().map(Into::into).collect(),
+            ..self
+        }
+    }
+
+    /// The same recipe, starting the build with the environment variable `name` set to `value`.
+    #[must_use]
+    pub fn with_env(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
+        self.env.push((name.into(), value.into()));
+        self
     }
 
     /// The same recipe, making the scratch config folder before the start.
@@ -740,6 +765,20 @@ pub trait Adapter {
     /// on what one game's file holds for another game is checked here, where the order games were
     /// staged in does not matter. Nothing to check by default.
     fn check_run(&self, _install: &Install, _run: &Run<'_>) -> Result<Vec<String>, AdapterError> {
+        Ok(Vec::new())
+    }
+
+    /// Judges the entries one install is given, before anything is staged: the intent's global and
+    /// per-game native entries for the target, as written, which a rule that depends on the
+    /// install's version or on what its files hold cannot judge from one file at a time. Refuses
+    /// what the install could not read, and returns what it goes on despite, for a person to
+    /// read. `apply` refuses with it and `doctor` reports it, so the two say it the same way.
+    /// Nothing to check by default.
+    fn check_entries(
+        &self,
+        _install: &Install,
+        _entries: &[&NativeEntry],
+    ) -> Result<Vec<String>, AdapterError> {
         Ok(Vec::new())
     }
 

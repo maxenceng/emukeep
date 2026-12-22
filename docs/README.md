@@ -6,5 +6,6 @@ changes, on Linux desktop and Steam Deck. Planned; nothing is built yet.
 - [Roadmap](roadmap.md): the phases from design to v1, and which ticket to pick next
 - [Use case](use-case.md): the problem, the evidence, acceptance criteria and the attacks it survived
 - [Glossary](glossary.md): the words the code and the docs use
+- [Ryubing settings](ryubing.md): what its numbered settings mean, and what emukeep refuses
 - [Tickets](tickets.md): where the design decisions and build tickets live
 - [Research](research/2-flatpak-candidate-scratch-config.md): what was read before each decision, one page per research ticket; the sidebar lists the rest

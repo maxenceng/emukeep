@@ -34,6 +34,7 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check
             Some(installs_check(name, adapter.as_ref(), &installs)),
             files_check(name, adapter.as_ref(), &installs, intent),
             translations::check(name, adapter.as_ref(), &installs, intent),
+            entries_check(name, adapter.as_ref(), &installs, intent),
             other_config_check(name, adapter.as_ref(), &installs),
             Some(run_state_check(name, adapter.as_ref(), machine)),
         ];
@@ -94,6 +95,46 @@ fn files_check(
             "start {name} once so it writes its config, or correct the path in emulators/{name}.toml"
         ))
     })
+}
+
+/// What the adapter refuses of the target's entries, as `apply` would; `None` when it has nothing
+/// to say. What it only warns of is listed under a ready check: `apply` gives those warnings
+/// itself, and would give them twice if this check were a warning.
+fn entries_check(
+    name: &str,
+    adapter: &dyn Adapter,
+    installs: &[Install],
+    intent: &Intent,
+) -> Option<Check> {
+    let entries = intent.entries_of(name);
+    let mut refused: Vec<String> = Vec::new();
+    let mut warned: Vec<String> = Vec::new();
+    for install in installs {
+        let (said, to) = match adapter.check_entries(install, &entries) {
+            Ok(warnings) => (warnings, &mut warned),
+            Err(err) => (vec![err.to_string()], &mut refused),
+        };
+        for line in said {
+            // Installs that share a config would otherwise say each line twice.
+            if !to.contains(&line) {
+                to.push(line);
+            }
+        }
+    }
+    let check = format!("entries of {name}");
+    if !refused.is_empty() {
+        return Some(
+            Check::new(check, Status::Missing, refused.join("; ")).fix(format!(
+                "correct what is named, in emulators/{name}.toml or in the file {name} keeps"
+            )),
+        );
+    }
+    if warned.is_empty() {
+        return None;
+    }
+    let mut check = Check::new(check, Status::Ready, "apply writes them, and warns that");
+    check.messages = warned;
+    Some(check)
 }
 
 fn installs_check(name: &str, adapter: &dyn Adapter, installs: &[Install]) -> Check {
@@ -179,5 +220,6 @@ fn kind_name(kind: InstallKind) -> &'static str {
         InstallKind::Flatpak => "Flatpak",
         InstallKind::Native => "native",
         InstallKind::Portable => "portable",
+        InstallKind::Tarball => "tarball",
     }
 }
