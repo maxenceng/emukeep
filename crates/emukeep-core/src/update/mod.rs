@@ -4,6 +4,8 @@
 
 mod judge;
 mod report;
+mod scratch;
 
 pub use judge::{Class, Facts, ReadBack, judge};
 pub use report::{Added, Builds, Judged, Report, SCHEMA_VERSION, Verdict};
+pub use scratch::Layout;
