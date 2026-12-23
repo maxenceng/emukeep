@@ -16,8 +16,8 @@ use super::combo::Combo;
 use super::evdev::{PadEvent, Pads};
 use super::game::Invocation;
 use super::log::{Level, Log};
-use super::procs::tree_pids;
-use super::x11::Windows;
+use crate::procs::tree_pids;
+use crate::x11::Windows;
 
 /// How often a running emulator is looked at when no pad has anything to say.
 const LOOK: Duration = Duration::from_millis(100);

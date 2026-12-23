@@ -13,3 +13,6 @@ mod json;
 mod json_read;
 pub mod launch;
 pub mod layout;
+pub mod procs;
+pub mod update;
+pub mod x11;
