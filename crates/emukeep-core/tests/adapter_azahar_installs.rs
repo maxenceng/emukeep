@@ -16,7 +16,7 @@ use support::homes::Home;
 const GAME: &str = "0004000000033500";
 
 fn version(text: &str) -> Option<Version> {
-    VersionScheme::Dotted.parse(text)
+    VersionScheme::DottedPre.parse(text)
 }
 
 fn appimage_adapter(home: &Home, runtime: StandIn) -> (AzaharAdapter, Arc<StandIn>) {

@@ -26,6 +26,11 @@ pub enum VersionScheme {
     /// Dotted numbers as a release tag writes them, with or without the tag's leading `v`
     /// (PCSX2's `v2.9.219`): `Dotted`, once the `v` is off.
     DottedTag,
+    /// Up to three dotted numbers, optionally followed by `-alphaN`, `-betaN` or `-rcN`, as
+    /// Azahar's tags are written (`2127.1.1`, `2128.0-alpha1`). A pre-release comes before its
+    /// release, an alpha before a beta before a release candidate; `2127` and `2127.0` are the
+    /// same version.
+    DottedPre,
     /// `major.minor.patch`, optionally followed by `-rcN`, as Eden's release tags are written,
     /// with or without the tag's leading `v`. A release candidate comes before its release.
     DottedRc,
@@ -56,6 +61,17 @@ impl VersionScheme {
                     Some(n) => parts.extend([0, n]),
                     None => parts.extend([1, 0]),
                 }
+                Some(Version(parts))
+            }
+            Self::DottedPre => {
+                let (release, stage) = match text.split_once('-') {
+                    Some((release, pre)) => (release, Some(pre_release(pre)?)),
+                    None => (text, None),
+                };
+                let mut parts = numbers(release).filter(|parts| parts.len() <= 3)?;
+                parts.resize(3, 0);
+                // A release is stage 3, after its alphas (0), betas (1) and candidates (2).
+                parts.extend(stage.unwrap_or([3, 0]));
                 Some(Version(parts))
             }
             Self::YearMonth => {
@@ -124,6 +140,20 @@ impl VersionScheme {
             }
         };
         match (self, version.0.as_slice()) {
+            (Self::DottedPre, [major, minor, patch, stage, n]) => {
+                let name = PRE_RELEASES.get(usize::try_from(*stage).unwrap_or(usize::MAX));
+                // A pre-release keeps its minor number, as `2128.0-alpha1` is written.
+                let kept = match (patch, minor, name) {
+                    (0, 0, None) => 1,
+                    (0, _, _) => 2,
+                    _ => 3,
+                };
+                let release = dotted(&[*major, *minor, *patch][..kept]);
+                match name {
+                    Some(name) => format!("{release}-{name}{n}"),
+                    None => release,
+                }
+            }
             (Self::DottedRc, [release @ .., 0, n]) => format!("{}-rc{n}", dotted(release)),
             (Self::DottedRc, [release @ .., _, _]) => dotted(release),
             (Self::YearMonth, [year_month, _, hotfix, commits]) => {
@@ -170,6 +200,17 @@ impl VersionRange {
         self.from.as_ref().is_none_or(|from| from <= version)
             && self.until.as_ref().is_none_or(|until| version < until)
     }
+}
+
+/// The words of a pre-release, by stage: an alpha comes first.
+const PRE_RELEASES: [&str; 3] = ["alpha", "beta", "rc"];
+
+/// The stage and number of a pre-release written `alpha1`, `beta2` or `rc3`.
+fn pre_release(text: &str) -> Option<[u64; 2]> {
+    PRE_RELEASES.iter().zip(0..).find_map(|(word, stage)| {
+        let n = plain_number(text.strip_prefix(word)?)?;
+        Some([stage, n])
+    })
 }
 
 /// A number of decimal digits and nothing else.

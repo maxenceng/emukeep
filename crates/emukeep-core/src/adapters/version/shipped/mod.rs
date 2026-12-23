@@ -15,7 +15,7 @@ pub struct ShippedTable {
 pub const SHIPPED: &[ShippedTable] = &[
     ShippedTable {
         name: "azahar",
-        scheme: VersionScheme::Dotted,
+        scheme: VersionScheme::DottedPre,
         text: include_str!("data/azahar.toml"),
     },
     ShippedTable {

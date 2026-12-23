@@ -15,7 +15,7 @@ use crate::adapters::version::{Version, VersionScheme};
 const NAME: BuildName = BuildName {
     prefix: "",
     suffix: "",
-    scheme: VersionScheme::Dotted,
+    scheme: VersionScheme::DottedPre,
     dotted: false,
     accepts: is_release_series,
 };
@@ -45,7 +45,7 @@ mod tests {
     }
 
     fn version(text: &str) -> Option<Version> {
-        VersionScheme::Dotted.parse(text)
+        VersionScheme::DottedPre.parse(text)
     }
 
     #[test]
@@ -60,6 +60,19 @@ mod tests {
     }
 
     #[test]
+    fn a_pre_release_between_nuls_is_the_version() {
+        // As Azahar 2128.0-alpha1's AppImage holds it, after its commit and build date.
+        assert_eq!(
+            scan(
+                b"\0HEAD\x006d60f10\0\x002026-12-15T09:58:25Z\x002128.0-alpha1\x002128.0-alpha1\0"
+            ),
+            version("2128.0-alpha1")
+        );
+        assert_eq!(scan(b"\x002127.1-rc1\0"), version("2127.1-rc1"));
+        assert_eq!(scan(b"\x002127.1.1-nightly\0"), None);
+    }
+
+    #[test]
     fn a_library_version_a_commit_and_two_releases_are_no_version() {
         assert_eq!(scan(b"\0libfoo 1.2.3\0"), None);
         assert_eq!(scan(b"\x001.2.3\0"), None);
@@ -68,7 +81,6 @@ mod tests {
         assert_eq!(scan(b"\0\x000000\0\x002024\0"), None);
         assert_eq!(scan(b"\0x2127.1.1\0"), None);
         assert_eq!(scan(b"\0Azahar 2127.1.1\0"), None);
-        assert_eq!(scan(b"\x002127.1.1-rc1\0"), None);
         assert_eq!(scan(b"\x002127.1.1\x002126.2\0"), None);
         assert_eq!(scan(b""), None);
     }

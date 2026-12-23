@@ -177,7 +177,7 @@ impl Location {
 
 /// The newest release the Azahar metainfo in `dir` lists.
 fn newest_in(dir: &Path) -> Option<Version> {
-    metainfo::newest_for_app(dir, FLATPAK_ID, VersionScheme::Dotted)
+    metainfo::newest_for_app(dir, FLATPAK_ID, VersionScheme::DottedPre)
 }
 
 /// The version of what `origin` is: the same for an install of the user's and a build to probe.
