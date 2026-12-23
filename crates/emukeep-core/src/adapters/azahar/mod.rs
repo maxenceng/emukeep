@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use super::adapter::{
     Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, GlobalFiles, IdRules, Install,
-    OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
+    OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, WriteMoment, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
@@ -238,7 +238,8 @@ impl Adapter for AzaharAdapter {
                 ),
             ],
         )
-        .creating_data_folder())
+        .creating_data_folder()
+        .writing(WriteMoment::AtStart))
     }
 
     fn bindings(&self, install: &Install) -> Result<Bindings, Unsupported> {

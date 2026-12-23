@@ -5,6 +5,7 @@ mod support;
 
 use std::sync::Arc;
 
+use emukeep_core::adapters::WriteMoment;
 use emukeep_core::adapters::{
     Adapter, AzaharAdapter, CloseMethod, Host, ProcessList, RunState, StartMode,
 };
@@ -162,6 +163,8 @@ fn the_probe_recipe_is_the_nested_display_the_close_message_the_seeds_and_the_da
         let recipe = adapter.probe_recipe(&installs[0]).expect("a recipe");
 
         assert_eq!(recipe.start, StartMode::NestedDisplay);
+
+        assert_eq!(recipe.writes, WriteMoment::AtStart);
         assert_eq!(recipe.close, CloseMethod::WmDeleteWindow);
         assert_eq!(
             recipe.seed,

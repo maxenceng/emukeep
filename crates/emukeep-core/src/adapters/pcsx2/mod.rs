@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use super::adapter::{
     Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, GlobalFiles, IdRules, Install,
-    OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
+    OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, WriteMoment, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::bindings::{Bindings, read_sdl_index};
@@ -230,7 +230,8 @@ impl Adapter for Pcsx2Adapter {
                     Value::Boolean(false),
                 ),
             ],
-        ))
+        )
+        .writing(WriteMoment::AtStartWhenMigrating))
     }
 
     fn display_entries(

@@ -5,6 +5,7 @@ mod support;
 
 use std::sync::Arc;
 
+use emukeep_core::adapters::WriteMoment;
 use emukeep_core::adapters::{Adapter, EdenAdapter, Host, ProcessList, RunState};
 use emukeep_core::intent::{NativeKey, Value};
 use support::appimage::StandIn;
@@ -147,6 +148,8 @@ fn the_probe_recipe_is_the_nested_display_the_config_folder_the_seed_and_the_key
         let recipe = adapter.probe_recipe(&installs[0]).expect("a recipe");
 
         assert_eq!(recipe.start, StartMode::NestedDisplay);
+
+        assert_eq!(recipe.writes, WriteMoment::AtStart);
         assert_eq!(recipe.close, CloseMethod::Sigterm);
         assert!(
             recipe.create_config_folder,

@@ -12,7 +12,8 @@ use std::sync::Arc;
 
 use super::adapter::{
     Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, GlobalFiles, IdRules, Install,
-    InstallKind, Mirrored, OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
+    InstallKind, Mirrored, OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported,
+    WriteMoment, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
@@ -343,7 +344,8 @@ impl Adapter for RyubingAdapter {
         Ok(
             ProbeRecipe::new(StartMode::NoDisplay, CloseMethod::Sigterm, Vec::new())
                 .with_args(["--no-gui", "--list-input-ids", PROBE_INPUT])
-                .with_env("SDL_VIDEO_DRIVER", "dummy"),
+                .with_env("SDL_VIDEO_DRIVER", "dummy")
+                .writing(WriteMoment::AtStartWhenMigrating),
         )
     }
 

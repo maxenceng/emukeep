@@ -132,6 +132,22 @@ pub enum CloseMethod {
     WmDeleteWindow,
 }
 
+/// When a probed build writes its config, which says what the probe waits for before it closes the
+/// build.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum WriteMoment {
+    /// When it closes, as most do: the probe starts it, lets it settle, and closes it.
+    OnClose,
+    /// Always at its start, and not again until it closes (or never): the probe watches the config
+    /// folder until the write, and then closes it.
+    AtStart,
+    /// At its start only when the config needs migrating to the build's version, and then it may
+    /// not write again: the probe watches for the write, and a build that is still running when
+    /// the watch ends has found nothing to migrate and is closed.
+    AtStartWhenMigrating,
+}
+
 /// How `check-update` starts, closes and pre-seeds a target. The other adapters fill it in with
 /// their own.
 #[derive(Debug, Clone, PartialEq)]
@@ -139,6 +155,8 @@ pub enum CloseMethod {
 pub struct ProbeRecipe {
     pub start: StartMode,
     pub close: CloseMethod,
+    /// When the build writes its config.
+    pub writes: WriteMoment,
     /// Keys to write in the scratch config before the start, so a first-run prompt does not wait
     /// for an answer.
     pub seed: Vec<(NativeKey, Value)>,
@@ -175,6 +193,7 @@ impl ProbeRecipe {
         Self {
             start,
             close,
+            writes: WriteMoment::OnClose,
             seed,
             create_config_folder: false,
             create_data_folder: false,
@@ -198,6 +217,15 @@ impl ProbeRecipe {
     pub fn with_env(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
         self.env.push((name.into(), value.into()));
         self
+    }
+
+    /// The same recipe, for a build that writes its config at `moment`.
+    #[must_use]
+    pub fn writing(self, moment: WriteMoment) -> Self {
+        Self {
+            writes: moment,
+            ..self
+        }
     }
 
     /// The same recipe, making the scratch config folder before the start.

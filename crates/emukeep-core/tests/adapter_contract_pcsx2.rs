@@ -5,6 +5,7 @@ mod support;
 
 use std::sync::Arc;
 
+use emukeep_core::adapters::WriteMoment;
 use emukeep_core::adapters::{Adapter, Host, Pcsx2Adapter};
 use emukeep_core::intent::{NativeKey, Value};
 use support::appimage::StandIn;
@@ -197,6 +198,7 @@ fn the_probe_recipe_is_what_the_probe_observed() {
     // Observed on the v2.9.219 AppImage, on a scratch config: with these three keys it starts in a
     // nested display with no prompt, and SIGTERM to its pcsx2-qt process ends it with exit 0.
     assert_eq!(recipe.start, StartMode::NestedDisplay);
+    assert_eq!(recipe.writes, WriteMoment::AtStartWhenMigrating);
     assert_eq!(recipe.close, CloseMethod::Sigterm);
     assert_eq!(
         recipe.seed,
