@@ -136,3 +136,65 @@ fn no_intent_dir_is_refused_with_exit_3() {
 
     assert_eq!(output.status.code(), Some(3), "{}", stdout(&output));
 }
+
+fn generic_named(name: &str) -> tempfile::TempDir {
+    let home = tempfile::tempdir().expect("temp dir");
+    write(
+        home.path(),
+        &format!(".config/{name}/config.yml"),
+        "Video:\n  Scale: 100\n",
+    );
+    write(
+        home.path(),
+        &format!(".config/emukeep/emulators/{name}.toml"),
+        &GENERIC.replace("demo", name),
+    );
+    home
+}
+
+#[test]
+fn each_generic_target_is_refused_with_exit_3_naming_why() {
+    for name in ["rpcs3", "ppsspp", "shadps4", "primehack"] {
+        let home = generic_named(name);
+
+        let output = check_update(home.path(), &[name, "--build", "/nowhere"]);
+
+        assert_eq!(output.status.code(), Some(3), "{name}: {}", stdout(&output));
+        assert!(
+            stdout(&output).contains("generic target"),
+            "{name}: {}",
+            stdout(&output)
+        );
+    }
+}
+
+#[test]
+fn es_de_and_emudeck_are_refused_with_exit_3_as_frontends() {
+    let home = tempfile::tempdir().expect("temp dir");
+    write(
+        home.path(),
+        ".config/emukeep/emukeep.toml",
+        "[frontend.esde]\nplace = [\"es_systems.xml\"]\n\n[frontend.emudeck.\"settings.sh\"]\nautoMapCemu = false\n",
+    );
+    write(
+        home.path(),
+        ".config/emukeep/files/es_systems.xml",
+        "<systemList/>",
+    );
+    write(
+        home.path(),
+        ".config/EmuDeck/settings.sh",
+        "autoMapCemu=true\n",
+    );
+
+    for name in ["esde", "emudeck"] {
+        let output = check_update(home.path(), &[name, "--build", "/nowhere"]);
+
+        assert_eq!(output.status.code(), Some(3), "{name}: {}", stdout(&output));
+        assert!(
+            stdout(&output).contains("frontend"),
+            "{name}: {}",
+            stdout(&output)
+        );
+    }
+}
