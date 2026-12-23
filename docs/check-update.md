@@ -17,7 +17,8 @@ emukeep check-update azahar --build ~/Downloads/azahar.AppImage --json
 2. Copies every config the intent writes into a scratch (`~/.cache/emukeep/scratch`; for a Flatpak,
    `~/.var/app/<id>/emukeep-scratch`), pointing the absolute paths inside at the copy, stages the
    intent in it with the installed version's tables, and seeds the keys that would stop the build
-   on a prompt.
+   on a prompt. A Flatpak build gets its XDG folders from `env` run inside the sandbox, and the
+   build is started only once the sandbox shows them pointing at the scratch.
 3. Runs the build under `gamescope --backend headless` (or with no display, where the emulator has
    a headless mode), waits for what its recipe says it writes, and closes it the way the recipe
    says. Every wait is capped by `--timeout` (120 s), counted from the build's start, after which
