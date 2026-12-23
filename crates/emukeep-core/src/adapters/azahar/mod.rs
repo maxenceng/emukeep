@@ -264,6 +264,12 @@ impl Adapter for AzaharAdapter {
         true
     }
 
+    /// Neither has a controller quit hotkey: `launch` stays the parent and closes it on the quit
+    /// combo.
+    fn needs_quit_combo(&self) -> bool {
+        true
+    }
+
     fn game_id_problem(&self, id: &str) -> Option<String> {
         game::check(id).err()
     }

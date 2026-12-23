@@ -378,6 +378,15 @@ impl Adapter for RyubingAdapter {
         true
     }
 
+    fn launched_game(
+        &self,
+        rom: Option<&std::path::Path>,
+        args: &[String],
+    ) -> Result<Option<String>, AdapterError> {
+        Ok(crate::adapters::launched::switch_title_id_of(rom, args)
+            .map(|id| id.to_ascii_lowercase()))
+    }
+
     fn game_id_problem(&self, id: &str) -> Option<String> {
         game::check(id).err()
     }

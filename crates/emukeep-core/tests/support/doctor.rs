@@ -214,6 +214,7 @@ pub fn eden_install(kind: InstallKind, version: &str) -> Install {
         kind,
         version: Some(version::eden().version(version).expect("an Eden version")),
         files: BTreeMap::new(),
+        start: None,
     }
 }
 

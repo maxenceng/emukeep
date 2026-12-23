@@ -33,6 +33,33 @@ pub enum InstallKind {
     Tarball,
 }
 
+/// How an install is started, as the user's own would start it: never through EmuDeck's launchers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Start {
+    /// A program and the arguments it always gets: an AppImage run directly, an unpacked
+    /// emulator's executable, a binary of the system, or a generic target's declared command.
+    Program { program: PathBuf, args: Vec<String> },
+    /// `flatpak run <app_id>`.
+    Flatpak { app_id: String },
+}
+
+impl Start {
+    /// A program with no arguments of its own.
+    pub fn program(program: impl Into<PathBuf>) -> Self {
+        Self::Program {
+            program: program.into(),
+            args: Vec::new(),
+        }
+    }
+
+    /// The Flatpak app `app_id`.
+    pub fn flatpak(app_id: impl Into<String>) -> Self {
+        Self::Flatpak {
+            app_id: app_id.into(),
+        }
+    }
+}
+
 /// One install of a target found on this machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Install {
@@ -41,6 +68,9 @@ pub struct Install {
     pub version: Option<Version>,
     /// Logical file → the path it has in this install.
     pub files: BTreeMap<String, PathBuf>,
+    /// How `launch` starts this install; `None` for one that is not started (a frontend's, or a
+    /// generic target that names no command).
+    pub start: Option<Start>,
 }
 
 /// Whether a target is running, which `apply` must know because most emulators rewrite their
@@ -501,6 +531,25 @@ pub trait Adapter {
         _files: &mut GameFiles,
     ) -> Result<(), AdapterError> {
         Ok(())
+    }
+
+    /// Whether the target has no controller hotkey to quit with, so `launch` stays its parent and
+    /// closes it when the quit combo is held, instead of handing its process over. `false` by
+    /// default: an emulator with a quit hotkey is `exec`ed.
+    fn needs_quit_combo(&self) -> bool {
+        false
+    }
+
+    /// The native id of the game a launch starts, when it can be read cheaply from the ROM's file
+    /// or from the arguments the emulator is given (a title id in either, a disc's header): `None`
+    /// when the target has no such reader or the ROM names no game. `Err` is a ROM that could not
+    /// be read, which is not the same as one that names none.
+    fn launched_game(
+        &self,
+        _rom: Option<&Path>,
+        _args: &[String],
+    ) -> Result<Option<String>, AdapterError> {
+        Ok(None)
     }
 
     /// Whether the target runs now.

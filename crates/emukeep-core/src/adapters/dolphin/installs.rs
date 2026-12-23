@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::adapters::version::{Version, VersionScheme};
-use crate::adapters::{Host, Install, InstallKind, Shipped};
+use crate::adapters::{Host, Install, InstallKind, Shipped, Start};
 use crate::adapters::{flatpak, metainfo};
 
 pub(super) const FLATPAK_ID: &str = "org.DolphinEmu.dolphin-emu";
@@ -58,18 +58,25 @@ pub(super) fn detect(host: &Host) -> Vec<Found> {
             games: user.join("data/dolphin-emu/GameSettings"),
         };
         let shipped = shipped_games(&active.join("files"));
-        let mut one = found_at(InstallKind::Flatpak, version, &dirs, shipped);
+        let mut one = found_at(
+            (InstallKind::Flatpak, Some(Start::flatpak(FLATPAK_ID))),
+            version,
+            &dirs,
+            shipped,
+        );
         one.sdl = Shipped::Flatpak {
             app_id: FLATPAK_ID.to_owned(),
             files: active.join("files"),
         };
         found.push(one);
     }
-    if let Some(prefix) = native_prefix(host) {
+    if let Some(binary) = host.find_binary(&BINARIES)
+        && let Some(prefix) = binary.parent().and_then(Path::parent).map(Path::to_owned)
+    {
         let version = read_version(&prefix.join(METAINFO));
         let shipped = shipped_games(&prefix);
         found.push(found_at(
-            InstallKind::Native,
+            (InstallKind::Native, Some(Start::program(binary))),
             version,
             &native_dirs(host),
             shipped,
@@ -79,7 +86,7 @@ pub(super) fn detect(host: &Host) -> Vec<Found> {
 }
 
 fn found_at(
-    kind: InstallKind,
+    (kind, start): (InstallKind, Option<Start>),
     version: Option<Version>,
     dirs: &UserDirs,
     sys_game_settings: Option<PathBuf>,
@@ -96,6 +103,7 @@ fn found_at(
             kind,
             version,
             files,
+            start,
         },
         game_settings: dirs.games.clone(),
         sys_game_settings,
@@ -115,13 +123,6 @@ fn shipped_games(prefix: &Path) -> Option<PathBuf> {
                 .join("GameSettings")
         })
         .find(|dir| dir.is_dir())
-}
-
-/// The directory a native Dolphin is installed under (`/usr` for `/usr/bin/dolphin-emu`), found
-/// from the first directory of `PATH` that holds one of its binaries.
-fn native_prefix(host: &Host) -> Option<PathBuf> {
-    host.find_binary(&BINARIES)
-        .and_then(|binary| binary.parent()?.parent().map(Path::to_owned))
 }
 
 fn native_dirs(host: &Host) -> UserDirs {

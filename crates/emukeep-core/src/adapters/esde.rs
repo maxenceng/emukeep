@@ -56,6 +56,7 @@ impl Adapter for EsDeAdapter {
             kind: InstallKind::Native,
             version: None,
             files: std::collections::BTreeMap::new(),
+            start: None,
         }]
     }
 

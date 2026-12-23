@@ -32,6 +32,7 @@ mod flatpak;
 mod generic;
 mod host;
 mod inilines;
+mod launched;
 mod locate;
 mod metainfo;
 mod pcsx2;
@@ -49,7 +50,7 @@ mod zip;
 pub use adapter::{
     Adapter, AdapterError, CloseMethod, Earlier, GameFiles, GameSettings, GlobalFiles, IdRules,
     Install, InstallKind, Mirrored, OpenFile, OtherConfig, ProbeLink, ProbeRecipe, Run, RunState,
-    StartMode, Unsupported,
+    Start, StartMode, Unsupported,
 };
 pub use appimage::{AppImageRuntime, Extracted, RunsImage, extract as extract_appimage};
 pub use azahar::AzaharAdapter;

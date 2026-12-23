@@ -156,7 +156,12 @@ impl Loader<'_> {
     }
 
     /// `start` of a generic target: the program and its arguments.
-    pub(super) fn start_command(&mut self, source: &Source, target: &str, value: &Spanned<DeValue<'_>>) {
+    pub(super) fn start_command(
+        &mut self,
+        source: &Source,
+        target: &str,
+        value: &Spanned<DeValue<'_>>,
+    ) {
         let Some(command) = self.strings(source, "start", value) else {
             return;
         };
@@ -211,4 +216,3 @@ impl Loader<'_> {
         }
     }
 }
-

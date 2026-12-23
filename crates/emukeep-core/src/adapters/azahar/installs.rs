@@ -14,7 +14,7 @@ use super::binary;
 use crate::adapters::locate::Located;
 use crate::adapters::version::{Version, VersionScheme};
 use crate::adapters::{
-    AppImageRuntime, Host, Install, InstallKind, Shipped, appimage, flatpak, metainfo,
+    AppImageRuntime, Host, Install, InstallKind, Shipped, Start, appimage, flatpak, metainfo,
 };
 
 /// Azahar's app id: the Flatpak's, and what its metainfo file is named after.
@@ -122,7 +122,17 @@ impl Location {
             kind: self.kind(),
             version: self.version(runtime),
             files: self.files(),
+            start: self.start(),
         }
+    }
+
+    /// How the install is started: the AppImage itself, `flatpak run`, or the binary on `PATH`.
+    pub fn start(&self) -> Option<Start> {
+        Some(match &self.origin {
+            Origin::AppImage(image) => Start::program(image),
+            Origin::Flatpak(_) => Start::flatpak(FLATPAK_ID),
+            Origin::Native(binary) => Start::program(binary),
+        })
     }
 
     /// The install as far as the files go, which is what tells one location's install from

@@ -131,6 +131,14 @@ impl Adapter for DolphinAdapter {
         true
     }
 
+    fn launched_game(
+        &self,
+        rom: Option<&std::path::Path>,
+        _args: &[String],
+    ) -> Result<Option<String>, AdapterError> {
+        rom.map_or(Ok(None), game::id_in_disc)
+    }
+
     fn game_id_problem(&self, id: &str) -> Option<String> {
         game::check(id).err()
     }

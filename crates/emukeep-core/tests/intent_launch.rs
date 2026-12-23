@@ -94,7 +94,11 @@ fn a_games_launch_table_loads_with_its_rom_glob() {
     assert_eq!(games[0].id, "GALE01");
     assert_eq!(games[0].rom.as_deref(), Some("~/ROMs/gc/Melee*.rvz"));
     assert_eq!(
-        games[0].launch.env.get("MANGOHUD_CONFIG").map(String::as_str),
+        games[0]
+            .launch
+            .env
+            .get("MANGOHUD_CONFIG")
+            .map(String::as_str),
         Some("fps_limit=48")
     );
 }

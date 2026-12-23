@@ -15,8 +15,7 @@ pub use locate::{IntentDir, IntentDirSource, LocateError, locate};
 pub use model::{
     Aspect, Content, ContentRef, DEFAULT_PROFILE, Device, DisplayProfile, Element, Enabling,
     FileFormat, GameLaunch, GenericFile, GpuClass, Hotkey, HotkeyEntry, Intent, Launch, Layout,
-    Motion, NativeEntry,
-    NativeKey, Nintendo, ProcessSpec, ProfileMatch, RenderTarget, Scope, Setting, Target,
-    TargetKind, Value,
+    Motion, NativeEntry, NativeKey, Nintendo, ProcessSpec, ProfileMatch, RenderTarget, Scope,
+    Setting, Target, TargetKind, Value,
 };
 pub use problem::{Place, Problem};

@@ -17,6 +17,7 @@ fn writing(text: &str) -> StagedInstall {
             kind: InstallKind::Native,
             version: None,
             files: BTreeMap::new(),
+            start: None,
         },
         touched: vec![file.path.clone()],
         own: vec![file],
