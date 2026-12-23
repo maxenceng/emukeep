@@ -16,6 +16,6 @@ pub use model::{
     Aspect, Content, ContentRef, DEFAULT_PROFILE, Device, DisplayProfile, Element, Enabling,
     FileFormat, GameLaunchEntries, GenericFile, GpuClass, Hotkey, HotkeyEntry, Intent,
     LaunchEntries, Layout, Motion, NativeEntry, NativeKey, Nintendo, ProcessSpec, ProfileMatch,
-    RenderTarget, Scope, Setting, Target, TargetKind, Value,
+    RenderTarget, Scope, Setting, Target, TargetKind, UpdateChannel, Value,
 };
 pub use problem::{Place, Problem};

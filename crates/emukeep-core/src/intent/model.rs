@@ -24,6 +24,7 @@ pub struct Intent {
     pub(super) players: Vec<String>,
     pub(super) content: Vec<ContentRef>,
     pub(super) game_launches: Vec<GameLaunchEntries>,
+    pub(super) updates: BTreeMap<String, UpdateChannel>,
 }
 
 impl Intent {
@@ -92,12 +93,45 @@ impl Intent {
         self.targets.get(target).map_or(&NONE, |t| &t.launch)
     }
 
+    /// The channel `emulator` updates from: its `[update.<emulator>]` table, else `stable` with no
+    /// pin.
+    pub fn update_channel(&self, emulator: &str) -> UpdateChannel {
+        self.updates
+            .get(emulator)
+            .cloned()
+            .unwrap_or_else(UpdateChannel::default)
+    }
+
     /// The `[game.<id>.launch]` tables of `target`, in file order.
     pub fn game_launches(&self, target: &str) -> Vec<&GameLaunchEntries> {
         self.game_launches
             .iter()
             .filter(|game| game.target == target)
             .collect()
+    }
+}
+
+/// The channel an emulator updates from, as `[update.<emulator>]` sets it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UpdateChannel {
+    /// The release line: `stable`, `nightly`, `canary`, and so on. What each emulator offers is
+    /// the update source's to say.
+    pub name: String,
+    /// The one version to update to, when the intent pins it.
+    pub pin: Option<String>,
+}
+
+impl UpdateChannel {
+    /// The channel of an emulator that names none.
+    pub const DEFAULT: &'static str = "stable";
+}
+
+impl Default for UpdateChannel {
+    fn default() -> Self {
+        Self {
+            name: Self::DEFAULT.to_owned(),
+            pin: None,
+        }
     }
 }
 
