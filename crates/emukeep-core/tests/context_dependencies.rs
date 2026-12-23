@@ -2,7 +2,9 @@
 //! `src/intent/` names the `adapters` module. `doctor` reads every context and none reads it. The
 //! layout vocabulary names no context, `apply` and the adapters name no `controllers` type, and
 //! `controllers` names no `intent` one. `display` names only `intent`, and `apply`, `doctor` and
-//! the adapters are handed what it matched as a value, so they name none of its detection.
+//! the adapters are handed what it matched as a value, so they name none of its detection. `launch`
+//! names no other context at all: the CLI hands it each step's result as a value, and no context
+//! names `launch`.
 
 use std::fs;
 use std::path::Path;
@@ -188,5 +190,45 @@ fn apply_doctor_and_the_adapters_name_no_detection() {
                 file.display()
             );
         }
+    }
+}
+
+/// `launch` reads no other context: the composition root answers each of its steps.
+#[test]
+fn launch_names_no_other_context() {
+    for module in [
+        "adapters",
+        "apply",
+        "controllers",
+        "display",
+        "doctor",
+        "intent",
+        "layout",
+    ] {
+        let offenders = naming("launch", module);
+        assert!(
+            offenders.is_empty(),
+            "launch names {module} in {offenders:?}"
+        );
+    }
+}
+
+/// Nothing but the CLI starts an emulator: no other context names `launch`.
+#[test]
+fn no_context_names_launch() {
+    for context in [
+        "adapters",
+        "apply",
+        "controllers",
+        "display",
+        "doctor",
+        "intent",
+        "layout",
+    ] {
+        let offenders = naming(context, "launch");
+        assert!(
+            offenders.is_empty(),
+            "{context} names launch in {offenders:?}"
+        );
     }
 }
