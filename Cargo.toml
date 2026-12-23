@@ -32,6 +32,12 @@ rustix = { version = "1", default-features = false, features = ["std", "process"
 signal-hook = { version = "0.4", default-features = false }
 # Pure Rust inflate, with no default features (no SIMD checksum): reads the deflated entries of the zip files emulators ship.
 miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
+# HTTPS client for `check-update --candidate` (the releases APIs and the download), blocking so no async runtime
+# comes with it. rustls and no OpenSSL keeps the one glibc 2.31 binary free of a system TLS library; no
+# default features, so no gzip or cookie code is linked in.
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+# The sha256 a GitHub release publishes for each asset, which a download is verified against. Pure Rust, no features.
+sha2 = { version = "0.10", default-features = false }
 
 # `deny`, not `forbid`: the SDL3 FFI (`controllers::sdl3`) holds the only scoped #[allow(unsafe_code)].
 [workspace.lints.rust]

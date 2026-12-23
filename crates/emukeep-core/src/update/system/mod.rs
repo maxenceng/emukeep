@@ -1,10 +1,12 @@
 //! The machine a probe runs on: processes, inotify, the clock, and what `doctor` asks about the
 //! tools a probe needs. The traits these implement are in `ports`.
 
+mod http;
 mod launcher;
 mod tools;
 mod watcher;
 
+pub use http::SystemHttp;
 pub use launcher::SystemLauncher;
 pub use tools::{flatpak_version, free_space, gamescope_headless};
 pub use watcher::SystemWatcher;
