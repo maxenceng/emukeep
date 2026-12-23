@@ -20,7 +20,9 @@ emukeep check-update azahar --build ~/Downloads/azahar.AppImage --json
    on a prompt.
 3. Runs the build under `gamescope --backend headless` (or with no display, where the emulator has
    a headless mode), waits for what its recipe says it writes, and closes it the way the recipe
-   says. Every wait is capped by `--timeout` (120 s), after which the build is killed.
+   says. Every wait is capped by `--timeout` (120 s), counted from the build's start, after which
+   the build is killed. Ctrl-C or SIGTERM kills the build too, and the probe still removes its
+   scratch and compares your files.
 4. Reads the saved config back with the candidate's tables and judges each entry: **kept**,
    **renamed** (with where it went), **dropped**, **reset** (another value, or back at its default)
    or **meaning changed** (the same stored value, another meaning). Keys the build added are listed
@@ -57,4 +59,5 @@ not a Flatpak: use `--build`.
 ## What `doctor` checks
 
 Under `check-update / update`: gamescope with `--backend headless`, Flatpak 1.14.10 or newer when a
-probed target is a Flatpak, the GitHub API with its rate limit, and disk space for candidates.
+probed target is a Flatpak, a channel the emulator's releases have, the GitHub API with its rate
+limit, and disk space for candidates.

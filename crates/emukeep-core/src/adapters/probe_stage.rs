@@ -60,24 +60,17 @@ pub fn stage_for_probe(
         warnings: translated.warnings,
     };
     for (entry, written) in global.iter().zip(&global_written) {
-        let at = match staged
-            .files
-            .iter()
-            .position(|file| file.game.is_none() && file.file == entry.key.file)
-        {
-            Some(at) => at,
-            None => {
-                let open = adapter.open(install, &entry.key.file).map_err(describe)?;
-                staged.files.push(StagedConfig {
-                    open,
-                    file: entry.key.file.clone(),
-                    game: None,
-                });
-                staged.files.len() - 1
-            }
-        };
+        let at = global_file(adapter, install, &mut staged.files, &written.key.file)?;
         edit(&mut staged.files[at].open, written)?;
         staged.entries.push(probed(entry, written, None));
+    }
+    // What the target keeps in two files is given to the build in both, as `apply` writes it; the
+    // copy is the entry's, so only the entry is judged.
+    let mirrored = adapter.mirror(&global_written).map_err(describe)?;
+    staged.warnings.extend(mirrored.warnings);
+    for copy in &mirrored.entries {
+        let at = global_file(adapter, install, &mut staged.files, &copy.key.file)?;
+        edit(&mut staged.files[at].open, copy)?;
     }
     for id in game_ids(entries) {
         let own: Vec<&NativeEntry> = entries
@@ -126,6 +119,27 @@ pub fn stage_for_probe(
         staged.files.extend(opened);
     }
     Ok(staged)
+}
+
+/// Where the target's own `file` is among `files`, opened when it is not yet.
+fn global_file(
+    adapter: &dyn Adapter,
+    install: &Install,
+    files: &mut Vec<StagedConfig>,
+    file: &str,
+) -> Result<usize, String> {
+    if let Some(at) = files
+        .iter()
+        .position(|f| f.game.is_none() && f.file == file)
+    {
+        return Ok(at);
+    }
+    files.push(StagedConfig {
+        open: adapter.open(install, file).map_err(describe)?,
+        file: file.to_owned(),
+        game: None,
+    });
+    Ok(files.len() - 1)
 }
 
 fn probed(entry: &NativeEntry, written: &NativeEntry, game: Option<String>) -> ProbedEntry {

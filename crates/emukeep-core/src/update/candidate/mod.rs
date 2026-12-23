@@ -12,6 +12,7 @@ mod time;
 pub use budget::{Budget, budget};
 pub use fetch::{Failure, Fetched, Settings, fetch};
 pub use http::{Http, Reply};
+pub use source::unknown_channel;
 
 #[cfg(test)]
 mod tests;

@@ -147,3 +147,35 @@ fn a_low_rate_limit_or_an_unreachable_github_or_little_room_only_warn() {
         Gate::Go { .. }
     ));
 }
+
+#[test]
+fn a_channel_the_emulators_releases_do_not_have_is_missing_naming_the_ones_there_are() {
+    let fixture = Fixture {
+        home: Home::from_fixture("cemu-native"),
+        processes: Box::new(FakeProcesses::default()),
+    };
+    fixture.intent_file(
+        "emulators/cemu.toml",
+        "[\"settings.xml\".content]\ncheck_update = false\n",
+    );
+    fixture.intent_file("emukeep.toml", "[update.cemu]\nchannel = \"preveiw\"\n");
+    let host = Host {
+        path: vec![fixture.home.path().join("usr/bin")],
+        flatpak_system: None,
+        ..Host::at(fixture.home.path())
+    };
+
+    let report = fixture.examine_update(&AdapterRegistry::on(host), &Tools::default());
+
+    let channel = named(&report, "update channel for cemu");
+    assert_eq!(channel.status, Status::Missing);
+    assert!(
+        channel.detail.contains("stable, preview"),
+        "{}",
+        channel.detail
+    );
+    assert!(matches!(
+        report.gate(Feature::Update, Targets::One("cemu")),
+        Gate::Stop { .. }
+    ));
+}

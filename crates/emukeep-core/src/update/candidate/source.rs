@@ -105,6 +105,13 @@ pub fn of(emulator: &str) -> Option<Source> {
     })
 }
 
+/// Why the intent's channel `name` for `emulator` cannot be fetched: it is not one the emulator's
+/// releases have. `None` for an emulator with no download of its own, whose channel is another
+/// source's to judge.
+pub fn unknown_channel(emulator: &str, name: &str) -> Option<String> {
+    of(emulator)?.channel(name).err()
+}
+
 impl Source {
     /// The channel called `name`, or the names there are.
     pub fn channel(&self, name: &str) -> Result<&Channel, String> {

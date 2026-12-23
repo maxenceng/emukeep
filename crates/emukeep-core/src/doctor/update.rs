@@ -44,6 +44,16 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check
             continue;
         };
         any = true;
+        let channel = intent.update_channel(name);
+        if let Some(why) = crate::update::unknown_channel(name, &channel.name) {
+            checks.push(
+                Check::new(format!("update channel for {name}"), Status::Missing, why)
+                    .fix(format!(
+                        "set [update.{name}] channel in emukeep.toml to one of these"
+                    ))
+                    .of(name),
+            );
+        }
         let installs = adapter.installs();
         let windowed = installs.iter().any(|install| {
             adapter

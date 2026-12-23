@@ -165,3 +165,48 @@ fn a_config_that_is_not_there_refuses_naming_the_file() {
 
     assert!(reason.contains("qt-config.ini"), "{reason}");
 }
+
+#[test]
+fn a_core_wide_option_is_given_to_the_folder_file_too_as_apply_writes_it_and_judged_once() {
+    let home = Home::from_fixture("retroarch-native");
+    let adapter = support::retroarch::native(&home);
+    let install = &adapter.installs()[0];
+    let option = |file: &str, value: &str| NativeEntry {
+        target: "retroarch".to_owned(),
+        scope: Scope::Global,
+        key: NativeKey::new(file, None, "reicast_internal_resolution"),
+        setting: Setting::Set(Value::String(value.to_owned())),
+        at: Place {
+            file: "emulators/retroarch.toml".into(),
+            line: 1,
+        },
+    };
+    let core = option("Flycast.opt", "1920x1440");
+    let folder = NativeEntry {
+        key: NativeKey::new("Flycast/Dreamcast Racing.opt", None, "reicast_texupscale"),
+        setting: Setting::Set(Value::String("2".to_owned())),
+        ..option("Flycast/Dreamcast Racing.opt", "")
+    };
+
+    let staged = stage_for_probe(&adapter, install, &[&core, &folder]).expect("staged");
+
+    let in_folder = staged
+        .files
+        .iter()
+        .find(|file| file.file == "Flycast/Dreamcast Racing.opt")
+        .expect("the folder file is staged");
+    assert_eq!(
+        in_folder
+            .open
+            .codec
+            .get(&NativeKey::new(
+                "Flycast/Dreamcast Racing.opt",
+                None,
+                "reicast_internal_resolution"
+            ))
+            .expect("reads"),
+        Some(Value::String("1920x1440".to_owned())),
+        "the core's option follows into the folder"
+    );
+    assert_eq!(staged.entries.len(), 2, "the copy is not judged");
+}
