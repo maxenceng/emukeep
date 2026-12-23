@@ -104,6 +104,10 @@ impl ShellFile {
 }
 
 impl Codec for ShellFile {
+    fn reopen(&self, text: &str) -> Result<Box<dyn Codec>, CodecError> {
+        Ok(Box::new(Self::open(&self.file, text)?))
+    }
+
     fn get(&self, key: &NativeKey) -> Result<Option<Value>, CodecError> {
         self.check_section(key)?;
         let Some((ix, assign)) = self.find(&key.key)? else {

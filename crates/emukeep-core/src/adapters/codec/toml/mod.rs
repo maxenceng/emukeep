@@ -245,6 +245,10 @@ fn quote(s: &str) -> String {
 }
 
 impl Codec for TomlFile {
+    fn reopen(&self, text: &str) -> Result<Box<dyn Codec>, CodecError> {
+        Ok(Box::new(Self::open(&self.file, text)?))
+    }
+
     fn get(&self, key: &NativeKey) -> Result<Option<Value>, CodecError> {
         let segments = path::segments(key.section.as_deref());
         let Walk::Found(node) = self.walk(&segments)? else {

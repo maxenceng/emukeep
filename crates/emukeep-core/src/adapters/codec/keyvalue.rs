@@ -685,6 +685,20 @@ impl Codec for KeyValueFile {
     fn render(&self) -> &str {
         &self.text
     }
+
+    fn reopen(&self, text: &str) -> Result<Box<dyn Codec>, CodecError> {
+        Ok(Box::new(Self::open(self.dialect, &self.file, text)?))
+    }
+
+    fn keys(&self) -> Vec<NativeKey> {
+        // Qt's `key\default` and a game's `key\use_global` only qualify the key beside them.
+        let companion = |key: &str| key.ends_with("\\default") || key.ends_with("\\use_global");
+        (0..self.lines.len())
+            .filter_map(|ix| self.entry(ix))
+            .filter(|entry| self.dialect != Dialect::Qt || !companion(&entry.key))
+            .map(|entry| NativeKey::new("", entry.section.as_deref(), &entry.key))
+            .collect()
+    }
 }
 
 mod game;

@@ -120,6 +120,22 @@ pub trait Codec {
     /// The file as it now stands.
     fn render(&self) -> &str;
 
+    /// A codec of the same format on `text`, which is how a file is read back from another place
+    /// once something else has written it: `check-update` reads the config a probed build saved.
+    /// A codec that cannot says so.
+    fn reopen(&self, _text: &str) -> Result<Box<dyn Codec>, CodecError> {
+        Err(CodecError::new(
+            "",
+            "this file cannot be read back from other text",
+        ))
+    }
+
+    /// The keys the file holds, each with its section and with an empty `file`: what a build left
+    /// in a config beyond what was staged. Empty for a format that does not list them.
+    fn keys(&self) -> Vec<NativeKey> {
+        Vec::new()
+    }
+
     /// Whether the file is content placed whole from the intent's `files/` (a cheat, a patch, a
     /// preset), not a config the emulator edits. Saving content replaces what is at the path, a
     /// symlink included; saving a config writes through a link, as one kept on an SD card is
