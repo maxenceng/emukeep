@@ -2,12 +2,14 @@
 //! says what becomes of the intent. It reads the intent's channel settings and the adapters'
 //! builds, recipes and staging, and names no other context.
 
+mod check;
 mod judge;
 mod ports;
 mod report;
 mod run;
 mod scratch;
 
+pub use check::{Request, check};
 pub use judge::{Class, Facts, ReadBack, judge};
 pub use ports::{Clock, Display, Exit, Launch, Launcher, Running, Watch, Watcher};
 pub use report::{Added, Builds, Judged, Report, SCHEMA_VERSION, Verdict};

@@ -17,6 +17,7 @@ pub mod homes;
 pub mod hooks;
 pub mod layouts;
 pub mod pads;
+pub mod probe;
 pub mod retroarch;
 pub mod ryubing;
 
