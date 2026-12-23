@@ -4,7 +4,8 @@
 
 use std::collections::BTreeSet;
 
-use x11rb::connection::Connection;
+use x11rb::connection::{Connection, RequestConnection as _};
+use x11rb::protocol::res::{self, ClientIdMask, ClientIdSpec, ConnectionExt as _};
 use x11rb::protocol::xproto::{
     Atom, AtomEnum, ClientMessageEvent, ConnectionExt as _, EventMask, MapState, Window,
 };
@@ -13,8 +14,8 @@ use x11rb::rust_connection::RustConnection;
 /// The windows of the emulator, as the ladder that closes it reaches them. A seam, so no test
 /// needs an X server.
 pub trait Windows {
-    /// Sends `WM_DELETE_WINDOW` to the main window of a process whose pid (or sandbox pid) is one
-    /// of `pids`; whether it found one to send to.
+    /// Sends `WM_DELETE_WINDOW` to the main window of a process whose host pid is one of `pids`;
+    /// whether it found one to send to.
     fn close(&self, pids: &BTreeSet<u32>) -> bool;
 }
 
@@ -44,6 +45,20 @@ pub(super) fn choose(candidates: &[Candidate]) -> Option<Window> {
         .map(|candidate| candidate.window)
 }
 
+/// Whether a window is the emulator's, `pids` being the host pids of its processes. The host pid
+/// of the client that owns the window, as the X server knows it (X-Resource), decides when there
+/// is one. Else the `_NET_WM_PID` the window reports, which is a host pid only outside a sandbox:
+/// a Flatpak app reports its sandbox pid, the same small number as every other Flatpak app's.
+pub(super) fn owned(
+    client_pid: Option<u32>,
+    reported_pid: Option<u32>,
+    pids: &BTreeSet<u32>,
+) -> bool {
+    client_pid
+        .or(reported_pid)
+        .is_some_and(|pid| pids.contains(&pid))
+}
+
 impl Windows for SystemWindows {
     fn close(&self, pids: &BTreeSet<u32>) -> bool {
         close_on_server(pids).unwrap_or(false)
@@ -61,6 +76,10 @@ fn close_on_server(pids: &BTreeSet<u32>) -> Result<bool, Box<dyn std::error::Err
         atom(b"WM_PROTOCOLS")?,
         atom(b"WM_DELETE_WINDOW")?,
     );
+    let resources = connection
+        .extension_information(res::X11_EXTENSION_NAME)?
+        .is_some()
+        && connection.res_query_version(1, 2)?.reply().is_ok();
     let mut candidates = Vec::new();
     let mut level = vec![root];
     for _ in 0..DEPTH {
@@ -72,8 +91,13 @@ fn close_on_server(pids: &BTreeSet<u32>) -> Result<bool, Box<dyn std::error::Err
             for child in tree.children {
                 next.push(child);
                 // A window gone since it was listed is no candidate.
-                let Some(candidate) =
-                    candidate(&connection, child, (pid_atom, protocols, delete), pids)?
+                let Some(candidate) = candidate(
+                    &connection,
+                    child,
+                    (pid_atom, protocols, delete),
+                    resources,
+                    pids,
+                )?
                 else {
                     continue;
                 };
@@ -96,24 +120,28 @@ fn close_on_server(pids: &BTreeSet<u32>) -> Result<bool, Box<dyn std::error::Err
     Ok(true)
 }
 
-/// `window`, when its pid is one of `pids`.
+/// `window`, when it is the emulator's (see [`owned`]).
 fn candidate(
     connection: &RustConnection,
     window: Window,
     (pid_atom, protocols, delete): (Atom, Atom, Atom),
+    resources: bool,
     pids: &BTreeSet<u32>,
 ) -> Result<Option<Candidate>, Box<dyn std::error::Error>> {
-    let Ok(pid) = connection
+    let client_pid = if resources {
+        client_pid(connection, window)?
+    } else {
+        None
+    };
+    let reported_pid = match connection
         .get_property(false, window, pid_atom, AtomEnum::CARDINAL, 0, 1)?
         .reply()
-    else {
-        return Ok(None);
-    };
-    if !pid
-        .value32()
-        .and_then(|mut values| values.next())
-        .is_some_and(|pid| pids.contains(&pid))
     {
+        Ok(property) => property.value32().and_then(|mut values| values.next()),
+        // A window gone since it was listed is no candidate.
+        Err(_) => return Ok(None),
+    };
+    if !owned(client_pid, reported_pid, pids) {
         return Ok(None);
     }
     let (Ok(attributes), Ok(geometry), Ok(supported)) = (
@@ -135,6 +163,29 @@ fn candidate(
     }))
 }
 
+/// The host pid of the client that owns `window`, which the X server reads from its socket: `None`
+/// when the client is not local or the window is gone.
+fn client_pid(
+    connection: &RustConnection,
+    window: Window,
+) -> Result<Option<u32>, Box<dyn std::error::Error>> {
+    let spec = ClientIdSpec {
+        client: window,
+        mask: ClientIdMask::LOCAL_CLIENT_PID,
+    };
+    Ok(connection
+        .res_query_client_ids(&[spec])?
+        .reply()
+        .ok()
+        .and_then(|reply| {
+            reply
+                .ids
+                .into_iter()
+                .find(|id| id.spec.mask == ClientIdMask::LOCAL_CLIENT_PID)
+                .and_then(|id| id.value.first().copied())
+        }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -146,6 +197,36 @@ mod tests {
             closes,
             area,
         }
+    }
+
+    #[test]
+    fn a_window_is_the_emulators_by_the_host_pid_of_its_client() {
+        let pids = BTreeSet::from([100, 101, 102]);
+
+        assert!(
+            owned(Some(102), Some(2), &pids),
+            "a Flatpak emulator's window"
+        );
+        assert!(
+            !owned(Some(4_242), Some(2), &pids),
+            "another Flatpak app reports sandbox pid 2 too, but its client is not the emulator"
+        );
+        assert!(
+            !owned(Some(4_242), Some(101), &pids),
+            "the client pid decides"
+        );
+    }
+
+    #[test]
+    fn without_a_client_pid_the_reported_pid_must_be_a_host_pid_of_the_emulator() {
+        let pids = BTreeSet::from([100, 101, 102]);
+
+        assert!(owned(None, Some(101), &pids));
+        assert!(
+            !owned(None, Some(2), &pids),
+            "a sandbox pid is never in the host pids"
+        );
+        assert!(!owned(None, None, &pids));
     }
 
     #[test]

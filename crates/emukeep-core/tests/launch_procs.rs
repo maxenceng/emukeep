@@ -1,5 +1,5 @@
-//! The pids a window of the emulator may report: the emulator's process, those below it and the
-//! pids they have inside a sandbox's namespace. A fixture laid out like `/proc`.
+//! The host pids a window's client of the emulator may have: the emulator's process and those
+//! below it, never their pids inside a sandbox. A fixture laid out like `/proc`.
 
 use std::fs;
 use std::path::Path;
@@ -23,7 +23,7 @@ fn process(root: &Path, pid: u32, comm: &str, parent: u32, nspid: &[u32]) {
 }
 
 #[test]
-fn the_tree_holds_the_process_its_descendants_and_their_sandbox_pids() {
+fn the_tree_holds_the_process_and_its_descendants_by_host_pid_only() {
     let proc = tempfile::tempdir().expect("temp dir");
     process(proc.path(), 100, "bwrap", 1, &[100]);
     process(proc.path(), 101, "bwrap", 100, &[101, 1]);
@@ -35,7 +35,8 @@ fn the_tree_holds_the_process_its_descendants_and_their_sandbox_pids() {
 
     assert_eq!(
         pids.into_iter().collect::<Vec<_>>(),
-        [1, 2, 3, 100, 101, 102, 103]
+        [100, 101, 102, 103],
+        "a sandbox pid (1, 2, 3) is every Flatpak app's, so it is not kept"
     );
 }
 

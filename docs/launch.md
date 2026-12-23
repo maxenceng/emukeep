@@ -106,7 +106,9 @@ hook does: that is how a save sync for a native port of a game can run before th
 Cemu and Azahar have no controller hotkey to quit with. Hold **Share and Options** (`BTN_SELECT` and
 `BTN_START`) together for **0.6 s** on any connected joystick and `launch` closes the emulator:
 
-1. `WM_DELETE_WINDOW` to its X11 window, as its close button does.
+1. `WM_DELETE_WINDOW` to its X11 window, as its close button does. The window is found by the host
+   pid of the X client that owns it, so a Flatpak emulator's window is never mistaken for another
+   Flatpak app's.
 2. If it has no X11 window, or still runs 4 s later, SIGTERM to its process group.
 3. If it still runs 4 s after that, SIGKILL.
 
