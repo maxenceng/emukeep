@@ -264,6 +264,8 @@ fn probe(
         adapter, install, build, recipe, staged, facts, request, ports, &layout, &roots,
     );
     let _ = fs::remove_dir_all(&dir);
+    // The folder of scratches goes with its last one, so a probe leaves nothing in an app's folder.
+    let _ = fs::remove_dir(&scratch_root);
     let restored = snapshot.restore();
     match (result, restored) {
         (_, Err(why)) => Err(format!("the build changed your real files and they {why}")),
