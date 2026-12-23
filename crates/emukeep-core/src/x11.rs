@@ -20,6 +20,12 @@ pub trait Windows {
     /// Sends `WM_DELETE_WINDOW` to the main window of a process whose host pid is one of `pids`;
     /// whether it found one to send to.
     fn close(&self, pids: &BTreeSet<u32>) -> bool;
+
+    /// Whether a window of such a process is up, without sending it anything. A server that has
+    /// none to ask says no.
+    fn has_window(&self, _pids: &BTreeSet<u32>) -> bool {
+        false
+    }
 }
 
 /// An X server: the one `$DISPLAY` names, or another one, such as the nested display of a probe.
@@ -75,13 +81,18 @@ pub(super) fn owned(
 
 impl Windows for SystemWindows {
     fn close(&self, pids: &BTreeSet<u32>) -> bool {
-        close_on_server(self.display.as_deref(), pids).unwrap_or(false)
+        close_on_server(self.display.as_deref(), pids, true).unwrap_or(false)
+    }
+
+    fn has_window(&self, pids: &BTreeSet<u32>) -> bool {
+        close_on_server(self.display.as_deref(), pids, false).unwrap_or(false)
     }
 }
 
 fn close_on_server(
     display: Option<&str>,
     pids: &BTreeSet<u32>,
+    send: bool,
 ) -> Result<bool, Box<dyn std::error::Error>> {
     let (connection, screen) = RustConnection::connect(display)?;
     let root = connection.setup().roots[screen].root;
@@ -126,6 +137,9 @@ fn close_on_server(
     let Some(window) = choose(&candidates) else {
         return Ok(false);
     };
+    if !send {
+        return Ok(true);
+    }
     let event = ClientMessageEvent::new(
         32,
         window,

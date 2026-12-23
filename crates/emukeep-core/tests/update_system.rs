@@ -1,0 +1,106 @@
+//! The probe's real ports, on real processes and a real inotify: a started build is closed by
+//! SIGTERM, a build that ignores it is killed, a write in a watched folder is seen, and the
+//! engine's cap ends a build that never writes.
+
+use std::fs;
+use std::time::{Duration, Instant};
+
+use emukeep_core::adapters::{CloseMethod, ProbeRecipe, StartMode, WriteMoment};
+use emukeep_core::update::{
+    self, Display, Launch, Launcher as _, SystemClock, SystemLauncher, SystemWatcher, Watcher as _,
+};
+
+fn launch(dir: &std::path::Path, program: &str, args: &[&str]) -> Launch {
+    Launch {
+        program: program.into(),
+        args: args.iter().map(|arg| (*arg).to_owned()).collect(),
+        env: Vec::new(),
+        unset: Vec::new(),
+        dir: dir.to_owned(),
+        display: Display::None,
+        flatpak_app: None,
+    }
+}
+
+fn wait_for_exit(build: &mut dyn update::Running) -> Option<update::Exit> {
+    let began = Instant::now();
+    while began.elapsed() < Duration::from_secs(10) {
+        if let Some(exit) = build.exit() {
+            return Some(exit);
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    None
+}
+
+#[test]
+fn a_started_build_runs_until_it_is_terminated() {
+    let dir = tempfile::tempdir().expect("dir");
+    let mut build = SystemLauncher::new()
+        .launch(&launch(dir.path(), "/bin/sleep", &["30"]))
+        .expect("started");
+
+    assert_eq!(build.exit(), None);
+    build.terminate();
+
+    assert!(wait_for_exit(build.as_mut()).is_some(), "SIGTERM ended it");
+}
+
+#[test]
+fn a_build_that_ignores_sigterm_is_killed() {
+    let dir = tempfile::tempdir().expect("dir");
+    let mut build = SystemLauncher::new()
+        .launch(&launch(
+            dir.path(),
+            "/bin/sh",
+            &["-c", "trap '' TERM; while :; do /bin/sleep 1; done"],
+        ))
+        .expect("started");
+
+    build.terminate();
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(build.exit(), None, "it ignored the signal");
+    build.kill();
+
+    assert!(build.exit().is_some());
+}
+
+#[test]
+fn a_write_in_a_watched_folder_is_seen_and_a_quiet_folder_is_not() {
+    let dir = tempfile::tempdir().expect("dir");
+    let mut watch = SystemWatcher
+        .watch(&[dir.path().to_owned()])
+        .expect("watching");
+
+    assert!(!watch.written(Duration::from_millis(50)), "nothing written");
+    fs::write(dir.path().join("config.ini"), "x").expect("write");
+
+    assert!(watch.written(Duration::from_secs(2)));
+}
+
+#[test]
+fn a_build_that_never_writes_is_killed_at_the_cap_and_the_probe_says_so() {
+    let dir = tempfile::tempdir().expect("dir");
+    let recipe = ProbeRecipe::new(StartMode::NoDisplay, CloseMethod::Sigterm, Vec::new())
+        .writing(WriteMoment::AtStart);
+    let began = Instant::now();
+
+    let result = update::execute(
+        &launch(dir.path(), "/bin/sleep", &["60"]),
+        &recipe,
+        &[dir.path().to_owned()],
+        &update::Ports {
+            launcher: &SystemLauncher::new(),
+            watcher: &SystemWatcher,
+            clock: &SystemClock::new(),
+        },
+        Duration::from_secs(1),
+    );
+
+    let reason = result.expect_err("a probe that timed out");
+    assert!(
+        reason.contains("timed out") && reason.contains("killed"),
+        "{reason}"
+    );
+    assert!(began.elapsed() < Duration::from_secs(10), "the cap held");
+}
