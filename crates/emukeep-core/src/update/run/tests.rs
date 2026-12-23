@@ -30,6 +30,9 @@ struct World {
     ends_on_close_request: bool,
     /// The build has no window to close.
     no_window: bool,
+    /// A close request sent sooner than this after the window came up is lost, as Azahar loses
+    /// one sent the moment its window maps.
+    close_lost_within: Option<Duration>,
     /// The write seen already, so one write is reported once.
     reported: Cell<bool>,
     term_ends_at: Cell<Option<Duration>>,
@@ -120,6 +123,14 @@ impl Running for Build {
         self.0.note("close window");
         if !self.window_up() {
             return false;
+        }
+        let up_at = self.0.window_at.unwrap_or_default();
+        if self
+            .0
+            .close_lost_within
+            .is_some_and(|within| self.0.now.get() < up_at + within)
+        {
+            return true;
         }
         if self.0.ends_on_close_request {
             self.0.term_ends_at.set(Some(self.0.now.get() + SECOND));
@@ -481,4 +492,32 @@ fn a_build_with_no_window_is_given_the_settle_time_before_it_is_closed() {
     .expect("ran");
 
     assert!(world.now.get() >= SETTLE, "{:?}", world.now.get());
+}
+
+#[test]
+fn a_build_that_writes_at_start_has_its_window_left_to_settle_before_it_is_asked_to_close() {
+    // Azahar writes its config before its window maps, loses a close request sent the moment it
+    // does, and ignores SIGTERM: closed at once, it is killed and saves nothing.
+    let world = Rc::new(World {
+        write_at: Some(secs(1)),
+        window_at: Some(secs(1)),
+        ends_on_close_request: true,
+        stubborn: true,
+        close_lost_within: Some(Duration::from_millis(200)),
+        ..World::default()
+    });
+
+    let ran = run(
+        &world,
+        &recipe(
+            StartMode::NestedDisplay,
+            CloseMethod::WmDeleteWindow,
+            WriteMoment::AtStart,
+        ),
+        secs(120),
+    )
+    .expect("closed by its window");
+
+    assert!(ran.wrote);
+    assert_eq!(world.called(), ["watch", "start", "close window"]);
 }

@@ -15,7 +15,8 @@ mod tests;
 const POLL: Duration = Duration::from_millis(100);
 /// How long a build with no window is left to load its config before it is closed.
 pub const SETTLE: Duration = Duration::from_secs(3);
-/// How long a window is left, once up, to load its config before it is closed.
+/// How long a window is left, once up, before it is closed: to load its config, and to be ready
+/// for a close request at all.
 pub const AFTER_WINDOW: Duration = Duration::from_secs(2);
 /// How long a build that writes only when it migrates is watched for the write.
 pub const MIGRATION_WAIT: Duration = Duration::from_secs(20);
@@ -99,6 +100,11 @@ pub fn execute(
             }
             if recipe.close == CloseMethod::WmDeleteWindow {
                 run.wait_for(build, WINDOW_WAIT, |build| build.window_up())?;
+                // A close request sent the moment the window maps can be lost: Azahar's is, after
+                // which it hides the window, keeps running and ignores SIGTERM.
+                if build.window_up() {
+                    run.pause(build, AFTER_WINDOW)?;
+                }
             }
         }
         WriteMoment::OnClose => {

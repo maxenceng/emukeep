@@ -147,7 +147,10 @@ fn close_on_server(
         [delete, x11rb::CURRENT_TIME, 0, 0, 0],
     );
     connection.send_event(false, window, EventMask::NO_EVENT, event)?;
-    connection.flush()?;
+    // A request only written is lost when the connection closes before the server reads it: a
+    // release build drops it right after the write, and Azahar never got the close. A request
+    // with a reply is answered only once the server has handled every request before it.
+    connection.get_input_focus()?.reply()?;
     Ok(true)
 }
 
