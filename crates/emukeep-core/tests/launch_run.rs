@@ -94,9 +94,12 @@ impl Steps for Machine {
     }
 }
 
+/// One hook run: the command, the environment it was given and the time it was given.
+type Ran = (Vec<String>, Vec<(String, String)>, Duration);
+
 /// Runs what it is told and records each command with its environment.
 struct FakeHooks {
-    ran: RefCell<Vec<(Vec<String>, Vec<(String, String)>, Duration)>>,
+    ran: RefCell<Vec<Ran>>,
     ends: RefCell<Vec<HookEnd>>,
 }
 
@@ -123,12 +126,12 @@ impl Hooks for FakeHooks {
     }
 }
 
-struct Run {
+struct Launched {
     decision: Decision,
     log: String,
 }
 
-fn go(machine: &Machine, hooks: &FakeHooks, args: &[&str]) -> Run {
+fn go(machine: &Machine, hooks: &FakeHooks, args: &[&str]) -> Launched {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = dir.path().join("launch.log");
     let mut log = Log::at(&path, || 1_800_000_000);
@@ -145,13 +148,13 @@ fn go(machine: &Machine, hooks: &FakeHooks, args: &[&str]) -> Run {
         &mut log,
     );
     log.flush();
-    Run {
+    Launched {
         decision,
         log: std::fs::read_to_string(&path).unwrap_or_default(),
     }
 }
 
-fn started(run: &Run) -> &emukeep_core::launch::Launching {
+fn started(run: &Launched) -> &emukeep_core::launch::Launching {
     match &run.decision {
         Decision::Start(launching) => launching,
         Decision::Refused(why) => panic!("refused: {why}\n{}", run.log),

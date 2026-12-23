@@ -10,6 +10,17 @@ use std::time::Duration;
 
 const SHELL_EMULATOR: &str = "#!/bin/sh\n";
 
+/// Held by a test that starts an emulator a named adapter knows. Whether `cemu` runs is the
+/// machine's process list, which every test shares, so two such tests side by side would refuse
+/// each other.
+static NAMED_EMULATORS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn one_named_emulator_at_a_time() -> std::sync::MutexGuard<'static, ()> {
+    NAMED_EMULATORS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// A home with a `demo` generic target: a config that holds `Scale: 100`, an entry that sets 200,
 /// and `bin/demo`, an emulator that records the arguments it got, the variable `FROM_INTENT` and
 /// the config as it read it at its start.
@@ -260,6 +271,7 @@ fn a_failed_check_of_launch_skips_apply_and_is_logged_and_the_emulator_still_sta
 
 #[test]
 fn an_intent_that_does_not_load_is_logged_and_a_named_emulator_still_starts_without_entries() {
+    let _one = one_named_emulator_at_a_time();
     let home = home();
     // Eden's AppImage, a script: it answers the runtime's extraction with an error, so its
     // version is not read, and records how it is started otherwise.
@@ -325,6 +337,7 @@ fn the_hook_runs_with_the_rom_and_the_emulator_before_the_start_and_a_failing_on
 
 #[test]
 fn a_flatpak_is_started_through_flatpak_run_with_the_environment_of_its_game() {
+    let _one = one_named_emulator_at_a_time();
     let home = tempfile::tempdir().expect("temp dir");
     let bin = home.path().join("bin");
     // `flatpak ps` lists nothing running; anything else is how the install is started.
@@ -366,6 +379,7 @@ fn a_flatpak_is_started_through_flatpak_run_with_the_environment_of_its_game() {
 
 #[test]
 fn cemu_stays_the_parent_and_the_launch_exits_with_its_code() {
+    let _one = one_named_emulator_at_a_time();
     let home = tempfile::tempdir().expect("temp dir");
     emulator(
         home.path(),
@@ -457,6 +471,7 @@ const GENERIC: [&str; 4] = ["rpcs3", "ppsspp", "shadps4", "primehack"];
 
 #[test]
 fn every_v1_emulator_is_started_by_its_own_install_or_declared_command() {
+    let _one = one_named_emulator_at_a_time();
     for (name, binary) in NAMED {
         let home = tempfile::tempdir().expect("temp dir");
         emulator(
@@ -485,9 +500,7 @@ fn every_v1_emulator_is_started_by_its_own_install_or_declared_command() {
         write(
             home.path(),
             &format!(".config/emukeep/emulators/{name}.toml"),
-            &format!(
-                "start = [\"~/bin/start\", \"--first\"]\n[paths]\n\"c.yml\" = {{ path = \"~/c.yml\", format = \"yaml\" }}\n"
-            ),
+            "start = [\"~/bin/start\", \"--first\"]\n[paths]\n\"c.yml\" = { path = \"~/c.yml\", format = \"yaml\" }\n",
         );
 
         let output = command(home.path())
@@ -498,4 +511,51 @@ fn every_v1_emulator_is_started_by_its_own_install_or_declared_command() {
         assert_eq!(output.status.code(), Some(0), "{name}: {}", stderr(&output));
         assert_eq!(read(home.path(), "args"), "--first\ngame\n", "{name}");
     }
+}
+
+#[test]
+fn two_games_with_one_rom_glob_are_refused_by_apply_and_launch_starts_without_entries() {
+    let _one = one_named_emulator_at_a_time();
+    let home = tempfile::tempdir().expect("temp dir");
+    emulator(
+        home.path(),
+        "usr/bin/eden",
+        "printf '%s\\n' \"$@\" > \"$HOME/args\"\nexit 0\n",
+    );
+    write(
+        home.path(),
+        ".config/emukeep/emulators/eden.toml",
+        "[launch]\nargs = [\"--emulator\"]\n\
+         [game.01007300020FA000.launch]\nrom = \"~/roms/*.nsp\"\nargs = [\"--one\"]\n\
+         [game.0100ABCD00000000.launch]\nrom = \"~/roms/*.nsp\"\nargs = [\"--two\"]\n",
+    );
+
+    let applied = command(home.path())
+        .env("PATH", home.path().join("usr/bin"))
+        .args(["apply", "eden"])
+        .output()
+        .expect("run emukeep");
+    let launched = command(home.path())
+        .env("PATH", home.path().join("usr/bin"))
+        .args(["launch", "eden", "--", "game.nsp"])
+        .output()
+        .expect("run emukeep");
+
+    assert_eq!(applied.status.code(), Some(1));
+    assert!(
+        stderr(&applied).contains("the same ROM glob"),
+        "{}",
+        stderr(&applied)
+    );
+    assert_eq!(launched.status.code(), Some(0), "{}", stderr(&launched));
+    assert_eq!(
+        read(home.path(), "args"),
+        "game.nsp\n",
+        "no launch entries at all"
+    );
+    assert!(
+        log(home.path()).contains("the same ROM glob"),
+        "{}",
+        log(home.path())
+    );
 }

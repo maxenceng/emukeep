@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 
-use emukeep_core::adapters::{Adapter as _, AdapterRegistry, Host, Install, InstallKind, Start};
+use emukeep_core::adapters::{AdapterRegistry, Host, Install, InstallKind, Start};
 use emukeep_core::intent;
 use emukeep_core::intent::Target;
 

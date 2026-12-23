@@ -82,9 +82,7 @@ pub fn prepare(
 ) -> Decision {
     log.note(
         Level::Step,
-        &format!("launch {} {}", request.emulator, request.args.join(" "))
-            .trim_end()
-            .to_owned(),
+        format!("launch {} {}", request.emulator, request.args.join(" ")).trim_end(),
     );
     if let Some(reason) = steps.refusal() {
         log.note(Level::Failure, &format!("refused: {reason}"));
