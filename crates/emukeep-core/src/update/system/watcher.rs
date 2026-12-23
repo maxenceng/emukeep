@@ -1,7 +1,10 @@
-//! Watching the scratch's config folders for a write, with inotify.
+//! Watching the config files of the scratch for a write, with inotify: the folder is watched, and
+//! only an event on one of the named files counts, so a log written first does not end the wait.
 
+use std::ffi::OsString;
 use std::mem::MaybeUninit;
 use std::os::fd::OwnedFd;
+use std::os::unix::ffi::OsStrExt as _;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -14,9 +17,20 @@ use crate::update::ports::{Watch, Watcher};
 pub struct SystemWatcher;
 
 impl Watcher for SystemWatcher {
-    fn watch(&self, dirs: &[PathBuf]) -> Result<Box<dyn Watch>, String> {
+    fn watch(&self, files: &[PathBuf]) -> Result<Box<dyn Watch>, String> {
         let fd = inotify::init(CreateFlags::NONBLOCK | CreateFlags::CLOEXEC)
             .map_err(|err| format!("inotify cannot start: {err}"))?;
+        let mut names = Vec::new();
+        let mut dirs: Vec<&std::path::Path> = Vec::new();
+        for file in files {
+            let (Some(dir), Some(name)) = (file.parent(), file.file_name()) else {
+                return Err(format!("{} is no file to watch", file.display()));
+            };
+            names.push(name.to_owned());
+            if !dirs.contains(&dir) {
+                dirs.push(dir);
+            }
+        }
         for dir in dirs {
             inotify::add_watch(
                 &fd,
@@ -25,12 +39,14 @@ impl Watcher for SystemWatcher {
             )
             .map_err(|err| format!("{} cannot be watched: {err}", dir.display()))?;
         }
-        Ok(Box::new(Inotify { fd }))
+        Ok(Box::new(Inotify { fd, names }))
     }
 }
 
 struct Inotify {
     fd: OwnedFd,
+    /// The names of the files whose write counts.
+    names: Vec<OsString>,
 }
 
 impl Inotify {
@@ -40,9 +56,15 @@ impl Inotify {
         let mut reader = inotify::Reader::new(&self.fd, &mut buffer);
         let mut wrote = false;
         while let Ok(event) = reader.next() {
-            wrote |= event
+            let written = event
                 .events()
                 .intersects(ReadFlags::CLOSE_WRITE | ReadFlags::MOVED_TO | ReadFlags::CREATE);
+            let ours = event.file_name().is_some_and(|name| {
+                self.names
+                    .iter()
+                    .any(|wanted| wanted.as_bytes() == name.to_bytes())
+            });
+            wrote |= written && ours;
         }
         wrote
     }

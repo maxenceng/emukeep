@@ -71,10 +71,11 @@ pub trait Running {
     fn kill(&mut self);
 }
 
-/// Watches folders for a file written in them.
+/// Watches config files for a write to one of them.
 pub trait Watcher {
-    /// Starts watching `dirs`, which a build is started after, so no write is missed.
-    fn watch(&self, dirs: &[PathBuf]) -> Result<Box<dyn Watch>, String>;
+    /// Starts watching `files` (which need not exist yet; a write to another file beside them does
+    /// not count), before a build is started, so no write is missed.
+    fn watch(&self, files: &[PathBuf]) -> Result<Box<dyn Watch>, String>;
 }
 
 /// A watch that was started.

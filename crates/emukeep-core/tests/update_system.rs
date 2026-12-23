@@ -69,11 +69,27 @@ fn a_build_that_ignores_sigterm_is_killed() {
 fn a_write_in_a_watched_folder_is_seen_and_a_quiet_folder_is_not() {
     let dir = tempfile::tempdir().expect("dir");
     let mut watch = SystemWatcher
-        .watch(&[dir.path().to_owned()])
+        .watch(&[dir.path().join("config.ini")])
         .expect("watching");
 
     assert!(!watch.written(Duration::from_millis(50)), "nothing written");
     fs::write(dir.path().join("config.ini"), "x").expect("write");
+
+    assert!(watch.written(Duration::from_secs(2)));
+}
+
+#[test]
+fn a_log_written_first_does_not_end_the_wait_for_the_config() {
+    let dir = tempfile::tempdir().expect("dir");
+    let config = dir.path().join("config.ini");
+    let mut watch = SystemWatcher.watch(&[config.clone()]).expect("watching");
+
+    fs::write(dir.path().join("emulator.log"), "starting").expect("write");
+    assert!(
+        !watch.written(Duration::from_millis(200)),
+        "a log is not the config"
+    );
+    fs::write(&config, "x").expect("write");
 
     assert!(watch.written(Duration::from_secs(2)));
 }
@@ -88,7 +104,7 @@ fn a_build_that_never_writes_is_killed_at_the_cap_and_the_probe_says_so() {
     let result = update::execute(
         &launch(dir.path(), "/bin/sleep", &["60"]),
         &recipe,
-        &[dir.path().to_owned()],
+        &[dir.path().join("config.ini")],
         &update::Ports {
             launcher: &SystemLauncher::new(),
             watcher: &SystemWatcher,

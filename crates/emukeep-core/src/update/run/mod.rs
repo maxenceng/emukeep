@@ -35,7 +35,7 @@ pub struct Ports<'a> {
 /// A build that ended and may have written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Ran {
-    /// Whether a file was written in the watched folders while it ran.
+    /// Whether a watched file was written while it ran.
     pub wrote: bool,
     pub exit: Exit,
 }

@@ -119,17 +119,19 @@ pub fn prepare(
             given,
         });
     }
-    for path in install
-        .files
-        .values()
-        .map(|real| layout.of(real))
-        .chain(copies.iter().map(|c| c.scratch.clone()))
-    {
-        if let Some(dir) = path.parent()
-            && !watched.contains(&dir.to_path_buf())
-        {
-            fs::create_dir_all(dir).map_err(|err| format!("{}: {err}", dir.display()))?;
-            watched.push(dir.to_path_buf());
+    // What counts as the build saving: a write to one of its config files, the ones it is given,
+    // and not to a log or a cache beside them.
+    for path in install.files.values().map(|real| layout.of(real)).chain(
+        copies
+            .iter()
+            .filter(|c| c.game.is_none())
+            .map(|c| c.scratch.clone()),
+    ) {
+        if !watched.contains(&path) {
+            if let Some(dir) = path.parent() {
+                fs::create_dir_all(dir).map_err(|err| format!("{}: {err}", dir.display()))?;
+            }
+            watched.push(path);
         }
     }
     for folder in &recipe.folders {
