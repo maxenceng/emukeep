@@ -19,6 +19,7 @@ pub mod layouts;
 pub mod pads;
 pub mod probe;
 pub mod retroarch;
+pub mod rig;
 pub mod ryubing;
 
 use emukeep_core::adapters::codec::Format;

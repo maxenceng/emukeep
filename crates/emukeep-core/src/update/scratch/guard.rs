@@ -129,7 +129,10 @@ mod tests {
 
         assert_eq!(undone.len(), 2, "{undone:?}");
         assert!(!keys.join("leak.keys").exists() && !keys.join("sub/deep.keys").exists());
-        assert_eq!(fs::read_to_string(keys.join("prod.keys")).expect("read"), "k");
+        assert_eq!(
+            fs::read_to_string(keys.join("prod.keys")).expect("read"),
+            "k"
+        );
     }
 
     #[test]

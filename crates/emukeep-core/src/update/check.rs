@@ -17,7 +17,7 @@ use crate::adapters::codec::Codec;
 use crate::adapters::version::Version;
 use crate::adapters::{
     Adapter, Build, BuildRun, Install, InstallKind, ProbeRecipe, StartCommand, StartMode,
-    stage_for_probe,
+    WriteMoment, stage_for_probe,
 };
 use crate::intent::{Intent, NativeEntry, NativeKey, Value};
 
@@ -312,10 +312,19 @@ fn run_in(
         prove_redirect(&launch, layout, roots, ports)?;
     }
     let ran = execute(&launch, recipe, &prepared.watched, ports, request.timeout)?;
-    if !ran.wrote {
+    // A build that writes only when it migrates and wrote nothing found nothing to migrate: the
+    // config it was given stands, and each entry is judged against it.
+    let nothing_to_migrate = !ran.wrote && recipe.writes == WriteMoment::AtStartWhenMigrating;
+    if !ran.wrote && !nothing_to_migrate {
         return Err("the build ran and closed but wrote no config in the scratch".to_owned());
     }
-    judge_all(target, &prepared, facts, layout)
+    let mut report = judge_all(target, &prepared, facts, layout)?;
+    if nothing_to_migrate {
+        report
+            .notes
+            .push("the build found nothing to migrate and wrote no config: it was closed, and each entry is kept as the build was given it".to_owned());
+    }
+    Ok(report)
 }
 
 /// What the build is started with: its own command, the recipe's arguments and a home and XDG

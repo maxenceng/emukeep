@@ -291,11 +291,21 @@ fn edens_keys_are_a_link_to_the_real_folder_and_a_file_written_through_it_is_rem
 
     let report = run(&probe, &machine);
 
-    assert_eq!(seen.borrow().as_deref(), Some(real.as_path()), "a link to the real folder");
-    assert!(!real.join("leaked.keys").exists(), "nothing stays in the user's keys");
+    assert_eq!(
+        seen.borrow().as_deref(),
+        Some(real.as_path()),
+        "a link to the real folder"
+    );
+    assert!(
+        !real.join("leaked.keys").exists(),
+        "nothing stays in the user's keys"
+    );
     assert!(
         matches!(&report.verdict, Verdict::Inconclusive(why) if why.contains("restored")),
         "{report:?}"
     );
-    assert_eq!(fs::read_to_string(real.join("prod.keys")).expect("read"), "key = value\n");
+    assert_eq!(
+        fs::read_to_string(real.join("prod.keys")).expect("read"),
+        "key = value\n"
+    );
 }

@@ -20,6 +20,10 @@ pub struct Machine {
     pub launches: RefCell<Vec<Launch>>,
     /// What the sandbox reports for a redirected variable; `None` follows the launch.
     pub sandbox: RefCell<Option<Vec<Option<String>>>>,
+    /// How the build was closed, in order: `close window`, `terminate`, `kill`.
+    pub closes: RefCell<Vec<&'static str>>,
+    /// Whether the build saves a config when it starts.
+    saves: bool,
 }
 
 impl Machine {
@@ -30,6 +34,21 @@ impl Machine {
             wrote: Cell::new(false),
             launches: RefCell::new(Vec::new()),
             sandbox: RefCell::new(None),
+            closes: RefCell::new(Vec::new()),
+            saves: true,
+        })
+    }
+
+    /// A build that writes nothing, as one that finds nothing to migrate.
+    pub fn silent() -> Rc<Self> {
+        Rc::new(Self {
+            now: Cell::new(Duration::ZERO),
+            behaviour: Box::new(|_| {}),
+            wrote: Cell::new(false),
+            launches: RefCell::new(Vec::new()),
+            sandbox: RefCell::new(None),
+            closes: RefCell::new(Vec::new()),
+            saves: false,
         })
     }
 }
@@ -61,8 +80,11 @@ impl Launcher for Ports {
     fn launch(&self, launch: &Launch) -> Result<Box<dyn Running>, String> {
         self.0.launches.borrow_mut().push(launch.clone());
         (self.0.behaviour)(&variables(launch));
-        self.0.wrote.set(true);
-        Ok(Box::new(Build { ended: false }))
+        self.0.wrote.set(self.0.saves);
+        Ok(Box::new(Build {
+            ended: false,
+            machine: self.0.clone(),
+        }))
     }
 
     fn sandbox_env(&self, launch: &Launch, names: &[&str]) -> Result<Vec<Option<String>>, String> {
@@ -83,13 +105,19 @@ impl Watcher for Ports {
 struct Seen(Rc<Machine>);
 
 impl Watch for Seen {
-    fn written(&mut self, _: Duration) -> bool {
-        self.0.wrote.get()
+    fn written(&mut self, within: Duration) -> bool {
+        if self.0.wrote.get() {
+            return true;
+        }
+        // A wait for a write that does not come is time passing.
+        self.0.now.set(self.0.now.get() + within);
+        false
     }
 }
 
 struct Build {
     ended: bool,
+    machine: Rc<Machine>,
 }
 
 impl Running for Build {
@@ -102,15 +130,18 @@ impl Running for Build {
     }
 
     fn close_window(&mut self) -> bool {
+        self.machine.closes.borrow_mut().push("close window");
         self.ended = true;
         true
     }
 
     fn terminate(&mut self) {
+        self.machine.closes.borrow_mut().push("terminate");
         self.ended = true;
     }
 
     fn kill(&mut self) {
+        self.machine.closes.borrow_mut().push("kill");
         self.ended = true;
     }
 }
