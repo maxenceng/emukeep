@@ -117,7 +117,10 @@ impl Loader<'_> {
         for (key, value) in table.iter() {
             match key.get_ref().as_ref() {
                 "paths" => {}
-                "process" | "content_dir" => self.generic_setting(source, target, (key, value)),
+                "process" | "content_dir" | "start" => {
+                    self.generic_setting(source, target, (key, value));
+                }
+                "launch" => self.launch_table(source, target, value),
                 "place" | "enable" => {
                     self.content_item(source, target, &Scope::Global, (key, value))
                 }
@@ -243,6 +246,7 @@ impl Loader<'_> {
             for (field, value) in fields.iter() {
                 match field.get_ref().as_ref() {
                     "label" => {}
+                    "launch" => self.game_launch_table(source, (target, id), value),
                     "place" | "enable" => self.content_item(source, target, &scope, (field, value)),
                     file => self.native_file(source, target, &scope, file, value),
                 }

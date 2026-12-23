@@ -11,4 +11,5 @@ pub mod doctor;
 pub mod intent;
 mod json;
 mod json_read;
+pub mod launch;
 pub mod layout;

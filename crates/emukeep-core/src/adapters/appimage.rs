@@ -51,6 +51,57 @@ impl AppImageRuntime for RunsImage {
     }
 }
 
+/// A runtime that remembers what it unpacked, so an image read again for the same files (each
+/// adapter, `apply` and `launch` all read an install's version) is unpacked once: unpacking runs
+/// the image, which takes tens of milliseconds a time.
+#[derive(Debug)]
+pub struct RemembersImages {
+    runtime: std::sync::Arc<dyn AppImageRuntime>,
+    kept: std::sync::Mutex<Vec<((PathBuf, String), Extracted)>>,
+}
+
+impl RemembersImages {
+    /// Remembers what `runtime` unpacks.
+    pub fn over(runtime: std::sync::Arc<dyn AppImageRuntime>) -> Self {
+        Self {
+            runtime,
+            kept: std::sync::Mutex::new(Vec::new()),
+        }
+    }
+}
+
+impl AppImageRuntime for RemembersImages {
+    fn extract(&self, image: &Path, pattern: &str, into: &Path) -> io::Result<()> {
+        let key = (image.to_owned(), pattern.to_owned());
+        let mut kept = self
+            .kept
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((_, extracted)) = kept.iter().find(|(known, _)| *known == key) {
+            return copy_tree(&extracted.root(), &into.join(EXTRACTED));
+        }
+        let extracted = extract(self.runtime.as_ref(), image, pattern)?;
+        copy_tree(&extracted.root(), &into.join(EXTRACTED))?;
+        kept.push((key, extracted));
+        Ok(())
+    }
+}
+
+/// Copies the files under `from` to `to`, keeping their paths.
+fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_tree(&entry.path(), &target)?;
+        } else {
+            fs::copy(entry.path(), &target)?;
+        }
+    }
+    Ok(())
+}
+
 /// Files unpacked from an AppImage, in a scratch folder that is removed when this is dropped.
 #[derive(Debug)]
 pub struct Extracted {

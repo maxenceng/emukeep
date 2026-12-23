@@ -16,8 +16,8 @@ use crate::adapters::content::Resource;
 use crate::adapters::locate::Located;
 use crate::adapters::version::{Version, VersionScheme};
 use crate::adapters::{
-    AdapterError, AppImageRuntime, Host, Install, InstallKind, Shipped, appimage, files, flatpak,
-    metainfo,
+    AdapterError, AppImageRuntime, Host, Install, InstallKind, Shipped, StartCommand, appimage,
+    files, flatpak, metainfo,
 };
 
 /// PCSX2's app id: the Flatpak's, and what its metainfo file is named after in every install.
@@ -48,6 +48,8 @@ pub(super) enum Origin {
 pub(super) struct Location {
     pub origin: Origin,
     data_root: PathBuf,
+    /// The binary found on `PATH`, for a native install: `Native` holds the prefix it is under.
+    binary: Option<PathBuf>,
 }
 
 /// The folders PCSX2 reads per-game content from, where `PCSX2.ini [Folders]` has moved them or
@@ -70,6 +72,7 @@ pub(super) fn locations(host: &Host) -> Vec<Location> {
         found.push(Location {
             origin: Origin::AppImage(image),
             data_root: xdg_root.clone(),
+            binary: None,
         });
     }
     for active in flatpak::active_deployments(host, FLATPAK_ID) {
@@ -80,12 +83,16 @@ pub(super) fn locations(host: &Host) -> Vec<Location> {
                 .join(".var/app")
                 .join(FLATPAK_ID)
                 .join("config/PCSX2"),
+            binary: None,
         });
     }
-    if let Some(prefix) = native_prefix(host) {
+    if let Some(binary) = host.find_binary(&[BINARY])
+        && let Some(prefix) = prefix_of(&binary)
+    {
         found.push(Location {
             origin: Origin::Native(prefix),
             data_root: xdg_root,
+            binary: Some(binary),
         });
     }
     found
@@ -132,6 +139,16 @@ impl Location {
             kind: self.kind(),
             version: self.version(runtime),
             files: self.files(),
+            start: self.start(),
+        }
+    }
+
+    /// How the install is started: the AppImage itself, `flatpak run`, or the binary on `PATH`.
+    pub fn start(&self) -> Option<StartCommand> {
+        match &self.origin {
+            Origin::AppImage(image) => Some(StartCommand::program(image)),
+            Origin::Flatpak(_) => Some(StartCommand::flatpak(FLATPAK_ID)),
+            Origin::Native(_) => self.binary.as_ref().map(StartCommand::program),
         }
     }
 
@@ -233,7 +250,6 @@ fn newest_in(dir: &Path, scheme: VersionScheme) -> Option<Version> {
 
 /// The directory a native PCSX2 is installed under, found from the first directory of `PATH`
 /// that holds its binary.
-fn native_prefix(host: &Host) -> Option<PathBuf> {
-    host.find_binary(&[BINARY])
-        .and_then(|binary| binary.parent()?.parent().map(Path::to_owned))
+fn prefix_of(binary: &Path) -> Option<PathBuf> {
+    binary.parent()?.parent().map(Path::to_owned)
 }

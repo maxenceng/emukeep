@@ -19,6 +19,7 @@ pub(super) fn detect(host: &Host) -> Option<Install> {
         kind: InstallKind::Native,
         version: version(&json),
         files: BTreeMap::from([(JSON.to_owned(), json), (SH.to_owned(), dir.join(SH))]),
+        start: None,
     })
 }
 

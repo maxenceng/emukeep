@@ -60,13 +60,19 @@ impl Host {
             .into_iter()
             .filter_map(|(name, value)| Some((name.into_string().ok()?, value)))
             .collect();
+        let flatpak_system = env
+            .get("FLATPAK_SYSTEM_DIR")
+            .filter(|dir| !dir.is_empty())
+            .map_or_else(|| PathBuf::from("/var/lib/flatpak"), PathBuf::from);
         Self {
             path: env
                 .get("PATH")
                 .map(|path| std::env::split_paths(path).collect())
                 .unwrap_or_default(),
             env,
-            flatpak_system: Some(PathBuf::from("/var/lib/flatpak")),
+            // Flatpak's own variable moves its system installation, which a test points at an
+            // empty folder so the machine's apps are not found.
+            flatpak_system: Some(flatpak_system),
             product_name: firmware("product_name"),
             board_vendor: firmware("board_vendor"),
             ..Self::at(home)
@@ -132,6 +138,29 @@ mod tests {
             Some(PathBuf::from("/u"))
         );
         assert_eq!(host.path, [PathBuf::from("/a"), PathBuf::from("/b")]);
+    }
+
+    #[test]
+    fn the_system_flatpak_is_where_flatpak_says_or_var_lib_flatpak() {
+        let host = |vars: &[(&str, &str)]| {
+            Host::from_env(
+                Path::new("/home/user"),
+                vars.iter()
+                    .map(|(name, value)| (OsString::from(name), OsString::from(value))),
+                Path::new("/nonexistent"),
+            )
+        };
+
+        assert_eq!(
+            host(&[("FLATPAK_SYSTEM_DIR", "/elsewhere")]).flatpak_system,
+            Some(PathBuf::from("/elsewhere"))
+        );
+        for vars in [&[][..], &[("FLATPAK_SYSTEM_DIR", "")][..]] {
+            assert_eq!(
+                host(vars).flatpak_system,
+                Some(PathBuf::from("/var/lib/flatpak"))
+            );
+        }
     }
 
     #[test]

@@ -64,7 +64,7 @@ touches diff clean against today's.
 ## Phase 5: display and launch
 
 - [x] #42 display detection and profile matching
-- [ ] #44 `emukeep launch`
+- [x] #44 `emukeep launch`
 
 **Done when** ES-DE launches every emulator through `emukeep launch` and the `*-run.sh`
 scripts and padquit can be deleted.

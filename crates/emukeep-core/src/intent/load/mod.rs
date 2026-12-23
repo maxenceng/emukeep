@@ -12,7 +12,8 @@ use toml::de::{DeTable, DeValue};
 
 use super::catalog::TargetCatalog;
 use super::model::{
-    ContentRef, DisplayProfile, HotkeyEntry, Intent, Layout, NativeEntry, Target, TargetKind,
+    ContentRef, DisplayProfile, GameLaunchEntries, HotkeyEntry, Intent, Layout, NativeEntry,
+    Target, TargetKind,
 };
 use super::problem::{Place, Problem};
 
@@ -20,6 +21,7 @@ mod checks;
 mod emulators;
 mod fields;
 mod generic;
+mod launch;
 mod layouts;
 mod shared;
 
@@ -42,6 +44,7 @@ pub fn load(dir: &Path, catalog: &dyn TargetCatalog) -> Result<Intent, Vec<Probl
         hotkeys: None,
         players: Vec::new(),
         content: Vec::new(),
+        game_launches: Vec::new(),
     };
     // Emulator files first: they declare the generic targets profiles may name.
     loader.load_emulators();
@@ -54,6 +57,7 @@ pub fn load(dir: &Path, catalog: &dyn TargetCatalog) -> Result<Intent, Vec<Probl
     loader.check_mirrored_pairs();
     loader.check_native_vs_enabling();
     loader.check_presets_vs_profiles();
+    loader.check_launch_games();
 
     if loader.problems.is_empty() {
         Ok(Intent {
@@ -65,6 +69,7 @@ pub fn load(dir: &Path, catalog: &dyn TargetCatalog) -> Result<Intent, Vec<Probl
             hotkeys: loader.hotkeys,
             players: loader.players,
             content: loader.content,
+            game_launches: loader.game_launches,
         })
     } else {
         let mut problems = loader.problems;
@@ -120,6 +125,7 @@ struct Loader<'a> {
     hotkeys: Option<HotkeyEntry>,
     players: Vec<String>,
     content: Vec<ContentRef>,
+    game_launches: Vec<GameLaunchEntries>,
 }
 
 impl Loader<'_> {

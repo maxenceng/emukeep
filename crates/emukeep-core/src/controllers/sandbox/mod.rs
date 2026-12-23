@@ -56,6 +56,14 @@ impl FlatpakEnumerator<SystemRunner> {
     pub fn system() -> Result<Self, std::io::Error> {
         Ok(Self::new(SystemRunner::flatpak(), std::env::current_exe()?))
     }
+
+    /// The same, giving up on a sandbox that has not printed the pads within `timeout`.
+    pub fn system_within(timeout: std::time::Duration) -> Result<Self, std::io::Error> {
+        Ok(Self::new(
+            SystemRunner::with_timeout(timeout),
+            std::env::current_exe()?,
+        ))
+    }
 }
 
 impl<R: Runner> PadEnumerator for FlatpakEnumerator<R> {

@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!--
+  A worked es_find_rules.xml for ES-DE: where to find `emukeep`, which es_systems.xml names as
+  %EMULATOR_EMUKEEP%. The rules are tried in order. Add the folder you installed emukeep in.
+-->
+<ruleList>
+  <emulator name="EMUKEEP">
+    <rule type="systempath">
+      <entry>emukeep</entry>
+    </rule>
+    <rule type="staticpath">
+      <entry>~/.local/bin/emukeep</entry>
+      <entry>~/bin/emukeep</entry>
+      <entry>~/Applications/emukeep</entry>
+    </rule>
+  </emulator>
+</ruleList>

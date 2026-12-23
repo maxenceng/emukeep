@@ -155,3 +155,62 @@ fn an_app_is_told_by_its_name_in_any_case_and_listed_in_name_order() {
     );
     assert!(named(&dir.path().join("missing"), "eden").is_empty());
 }
+
+/// Counts how often the image is really asked to unpack, over a table of members.
+#[derive(Debug)]
+struct Counting {
+    members: Members,
+    asked: std::sync::atomic::AtomicUsize,
+}
+
+impl AppImageRuntime for Counting {
+    fn extract(&self, image: &Path, pattern: &str, into: &Path) -> io::Result<()> {
+        self.asked
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.members.extract(image, pattern, into)
+    }
+}
+
+#[test]
+fn an_image_asked_for_the_same_files_twice_is_unpacked_once() {
+    let counting = std::sync::Arc::new(Counting {
+        members: Members(vec![("usr/bin/app", "binary")]),
+        asked: std::sync::atomic::AtomicUsize::new(0),
+    });
+    let remembering = RemembersImages::over(counting.clone());
+
+    let first = extract(&remembering, Path::new("/apps/a.AppImage"), "usr/bin/app").expect("first");
+    let second =
+        extract(&remembering, Path::new("/apps/a.AppImage"), "usr/bin/app").expect("second");
+    let other =
+        extract(&remembering, Path::new("/apps/b.AppImage"), "usr/bin/app").expect("other image");
+    let pattern =
+        extract(&remembering, Path::new("/apps/a.AppImage"), "usr/bin/*").expect("other files");
+
+    for extracted in [&first, &second, &other, &pattern] {
+        assert_eq!(
+            fs::read_to_string(extracted.root().join("usr/bin/app")).expect("read"),
+            "binary"
+        );
+    }
+    assert_eq!(counting.asked.load(std::sync::atomic::Ordering::Relaxed), 3);
+}
+
+#[test]
+fn an_image_that_cannot_be_unpacked_is_asked_again_and_not_remembered_as_failed() {
+    #[derive(Debug)]
+    struct Fails(std::sync::atomic::AtomicUsize);
+    impl AppImageRuntime for Fails {
+        fn extract(&self, _: &Path, _: &str, _: &Path) -> io::Result<()> {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            Err(io::Error::other("not an image"))
+        }
+    }
+    let fails = std::sync::Arc::new(Fails(std::sync::atomic::AtomicUsize::new(0)));
+    let remembering = RemembersImages::over(fails.clone());
+
+    assert!(extract(&remembering, Path::new("/apps/a.AppImage"), "x").is_err());
+    assert!(extract(&remembering, Path::new("/apps/a.AppImage"), "x").is_err());
+
+    assert_eq!(fails.0.load(std::sync::atomic::Ordering::Relaxed), 2);
+}

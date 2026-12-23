@@ -264,6 +264,11 @@ impl Adapter for AzaharAdapter {
         true
     }
 
+    /// It has no controller quit hotkey.
+    fn has_quit_hotkey(&self) -> bool {
+        false
+    }
+
     fn game_id_problem(&self, id: &str) -> Option<String> {
         game::check(id).err()
     }

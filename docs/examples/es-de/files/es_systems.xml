@@ -1,0 +1,112 @@
+<?xml version="1.0"?>
+<!--
+  A worked es_systems.xml for ES-DE: every command starts its emulator through `emukeep launch`
+  instead of EmuDeck's launcher scripts. ES-DE takes a system defined here whole in place of the
+  one it ships, so each system lists everything its own definition does: change the extensions,
+  the paths and the commands to match the ES-DE you run, and add the systems you use.
+  `%EMULATOR_EMUKEEP%` is the find rule of es_find_rules.xml, beside this file.
+-->
+<systemList>
+  <system>
+    <name>gc</name>
+    <fullname>Nintendo GameCube</fullname>
+    <path>%ROMPATH%/gc</path>
+    <extension>.ciso .CISO .cso .CSO .dff .DFF .dol .DOL .elf .ELF .gcm .GCM .gcz .GCZ .iso .ISO .m3u .M3U .rvz .RVZ .tgc .TGC .wad .WAD .wbfs .WBFS .wia .WIA .zip .ZIP</extension>
+    <command label="Dolphin (emukeep)">%EMULATOR_EMUKEEP% launch dolphin -- -b -e %ROM%</command>
+    <command label="PrimeHack (emukeep)">%EMULATOR_EMUKEEP% launch primehack -- -b -e %ROM%</command>
+    <platform>gc</platform>
+    <theme>gc</theme>
+  </system>
+  <system>
+    <name>wii</name>
+    <fullname>Nintendo Wii</fullname>
+    <path>%ROMPATH%/wii</path>
+    <extension>.ciso .CISO .cso .CSO .dff .DFF .dol .DOL .elf .ELF .gcm .GCM .gcz .GCZ .iso .ISO .m3u .M3U .rvz .RVZ .tgc .TGC .wad .WAD .wbfs .WBFS .wia .WIA .zip .ZIP</extension>
+    <command label="Dolphin (emukeep)">%EMULATOR_EMUKEEP% launch dolphin -- -b -e %ROM%</command>
+    <command label="PrimeHack (emukeep)">%EMULATOR_EMUKEEP% launch primehack -- -b -e %ROM%</command>
+    <platform>wii</platform>
+    <theme>wii</theme>
+  </system>
+  <system>
+    <name>wiiu</name>
+    <fullname>Nintendo Wii U</fullname>
+    <path>%ROMPATH%/wiiu</path>
+    <extension>.elf .ELF .rpx .RPX .tmd .TMD .wua .WUA .wud .WUD .wuhb .WUHB .wux .WUX</extension>
+    <command label="Cemu (emukeep)">%EMULATOR_EMUKEEP% launch cemu -- -f -g %ROM%</command>
+    <platform>wiiu</platform>
+    <theme>wiiu</theme>
+  </system>
+  <system>
+    <name>switch</name>
+    <fullname>Nintendo Switch</fullname>
+    <path>%ROMPATH%/switch</path>
+    <extension>.nca .NCA .nro .NRO .nso .NSO .nsp .NSP .xci .XCI</extension>
+    <command label="Eden (emukeep)">%EMULATOR_EMUKEEP% launch eden -- -f -g %ROM%</command>
+    <command label="Ryubing (emukeep)">%EMULATOR_EMUKEEP% launch ryubing -- %ROM%</command>
+    <platform>switch</platform>
+    <theme>switch</theme>
+  </system>
+  <system>
+    <name>n3ds</name>
+    <fullname>Nintendo 3DS</fullname>
+    <path>%ROMPATH%/n3ds</path>
+    <extension>.3ds .3DS .3dsx .3DSX .app .APP .axf .AXF .cci .CCI .cxi .CXI .elf .ELF</extension>
+    <command label="Azahar (emukeep)">%EMULATOR_EMUKEEP% launch azahar -- %ROM%</command>
+    <platform>n3ds</platform>
+    <theme>3ds</theme>
+  </system>
+  <system>
+    <name>ps2</name>
+    <fullname>Sony PlayStation 2</fullname>
+    <path>%ROMPATH%/ps2</path>
+    <extension>.bin .BIN .chd .CHD .cso .CSO .gz .GZ .iso .ISO .isz .ISZ .mdf .MDF .nrg .NRG .zso .ZSO .m3u .M3U</extension>
+    <command label="PCSX2 (emukeep)">%EMULATOR_EMUKEEP% launch pcsx2 -- -batch -fullscreen -- %ROM%</command>
+    <platform>ps2</platform>
+    <theme>ps2</theme>
+  </system>
+  <system>
+    <name>psx</name>
+    <fullname>Sony PlayStation</fullname>
+    <path>%ROMPATH%/psx</path>
+    <extension>.bin .BIN .cbn .CBN .ccd .CCD .chd .CHD .cue .CUE .img .IMG .iso .ISO .m3u .M3U .mdf .MDF .pbp .PBP .toc .TOC .z .Z .znx .ZNX</extension>
+    <command label="DuckStation (emukeep)">%EMULATOR_EMUKEEP% launch duckstation -- -batch -fullscreen -- %ROM%</command>
+    <platform>psx</platform>
+    <theme>psx</theme>
+  </system>
+  <system>
+    <name>psp</name>
+    <fullname>Sony PlayStation Portable</fullname>
+    <path>%ROMPATH%/psp</path>
+    <extension>.chd .CHD .cso .CSO .elf .ELF .iso .ISO .pbp .PBP .prx .PRX</extension>
+    <command label="PPSSPP (emukeep)">%EMULATOR_EMUKEEP% launch ppsspp -- %ROM%</command>
+    <platform>psp</platform>
+    <theme>psp</theme>
+  </system>
+  <system>
+    <name>ps3</name>
+    <fullname>Sony PlayStation 3</fullname>
+    <path>%ROMPATH%/ps3</path>
+    <extension>.ps3 .PS3 .ps3dir .PS3DIR</extension>
+    <command label="RPCS3 (emukeep)">%EMULATOR_EMUKEEP% launch rpcs3 -- --no-gui %ROM%</command>
+    <platform>ps3</platform>
+    <theme>ps3</theme>
+  </system>
+  <system>
+    <name>ps4</name>
+    <fullname>Sony PlayStation 4</fullname>
+    <path>%ROMPATH%/ps4</path>
+    <extension>.ps4 .PS4</extension>
+    <command label="shadPS4 (emukeep)">%EMULATOR_EMUKEEP% launch shadps4 -- -g %ROM%</command>
+    <platform>ps4</platform>
+    <theme>ps4</theme>
+  </system>
+  <system>
+    <name>snes</name>
+    <fullname>Super Nintendo Entertainment System</fullname>
+    <path>%ROMPATH%/snes</path>
+    <extension>.bin .BIN .bs .BS .fig .FIG .gd3 .GD3 .gd7 .GD7 .dx2 .DX2 .mgd .MGD .sfc .SFC .smc .SMC .swc .SWC</extension>
+    <command label="RetroArch snes9x (emukeep)">%EMULATOR_EMUKEEP% launch retroarch -- -L %CORE_RETROARCH%/snes9x_libretro.so %ROM%</command>
+    <platform>snes</platform>
+    <theme>snes</theme>
+  </system>
+</systemList>

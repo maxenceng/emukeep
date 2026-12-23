@@ -111,7 +111,7 @@ fn wanted(reports: &mut [InstallReport], request: &Request<'_>) -> Vec<At> {
 }
 
 /// Why `name` is not rewritten when EmuDeck's AutoMap rewrites its bindings at each launch.
-fn automap_refusal(name: &str, view: &AutoMapView) -> Option<String> {
+pub fn automap_refusal(name: &str, view: &AutoMapView) -> Option<String> {
     match view {
         AutoMapView::Known(states) => match states.get(name) {
             Some(AutoMapState { on: true, setting }) => Some(format!(

@@ -271,6 +271,14 @@ impl Adapter for EdenAdapter {
         game::check(id).err()
     }
 
+    fn launched_game(
+        &self,
+        rom: Option<&std::path::Path>,
+        args: &[String],
+    ) -> Result<Option<String>, AdapterError> {
+        Ok(crate::adapters::launched::switch_title_id_of(rom, args))
+    }
+
     fn stage_layout(
         &self,
         install: &Install,

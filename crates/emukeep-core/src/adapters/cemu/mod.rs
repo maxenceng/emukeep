@@ -334,6 +334,38 @@ impl Adapter for CemuAdapter {
         true
     }
 
+    /// The title id after `-t` (or `--title-id`) of the arguments, else the one a `.wiiu` file
+    /// holds: a text file named after the game, which `-t` starts.
+    fn launched_game(
+        &self,
+        rom: Option<&std::path::Path>,
+        args: &[String],
+    ) -> Result<Option<String>, AdapterError> {
+        use crate::adapters::launched::{text_of, wiiu_title_id};
+        let after_flag = args
+            .windows(2)
+            .find(|pair| matches!(pair[0].as_str(), "-t" | "--title-id"))
+            .and_then(|pair| wiiu_title_id(&pair[1]));
+        if after_flag.is_some() {
+            return Ok(after_flag);
+        }
+        match rom {
+            Some(path)
+                if path
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("wiiu")) =>
+            {
+                Ok(wiiu_title_id(&text_of(path)?))
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// It has no controller quit hotkey.
+    fn has_quit_hotkey(&self) -> bool {
+        false
+    }
+
     fn game_id_problem(&self, id: &str) -> Option<String> {
         game::check(id).err()
     }

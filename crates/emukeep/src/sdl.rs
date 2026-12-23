@@ -7,6 +7,7 @@
 use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::time::Duration;
 
 use emukeep_core::adapters::{Adapter, Host, Install};
 use emukeep_core::controllers::{
@@ -36,7 +37,20 @@ pub fn this_machine(host: &Host, adapter: &dyn Adapter) -> SdlFinding {
 /// Runs `use_it` with the resolver of this machine: it enumerates on the host, and inside a
 /// Flatpak's sandbox where the emulator's own libSDL3 does not load on the host.
 pub fn on_this_machine<T>(host: &Host, use_it: impl FnOnce(&Resolver<'_>) -> T) -> T {
-    let sandbox = FlatpakEnumerator::system();
+    within(host, None, use_it)
+}
+
+/// [`on_this_machine`], giving up on a sandbox that has not listed the pads within `timeout`:
+/// a launch has a time budget, and a pad it cannot list costs only the steps that need it.
+pub fn within<T>(
+    host: &Host,
+    timeout: Option<Duration>,
+    use_it: impl FnOnce(&Resolver<'_>) -> T,
+) -> T {
+    let sandbox = match timeout {
+        Some(timeout) => FlatpakEnumerator::system_within(timeout),
+        None => FlatpakEnumerator::system(),
+    };
     let unavailable = Unavailable;
     let sandbox: &dyn PadEnumerator = match &sandbox {
         Ok(enumerator) => enumerator,

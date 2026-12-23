@@ -1,5 +1,5 @@
 //! What only a generic target declares besides its `[paths]`: the process that tells it runs
-//! and the folder it reads content from.
+//! and the folder it reads content from, and the command that starts it.
 
 use std::borrow::Cow;
 
@@ -45,6 +45,8 @@ impl Loader<'_> {
             if let (Some(dir), Some(t)) = (dir, self.targets.get_mut(target)) {
                 t.content_dir = Some(dir);
             }
+        } else if name == "start" {
+            self.start_command(source, target, value);
         } else if let Some(spec) = self.process(source, key, value)
             && let Some(t) = self.targets.get_mut(target)
         {

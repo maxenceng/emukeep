@@ -2,7 +2,9 @@
 //! `src/intent/` names the `adapters` module. `doctor` reads every context and none reads it. The
 //! layout vocabulary names no context, `apply` and the adapters name no `controllers` type, and
 //! `controllers` names no `intent` one. `display` names only `intent`, and `apply`, `doctor` and
-//! the adapters are handed what it matched as a value, so they name none of its detection.
+//! the adapters are handed what it matched as a value, so they name none of its detection. `launch`
+//! names no other context at all: the CLI hands it each step's result as a value, and no context
+//! names `launch`.
 
 use std::fs;
 use std::path::Path;
@@ -46,18 +48,23 @@ fn intent_does_not_depend_on_adapters() {
     );
 }
 
-#[test]
-fn no_context_depends_on_doctor() {
+/// Every context in `src/` but `except`, so a context added later is covered without listing it.
+fn contexts_but(except: &str) -> Vec<String> {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let contexts: Vec<String> = fs::read_dir(&src)
         .expect("read src")
         .map(|entry| entry.expect("read a src entry").path())
         .filter(|path| path.is_dir())
         .filter_map(|path| Some(path.file_name()?.to_str()?.to_owned()))
-        .filter(|name| name != "doctor")
+        .filter(|name| name != except)
         .collect();
     assert!(!contexts.is_empty(), "src has contexts");
-    for context in &contexts {
+    contexts
+}
+
+#[test]
+fn no_context_depends_on_doctor() {
+    for context in &contexts_but("doctor") {
         let offenders = naming(context, "doctor");
         assert!(
             offenders.is_empty(),
@@ -188,5 +195,29 @@ fn apply_doctor_and_the_adapters_name_no_detection() {
                 file.display()
             );
         }
+    }
+}
+
+/// `launch` reads no other context: the composition root answers each of its steps.
+#[test]
+fn launch_names_no_other_context() {
+    for module in contexts_but("launch") {
+        let offenders = naming("launch", &module);
+        assert!(
+            offenders.is_empty(),
+            "launch names {module} in {offenders:?}"
+        );
+    }
+}
+
+/// Nothing but the CLI starts an emulator: no other context names `launch`.
+#[test]
+fn no_context_names_launch() {
+    for context in contexts_but("launch") {
+        let offenders = naming(&context, "launch");
+        assert!(
+            offenders.is_empty(),
+            "{context} names launch in {offenders:?}"
+        );
     }
 }

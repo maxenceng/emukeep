@@ -15,8 +15,8 @@ use super::binary;
 use crate::adapters::locate::Located;
 use crate::adapters::version::{Version, VersionScheme};
 use crate::adapters::{
-    AdapterError, AppImageRuntime, Host, Install, InstallKind, Shipped, appimage, files, flatpak,
-    metainfo,
+    AdapterError, AppImageRuntime, Host, Install, InstallKind, Shipped, StartCommand, appimage,
+    files, flatpak, metainfo,
 };
 
 /// Cemu's app id: the Flatpak's, and what its metainfo file is named after in a Flathub build.
@@ -130,7 +130,17 @@ impl Location {
             kind: self.kind(),
             version: self.version(runtime),
             files: self.files(),
+            start: self.start(),
         }
+    }
+
+    /// How the install is started: the AppImage itself, `flatpak run`, or the binary on `PATH`.
+    pub fn start(&self) -> Option<StartCommand> {
+        Some(match &self.origin {
+            Origin::AppImage(image) => StartCommand::program(image),
+            Origin::Flatpak(_) => StartCommand::flatpak(FLATPAK_ID),
+            Origin::Native(binary) => StartCommand::program(binary),
+        })
     }
 
     /// The install as far as the files go, which is what tells one location's install from
