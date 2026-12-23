@@ -1,0 +1,214 @@
+//! Running a probed build: start it, wait for what its recipe says it writes, close it as its
+//! recipe says, and say whether it wrote. Every wait is capped by the probe's timeout, after which
+//! the build is killed and the probe says so.
+
+use std::path::PathBuf;
+use std::time::Duration;
+
+use super::ports::{Clock, Exit, Launch, Launcher, Running, Watcher};
+use crate::adapters::{CloseMethod, ProbeRecipe, WriteMoment};
+
+#[cfg(test)]
+mod tests;
+
+/// How often a wait looks again.
+const POLL: Duration = Duration::from_millis(100);
+/// How long a build with no window is left to load its config before it is closed.
+pub const SETTLE: Duration = Duration::from_secs(3);
+/// How long a window is left, once up, to load its config before it is closed.
+pub const AFTER_WINDOW: Duration = Duration::from_secs(2);
+/// How long a build that writes only when it migrates is watched for the write.
+pub const MIGRATION_WAIT: Duration = Duration::from_secs(20);
+/// How long a window is waited for once the config is written, before the build is asked to close
+/// as a process.
+const WINDOW_WAIT: Duration = Duration::from_secs(20);
+/// How long a closed build is given to save and end, at each step of the ladder.
+const EXIT_GRACE: Duration = Duration::from_secs(15);
+
+/// The seams a run uses.
+pub struct Ports<'a> {
+    pub launcher: &'a dyn Launcher,
+    pub watcher: &'a dyn Watcher,
+    pub clock: &'a dyn Clock,
+}
+
+/// A build that ended and may have written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Ran {
+    /// Whether a file was written in the watched folders while it ran.
+    pub wrote: bool,
+    pub exit: Exit,
+}
+
+/// Starts the build and closes it, as `recipe` says. The reason the probe cannot tell, when the
+/// build ended before it wrote, did not close, or outlived `timeout`.
+pub fn execute(
+    launch: &Launch,
+    recipe: &ProbeRecipe,
+    watched: &[PathBuf],
+    ports: &Ports<'_>,
+    timeout: Duration,
+) -> Result<Ran, String> {
+    // The watch comes first, so a write at the very start is not missed.
+    let mut watch = ports.watcher.watch(watched)?;
+    let mut build = ports.launcher.launch(launch)?;
+    let build = build.as_mut();
+    let run = Run {
+        clock: ports.clock,
+        timeout,
+    };
+    let mut wrote = false;
+    let nested = launch.display == super::ports::Display::Nested;
+    let early = |wrote: bool, exit: Exit| -> Result<Ran, String> {
+        if wrote {
+            Ok(Ran { wrote, exit })
+        } else {
+            Err(format!(
+                "the build exited ({}) before its config was written",
+                match exit.code {
+                    Some(code) => format!("code {code}"),
+                    None => "ended by a signal".to_owned(),
+                }
+            ))
+        }
+    };
+    match recipe.writes {
+        WriteMoment::AtStart | WriteMoment::AtStartWhenMigrating => {
+            let limit =
+                (recipe.writes == WriteMoment::AtStartWhenMigrating).then_some(MIGRATION_WAIT);
+            loop {
+                if let Some(exit) = build.exit() {
+                    wrote |= watch.written(Duration::ZERO);
+                    return early(wrote, exit);
+                }
+                run.check(build)?;
+                if watch.written(POLL) {
+                    wrote = true;
+                    break;
+                }
+                if limit.is_some_and(|limit| run.clock.elapsed() >= limit) {
+                    break;
+                }
+            }
+            if recipe.close == CloseMethod::WmDeleteWindow {
+                run.wait_for(build, WINDOW_WAIT, |build| build.window_up())?;
+            }
+        }
+        WriteMoment::OnClose => {
+            if nested {
+                run.until(build, |build| build.window_up())?;
+                run.pause(build, AFTER_WINDOW)?;
+            } else {
+                run.pause(build, SETTLE)?;
+            }
+            if let Some(exit) = build.exit() {
+                wrote |= watch.written(Duration::ZERO);
+                return early(wrote, exit);
+            }
+        }
+    }
+    let exit = run.close(build, recipe.close)?;
+    wrote |= watch.written(Duration::ZERO);
+    Ok(Ran { wrote, exit })
+}
+
+struct Run<'a> {
+    clock: &'a dyn Clock,
+    timeout: Duration,
+}
+
+impl Run<'_> {
+    /// Kills the build when the probe is out of time.
+    fn check(&self, build: &mut dyn Running) -> Result<(), String> {
+        if self.clock.elapsed() >= self.timeout {
+            build.kill();
+            return Err(format!(
+                "the probe timed out after {} s and the build was killed",
+                self.timeout.as_secs()
+            ));
+        }
+        Ok(())
+    }
+
+    /// Waits until `ready`, while the build runs. A build that ends first is no longer to be
+    /// closed: the caller reads what it did.
+    fn until(
+        &self,
+        build: &mut dyn Running,
+        ready: impl Fn(&mut dyn Running) -> bool,
+    ) -> Result<(), String> {
+        while build.exit().is_none() && !ready(build) {
+            self.check(build)?;
+            self.clock.sleep(POLL);
+        }
+        Ok(())
+    }
+
+    /// [`until`](Self::until), for at most `within`.
+    fn wait_for(
+        &self,
+        build: &mut dyn Running,
+        within: Duration,
+        ready: impl Fn(&mut dyn Running) -> bool,
+    ) -> Result<(), String> {
+        let end = self.clock.elapsed() + within;
+        while build.exit().is_none() && !ready(build) && self.clock.elapsed() < end {
+            self.check(build)?;
+            self.clock.sleep(POLL);
+        }
+        Ok(())
+    }
+
+    /// Lets `time` pass while the build runs.
+    fn pause(&self, build: &mut dyn Running, time: Duration) -> Result<(), String> {
+        let end = self.clock.elapsed() + time;
+        while build.exit().is_none() && self.clock.elapsed() < end {
+            self.check(build)?;
+            self.clock.sleep(POLL);
+        }
+        Ok(())
+    }
+
+    /// Closes the build as the recipe says: the window's close request, then SIGTERM, then a kill.
+    fn close(&self, build: &mut dyn Running, method: CloseMethod) -> Result<Exit, String> {
+        if let Some(exit) = build.exit() {
+            return Ok(exit);
+        }
+        let asked_window = method == CloseMethod::WmDeleteWindow && build.close_window();
+        if !asked_window {
+            build.terminate();
+        }
+        if let Some(exit) = self.exit_within(build, EXIT_GRACE)? {
+            return Ok(exit);
+        }
+        if asked_window {
+            build.terminate();
+            if let Some(exit) = self.exit_within(build, EXIT_GRACE)? {
+                return Ok(exit);
+            }
+        }
+        build.kill();
+        Err(format!(
+            "the build did not close within {} s and was killed, so it did not save",
+            EXIT_GRACE.as_secs() * if asked_window { 2 } else { 1 }
+        ))
+    }
+
+    fn exit_within(
+        &self,
+        build: &mut dyn Running,
+        within: Duration,
+    ) -> Result<Option<Exit>, String> {
+        let end = self.clock.elapsed() + within;
+        loop {
+            if let Some(exit) = build.exit() {
+                return Ok(Some(exit));
+            }
+            if self.clock.elapsed() >= end {
+                return Ok(None);
+            }
+            self.check(build)?;
+            self.clock.sleep(POLL);
+        }
+    }
+}
