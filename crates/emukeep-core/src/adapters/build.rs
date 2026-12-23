@@ -15,8 +15,13 @@ pub enum BuildRun {
     /// A program of its own: an AppImage, or the executable of an unpacked folder.
     Program(PathBuf),
     /// A Flatpak app folder, which `flatpak run --app-path=<app_path> <app_id>` runs: `app_path` is
-    /// its `files` folder, which the sandbox mounts on `/app`.
-    Flatpak { app_id: String, app_path: PathBuf },
+    /// its `files` folder, which the sandbox mounts on `/app`, and `command` what its metadata
+    /// says the app runs (`dolphin-emu-wrapper`), which a probe runs itself behind `env`.
+    Flatpak {
+        app_id: String,
+        app_path: PathBuf,
+        command: String,
+    },
 }
 
 /// A build at a path, as its adapter reads it.
@@ -39,10 +44,12 @@ pub(super) enum Shape {
         executable: PathBuf,
         prefix: PathBuf,
     },
-    /// A Flatpak app folder: its `files` (the app's `/app`) and the app id its `metadata` names.
+    /// A Flatpak app folder: its `files` (the app's `/app`), and the app id and the command its
+    /// `metadata` names.
     Flatpak {
         files: PathBuf,
         app_id: String,
+        command: String,
     },
 }
 
@@ -72,8 +79,10 @@ pub(super) fn shape(
     if path.join("files").is_dir() && path.join("metadata").is_file() {
         let metadata = fs::read_to_string(path.join("metadata"))
             .map_err(|err| refuse(format!("its metadata cannot be read: {err}")))?;
-        let app_id = app_id_of(&metadata)
+        let app_id = application(&metadata, "name")
             .ok_or_else(|| refuse("its metadata names no application".to_owned()))?;
+        let command = application(&metadata, "command")
+            .ok_or_else(|| refuse("its metadata names no command".to_owned()))?;
         if !app_ids.contains(&app_id.as_str()) {
             return Err(refuse(format!(
                 "is the Flatpak app {app_id}, not {}",
@@ -83,6 +92,7 @@ pub(super) fn shape(
         return Ok(Shape::Flatpak {
             files: path.join("files"),
             app_id,
+            command,
         });
     }
     for prefix in [path.to_owned(), path.join("usr")] {
@@ -102,17 +112,19 @@ pub(super) fn shape(
     )))
 }
 
-/// The `name` of the `[Application]` group of a Flatpak's `metadata` file.
-fn app_id_of(metadata: &str) -> Option<String> {
+/// The value of `key` in the `[Application]` group of a Flatpak's `metadata` file: its `name`, the
+/// app id, or its `command`.
+fn application(metadata: &str, key: &str) -> Option<String> {
     let mut in_application = false;
     for line in metadata.lines().map(str::trim) {
         if let Some(group) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
             in_application = group == "Application";
         } else if in_application
-            && let Some(name) = line.strip_prefix("name=")
-            && !name.is_empty()
+            && let Some((name, value)) = line.split_once('=')
+            && name.trim() == key
+            && !value.trim().is_empty()
         {
-            return Some(name.to_owned());
+            return Some(value.trim().to_owned());
         }
     }
     None
@@ -136,9 +148,14 @@ impl Shape {
         match self {
             Self::AppImage(image) => BuildRun::Program(image.clone()),
             Self::Folder { executable, .. } => BuildRun::Program(executable.clone()),
-            Self::Flatpak { files, app_id } => BuildRun::Flatpak {
+            Self::Flatpak {
+                files,
+                app_id,
+                command,
+            } => BuildRun::Flatpak {
                 app_id: app_id.clone(),
                 app_path: files.clone(),
+                command: command.clone(),
             },
         }
     }
@@ -162,10 +179,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_metadata_file_names_the_application_of_its_application_group_only() {
-        let metadata = "[Runtime]\nname=org.kde.Platform\n[Application]\nname=dev.eden_emu.eden\nruntime=org.kde.Platform/x86_64/6.9\n";
+    fn a_metadata_file_names_the_application_and_its_command_of_its_application_group_only() {
+        let metadata = "[Runtime]\nname=org.kde.Platform\ncommand=sh\n[Application]\nname=dev.eden_emu.eden\nruntime=org.kde.Platform/x86_64/6.9\ncommand=eden-launcher\n";
 
-        assert_eq!(app_id_of(metadata).as_deref(), Some("dev.eden_emu.eden"));
-        assert_eq!(app_id_of("[Runtime]\nname=org.kde.Platform\n"), None);
+        assert_eq!(
+            application(metadata, "name").as_deref(),
+            Some("dev.eden_emu.eden")
+        );
+        assert_eq!(
+            application(metadata, "command").as_deref(),
+            Some("eden-launcher")
+        );
+        assert_eq!(
+            application("[Runtime]\nname=org.kde.Platform\n", "name"),
+            None
+        );
     }
 }

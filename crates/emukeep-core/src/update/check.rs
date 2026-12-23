@@ -199,11 +199,26 @@ impl ReadBack for Saved {
         game: Option<&str>,
         key: &NativeKey,
     ) -> Result<Option<Value>, String> {
+        Ok(self.saved(file, game, key)?.0)
+    }
+
+    fn at_default(&self, file: &str, game: Option<&str>, key: &NativeKey) -> Result<bool, String> {
+        Ok(self.saved(file, game, key)?.1)
+    }
+}
+
+impl Saved {
+    fn saved(
+        &self,
+        file: &str,
+        game: Option<&str>,
+        key: &NativeKey,
+    ) -> Result<(Option<Value>, bool), String> {
         let codec = self
             .0
             .get(&(file.to_owned(), game.map(str::to_owned)))
             .ok_or_else(|| format!("{file} was not read back"))?;
-        codec.get(key).map_err(|err| err.to_string())
+        codec.get_saved(key).map_err(|err| err.to_string())
     }
 }
 
@@ -329,7 +344,7 @@ fn run_in(
 ) -> Result<Report, String> {
     let target = request.target;
     let prepared = prepare(adapter, install, recipe, staged, layout)?;
-    let launch = launch_for(build, recipe, layout, roots, request.home);
+    let launch = launch_for(build, recipe, layout, roots, request);
     if launch.flatpak_app.is_some() {
         prove_redirect(&launch, layout, roots, ports)?;
     }
@@ -353,19 +368,32 @@ fn run_in(
 
 /// What the build is started with: its own command, the recipe's arguments and a home and XDG
 /// folders that are the scratch's.
+///
+/// A program is given an XDG folder only where the user has one set: one the user has not set is
+/// removed, so the build works out its folders under the scratch's home as the install does under
+/// the user's. DuckStation's data root is `$XDG_CONFIG_HOME/duckstation` when it is set and
+/// `~/.local/share/duckstation` when not, so setting it moves the config away from the copy. A
+/// Flatpak is given all of them, as Flatpak itself sets them.
 fn launch_for(
     build: &Build,
     recipe: &ProbeRecipe,
     layout: &Layout,
     roots: &[(&'static str, PathBuf)],
-    home: &Path,
+    request: &Request<'_>,
 ) -> Launch {
-    let mut env: Vec<(String, String)> = roots
-        .iter()
-        .map(|(name, path)| ((*name).to_owned(), layout.of(path).display().to_string()))
-        .collect();
-    env.extend(recipe.env.iter().cloned());
+    let home = request.home;
+    let flatpak = matches!(build.run, BuildRun::Flatpak { .. });
     let mut unset = vec!["DBUS_SESSION_BUS_ADDRESS".to_owned()];
+    let mut env: Vec<(String, String)> = Vec::new();
+    for (name, path) in roots {
+        let set = (request.env)(name).is_some_and(|value| Path::new(&value).is_absolute());
+        if flatpak || set {
+            env.push(((*name).to_owned(), layout.of(path).display().to_string()));
+        } else {
+            unset.push((*name).to_owned());
+        }
+    }
+    env.extend(recipe.env.iter().cloned());
     let nested = recipe.start == StartMode::NestedDisplay;
     if nested {
         env.push(("QT_QPA_PLATFORM".to_owned(), "xcb".to_owned()));
@@ -388,19 +416,24 @@ fn launch_for(
                 flatpak_app: None,
             }
         }
-        BuildRun::Flatpak { app_id, app_path } => {
+        BuildRun::Flatpak {
+            app_id,
+            app_path,
+            command,
+        } => {
             unset.push("XDG_RUNTIME_DIR_OVERRIDE".to_owned());
+            // Flatpak sets the XDG folders after it applies `--env`, so `--env=XDG_CONFIG_HOME=`
+            // is lost; `env` inside the sandbox sets them before the app's own command runs.
             let mut args = vec![
                 "run".to_owned(),
                 format!("--app-path={}", app_path.display()),
                 "--nofilesystem=host".to_owned(),
                 "--nofilesystem=home".to_owned(),
+                "--command=env".to_owned(),
+                app_id.clone(),
             ];
-            args.extend(
-                env.iter()
-                    .map(|(name, value)| format!("--env={name}={value}")),
-            );
-            args.push(app_id.clone());
+            args.extend(env.iter().map(|(name, value)| format!("{name}={value}")));
+            args.push(command.clone());
             args.extend(recipe.args.iter().cloned());
             Launch {
                 program: PathBuf::from("flatpak"),

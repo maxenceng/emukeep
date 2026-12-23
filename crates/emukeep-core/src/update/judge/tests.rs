@@ -74,20 +74,29 @@ fn key(section: &str, key: &str) -> NativeKey {
     NativeKey::new("qt-config.ini", Some(section), key)
 }
 
-/// What the build's save holds, by key.
+/// What the build's save holds, by key, and the keys it marked as at its own default.
 #[derive(Default)]
-struct Saved(BTreeMap<NativeKey, Value>);
+struct Saved(BTreeMap<NativeKey, Value>, Vec<NativeKey>);
 
 impl Saved {
     fn holding(mut self, key: NativeKey, value: Value) -> Self {
         self.0.insert(key, value);
         self
     }
+
+    fn at_its_default(mut self, key: NativeKey, value: Value) -> Self {
+        self.1.push(key.clone());
+        self.holding(key, value)
+    }
 }
 
 impl ReadBack for Saved {
     fn get(&self, _: &str, _: Option<&str>, key: &NativeKey) -> Result<Option<Value>, String> {
         Ok(self.0.get(key).cloned())
+    }
+
+    fn at_default(&self, _: &str, _: Option<&str>, key: &NativeKey) -> Result<bool, String> {
+        Ok(self.1.contains(key))
     }
 }
 
@@ -387,5 +396,41 @@ fn a_stored_value_the_candidates_table_gave_no_name_to_changed_meaning_to_nothin
             was: "b".to_owned(),
             now: None
         })
+    );
+}
+
+#[test]
+fn a_value_the_build_saved_as_its_own_default_is_what_it_holds() {
+    // Qt emulators save a value equal to their default with `key\default=true`.
+    let fps = key("UI", "fps");
+    let at_60 = Saved::default().at_its_default(fps.clone(), Value::Integer(60));
+    let at_30 = Saved::default().at_its_default(fps.clone(), Value::Integer(30));
+
+    assert_eq!(
+        judged(
+            &set(fps.clone(), Value::Integer(60)),
+            Some(Value::Integer(60)),
+            "1.5",
+            None,
+            &at_60
+        ),
+        Ok(Class::Kept)
+    );
+    assert_eq!(
+        judged(
+            &set(fps.clone(), Value::Integer(60)),
+            Some(Value::Integer(60)),
+            "1.5",
+            None,
+            &at_30
+        ),
+        Ok(Class::Reset {
+            now: Some(Value::Integer(30))
+        })
+    );
+    // An unset key asks for the build's own default, which is what it saved.
+    assert_eq!(
+        judged(&entry(fps, Setting::Unset), None, "1.5", None, &at_30),
+        Ok(Class::Kept)
     );
 }

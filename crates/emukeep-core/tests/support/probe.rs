@@ -54,14 +54,34 @@ impl Machine {
 }
 
 /// The variables a launch sets, whether as the environment or as a Flatpak's `--env=`.
+/// The variables a launch gives the build: its own environment, or for a Flatpak the
+/// `NAME=value` that `--command=env` is given after the app id, before the app's command.
+/// `--env=` is not one: Flatpak sets the XDG folders after it, so those never reach the app.
 pub fn variables(launch: &Launch) -> BTreeMap<String, String> {
     let mut vars: BTreeMap<String, String> = launch.env.iter().cloned().collect();
-    for arg in &launch.args {
-        if let Some((name, value)) = arg.strip_prefix("--env=").and_then(|s| s.split_once('=')) {
+    if let Some(app) = &launch.flatpak_app
+        && launch.args.iter().any(|arg| arg == "--command=env")
+        && let Some(at) = launch.args.iter().position(|arg| arg == app)
+    {
+        for arg in &launch.args[at + 1..] {
+            let Some((name, value)) = arg.split_once('=') else {
+                break;
+            };
             vars.insert(name.to_owned(), value.to_owned());
         }
     }
     vars
+}
+
+/// The command a Flatpak launch runs behind `env`: the first argument after the app id that is
+/// no `NAME=value`.
+pub fn flatpak_command(launch: &Launch) -> Option<String> {
+    let app = launch.flatpak_app.as_ref()?;
+    let at = launch.args.iter().position(|arg| arg == app)?;
+    launch.args[at + 1..]
+        .iter()
+        .find(|arg| !arg.contains('='))
+        .cloned()
 }
 
 pub struct Ports(pub Rc<Machine>);

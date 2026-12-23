@@ -26,12 +26,21 @@ struct Probe {
 }
 
 fn probe(toml: &str, version: &str) -> Probe {
+    probe_in(toml, version, &|_| None)
+}
+
+/// [`probe`], on a machine whose variables, given the home, are `env`'s.
+fn probe_in(toml: &str, version: &str, env: &dyn Fn(&Path) -> Option<(String, PathBuf)>) -> Probe {
     let home = Home::from_fixture("eden-native");
     let dir = tempfile::tempdir().expect("temp dir");
     fs::create_dir_all(dir.path().join("emulators")).expect("mkdir");
     fs::write(dir.path().join("emulators/eden.toml"), toml).expect("write");
     let registry = AdapterRegistry::on(Host {
         path: vec![home.path().join("usr/bin")],
+        env: env(home.path())
+            .map(|(name, path)| (name, path.into_os_string()))
+            .into_iter()
+            .collect(),
         ..Host::at(home.path())
     });
     let loaded = intent::load(dir.path(), &registry).expect("the intent loads");
@@ -77,8 +86,16 @@ fn run_tagged(
     machine: &std::rc::Rc<Machine>,
     release_tag: Option<&str>,
 ) -> update::Report {
+    run_with(probe, machine, release_tag, &|_| None)
+}
+
+fn run_with(
+    probe: &Probe,
+    machine: &std::rc::Rc<Machine>,
+    release_tag: Option<&str>,
+    env: &dyn Fn(&str) -> Option<std::ffi::OsString>,
+) -> update::Report {
     let ports = probe::Ports(machine.clone());
-    let env = |_: &str| None;
     let flatpak = || Ok(());
     update::check(
         &probe.intent,
@@ -91,7 +108,7 @@ fn run_tagged(
             },
             timeout: Duration::from_secs(60),
             home: probe.home.path(),
-            env: &env,
+            env,
             scratch: probe.scratch.path(),
             flatpak: &flatpak,
         },
@@ -104,10 +121,14 @@ fn run_tagged(
     )
 }
 
-/// What a build does to the scratch config it is given: its path is under XDG_CONFIG_HOME.
+/// What a build does to the scratch config it is given: its path is under XDG_CONFIG_HOME, or
+/// `.config` in its home when that is not set, as Eden works it out.
 fn edits(change: fn(String) -> String) -> impl Fn(&BTreeMap<String, String>) {
     move |vars| {
-        let config = Path::new(&vars["XDG_CONFIG_HOME"]).join("eden/qt-config.ini");
+        let config = vars
+            .get("XDG_CONFIG_HOME")
+            .map_or_else(|| Path::new(&vars["HOME"]).join(".config"), PathBuf::from)
+            .join("eden/qt-config.ini");
         let text = fs::read_to_string(&config).expect("the scratch config is there");
         fs::write(&config, change(text)).expect("write");
     }
@@ -253,19 +274,45 @@ fn the_build_is_given_a_home_and_xdg_folders_inside_the_scratch_and_none_of_the_
 
     let launch = machine.launches.borrow()[0].clone();
     let vars = probe::variables(&launch);
-    for name in ["HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"] {
-        assert!(
-            vars[name].starts_with(probe.scratch.path().to_str().expect("utf-8")),
-            "{name} is {}",
-            vars[name]
-        );
+    assert!(vars["HOME"].starts_with(probe.scratch.path().to_str().expect("utf-8")));
+    // The user set none, so the build works them out under the scratch's home, as the install
+    // does under the user's: one set where the user has none can move the config elsewhere.
+    for name in [
+        "XDG_CONFIG_HOME",
+        "XDG_DATA_HOME",
+        "XDG_CACHE_HOME",
+        "XDG_STATE_HOME",
+        "DBUS_SESSION_BUS_ADDRESS",
+    ] {
+        assert!(!vars.contains_key(name), "{name} is {:?}", vars.get(name));
+        assert!(launch.unset.iter().any(|unset| unset == name), "{name}");
     }
-    assert!(
-        launch
-            .unset
-            .iter()
-            .any(|name| name == "DBUS_SESSION_BUS_ADDRESS")
-    );
+}
+
+#[test]
+fn an_xdg_folder_the_user_set_is_given_to_the_build_inside_the_scratch() {
+    let elsewhere = |home: &Path| Some(("XDG_CONFIG_HOME".to_owned(), home.join("elsewhere")));
+    let probe = probe_in(WANTS, "v0.3.0", &elsewhere);
+    with_keys(&probe);
+    let config = probe.home.path().join("elsewhere");
+    fs::create_dir_all(config.join("eden")).expect("mkdir");
+    fs::rename(
+        probe.home.path().join(".config/eden/qt-config.ini"),
+        config.join("eden/qt-config.ini"),
+    )
+    .expect("move the config");
+    let machine = Machine::new(edits(|text| text));
+    let env = |name: &str| (name == "XDG_CONFIG_HOME").then(|| config.clone().into_os_string());
+
+    let report = run_with(&probe, &machine, None, &env);
+
+    let launch = machine.launches.borrow()[0].clone();
+    let vars = probe::variables(&launch);
+    let scratch = probe.scratch.path().to_str().expect("utf-8");
+    assert!(vars["XDG_CONFIG_HOME"].starts_with(scratch), "{vars:?}");
+    assert!(vars["XDG_CONFIG_HOME"].ends_with("/elsewhere"), "{vars:?}");
+    assert!(launch.unset.iter().any(|name| name == "XDG_DATA_HOME"));
+    assert_eq!(report.verdict, Verdict::Intact, "{}", report.text());
 }
 
 fn without_a_version(probe: &Probe) {
@@ -321,36 +368,48 @@ fn the_downgrade_guard_applies_to_a_version_that_came_from_the_release_tag() {
 }
 
 #[test]
-fn edens_keys_are_a_link_to_the_real_folder_and_a_file_written_through_it_is_removed() {
+fn edens_keys_are_linked_file_by_file_and_what_the_build_generates_stays_in_the_scratch() {
     let probe = probe(WANTS, "v0.3.0");
     with_keys(&probe);
     let real = probe.home.path().join(".local/share/eden/keys");
+    fs::write(real.join("title.keys_autogenerated"), "old\n").expect("write");
     let seen = std::rc::Rc::new(std::cell::RefCell::new(None));
     let record = seen.clone();
+    let save = edits(|text| text);
     let machine = Machine::new(move |vars| {
-        let keys = Path::new(&vars["XDG_DATA_HOME"]).join("eden/keys");
-        *record.borrow_mut() = fs::read_link(&keys).ok();
-        // The build writes into what it believes is its own keys folder.
-        fs::write(keys.join("leaked.keys"), "new").expect("write through the link");
+        let keys = vars
+            .get("XDG_DATA_HOME")
+            .map_or_else(
+                || Path::new(&vars["HOME"]).join(".local/share"),
+                PathBuf::from,
+            )
+            .join("eden/keys");
+        *record.borrow_mut() = Some((
+            fs::symlink_metadata(&keys).map(|meta| meta.is_dir()).ok(),
+            fs::read_link(keys.join("prod.keys")).ok(),
+            keys.join("title.keys_autogenerated").exists(),
+        ));
+        // Eden writes the title keys it works out on every start, and the build may write more.
+        fs::write(keys.join("title.keys_autogenerated"), "new").expect("write");
+        fs::write(keys.join("leaked.keys"), "new").expect("write");
+        save(vars);
     });
 
     let report = run(&probe, &machine);
 
     assert_eq!(
-        seen.borrow().as_deref(),
-        Some(real.as_path()),
-        "a link to the real folder"
+        seen.borrow().clone(),
+        Some((Some(true), Some(real.join("prod.keys")), false)),
+        "a folder of the scratch's, linking the user's keys but not what Eden generates"
     );
-    assert!(
-        !real.join("leaked.keys").exists(),
-        "nothing stays in the user's keys"
+    assert_eq!(
+        fs::read_to_string(real.join("title.keys_autogenerated")).expect("read"),
+        "old\n"
     );
-    assert!(
-        matches!(&report.verdict, Verdict::Inconclusive(why) if why.contains("restored")),
-        "{report:?}"
-    );
+    assert!(!real.join("leaked.keys").exists());
     assert_eq!(
         fs::read_to_string(real.join("prod.keys")).expect("read"),
         "key = value\n"
     );
+    assert_eq!(report.verdict, Verdict::Intact, "{}", report.text());
 }

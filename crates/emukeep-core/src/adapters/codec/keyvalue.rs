@@ -566,6 +566,21 @@ impl Codec for KeyValueFile {
             .map(|e| scalar::infer(&self.dialect.decode(self.raw(e)))))
     }
 
+    fn get_saved(&self, key: &NativeKey) -> Result<(Option<Value>, bool), CodecError> {
+        if self.dialect != Dialect::Qt {
+            return Ok((self.get(key)?, false));
+        }
+        self.check_section(key)?;
+        let section = key.section.as_deref();
+        let Some(ix) = self.find(section, &key.key)? else {
+            return Ok((None, false));
+        };
+        let value = self
+            .entry(ix)
+            .map(|e| scalar::infer(&self.dialect.decode(self.raw(e))));
+        Ok((value, self.ignores_value(section, &key.key)?))
+    }
+
     fn set(&mut self, key: &NativeKey, value: &Value) -> Result<(), CodecError> {
         if self.dialect == Dialect::QtGame {
             return self.set_game(key, value);

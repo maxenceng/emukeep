@@ -117,12 +117,17 @@ impl Launcher for SystemLauncher {
             .iter()
             .position(|arg| arg == app)
             .ok_or("the Flatpak command names no app")?;
+        // The build runs behind `env NAME=value…` in the sandbox: the same `env`, given `printenv`
+        // in place of the app's command, says what the build would see.
+        let command = launch.args[at + 1..]
+            .iter()
+            .position(|arg| !is_assignment(arg))
+            .map_or(launch.args.len(), |offset| at + 1 + offset);
         names
             .iter()
             .map(|name| {
-                let mut args: Vec<String> = launch.args[..at].to_vec();
-                args.push("--command=printenv".to_owned());
-                args.push(app.clone());
+                let mut args: Vec<String> = launch.args[..command].to_vec();
+                args.push("printenv".to_owned());
                 args.push((*name).to_owned());
                 let (code, out) = run_capped(Command::new(&launch.program).args(&args))?;
                 match code {
@@ -137,6 +142,16 @@ impl Launcher for SystemLauncher {
             })
             .collect()
     }
+}
+
+/// Whether `arg` is a `NAME=value` that `env` takes as a variable rather than as its command.
+fn is_assignment(arg: &str) -> bool {
+    arg.split_once('=').is_some_and(|(name, _)| {
+        name.chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+    })
 }
 
 /// `command`'s exit code (`None` for a signal) and output, or the reason it gave none within

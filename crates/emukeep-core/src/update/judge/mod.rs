@@ -39,10 +39,22 @@ impl Class {
 
 /// The config the build saved, read key by key.
 pub trait ReadBack {
-    /// The value `key` holds in logical file `file` of `game` (the target's own when `None`);
-    /// `None` when it is absent. The reason, when the file cannot be read.
+    /// The value `key` holds in logical file `file` of `game` (the target's own when `None`), as
+    /// the build wrote it, even where it marked it as its own default; `None` when it is absent.
+    /// The reason, when the file cannot be read.
     fn get(&self, file: &str, game: Option<&str>, key: &NativeKey)
     -> Result<Option<Value>, String>;
+
+    /// Whether the build marked `key` as at its own default (Qt-INI's `key\default=true`, which
+    /// an emulator writes when the value is its default). The reason, when the file cannot be read.
+    fn at_default(
+        &self,
+        _file: &str,
+        _game: Option<&str>,
+        _key: &NativeKey,
+    ) -> Result<bool, String> {
+        Ok(false)
+    }
 }
 
 /// What is known of the two versions, besides the file.
@@ -84,9 +96,12 @@ pub fn judge(
             return Ok(Class::Dropped);
         }
     }
-    let now = after.get(&probed.file, probed.game.as_deref(), &probed.written_key)?;
+    let (file, game, written) = (&probed.file, probed.game.as_deref(), &probed.written_key);
+    let now = after.get(file, game, written)?;
     Ok(match (held, now) {
         (None, None) => Class::Kept,
+        // A key staged absent asks for the build's own default, which is what it saved.
+        (None, Some(_)) if after.at_default(file, game, written)? => Class::Kept,
         (Some(_), None) => Class::Dropped,
         (None, Some(now)) => Class::Reset { now: Some(now) },
         (Some(held), Some(now)) if *held == now => meaning(probed, held, facts),

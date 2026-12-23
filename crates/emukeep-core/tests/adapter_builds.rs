@@ -33,7 +33,9 @@ fn flatpak_app(dir: &Path, app_id: &str, version: &str) -> PathBuf {
     fs::create_dir_all(app.join("files/share/metainfo")).expect("create dirs");
     fs::write(
         app.join("metadata"),
-        format!("[Application]\nname={app_id}\nruntime=org.kde.Platform/x86_64/6.9\n"),
+        format!(
+            "[Application]\nname={app_id}\nruntime=org.kde.Platform/x86_64/6.9\ncommand=azahar\n"
+        ),
     )
     .expect("write metadata");
     fs::write(
@@ -85,6 +87,7 @@ fn a_flatpak_app_folder_is_read_with_its_app_id_and_the_version_of_its_metainfo(
             app_id: "org.azahar_emu.Azahar".into(),
             // The sandbox mounts what --app-path names on /app: the app's `files`.
             app_path: app.join("files"),
+            command: "azahar".into(),
         }
     );
     assert_eq!(

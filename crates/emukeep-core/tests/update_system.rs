@@ -143,3 +143,40 @@ fn a_build_that_never_writes_is_killed_at_the_cap_and_the_probe_says_so() {
     );
     assert!(began.elapsed() < Duration::from_secs(10), "the cap held");
 }
+
+#[test]
+fn a_sandbox_is_asked_through_the_same_env_the_build_runs_behind() {
+    // A `flatpak` that runs what follows the app id, as `--command=env` does in the sandbox, with
+    // nothing of the caller's environment.
+    let dir = tempfile::tempdir().expect("temp dir");
+    let flatpak = dir.path().join("flatpak");
+    fs::write(
+        &flatpak,
+        "#!/bin/sh\nwhile [ \"$1\" != the.App ]; do shift; done\nshift\nexec /usr/bin/env -i \"$@\"\n",
+    )
+    .expect("write");
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        fs::set_permissions(&flatpak, fs::Permissions::from_mode(0o755)).expect("chmod");
+    }
+    let mut asked = launch(
+        dir.path(),
+        flatpak.to_str().expect("utf-8"),
+        &[
+            "run",
+            "--command=env",
+            "the.App",
+            "XDG_CONFIG_HOME=/scratch/config",
+            "QT_QPA_PLATFORM=xcb",
+            "the-app-wrapper",
+            "--fullscreen",
+        ],
+    );
+    asked.flatpak_app = Some("the.App".to_owned());
+
+    let seen = SystemLauncher::new()
+        .sandbox_env(&asked, &["XDG_CONFIG_HOME", "XDG_DATA_HOME"])
+        .expect("the sandbox answers");
+
+    assert_eq!(seen, [Some("/scratch/config".to_owned()), None]);
+}

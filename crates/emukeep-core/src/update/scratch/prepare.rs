@@ -176,11 +176,23 @@ pub fn prepare(
     let mut linked = Vec::new();
     for link in &recipe.link {
         let at = layout.of(&link.from);
-        if let Some(parent) = at.parent() {
-            fs::create_dir_all(parent).map_err(|err| format!("{}: {err}", parent.display()))?;
+        fs::create_dir_all(&at).map_err(|err| format!("{}: {err}", at.display()))?;
+        let entries =
+            fs::read_dir(&link.from).map_err(|err| format!("{}: {err}", link.from.display()))?;
+        for entry in entries {
+            let entry = entry.map_err(|err| format!("{}: {err}", link.from.display()))?;
+            let name = entry.file_name();
+            let generated = name.to_str().is_some_and(|name| {
+                link.generated
+                    .iter()
+                    .any(|end| name.ends_with(end.as_str()))
+            });
+            if generated {
+                continue;
+            }
+            std::os::unix::fs::symlink(entry.path(), at.join(&name))
+                .map_err(|err| format!("{}: {err}", at.join(&name).display()))?;
         }
-        std::os::unix::fs::symlink(&link.from, &at)
-            .map_err(|err| format!("{}: {err}", at.display()))?;
         linked.push(link.from.clone());
     }
     Ok(Prepared {
