@@ -13,10 +13,13 @@ use emukeep_core::adapters::{
 };
 use emukeep_core::apply::Adapters;
 use emukeep_core::display::{Detection, Output, Reading};
-use emukeep_core::doctor::{self, AdapterSource, AutoMapFinding, Machine, Report, SdlFinding};
+use emukeep_core::doctor::{
+    self, AdapterSource, AutoMapFinding, Machine, Report, SdlFinding, UpdateTools,
+};
 use emukeep_core::intent::{
     AdapterKind, Device, GpuClass, NativeKey, SemanticEntry, Target, TargetCatalog,
 };
+use emukeep_core::update::Budget;
 
 use super::contract::FakeProcesses;
 use super::homes::Home;
@@ -90,6 +93,7 @@ impl Fixture {
             automap: AutoMapFinding::NotInstalled,
             sdl: &|_, _| SdlFinding::NotChecked,
             display,
+            update: &Tools::default(),
         })
     }
 
@@ -115,7 +119,65 @@ impl Fixture {
             display: &|intent| {
                 emukeep_core::display::match_profile(intent.profiles(), &known(), None)
             },
+            update: &Tools::default(),
         })
+    }
+
+    /// `doctor` on this machine, told by `tools` what the machine has for a probe.
+    pub fn examine_update(&self, adapters: &dyn AdapterSource, tools: &Tools) -> Report {
+        let home = self.home.path().to_owned();
+        let env = move |name: &str| (name == "HOME").then(|| OsString::from(&home));
+        doctor::examine(&Machine {
+            intent_flag: None,
+            env: &env,
+            adapters,
+            processes: self.processes.as_ref(),
+            automap: AutoMapFinding::NotInstalled,
+            sdl: &|_, _| SdlFinding::NotChecked,
+            display: &|_| Ok(None),
+            update: tools,
+        })
+    }
+}
+
+/// What a machine has of the tools a probe needs: all of them, unless a test takes one away.
+pub struct Tools {
+    pub gamescope: Result<(), String>,
+    pub flatpak: Result<Vec<u64>, String>,
+    pub github: Result<Budget, String>,
+    pub space: Result<u64, String>,
+}
+
+impl Default for Tools {
+    fn default() -> Self {
+        Self {
+            gamescope: Ok(()),
+            flatpak: Ok(vec![1, 16, 0]),
+            github: Ok(Budget {
+                remaining: 55,
+                limit: 60,
+                resets: "2026-12-23 14:00:00 UTC".to_owned(),
+            }),
+            space: Ok(50_000_000_000),
+        }
+    }
+}
+
+impl UpdateTools for Tools {
+    fn gamescope(&self) -> Result<(), String> {
+        self.gamescope.clone()
+    }
+
+    fn flatpak(&self) -> Result<Vec<u64>, String> {
+        self.flatpak.clone()
+    }
+
+    fn github(&self) -> Result<Budget, String> {
+        self.github.clone()
+    }
+
+    fn free_space(&self) -> Result<u64, String> {
+        self.space.clone()
     }
 }
 

@@ -46,6 +46,26 @@ mod tests {
 
     use super::gated;
 
+    struct NoTools;
+
+    impl emukeep_core::doctor::UpdateTools for NoTools {
+        fn gamescope(&self) -> Result<(), String> {
+            Ok(())
+        }
+
+        fn flatpak(&self) -> Result<Vec<u64>, String> {
+            Ok(vec![1, 16, 0])
+        }
+
+        fn github(&self) -> Result<emukeep_core::update::Budget, String> {
+            Err("no network in a test".to_owned())
+        }
+
+        fn free_space(&self) -> Result<u64, String> {
+            Ok(u64::MAX)
+        }
+    }
+
     struct NothingRuns;
 
     impl ProcessList for NothingRuns {
@@ -69,6 +89,7 @@ mod tests {
             automap: AutoMapFinding::NotInstalled,
             sdl: &|_, _| SdlFinding::NotChecked,
             display: &|_| Ok(None),
+            update: &NoTools,
         })
     }
 

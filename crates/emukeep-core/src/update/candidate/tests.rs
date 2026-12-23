@@ -8,12 +8,14 @@ use sha2::{Digest, Sha256};
 use super::*;
 use crate::intent::UpdateChannel;
 
+type Headers = Vec<(String, String)>;
+
 /// A server with a few URLs, and the files it serves.
 #[derive(Default)]
 struct Server {
     replies: BTreeMap<String, Reply>,
     files: BTreeMap<String, Vec<u8>>,
-    asked: RefCell<Vec<(String, Vec<(String, String)>)>>,
+    asked: RefCell<Vec<(String, Headers)>>,
     downloads: RefCell<u32>,
 }
 

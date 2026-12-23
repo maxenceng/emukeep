@@ -18,6 +18,7 @@ mod launch;
 mod layouts;
 mod pads;
 mod sdl;
+mod update;
 
 /// Keeps your emulator settings across frontend resets, updates and controller changes.
 #[derive(Parser)]
@@ -100,6 +101,29 @@ enum Command {
         #[arg(long)]
         force: bool,
     },
+    /// Start a build of an emulator on a scratch copy of your config, and say what becomes of each
+    /// entry of your intent: kept, renamed (with a hint), dropped, reset or meaning changed. Your
+    /// own files are not touched. Exits 0 when every entry is kept, 1 when any is not, 2 when the
+    /// probe could not tell, 3 when nothing was probed.
+    #[command(name = "check-update")]
+    CheckUpdate {
+        /// The emulator to probe, as the intent names it.
+        #[arg(value_name = "EMULATOR")]
+        emulator: String,
+        /// A build you have: an AppImage, an unpacked folder or a Flatpak app folder.
+        #[arg(long, value_name = "PATH")]
+        build: Option<PathBuf>,
+        /// Download the build of the channel the intent's `[update.<emulator>]` names (`stable`
+        /// unless it says otherwise) and probe that.
+        #[arg(long)]
+        candidate: bool,
+        /// Print the report as JSON.
+        #[arg(long)]
+        json: bool,
+        /// Kill the probed build after this many seconds.
+        #[arg(long, value_name = "SECS", default_value_t = update::DEFAULT_TIMEOUT)]
+        timeout: u64,
+    },
     /// Lists the pads a copy of libSDL3 sees, as JSON. emukeep runs this itself inside a Flatpak's
     /// sandbox, where its own libSDL3 loads; it is not for people.
     #[command(name = "sdl-enumerate", hide = true)]
@@ -126,7 +150,12 @@ fn main() -> ExitCode {
             args,
         } => {
             let registry = launch::registry();
-            let report = examine_with(&registry, cli.intent.as_deref(), false, profile.as_deref());
+            let report = examine_with(
+                &registry,
+                cli.intent.as_deref(),
+                Look::NOTHING,
+                profile.as_deref(),
+            );
             launch::run(
                 &report,
                 registry,
@@ -143,8 +172,30 @@ fn main() -> ExitCode {
             hints,
             env,
         } => sdl::enumerate_here(&libraries, &hints, &env),
+        Command::CheckUpdate {
+            emulator,
+            build,
+            candidate,
+            json,
+            timeout,
+        } => {
+            let registry = registry();
+            let report = examine_with(&registry, cli.intent.as_deref(), Look::UPDATE, None);
+            update::run(
+                &report,
+                &registry,
+                &host().home,
+                &update::Args {
+                    emulator: &emulator,
+                    build: build.as_deref(),
+                    candidate,
+                    json,
+                    timeout: std::time::Duration::from_secs(timeout),
+                },
+            )
+        }
         Command::Doctor { profile, json } => {
-            let report = examine(cli.intent.as_deref(), true, profile.as_deref());
+            let report = examine(cli.intent.as_deref(), Look::EVERYTHING, profile.as_deref());
             let out = if json {
                 doctor::json(&report)
             } else {
@@ -164,7 +215,7 @@ fn main() -> ExitCode {
             yes,
             force,
         } => pads(
-            &examine(cli.intent.as_deref(), true, None),
+            &examine(cli.intent.as_deref(), Look::SDL, None),
             &pads::Request {
                 targets: &targets,
                 fix,
@@ -179,7 +230,7 @@ fn main() -> ExitCode {
             profile,
             json,
         } => apply(
-            &examine(cli.intent.as_deref(), false, profile.as_deref()),
+            &examine(cli.intent.as_deref(), Look::NOTHING, profile.as_deref()),
             &ApplyArgs {
                 targets: &targets,
                 dry_run,
@@ -189,6 +240,32 @@ fn main() -> ExitCode {
             },
         ),
     }
+}
+
+/// Which of the costly checks a command wants made.
+#[derive(Clone, Copy)]
+struct Look {
+    sdl: bool,
+    update: bool,
+}
+
+impl Look {
+    const NOTHING: Self = Self {
+        sdl: false,
+        update: false,
+    };
+    const SDL: Self = Self {
+        sdl: true,
+        update: false,
+    };
+    const UPDATE: Self = Self {
+        sdl: false,
+        update: true,
+    };
+    const EVERYTHING: Self = Self {
+        sdl: true,
+        update: true,
+    };
 }
 
 /// This machine, as the adapters and the SDL check read it.
@@ -205,18 +282,19 @@ fn registry() -> AdapterRegistry {
     AdapterRegistry::on(host())
 }
 
-/// Every check, on this machine. Whether SDL3 loads is looked into only when `check_sdl` is set:
-/// it loads libraries and may start a Flatpak's sandbox, which only `doctor` needs. `profile` is
+/// Every check, on this machine. What costs something is looked into only when `look` says so:
+/// SDL3 loads libraries and may start a Flatpak's sandbox, and the tools of a probe run programs
+/// and ask GitHub. `profile` is
 /// what `--profile` forced.
-fn examine(intent_flag: Option<&Path>, check_sdl: bool, profile: Option<&str>) -> Report {
-    examine_with(&registry(), intent_flag, check_sdl, profile)
+fn examine(intent_flag: Option<&Path>, look: Look, profile: Option<&str>) -> Report {
+    examine_with(&registry(), intent_flag, look, profile)
 }
 
 /// [`examine`], reading the targets' installs through `registry`.
 fn examine_with(
     registry: &AdapterRegistry,
     intent_flag: Option<&Path>,
-    check_sdl: bool,
+    look: Look,
     profile: Option<&str>,
 ) -> Report {
     let env = |name: &str| std::env::var_os(name);
@@ -225,7 +303,7 @@ fn examine_with(
     let detection = display::detection(host.is_steam_deck());
     let matched = |intent: &intent::Intent| display::matched(intent, &detection, &forced);
     let sdl = |_: &str, adapter: &dyn emukeep_core::adapters::Adapter| {
-        if check_sdl {
+        if look.sdl {
             sdl::this_machine(&host, adapter)
         } else {
             SdlFinding::NotChecked
@@ -239,6 +317,7 @@ fn examine_with(
         automap: automap::finding(&registry.emudeck()),
         sdl: &sdl,
         display: &matched,
+        update: &update::SystemTools { asked: look.update },
     })
 }
 
