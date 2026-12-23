@@ -82,6 +82,7 @@ fn run(setup: &Setup, machine: &std::rc::Rc<Machine>) -> update::Report {
             launcher: &ports,
             watcher: &ports,
             clock: &ports,
+            interrupted: &|| false,
         },
     )
 }
@@ -100,7 +101,10 @@ fn a_flatpak_build_is_run_by_its_app_folder_with_the_scratch_inside_the_apps_own
     assert_eq!(launch.flatpak_app.as_deref(), Some(APP));
     let args = launch.args.join(" ");
     assert!(
-        args.contains(&format!("--app-path={}", setup.build.display())),
+        args.contains(&format!(
+            "--app-path={}",
+            setup.build.join("files").display()
+        )),
         "{args}"
     );
     assert!(
@@ -168,6 +172,7 @@ fn a_flatpak_that_is_too_old_refuses_a_flatpak_build_and_nothing_is_probed() {
             launcher: &ports,
             watcher: &ports,
             clock: &ports,
+            interrupted: &|| false,
         },
     );
 
@@ -225,6 +230,7 @@ fn ryubings_flatpak_is_refused_naming_why_and_nothing_is_probed() {
             launcher: &ports,
             watcher: &ports,
             clock: &ports,
+            interrupted: &|| false,
         },
     );
 

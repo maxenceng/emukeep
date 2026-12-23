@@ -140,9 +140,29 @@ enum Command {
     },
 }
 
+/// clap's own exit for a usage error, except under `check-update`, whose exit 2 means
+/// inconclusive: there bad arguments are a refusal, exit 3, reported as any other.
+fn usage_error(err: &clap::Error) -> ExitCode {
+    use clap::error::ErrorKind;
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let shown = matches!(
+        err.kind(),
+        ErrorKind::DisplayHelp
+            | ErrorKind::DisplayVersion
+            | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
+    );
+    match args.iter().position(|arg| arg == "check-update") {
+        Some(at) if !shown => update::refuse_arguments(&args[at + 1..], &err.to_string()),
+        _ => err.exit(),
+    }
+}
+
 fn main() -> ExitCode {
     let began = std::time::Instant::now();
-    let cli = Cli::parse();
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(err) => return usage_error(&err),
+    };
     match cli.command {
         Command::Launch {
             emulator,

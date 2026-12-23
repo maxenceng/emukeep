@@ -14,7 +14,8 @@ use super::version::Version;
 pub enum BuildRun {
     /// A program of its own: an AppImage, or the executable of an unpacked folder.
     Program(PathBuf),
-    /// A Flatpak app folder, which `flatpak run --app-path=<app_path> <app_id>` runs.
+    /// A Flatpak app folder, which `flatpak run --app-path=<app_path> <app_id>` runs: `app_path` is
+    /// its `files` folder, which the sandbox mounts on `/app`.
     Flatpak { app_id: String, app_path: PathBuf },
 }
 
@@ -137,7 +138,7 @@ impl Shape {
             Self::Folder { executable, .. } => BuildRun::Program(executable.clone()),
             Self::Flatpak { files, app_id } => BuildRun::Flatpak {
                 app_id: app_id.clone(),
-                app_path: files.parent().map(Path::to_owned).unwrap_or_default(),
+                app_path: files.clone(),
             },
         }
     }

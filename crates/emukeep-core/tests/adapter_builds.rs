@@ -83,7 +83,8 @@ fn a_flatpak_app_folder_is_read_with_its_app_id_and_the_version_of_its_metainfo(
         build.run,
         BuildRun::Flatpak {
             app_id: "org.azahar_emu.Azahar".into(),
-            app_path: app,
+            // The sandbox mounts what --app-path names on /app: the app's `files`.
+            app_path: app.join("files"),
         }
     );
     assert_eq!(

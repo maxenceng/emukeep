@@ -124,15 +124,24 @@ impl Launcher for SystemLauncher {
                 args.push("--command=printenv".to_owned());
                 args.push(app.clone());
                 args.push((*name).to_owned());
-                let out = run_capped(Command::new(&launch.program).args(&args))?;
-                Ok(Some(out.trim().to_owned()).filter(|value| !value.is_empty()))
+                let (code, out) = run_capped(Command::new(&launch.program).args(&args))?;
+                match code {
+                    Some(0) => Ok(Some(out.trim().to_owned()).filter(|value| !value.is_empty())),
+                    // printenv's own answer for a variable that is not set.
+                    Some(1) => Ok(None),
+                    _ => Err(format!(
+                        "the sandbox could not be asked for {name}: flatpak ended with {}",
+                        code.map_or("a signal".to_owned(), |code| format!("code {code}"))
+                    )),
+                }
             })
             .collect()
     }
 }
 
-/// `command`'s output, or the reason it gave none within [`HELPER_WAIT`].
-fn run_capped(command: &mut Command) -> Result<String, String> {
+/// `command`'s exit code (`None` for a signal) and output, or the reason it gave none within
+/// [`HELPER_WAIT`].
+fn run_capped(command: &mut Command) -> Result<(Option<i32>, String), String> {
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -140,26 +149,26 @@ fn run_capped(command: &mut Command) -> Result<String, String> {
         .spawn()
         .map_err(|err| format!("{:?} cannot be run: {err}", command.get_program()))?;
     let began = Instant::now();
-    loop {
-        match child.try_wait() {
-            Ok(Some(_)) => break,
-            Ok(None) if began.elapsed() < HELPER_WAIT => std::thread::sleep(POLL),
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(format!(
-                    "{:?} did not answer within {} s",
-                    command.get_program(),
-                    HELPER_WAIT.as_secs()
-                ));
+    let status = loop {
+        let why = match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if began.elapsed() < HELPER_WAIT => {
+                std::thread::sleep(POLL);
+                continue;
             }
-        }
-    }
+            Ok(None) => format!("did not answer within {} s", HELPER_WAIT.as_secs()),
+            Err(err) => format!("cannot be waited for: {err}"),
+        };
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(format!("{:?} {why}", command.get_program()));
+    };
     let mut text = String::new();
     if let Some(mut out) = child.stdout.take() {
-        let _ = std::io::Read::read_to_string(&mut out, &mut text);
+        std::io::Read::read_to_string(&mut out, &mut text)
+            .map_err(|err| format!("{:?}'s output cannot be read: {err}", command.get_program()))?;
     }
-    Ok(text)
+    Ok((status.code(), text))
 }
 
 struct Build {
@@ -191,10 +200,12 @@ impl Build {
     /// The `child-pid` of the instance of the app that this build started.
     fn find_instance(&self) -> Option<u32> {
         let app = self.flatpak_app.as_deref()?;
-        let listing = run_capped(
+        let listing = match run_capped(
             Command::new("flatpak").args(["ps", "--columns=instance,pid,child-pid,application"]),
-        )
-        .ok()?;
+        ) {
+            Ok((Some(0), listing)) => listing,
+            _ => return None,
+        };
         let ours = tree_pids(&self.proc_root, self.pid);
         parse_ps(&listing, app)
             .into_iter()
@@ -202,13 +213,41 @@ impl Build {
             .map(|(_, child)| child)
     }
 
+    /// The pids SIGTERM goes to: the emulator itself. For a Flatpak that is what runs under the
+    /// sandbox's child pid, never that pid (bwrap, the sandbox's init) nor what `flatpak run`
+    /// became; with no instance found yet, nothing, and the close ladder ends in a kill.
+    fn emulator_pids(&mut self) -> BTreeSet<u32> {
+        if self.flatpak_app.is_none() {
+            return self.pids();
+        }
+        if self.sandbox_child.is_none() {
+            self.sandbox_child = self.find_instance();
+        }
+        match self.sandbox_child {
+            Some(root) => below(&self.proc_root, root),
+            None => BTreeSet::new(),
+        }
+    }
+
     fn signal(&mut self, signal: Signal) {
-        for pid in self.pids() {
+        let pids = if signal == Signal::TERM {
+            self.emulator_pids()
+        } else {
+            self.pids()
+        };
+        for pid in pids {
             if let Some(pid) = i32::try_from(pid).ok().and_then(Pid::from_raw) {
                 let _ = kill_process(pid, signal);
             }
         }
     }
+}
+
+/// Every process under `root`, by host pid, and not `root` itself.
+pub fn below(proc_root: &std::path::Path, root: u32) -> BTreeSet<u32> {
+    let mut pids = tree_pids(proc_root, root);
+    pids.remove(&root);
+    pids
 }
 
 /// The `(pid, child-pid)` of each listed instance of `app`.
@@ -284,7 +323,30 @@ impl Drop for Build {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_ps;
+    use super::{below, parse_ps};
+
+    #[test]
+    fn the_emulator_of_a_sandbox_is_what_runs_under_its_child_pid_and_never_that_pid() {
+        let proc_root = tempfile::tempdir().expect("dir");
+        for (pid, parent) in [(4400, 4321), (4401, 4400), (4402, 4401), (5000, 1)] {
+            let dir = proc_root.path().join(pid.to_string());
+            std::fs::create_dir_all(&dir).expect("mkdir");
+            std::fs::write(
+                dir.join("stat"),
+                format!("{pid} (p) S {parent} {pid} 1 0 -1\n"),
+            )
+            .expect("stat");
+            std::fs::write(dir.join("status"), format!("Name:\tp\nNSpid:\t{pid}\n"))
+                .expect("status");
+        }
+
+        assert_eq!(
+            below(proc_root.path(), 4400)
+                .into_iter()
+                .collect::<Vec<_>>(),
+            vec![4401, 4402]
+        );
+    }
 
     #[test]
     fn the_instance_of_an_app_is_found_by_its_application_column() {

@@ -33,6 +33,8 @@ struct World {
     /// The write seen already, so one write is reported once.
     reported: Cell<bool>,
     term_ends_at: Cell<Option<Duration>>,
+    /// When the user stops emukeep.
+    interrupt_at: Option<Duration>,
 }
 
 impl World {
@@ -167,6 +169,7 @@ fn run(world: &Rc<World>, recipe: &ProbeRecipe, timeout: Duration) -> Result<Ran
             launcher: &machine,
             watcher: &machine,
             clock: &machine,
+            interrupted: &|| world.interrupt_at.is_some_and(|at| at <= world.now.get()),
         },
         timeout,
     )
@@ -278,6 +281,53 @@ fn a_build_that_may_migrate_and_found_nothing_to_is_closed_when_the_wait_for_a_w
     assert!(!ran.wrote);
     assert_eq!(world.called(), ["watch", "start", "terminate"]);
     assert!(world.now.get() >= MIGRATION_WAIT);
+}
+
+#[test]
+fn a_build_that_may_migrate_has_the_whole_wait_from_its_own_start() {
+    let world = Rc::new(World {
+        now: Cell::new(secs(18)),
+        write_at: Some(secs(25)),
+        ..World::default()
+    });
+
+    let ran = run(
+        &world,
+        &recipe(
+            StartMode::NoDisplay,
+            CloseMethod::Sigterm,
+            WriteMoment::AtStartWhenMigrating,
+        ),
+        secs(120),
+    )
+    .expect("ran");
+
+    assert!(
+        ran.wrote,
+        "the probe's own setup took no time from the build"
+    );
+}
+
+#[test]
+fn an_interrupted_probe_kills_the_build_and_says_so() {
+    let world = Rc::new(World {
+        interrupt_at: Some(secs(3)),
+        ..World::default()
+    });
+
+    let why = run(
+        &world,
+        &recipe(
+            StartMode::NoDisplay,
+            CloseMethod::Sigterm,
+            WriteMoment::AtStart,
+        ),
+        secs(120),
+    )
+    .expect_err("interrupted");
+
+    assert!(why.contains("interrupted"), "{why}");
+    assert_eq!(world.called(), ["watch", "start", "kill"]);
 }
 
 #[test]

@@ -84,6 +84,38 @@ fn naming_no_build_is_refused_with_exit_3_and_says_what_to_give() {
 }
 
 #[test]
+fn arguments_clap_cannot_read_are_refused_with_exit_3_never_2() {
+    let home = generic_home();
+
+    for args in [
+        &["demo", "--build", "/nowhere", "--timeout", "abc"][..],
+        &["demo", "--bogus"],
+        &[],
+    ] {
+        let output = check_update(home.path(), args);
+
+        assert_eq!(
+            output.status.code(),
+            Some(3),
+            "{args:?}: {}",
+            stdout(&output)
+        );
+        assert!(
+            stdout(&output).contains("cannot be read"),
+            "{}",
+            stdout(&output)
+        );
+    }
+    let output = check_update(home.path(), &["demo", "--json", "--timeout", "abc"]);
+    assert_eq!(output.status.code(), Some(3));
+    assert!(
+        stdout(&output).contains("\"refused\""),
+        "{}",
+        stdout(&output)
+    );
+}
+
+#[test]
 fn naming_both_a_build_and_a_candidate_is_refused_with_exit_3() {
     let home = generic_home();
 

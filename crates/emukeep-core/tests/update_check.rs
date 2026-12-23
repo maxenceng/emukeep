@@ -98,6 +98,7 @@ fn run_tagged(
             launcher: &ports,
             watcher: &ports,
             clock: &ports,
+            interrupted: &|| false,
         },
     )
 }

@@ -81,6 +81,7 @@ impl Rig {
                 launcher: &ports,
                 watcher: &ports,
                 clock: &ports,
+                interrupted: &|| false,
             },
         )
     }

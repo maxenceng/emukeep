@@ -11,7 +11,8 @@ use emukeep_core::adapters::AdapterRegistry;
 use emukeep_core::doctor::{self, FLATPAK_MINIMUM, Feature, Gate, Targets, UpdateTools};
 use emukeep_core::intent::{Intent, TargetKind};
 use emukeep_core::update::{
-    self, Budget, Failure, Report, Settings, SystemClock, SystemHttp, SystemLauncher, SystemWatcher,
+    self, Budget, Failure, Interrupt, Report, Settings, SystemClock, SystemHttp, SystemLauncher,
+    SystemWatcher,
 };
 
 /// How long a probe runs before it is killed, when `--timeout` does not say.
@@ -94,12 +95,27 @@ pub fn run(
     home: &Path,
     args: &Args<'_>,
 ) -> ExitCode {
-    let outcome = probe(report, registry, home, args);
-    let out = if args.json {
-        outcome.json()
-    } else {
-        outcome.text()
-    };
+    print(&probe(report, registry, home, args), args.json)
+}
+
+/// Refuses arguments clap could not read (`after` is what followed `check-update`), with exit 3
+/// and `why`, as JSON when `--json` was among them.
+pub fn refuse_arguments(after: &[String], why: &str) -> ExitCode {
+    let name = after
+        .first()
+        .filter(|arg| !arg.starts_with('-'))
+        .map_or("", String::as_str);
+    let json = after.iter().any(|arg| arg == "--json");
+    let why = why.lines().next().unwrap_or(why).trim();
+    let why = why.strip_prefix("error: ").unwrap_or(why);
+    print(
+        &Report::refused(name, format!("the arguments cannot be read: {why}")),
+        json,
+    )
+}
+
+fn print(outcome: &Report, json: bool) -> ExitCode {
+    let out = if json { outcome.json() } else { outcome.text() };
     // A closed stdout still exits with the report's code.
     let _ = std::io::stdout().write_all(out.as_bytes());
     ExitCode::from(outcome.exit_code())
@@ -177,6 +193,10 @@ fn probe(
         )),
         Err(why) => Err(why),
     };
+    let interrupt = match Interrupt::catch() {
+        Ok(interrupt) => interrupt,
+        Err(why) => return Report::inconclusive(name, why),
+    };
     let launcher = SystemLauncher::new();
     let clock = SystemClock::new();
     update::check(
@@ -197,6 +217,7 @@ fn probe(
             launcher: &launcher,
             watcher: &SystemWatcher,
             clock: &clock,
+            interrupted: &|| interrupt.came(),
         },
     )
 }

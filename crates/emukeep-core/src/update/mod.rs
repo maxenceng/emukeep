@@ -11,7 +11,9 @@ mod run;
 mod scratch;
 mod system;
 
-pub use candidate::{Budget, Failure, Fetched, Http, Reply, Settings, budget, fetch};
+pub use candidate::{
+    Budget, Failure, Fetched, Http, Reply, Settings, budget, fetch, unknown_channel,
+};
 pub use check::{Request, check};
 pub use judge::{Class, Facts, ReadBack, judge};
 pub use ports::{Clock, Display, Exit, Launch, Launcher, Running, Watch, Watcher};
@@ -19,6 +21,6 @@ pub use report::{Added, Builds, Judged, Report, SCHEMA_VERSION, Verdict};
 pub use run::{Ports, Ran, execute};
 pub use scratch::{Copy, Layout, Prepared, Snapshot, prepare};
 pub use system::{
-    SystemClock, SystemHttp, SystemLauncher, SystemWatcher, flatpak_version, free_space,
+    Interrupt, SystemClock, SystemHttp, SystemLauncher, SystemWatcher, flatpak_version, free_space,
     gamescope_headless,
 };

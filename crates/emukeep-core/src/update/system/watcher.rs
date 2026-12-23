@@ -1,5 +1,7 @@
 //! Watching the config files of the scratch for a write, with inotify: the folder is watched, and
 //! only an event on one of the named files counts, so a log written first does not end the wait.
+//! A file counts once it is closed after a write or renamed into place, never when it is created:
+//! a build closed at that moment would leave it cut short.
 
 use std::ffi::OsString;
 use std::mem::MaybeUninit;
@@ -32,12 +34,8 @@ impl Watcher for SystemWatcher {
             }
         }
         for dir in dirs {
-            inotify::add_watch(
-                &fd,
-                dir,
-                WatchFlags::CLOSE_WRITE | WatchFlags::MOVED_TO | WatchFlags::CREATE,
-            )
-            .map_err(|err| format!("{} cannot be watched: {err}", dir.display()))?;
+            inotify::add_watch(&fd, dir, WatchFlags::CLOSE_WRITE | WatchFlags::MOVED_TO)
+                .map_err(|err| format!("{} cannot be watched: {err}", dir.display()))?;
         }
         Ok(Box::new(Inotify { fd, names }))
     }
@@ -58,7 +56,7 @@ impl Inotify {
         while let Ok(event) = reader.next() {
             let written = event
                 .events()
-                .intersects(ReadFlags::CLOSE_WRITE | ReadFlags::MOVED_TO | ReadFlags::CREATE);
+                .intersects(ReadFlags::CLOSE_WRITE | ReadFlags::MOVED_TO);
             let ours = event.file_name().is_some_and(|name| {
                 self.names
                     .iter()

@@ -30,6 +30,9 @@ pub struct Ports<'a> {
     pub launcher: &'a dyn Launcher,
     pub watcher: &'a dyn Watcher,
     pub clock: &'a dyn Clock,
+    /// Whether the user asked emukeep to stop (SIGINT, SIGTERM): the build is then killed and the
+    /// probe ends as any failed one does, its scratch removed and the user's files put back.
+    pub interrupted: &'a dyn Fn() -> bool,
 }
 
 /// A build that ended and may have written.
@@ -53,9 +56,13 @@ pub fn execute(
     let mut watch = ports.watcher.watch(watched)?;
     let mut build = ports.launcher.launch(launch)?;
     let build = build.as_mut();
+    // Every wait counts from the build's start, not from the probe's: copying the config, asking
+    // a sandbox and starting the display take no time from the build.
     let run = Run {
         clock: ports.clock,
+        started: ports.clock.elapsed(),
         timeout,
+        interrupted: ports.interrupted,
     };
     let mut wrote = false;
     let nested = launch.display == super::ports::Display::Nested;
@@ -86,7 +93,7 @@ pub fn execute(
                     wrote = true;
                     break;
                 }
-                if limit.is_some_and(|limit| run.clock.elapsed() >= limit) {
+                if limit.is_some_and(|limit| run.since_start() >= limit) {
                     break;
                 }
             }
@@ -114,13 +121,24 @@ pub fn execute(
 
 struct Run<'a> {
     clock: &'a dyn Clock,
+    /// When the build was started, by the clock.
+    started: Duration,
     timeout: Duration,
+    interrupted: &'a dyn Fn() -> bool,
 }
 
 impl Run<'_> {
-    /// Kills the build when the probe is out of time.
+    fn since_start(&self) -> Duration {
+        self.clock.elapsed().saturating_sub(self.started)
+    }
+
+    /// Kills the build when the probe is out of time, or was interrupted.
     fn check(&self, build: &mut dyn Running) -> Result<(), String> {
-        if self.clock.elapsed() >= self.timeout {
+        if (self.interrupted)() {
+            build.kill();
+            return Err("the probe was interrupted and the build was killed".to_owned());
+        }
+        if self.since_start() >= self.timeout {
             build.kill();
             return Err(format!(
                 "the probe timed out after {} s and the build was killed",

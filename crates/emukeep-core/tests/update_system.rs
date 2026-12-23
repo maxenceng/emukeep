@@ -79,6 +79,26 @@ fn a_write_in_a_watched_folder_is_seen_and_a_quiet_folder_is_not() {
 }
 
 #[test]
+fn a_config_opened_but_not_yet_closed_is_not_written() {
+    use std::io::Write as _;
+    let dir = tempfile::tempdir().expect("dir");
+    let config = dir.path().join("config.ini");
+    let mut watch = SystemWatcher
+        .watch(std::slice::from_ref(&config))
+        .expect("watching");
+
+    let mut file = fs::File::create(&config).expect("create");
+    file.write_all(b"half").expect("write");
+    assert!(
+        !watch.written(Duration::from_millis(200)),
+        "a file being written is not saved yet"
+    );
+    drop(file);
+
+    assert!(watch.written(Duration::from_secs(2)));
+}
+
+#[test]
 fn a_log_written_first_does_not_end_the_wait_for_the_config() {
     let dir = tempfile::tempdir().expect("dir");
     let config = dir.path().join("config.ini");
@@ -111,6 +131,7 @@ fn a_build_that_never_writes_is_killed_at_the_cap_and_the_probe_says_so() {
             launcher: &SystemLauncher::new(),
             watcher: &SystemWatcher,
             clock: &SystemClock::new(),
+            interrupted: &|| false,
         },
         Duration::from_secs(1),
     );
