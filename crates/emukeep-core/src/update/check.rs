@@ -8,6 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use super::candidate::Candidate;
 use super::judge::{Facts, ReadBack, judge};
 use super::ports::{Display, Launch};
 use super::report::{Added, Builds, Judged, Report};
@@ -33,14 +34,8 @@ const REDIRECTED: [&str; 4] = [
 pub struct Request<'a> {
     /// The emulator, as the intent names it.
     pub target: &'a str,
-    /// The build to probe: a path the adapter reads.
-    pub build: &'a Path,
-    /// Where the build is from and how it was checked, for the report.
-    pub source: &'a str,
-    /// The release tag a downloaded candidate came from. It is the candidate's version when the
-    /// build itself cannot say one, so a candidate is never inconclusive for want of a version and
-    /// the downgrade guard applies to it.
-    pub release_tag: Option<&'a str>,
+    /// The build to probe.
+    pub candidate: &'a Candidate,
     pub timeout: Duration,
     /// The user's home and environment.
     pub home: &'a Path,
@@ -52,7 +47,7 @@ pub struct Request<'a> {
     pub flatpak: &'a dyn Fn() -> Result<(), String>,
 }
 
-/// Probes `request.build` against the intent's native entries for the target.
+/// Probes `request.candidate` against the intent's native entries for the target.
 pub fn check(
     intent: &Intent,
     adapter: &dyn Adapter,
@@ -60,7 +55,7 @@ pub fn check(
     ports: &Ports<'_>,
 ) -> Report {
     let target = request.target;
-    let build = match adapter.read_build(request.build) {
+    let build = match adapter.read_build(&request.candidate.path) {
         Ok(build) => build,
         Err(err) => return Report::refused(target, format!("not a build of {target}: {err}")),
     };
@@ -83,7 +78,9 @@ pub fn check(
     let mut build = build;
     if build.version.is_none() {
         build.version = request
-            .release_tag
+            .candidate
+            .tag
+            .as_deref()
             .zip(scheme)
             .and_then(|(tag, scheme)| scheme.parse(tag));
     }
@@ -94,7 +91,7 @@ pub fn check(
     let builds = Builds {
         installed: install.version.as_ref().map(|v| text(Some(v))),
         candidate: build.version.as_ref().map(|v| text(Some(v))),
-        source: request.source.to_owned(),
+        source: request.candidate.source.clone(),
     };
     if let (Some(installed), Some(candidate)) = (&install.version, &build.version)
         && candidate < installed

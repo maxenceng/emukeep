@@ -85,9 +85,10 @@ fn run_tagged(
         probe.adapter.as_ref(),
         &update::Request {
             target: "eden",
-            build: &probe.build,
-            source: "a build given with --build",
-            release_tag,
+            candidate: &update::Candidate {
+                tag: release_tag.map(str::to_owned),
+                ..update::Candidate::local(&probe.build)
+            },
             timeout: Duration::from_secs(60),
             home: probe.home.path(),
             env: &env,

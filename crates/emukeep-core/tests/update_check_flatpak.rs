@@ -69,9 +69,11 @@ fn run(setup: &Setup, machine: &std::rc::Rc<Machine>) -> update::Report {
         setup.adapter.as_ref(),
         &update::Request {
             target: "azahar",
-            build: &setup.build,
-            source: "a build given with --build",
-            release_tag: None,
+            candidate: &update::Candidate {
+                path: setup.build.clone(),
+                source: "a build given with --build".to_owned(),
+                tag: None,
+            },
             timeout: Duration::from_secs(60),
             home: setup.home.path(),
             env: &env,
@@ -159,9 +161,11 @@ fn a_flatpak_that_is_too_old_refuses_a_flatpak_build_and_nothing_is_probed() {
         setup.adapter.as_ref(),
         &update::Request {
             target: "azahar",
-            build: &setup.build,
-            source: "x",
-            release_tag: None,
+            candidate: &update::Candidate {
+                path: setup.build.clone(),
+                source: "x".to_owned(),
+                tag: None,
+            },
             timeout: Duration::from_secs(60),
             home: setup.home.path(),
             env: &env,
@@ -217,9 +221,11 @@ fn ryubings_flatpak_is_refused_naming_why_and_nothing_is_probed() {
         adapter.as_ref(),
         &update::Request {
             target: "ryubing",
-            build: &build,
-            source: "x",
-            release_tag: None,
+            candidate: &update::Candidate {
+                path: build.clone(),
+                source: "x".to_owned(),
+                tag: None,
+            },
             timeout: Duration::from_secs(60),
             home: home.path(),
             env: &env,

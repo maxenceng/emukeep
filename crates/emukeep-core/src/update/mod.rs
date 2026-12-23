@@ -12,7 +12,8 @@ mod scratch;
 mod system;
 
 pub use candidate::{
-    Budget, Failure, Fetched, Http, Reply, Settings, budget, fetch, unknown_channel,
+    Budget, Candidate, Failure, Fetched, Fetcher, Http, Reply, Settings, budget, fetch,
+    unknown_channel,
 };
 pub use check::{Request, check};
 pub use judge::{Class, Facts, ReadBack, judge};

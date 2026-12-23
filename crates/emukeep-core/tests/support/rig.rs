@@ -68,9 +68,11 @@ impl Rig {
             self.adapter.as_ref(),
             &update::Request {
                 target: self.emulator,
-                build: &self.build,
-                source: "a build given with --build",
-                release_tag: Some(tag),
+                candidate: &update::Candidate {
+                    path: self.build.clone(),
+                    source: "a build given with --build".to_owned(),
+                    tag: Some(tag.to_owned()),
+                },
                 timeout: Duration::from_secs(60),
                 home: self.home.path(),
                 env: &env,

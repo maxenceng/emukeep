@@ -11,7 +11,7 @@ use emukeep_core::adapters::AdapterRegistry;
 use emukeep_core::doctor::{self, FLATPAK_MINIMUM, Feature, Gate, Targets, UpdateTools};
 use emukeep_core::intent::{Intent, TargetKind};
 use emukeep_core::update::{
-    self, Budget, Failure, Interrupt, Report, Settings, SystemClock, SystemHttp, SystemLauncher,
+    self, Budget, Candidate, Fetcher, Interrupt, Report, SystemClock, SystemHttp, SystemLauncher,
     SystemWatcher,
 };
 
@@ -169,18 +169,11 @@ fn probe(
     let Some(adapter) = registry.adapter(name, target) else {
         return refuse(format!("emukeep has no adapter for {name}"));
     };
-    let mut tag = None;
-    let (build, source) = match args.build {
-        Some(path) => (path.to_owned(), "a build given with --build".to_owned()),
-        None => match candidate(intent, name) {
-            Ok(fetched) => {
-                tag = Some(fetched.tag);
-                (fetched.path, fetched.source)
-            }
-            Err(Failure::Refused(why)) => return refuse(why),
-            Err(Failure::Unavailable(why)) => {
-                return Report::inconclusive(name, format!("no candidate: {why}"));
-            }
+    let candidate = match args.build {
+        Some(path) => Candidate::local(path),
+        None => match channel_candidate(intent, name) {
+            Ok(candidate) => candidate,
+            Err(report) => return *report,
         },
     };
     let env = |name: &str| std::env::var_os(name);
@@ -204,9 +197,7 @@ fn probe(
         adapter.as_ref(),
         &update::Request {
             target: name,
-            build: &build,
-            source: &source,
-            release_tag: tag.as_deref(),
+            candidate: &candidate,
             timeout: args.timeout,
             home,
             env: &env,
@@ -222,24 +213,23 @@ fn probe(
     )
 }
 
-/// The candidate of the emulator's channel, fetched into the cache.
-fn candidate(intent: &Intent, name: &str) -> Result<update::Fetched, Failure> {
+/// The candidate of the emulator's channel, fetched into the cache, or the report to give instead.
+fn channel_candidate(intent: &Intent, name: &str) -> Result<Candidate, Box<Report>> {
     let cache = cache_root().join("candidates");
-    let channel = intent.update_channel(name);
     let token = token();
     let free = |path: &Path| {
         let mut at = path.to_owned();
         while !at.exists() && at.pop() {}
         update::free_space(&at)
     };
-    update::fetch(
-        &Settings {
-            emulator: name,
-            channel: &channel,
+    Candidate::from_channel(
+        intent,
+        name,
+        &Fetcher {
             cache: &cache,
             token: token.as_deref(),
             free: &free,
+            http: &SystemHttp,
         },
-        &SystemHttp,
     )
 }
