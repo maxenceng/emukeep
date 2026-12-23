@@ -12,8 +12,8 @@ use toml::de::{DeTable, DeValue};
 
 use super::catalog::TargetCatalog;
 use super::model::{
-    ContentRef, DisplayProfile, GameLaunch, HotkeyEntry, Intent, Layout, NativeEntry, Target,
-    TargetKind,
+    ContentRef, DisplayProfile, GameLaunchEntries, HotkeyEntry, Intent, Layout, NativeEntry,
+    Target, TargetKind,
 };
 use super::problem::{Place, Problem};
 
@@ -125,7 +125,7 @@ struct Loader<'a> {
     hotkeys: Option<HotkeyEntry>,
     players: Vec<String>,
     content: Vec<ContentRef>,
-    game_launches: Vec<GameLaunch>,
+    game_launches: Vec<GameLaunchEntries>,
 }
 
 impl Loader<'_> {

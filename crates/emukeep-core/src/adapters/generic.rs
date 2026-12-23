@@ -7,8 +7,8 @@
 use std::path::{Path, PathBuf};
 
 use super::adapter::{
-    Adapter, AdapterError, IdRules, Install, InstallKind, OpenFile, ProbeRecipe, RunState, Start,
-    Unsupported, read_file,
+    Adapter, AdapterError, IdRules, Install, InstallKind, OpenFile, ProbeRecipe, RunState,
+    StartCommand, Unsupported, read_file,
 };
 use super::codec::{self, Format};
 use super::content;
@@ -67,7 +67,7 @@ impl Adapter for GenericFileAdapter {
                 .collect(),
             start: self.target.start.as_ref().and_then(|command| {
                 let (program, args) = command.split_first()?;
-                Some(Start::Program {
+                Some(StartCommand::Program {
                     program: self.expand(program),
                     args: args.to_vec(),
                 })

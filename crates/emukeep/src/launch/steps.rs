@@ -2,11 +2,13 @@
 
 use std::path::Path;
 
-use emukeep_core::adapters::{Adapter, AdapterRegistry, Host, ProcessList, RunState, Start};
+use emukeep_core::adapters::{Adapter, AdapterRegistry, Host, ProcessList, RunState, StartCommand};
 use emukeep_core::apply::{self, Request as ApplyRequest};
-use emukeep_core::doctor::{Feature, Gate, Report, Targets, check_text};
-use emukeep_core::intent::{AdapterKind, Intent, Launch, Target, TargetCatalog, TargetKind};
-use emukeep_core::launch::{Configured, Entries, GameEntries, Start as LaunchStart, Steps};
+use emukeep_core::doctor::{Report, check_text};
+use emukeep_core::intent::{AdapterKind, Intent, LaunchEntries, Target, TargetCatalog, TargetKind};
+use emukeep_core::launch::{
+    Entries, GameEntries, Running, StartCommand as LaunchStart, Steps, TargetEntries,
+};
 
 use crate::display::ForcedName;
 use crate::{automap, layouts, pads, sdl};
@@ -35,7 +37,8 @@ impl<'a> Machine<'a> {
         let name = inputs.emulator;
         let loaded = inputs
             .report
-            .loaded()
+            .launch_gate(name)
+            .intent
             .and_then(|intent| intent.targets().get(name));
         let (adapter, unstartable) = match loaded {
             Some(target) => (inputs.registry.adapter(name, target), None),
@@ -69,15 +72,19 @@ impl<'a> Machine<'a> {
     }
 
     fn intent(&self) -> Result<&Intent, String> {
-        self.inputs.report.loaded().ok_or_else(|| {
-            let check = self.inputs.report.intent();
-            let mut text = format!("the intent does not load: {}", check.detail);
-            for message in &check.messages {
-                text.push_str("\n  ");
-                text.push_str(message);
-            }
-            text
-        })
+        self.inputs
+            .report
+            .launch_gate(self.inputs.emulator)
+            .intent
+            .ok_or_else(|| {
+                let check = self.inputs.report.intent();
+                let mut text = format!("the intent does not load: {}", check.detail);
+                for message in &check.messages {
+                    text.push_str("\n  ");
+                    text.push_str(message);
+                }
+                text
+            })
     }
 
     /// Whether the intent holds the target, which is what `apply` and `pads` act on.
@@ -95,19 +102,21 @@ fn bare(kind: TargetKind) -> Target {
         process: None,
         content_dir: None,
         start: None,
-        launch: Launch::default(),
+        launch: LaunchEntries::default(),
     }
 }
 
 impl Steps for Machine<'_> {
-    fn refusal(&self) -> Option<String> {
-        let adapter = self.adapter.as_ref()?;
-        (adapter.is_running(self.inputs.processes) == RunState::Running).then(|| {
-            format!(
-                "{} runs: it rewrites its config when it exits, so it is not launched again",
-                self.inputs.emulator
-            )
-        })
+    fn running(&self) -> Running {
+        match self
+            .adapter
+            .as_ref()
+            .map(|adapter| adapter.is_running(self.inputs.processes))
+        {
+            Some(RunState::Running) => Running::Yes,
+            Some(RunState::CannotList) => Running::CannotTell,
+            Some(RunState::NotRunning | RunState::Undeclared) | None => Running::No,
+        }
     }
 
     fn start(&self) -> Result<LaunchStart, String> {
@@ -124,8 +133,8 @@ impl Steps for Machine<'_> {
             .into_iter()
             .find_map(|install| install.start)
             .map(|start| match start {
-                Start::Program { program, args } => LaunchStart::Program { program, args },
-                Start::Flatpak { app_id } => LaunchStart::Flatpak { app_id },
+                StartCommand::Program { program, args } => LaunchStart::Program { program, args },
+                StartCommand::Flatpak { app_id } => LaunchStart::Flatpak { app_id },
             })
             .ok_or_else(|| {
                 if self.inputs.registry.kind(name).is_none() {
@@ -137,20 +146,14 @@ impl Steps for Machine<'_> {
     }
 
     fn missing_checks(&self) -> Option<String> {
-        match self
-            .inputs
-            .report
-            .gate(Feature::Launch, Targets::One(self.inputs.emulator))
-        {
-            Gate::Go { .. } => None,
-            Gate::Stop { missing } => Some(
-                missing
-                    .iter()
-                    .map(|check| check_text(check).trim_end().replace('\n', "; "))
-                    .collect::<Vec<_>>()
-                    .join("; "),
-            ),
-        }
+        let missing = self.inputs.report.launch_gate(self.inputs.emulator).missing;
+        (!missing.is_empty()).then(|| {
+            missing
+                .iter()
+                .map(|check| check_text(check).trim_end().replace('\n', "; "))
+                .collect::<Vec<_>>()
+                .join("; ")
+        })
     }
 
     fn apply(&self) -> Result<Vec<String>, String> {
@@ -246,16 +249,16 @@ impl Steps for Machine<'_> {
         }
     }
 
-    fn entries(&self) -> Result<Configured, String> {
+    fn entries(&self) -> Result<TargetEntries, String> {
         let intent = self.intent()?;
         let name = self.inputs.emulator;
-        let entries = |launch: &Launch| Entries {
+        let entries = |launch: &LaunchEntries| Entries {
             env: launch.env.clone(),
             args: launch.args.clone(),
             flatpak_env: launch.flatpak_env.clone(),
             before: launch.before.clone(),
         };
-        Ok(Configured {
+        Ok(TargetEntries {
             emulator: entries(intent.launch_of(name)),
             games: intent
                 .game_launches(name)
@@ -281,6 +284,6 @@ impl Steps for Machine<'_> {
     fn quit_combo(&self) -> bool {
         self.adapter
             .as_ref()
-            .is_some_and(|adapter| adapter.needs_quit_combo())
+            .is_some_and(|adapter| !adapter.has_quit_hotkey())
     }
 }

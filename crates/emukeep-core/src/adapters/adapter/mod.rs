@@ -35,7 +35,7 @@ pub enum InstallKind {
 
 /// How an install is started, as the user's own would start it: never through EmuDeck's launchers.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Start {
+pub enum StartCommand {
     /// A program and the arguments it always gets: an AppImage run directly, an unpacked
     /// emulator's executable, a binary of the system, or a generic target's declared command.
     Program { program: PathBuf, args: Vec<String> },
@@ -43,7 +43,7 @@ pub enum Start {
     Flatpak { app_id: String },
 }
 
-impl Start {
+impl StartCommand {
     /// A program with no arguments of its own.
     pub fn program(program: impl Into<PathBuf>) -> Self {
         Self::Program {
@@ -70,7 +70,7 @@ pub struct Install {
     pub files: BTreeMap<String, PathBuf>,
     /// How `launch` starts this install; `None` for one that is not started (a frontend's, or a
     /// generic target that names no command).
-    pub start: Option<Start>,
+    pub start: Option<StartCommand>,
 }
 
 /// Whether a target is running, which `apply` must know because most emulators rewrite their
@@ -533,11 +533,10 @@ pub trait Adapter {
         Ok(())
     }
 
-    /// Whether the target has no controller hotkey to quit with, so `launch` stays its parent and
-    /// closes it when the quit combo is held, instead of handing its process over. `false` by
-    /// default: an emulator with a quit hotkey is `exec`ed.
-    fn needs_quit_combo(&self) -> bool {
-        false
+    /// Whether the emulator has a controller hotkey to quit with. `true` by default; one without
+    /// it is closed by `launch`'s quit combo.
+    fn has_quit_hotkey(&self) -> bool {
+        true
     }
 
     /// The native id of the game a launch starts, when it can be read cheaply from the ROM's file

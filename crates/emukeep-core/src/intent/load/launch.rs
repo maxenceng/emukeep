@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use toml::Spanned;
 use toml::de::DeValue;
 
-use super::super::model::{GameLaunch, Launch};
+use super::super::model::{GameLaunchEntries, LaunchEntries};
 use super::super::problem::Place;
 use super::{Loader, Source};
 
@@ -35,7 +35,7 @@ impl Loader<'_> {
         let Some(launch) = self.launch(source, "launch", value, true) else {
             return;
         };
-        self.game_launches.push(GameLaunch {
+        self.game_launches.push(GameLaunchEntries {
             target: target.to_owned(),
             id: id.get_ref().to_string(),
             rom: launch.1,
@@ -51,9 +51,9 @@ impl Loader<'_> {
         name: &str,
         value: &Spanned<DeValue<'_>>,
         game: bool,
-    ) -> Option<(Launch, Option<String>)> {
+    ) -> Option<(LaunchEntries, Option<String>)> {
         let table = self.table(source, name, value)?;
-        let mut launch = Launch::default();
+        let mut launch = LaunchEntries::default();
         let mut rom = None;
         for (field, value) in table.iter() {
             match field.get_ref().as_ref() {

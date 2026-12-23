@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 
-use emukeep_core::adapters::{AdapterRegistry, Host, Install, InstallKind, Start};
+use emukeep_core::adapters::{AdapterRegistry, Host, Install, InstallKind, StartCommand};
 use emukeep_core::intent;
 use emukeep_core::intent::Target;
 
@@ -65,7 +65,7 @@ fn installs(home: &Path, name: &str, path: Vec<std::path::PathBuf>) -> Vec<Insta
         .installs()
 }
 
-fn started(installs: &[Install], kind: InstallKind) -> Option<Start> {
+fn started(installs: &[Install], kind: InstallKind) -> Option<StartCommand> {
     installs
         .iter()
         .find(|install| install.kind == kind)
@@ -88,7 +88,7 @@ fn an_appimage_is_started_by_its_own_path_and_never_extracted_to_run() {
 
         assert_eq!(
             started(&found, InstallKind::AppImage),
-            Some(Start::program(&image)),
+            Some(StartCommand::program(&image)),
             "{name}"
         );
     }
@@ -107,7 +107,7 @@ fn a_flatpak_is_started_through_flatpak_run_with_its_app_id() {
 
         assert_eq!(
             started(&found, InstallKind::Flatpak),
-            Some(Start::flatpak(app_id)),
+            Some(StartCommand::flatpak(app_id)),
             "{name}"
         );
     }
@@ -125,7 +125,7 @@ fn a_native_install_is_started_by_the_binary_found_on_path() {
 
         assert_eq!(
             started(&found, InstallKind::Native),
-            Some(Start::program(&binary)),
+            Some(StartCommand::program(&binary)),
             "{name}"
         );
     }
@@ -141,7 +141,7 @@ fn ryubings_unpacked_tarball_is_started_by_its_executable() {
 
     assert_eq!(
         started(&found, InstallKind::Tarball),
-        Some(Start::program(&executable))
+        Some(StartCommand::program(&executable))
     );
 }
 
@@ -169,7 +169,7 @@ fn a_generic_target_starts_the_command_its_intent_names_with_the_home_expanded()
 
     assert_eq!(
         found[0].start,
-        Some(Start::Program {
+        Some(StartCommand::Program {
             program: "/path/to/home/Applications/rpcs3.AppImage".into(),
             args: vec!["--no-gui".to_owned()],
         })
@@ -201,7 +201,7 @@ fn only_cemu_and_azahar_have_no_controller_quit_hotkey_and_need_the_quit_combo()
         let adapter = registry
             .adapter(name, &loaded.targets()[name])
             .expect("an adapter");
-        if adapter.needs_quit_combo() {
+        if !adapter.has_quit_hotkey() {
             needing.push(name);
         }
     }

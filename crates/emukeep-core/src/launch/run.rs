@@ -7,7 +7,9 @@
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use super::game::{Entries, GameEntries, Invocation, Matched, Start, invocation, match_game};
+use super::game::{
+    Entries, GameEntries, GameMatch, Invocation, StartCommand, invocation, match_game,
+};
 use super::hook::{HOOK_TIMEOUT, HookEnd, Hooks};
 use super::log::{Level, Log};
 
@@ -25,19 +27,30 @@ pub struct Request<'a> {
 
 /// The launch entries of the intent for one target: its own and its games'.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Configured {
+pub struct TargetEntries {
     pub emulator: Entries,
     pub games: Vec<GameEntries>,
+}
+
+/// Whether the target runs, as the list of processes tells.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Running {
+    Yes,
+    #[default]
+    No,
+    /// The processes could not be listed. Not a refusal: `apply` will not write the target
+    /// without being sure, and the emulator still starts.
+    CannotTell,
 }
 
 /// What a launch needs of the rest of emukeep, which this context does not read: the composition
 /// root answers each step from the contexts that own it. A step that fails says why, and the
 /// launch goes on without it.
 pub trait Steps {
-    /// Why the launch is refused: the emulator runs.
-    fn refusal(&self) -> Option<String>;
+    /// Whether the emulator runs, which refuses the launch.
+    fn running(&self) -> Running;
     /// How the emulator is started; the reason when there is nothing to start.
-    fn start(&self) -> Result<Start, String>;
+    fn start(&self) -> Result<StartCommand, String>;
     /// What the checks of `launch` find missing, which stops the steps that need them.
     fn missing_checks(&self) -> Option<String>;
     /// A full `apply` of the target with the display profile matched now, which also plans the
@@ -48,7 +61,7 @@ pub trait Steps {
     /// The drift fix of the target's pad bindings. What it did, line by line.
     fn drift_fix(&self) -> Result<Vec<String>, String>;
     /// The launch entries of the target, or why the intent could not give them.
-    fn entries(&self) -> Result<Configured, String>;
+    fn entries(&self) -> Result<TargetEntries, String>;
     /// The native id of the game, read cheaply from the ROM or the arguments.
     fn native_game(&self, rom: Option<&Path>, args: &[String]) -> Result<Option<String>, String>;
     /// Whether the emulator has no controller quit hotkey, so the launch stays its parent and
@@ -84,9 +97,23 @@ pub fn prepare(
         Level::Step,
         format!("launch {} {}", request.emulator, request.args.join(" ")).trim_end(),
     );
-    if let Some(reason) = steps.refusal() {
-        log.note(Level::Failure, &format!("refused: {reason}"));
-        return Decision::Refused(reason);
+    match steps.running() {
+        Running::Yes => {
+            let reason = format!(
+                "{} runs: it rewrites its config when it exits, so it is not launched again",
+                request.emulator
+            );
+            log.note(Level::Failure, &format!("refused: {reason}"));
+            return Decision::Refused(reason);
+        }
+        Running::CannotTell => log.note(
+            Level::Warning,
+            &format!(
+                "whether {} runs cannot be told: it is launched anyway",
+                request.emulator
+            ),
+        ),
+        Running::No => {}
     }
     let start = match steps.start() {
         Ok(start) => start,
@@ -118,7 +145,7 @@ pub fn prepare(
             Level::Failure,
             &format!("launch entries: {reason}: starting without them"),
         );
-        Configured::default()
+        TargetEntries::default()
     });
     let native = match steps.native_game(rom.as_deref(), request.args) {
         Ok(id) => id,
@@ -133,12 +160,12 @@ pub fn prepare(
         &configured.games,
         request.home,
     ) {
-        Matched::One(game) => {
+        GameMatch::One(game) => {
             log.note(Level::Step, &format!("game {}", game.id));
             Some(&game.entries)
         }
-        Matched::Nothing => None,
-        Matched::Ambiguous(ids) => {
+        GameMatch::Nothing => None,
+        GameMatch::Ambiguous(ids) => {
             log.note(
                 Level::Warning,
                 &format!(

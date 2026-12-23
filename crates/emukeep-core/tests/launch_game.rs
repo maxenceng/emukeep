@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use emukeep_core::launch::{
-    Entries, GameEntries, Invocation, Matched, Start, glob_matches, invocation, match_game,
+    Entries, GameEntries, GameMatch, Invocation, StartCommand, glob_matches, invocation, match_game,
 };
 
 const HOME: &str = "/path/to/home";
@@ -68,9 +68,9 @@ fn game(id: &str, rom: Option<&str>, env: &str) -> GameEntries {
     }
 }
 
-fn who<'a>(matched: &'a Matched<'a>) -> Option<&'a str> {
+fn who<'a>(matched: &'a GameMatch<'a>) -> Option<&'a str> {
     match matched {
-        Matched::One(game) => Some(game.id.as_str()),
+        GameMatch::One(game) => Some(game.id.as_str()),
         _ => None,
     }
 }
@@ -134,11 +134,11 @@ fn a_game_that_matches_nothing_gets_no_entries() {
             &games,
             Path::new(HOME)
         ),
-        Matched::Nothing
+        GameMatch::Nothing
     ));
     assert!(matches!(
         match_game(None, None, &games, Path::new(HOME)),
-        Matched::Nothing
+        GameMatch::Nothing
     ));
 }
 
@@ -156,7 +156,7 @@ fn a_rom_two_globs_match_is_ambiguous_and_names_both_games() {
         Path::new(HOME),
     );
 
-    let Matched::Ambiguous(ids) = matched else {
+    let GameMatch::Ambiguous(ids) = matched else {
         panic!("{matched:?}");
     };
     assert_eq!(ids, ["GALE01", "RSBE01"]);
@@ -185,7 +185,7 @@ fn argv(strings: &[&str]) -> Vec<String> {
 fn an_appimage_gets_the_environment_and_its_extra_arguments_before_the_given_ones() {
     let emulator = entries(&[("A", "1"), ("B", "emulator")], &["--fullscreen"], &[]);
     let game = entries(&[("B", "game")], &["--no-gui"], &[]);
-    let start = Start::Program {
+    let start = StartCommand::Program {
         program: "/apps/Cemu.AppImage".into(),
         args: Vec::new(),
     };
@@ -207,7 +207,7 @@ fn an_appimage_gets_the_environment_and_its_extra_arguments_before_the_given_one
 
 #[test]
 fn a_program_that_names_its_own_arguments_keeps_them_first() {
-    let start = Start::Program {
+    let start = StartCommand::Program {
         program: "rpcs3".into(),
         args: argv(&["--no-gui"]),
     };
@@ -226,7 +226,7 @@ fn a_flatpak_gets_flatpak_run_with_its_env_before_the_app_id() {
         &[],
         &[("MANGOHUD", "2"), ("MANGOHUD_CONFIG", "fps_limit=48")],
     );
-    let start = Start::Flatpak {
+    let start = StartCommand::Flatpak {
         app_id: "dev.eden_emu.eden".to_owned(),
     };
 
@@ -251,7 +251,7 @@ fn a_flatpak_gets_flatpak_run_with_its_env_before_the_app_id() {
 #[test]
 fn flatpak_env_is_left_out_of_an_install_that_is_not_a_flatpak() {
     let emulator = entries(&[], &[], &[("MANGOHUD", "1")]);
-    let start = Start::program("/apps/eden.AppImage");
+    let start = StartCommand::program("/apps/eden.AppImage");
 
     let built = invocation(&start, &[&emulator], &[]);
 

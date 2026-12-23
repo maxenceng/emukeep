@@ -25,7 +25,7 @@ pub struct GameEntries {
 
 /// The game a launch starts, among the ones that have entries.
 #[derive(Debug, PartialEq, Eq)]
-pub enum Matched<'a> {
+pub enum GameMatch<'a> {
     One(&'a GameEntries),
     /// No game has entries for this ROM: it gets none.
     Nothing,
@@ -40,12 +40,12 @@ pub fn match_game<'a>(
     rom: Option<&Path>,
     games: &'a [GameEntries],
     home: &Path,
-) -> Matched<'a> {
+) -> GameMatch<'a> {
     if let Some(game) = native.and_then(|id| games.iter().find(|game| game.id == id)) {
-        return Matched::One(game);
+        return GameMatch::One(game);
     }
     let Some(rom) = rom.and_then(Path::to_str) else {
-        return Matched::Nothing;
+        return GameMatch::Nothing;
     };
     let mut matching = games.iter().filter(|game| {
         game.rom
@@ -53,9 +53,9 @@ pub fn match_game<'a>(
             .is_some_and(|glob| glob_matches(glob, rom, home))
     });
     match (matching.next(), matching.next()) {
-        (None, _) => Matched::Nothing,
-        (Some(game), None) => Matched::One(game),
-        (Some(first), Some(second)) => Matched::Ambiguous(
+        (None, _) => GameMatch::Nothing,
+        (Some(game), None) => GameMatch::One(game),
+        (Some(first), Some(second)) => GameMatch::Ambiguous(
             [first, second]
                 .into_iter()
                 .chain(matching)
@@ -100,14 +100,14 @@ fn matches_from(glob: &[char], path: &[char]) -> bool {
 
 /// How an install is started.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Start {
+pub enum StartCommand {
     /// A program and the arguments it always gets.
     Program { program: PathBuf, args: Vec<String> },
     /// `flatpak run <app_id>`.
     Flatpak { app_id: String },
 }
 
-impl Start {
+impl StartCommand {
     /// A program with no arguments of its own.
     pub fn program(program: impl Into<PathBuf>) -> Self {
         Self::Program {
@@ -131,7 +131,7 @@ pub struct Invocation {
 ///
 /// Environment is set on the process; a Flatpak's sandbox does not see it, so its own variables
 /// go in as `--env` before the app id, and only for a Flatpak.
-pub fn invocation(start: &Start, layers: &[&Entries], given: &[String]) -> Invocation {
+pub fn invocation(start: &StartCommand, layers: &[&Entries], given: &[String]) -> Invocation {
     let merged = |pick: fn(&Entries) -> &BTreeMap<String, String>| -> BTreeMap<String, String> {
         layers
             .iter()
@@ -145,7 +145,7 @@ pub fn invocation(start: &Start, layers: &[&Entries], given: &[String]) -> Invoc
         .collect();
     let env: Vec<(String, String)> = merged(|entries| &entries.env).into_iter().collect();
     match start {
-        Start::Program { program, args } => Invocation {
+        StartCommand::Program { program, args } => Invocation {
             program: program.clone(),
             args: args
                 .iter()
@@ -155,7 +155,7 @@ pub fn invocation(start: &Start, layers: &[&Entries], given: &[String]) -> Invoc
                 .collect(),
             env,
         },
-        Start::Flatpak { app_id } => Invocation {
+        StartCommand::Flatpak { app_id } => Invocation {
             program: OsString::from("flatpak").into(),
             args: ["run".to_owned()]
                 .into_iter()

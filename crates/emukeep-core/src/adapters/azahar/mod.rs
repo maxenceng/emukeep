@@ -264,10 +264,9 @@ impl Adapter for AzaharAdapter {
         true
     }
 
-    /// Neither has a controller quit hotkey: `launch` stays the parent and closes it on the quit
-    /// combo.
-    fn needs_quit_combo(&self) -> bool {
-        true
+    /// It has no controller quit hotkey.
+    fn has_quit_hotkey(&self) -> bool {
+        false
     }
 
     fn game_id_problem(&self, id: &str) -> Option<String> {

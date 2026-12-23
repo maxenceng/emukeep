@@ -365,6 +365,26 @@ fn the_gate_of_one_target_is_not_stopped_by_another_target() {
 }
 
 #[test]
+fn the_launch_gate_carries_the_intent_with_what_is_missing() {
+    let fixture = Fixture::new();
+    fixture.intent_file("emulators/eden.toml", EDEN);
+    fixture.intent_file("emulators/rpcs3.toml", RPCS3);
+
+    let report = fixture.examine_with(&WithEden::new(fixture.home.path(), vec![]));
+
+    let eden = report.launch_gate("eden");
+    let names: Vec<_> = eden.missing.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["install of eden"]);
+    assert!(
+        eden.intent
+            .is_some_and(|intent| intent.targets().contains_key("eden"))
+    );
+    let rpcs3 = report.launch_gate("rpcs3");
+    assert!(rpcs3.missing.is_empty(), "{:?}", rpcs3.missing);
+    assert!(rpcs3.intent.is_some());
+}
+
+#[test]
 fn a_command_that_gates_each_target_itself_is_stopped_only_by_checks_of_no_target() {
     let fixture = Fixture::new();
     fixture.intent_file("emulators/eden.toml", EDEN);

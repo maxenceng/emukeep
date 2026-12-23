@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::adapters::version::{Version, VersionScheme};
-use crate::adapters::{Host, Install, InstallKind, Shipped, Start};
+use crate::adapters::{Host, Install, InstallKind, Shipped, StartCommand};
 use crate::adapters::{flatpak, metainfo};
 
 pub(super) const FLATPAK_ID: &str = "org.DolphinEmu.dolphin-emu";
@@ -59,7 +59,10 @@ pub(super) fn detect(host: &Host) -> Vec<Found> {
         };
         let shipped = shipped_games(&active.join("files"));
         let mut one = found_at(
-            (InstallKind::Flatpak, Some(Start::flatpak(FLATPAK_ID))),
+            (
+                InstallKind::Flatpak,
+                Some(StartCommand::flatpak(FLATPAK_ID)),
+            ),
             version,
             &dirs,
             shipped,
@@ -76,7 +79,7 @@ pub(super) fn detect(host: &Host) -> Vec<Found> {
         let version = read_version(&prefix.join(METAINFO));
         let shipped = shipped_games(&prefix);
         found.push(found_at(
-            (InstallKind::Native, Some(Start::program(binary))),
+            (InstallKind::Native, Some(StartCommand::program(binary))),
             version,
             &native_dirs(host),
             shipped,
@@ -86,7 +89,7 @@ pub(super) fn detect(host: &Host) -> Vec<Found> {
 }
 
 fn found_at(
-    (kind, start): (InstallKind, Option<Start>),
+    (kind, start): (InstallKind, Option<StartCommand>),
     version: Option<Version>,
     dirs: &UserDirs,
     sys_game_settings: Option<PathBuf>,

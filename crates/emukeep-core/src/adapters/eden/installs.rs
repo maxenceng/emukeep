@@ -16,8 +16,8 @@ use crate::adapters::codec::{self, Format};
 use crate::adapters::locate::Located;
 use crate::adapters::version::{Version, VersionScheme};
 use crate::adapters::{
-    AdapterError, AppImageRuntime, Host, Install, InstallKind, Shipped, Start, appimage, files,
-    flatpak, metainfo,
+    AdapterError, AppImageRuntime, Host, Install, InstallKind, Shipped, StartCommand, appimage,
+    files, flatpak, metainfo,
 };
 use crate::intent::{NativeKey, Value};
 
@@ -139,11 +139,11 @@ impl Location {
     }
 
     /// How the install is started: the AppImage itself, `flatpak run`, or the binary on `PATH`.
-    pub fn start(&self) -> Option<Start> {
+    pub fn start(&self) -> Option<StartCommand> {
         Some(match &self.origin {
-            Origin::AppImage(image) => Start::program(image),
-            Origin::Flatpak(_) => Start::flatpak(FLATPAK_ID),
-            Origin::Native(binary) => Start::program(binary),
+            Origin::AppImage(image) => StartCommand::program(image),
+            Origin::Flatpak(_) => StartCommand::flatpak(FLATPAK_ID),
+            Origin::Native(binary) => StartCommand::program(binary),
         })
     }
 

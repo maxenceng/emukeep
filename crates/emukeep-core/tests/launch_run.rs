@@ -7,20 +7,20 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use emukeep_core::launch::{
-    Configured, Decision, Entries, GameEntries, HookEnd, Hooks, Level, Log, Request, Start, Steps,
-    prepare,
+    Decision, Entries, GameEntries, HookEnd, Hooks, Level, Log, Request, Running, StartCommand,
+    Steps, TargetEntries, prepare,
 };
 
 #[derive(Default)]
 struct Machine {
     calls: RefCell<Vec<String>>,
-    running: Option<String>,
-    start: Option<Start>,
+    running: Running,
+    start: Option<StartCommand>,
     checks: Option<String>,
     apply: Option<Result<Vec<String>, String>>,
     drift_blocked: Option<String>,
     drift: Option<Result<Vec<String>, String>>,
-    entries: Option<Result<Configured, String>>,
+    entries: Option<Result<TargetEntries, String>>,
     native: Option<Result<Option<String>, String>>,
     quit_combo: bool,
 }
@@ -28,7 +28,7 @@ struct Machine {
 impl Machine {
     fn good() -> Self {
         Self {
-            start: Some(Start::program("/apps/emu.AppImage")),
+            start: Some(StartCommand::program("/apps/emu.AppImage")),
             ..Self::default()
         }
     }
@@ -43,12 +43,12 @@ impl Machine {
 }
 
 impl Steps for Machine {
-    fn refusal(&self) -> Option<String> {
+    fn running(&self) -> Running {
         self.record("refusal");
-        self.running.clone()
+        self.running
     }
 
-    fn start(&self) -> Result<Start, String> {
+    fn start(&self) -> Result<StartCommand, String> {
         self.record("start");
         self.start
             .clone()
@@ -77,11 +77,11 @@ impl Steps for Machine {
         self.drift.clone().unwrap_or_else(|| Ok(Vec::new()))
     }
 
-    fn entries(&self) -> Result<Configured, String> {
+    fn entries(&self) -> Result<TargetEntries, String> {
         self.record("entries");
         self.entries
             .clone()
-            .unwrap_or_else(|| Ok(Configured::default()))
+            .unwrap_or_else(|| Ok(TargetEntries::default()))
     }
 
     fn native_game(&self, _: Option<&Path>, _: &[String]) -> Result<Option<String>, String> {
@@ -189,14 +189,14 @@ fn the_steps_run_in_order_then_the_emulator_starts() {
 #[test]
 fn an_emulator_that_runs_is_refused_before_anything_else() {
     let machine = Machine {
-        running: Some("emu runs".to_owned()),
+        running: Running::Yes,
         ..Machine::good()
     };
     let hooks = FakeHooks::new(vec![]);
 
     let run = go(&machine, &hooks, &[]);
 
-    assert!(matches!(&run.decision, Decision::Refused(why) if why == "emu runs"));
+    assert!(matches!(&run.decision, Decision::Refused(why) if why.starts_with("emu runs")));
     assert_eq!(
         machine.calls(),
         ["refusal"],
@@ -204,6 +204,27 @@ fn an_emulator_that_runs_is_refused_before_anything_else() {
     );
     assert!(hooks.ran.borrow().is_empty(), "no hook");
     assert!(run.log.contains("refused"), "{}", run.log);
+}
+
+#[test]
+fn an_emulator_whose_processes_cannot_be_listed_is_logged_and_still_started() {
+    let machine = Machine {
+        running: Running::CannotTell,
+        ..Machine::good()
+    };
+
+    let run = go(&machine, &FakeHooks::new(vec![]), &[]);
+
+    assert!(
+        matches!(run.decision, Decision::Start(_)),
+        "{:?}",
+        run.decision
+    );
+    assert!(
+        machine.calls().contains(&"apply".to_owned()),
+        "apply still runs and judges it"
+    );
+    assert!(run.log.contains("cannot be told"), "{}", run.log);
 }
 
 #[test]
@@ -334,8 +355,8 @@ fn entries_with(env: &str, args: &[&str], before: Option<&[&str]>) -> Entries {
     }
 }
 
-fn configured() -> Configured {
-    Configured {
+fn configured() -> TargetEntries {
+    TargetEntries {
         emulator: entries_with("emulator", &["--emulator"], Some(&["emu-hook"])),
         games: vec![
             GameEntries {
@@ -443,7 +464,7 @@ fn the_rom_is_the_last_argument_that_names_an_existing_file() {
     std::fs::write(&first, "a").expect("write");
     std::fs::write(&last, "b").expect("write");
     let machine = Machine {
-        entries: Some(Ok(Configured {
+        entries: Some(Ok(TargetEntries {
             emulator: entries_with("e", &[], Some(&["hook"])),
             games: vec![],
         })),

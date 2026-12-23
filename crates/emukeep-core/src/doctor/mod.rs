@@ -205,6 +205,16 @@ pub enum Gate<'a> {
     Stop { missing: Vec<&'a Check> },
 }
 
+/// What the checks of `launch` say of its one target. `launch` alone goes on despite a missing
+/// check, since it never blocks play: it is given the intent whenever it loaded, with what is
+/// missing for it to log and skip the steps that need it. Every other command goes through
+/// [`Report::gate`], which gives the intent only when nothing is missing.
+#[derive(Debug)]
+pub struct LaunchGate<'a> {
+    pub missing: Vec<&'a Check>,
+    pub intent: Option<&'a Intent>,
+}
+
 /// What `doctor` found: the intent dir, then each feature.
 #[derive(Debug)]
 pub struct Report {
@@ -219,10 +229,16 @@ impl Report {
         &self.intent_check
     }
 
-    /// The intent, when it loaded, whether or not a check of a feature is missing: what a command
-    /// that goes on despite a missing check (`launch`) reads its entries from.
-    pub fn loaded(&self) -> Option<&Intent> {
-        self.intent.as_ref()
+    /// The gate of `launch` for `target`, which lets it go on despite a missing check.
+    pub fn launch_gate(&self, target: &str) -> LaunchGate<'_> {
+        let missing = match self.gate(Feature::Launch, Targets::One(target)) {
+            Gate::Go { .. } => Vec::new(),
+            Gate::Stop { missing } => missing,
+        };
+        LaunchGate {
+            missing,
+            intent: self.intent.as_ref(),
+        }
     }
 
     pub fn usage(&self, feature: Feature) -> &Usage {
