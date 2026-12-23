@@ -113,3 +113,14 @@ hints = ["SDL_JOYSTICK_HIDAPI_GAMECUBE=1"]
 from = "2603"
 major = 3
 hints = ["SDL_JOYSTICK_HIDAPI_COMBINE_JOY_CONS=1", "SDL_JOYSTICK_HIDAPI_VERTICAL_JOY_CONS=0", "SDL_JOYSTICK_HIDAPI_GAMECUBE=1"]
+
+# The largest internal resolution a display profile's render target is written as. GFX.ini
+# [Settings] InternalResolution is capped by `MaxInternalResolution` (`GFX_MAX_EFB_SCALE`,
+# `Core/Config/GraphicsSettings.cpp`), whose default is 12 at tag 2407 and on master.
+[[scale]]
+file = "GFX.ini"
+section = "Settings"
+key = "InternalResolution"
+from = "2407"
+until = "2612"
+max = 12

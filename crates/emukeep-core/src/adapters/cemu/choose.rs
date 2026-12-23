@@ -67,6 +67,21 @@ fn number(text: Option<&str>) -> Option<f64> {
 }
 
 impl GraphicPackRules {
+    /// Whether the pack offers a resolution: a preset named after a size (`1920x1080 (Full HD)`)
+    /// that gives one.
+    pub fn offers_sizes(&self) -> bool {
+        self.presets().iter().any(|preset| {
+            let named = preset.name.split_once('x').is_some_and(|(width, rest)| {
+                !width.is_empty()
+                    && width.chars().all(|c| c.is_ascii_digit())
+                    && rest.starts_with(|c: char| c.is_ascii_digit())
+            });
+            named
+                && number(self.variable(preset, "width")).is_some()
+                && number(self.variable(preset, "height")).is_some()
+        })
+    }
+
     /// The presets for rendering at `size` with `ratio`. The resolution is the first preset, in
     /// the order of the file, whose name starts with the size and whose `$width` and `$height`
     /// are it, taken from `[Default]` where the preset sets none, as packs leave them out of the

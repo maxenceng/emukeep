@@ -187,3 +187,12 @@ form = "sdl2"
 id = "controller"
 from = "1.4.0"
 form = "sdl3"
+
+# The largest `res_scale` a display profile's render target is written as: 4, the largest of the
+# presets (`1..4`, with -1 for `res_scale_custom`; `SettingsViewModel.cs`).
+[[scale]]
+file = "Config.json"
+key = "res_scale"
+from = "1.3.3"
+until = "1.4.18"
+max = 4

@@ -32,6 +32,7 @@ fn report(dry_run: bool) -> Report {
     ];
     Report {
         dry_run,
+        display: None,
         targets: vec![
             dolphin,
             outcome(
@@ -84,6 +85,7 @@ fn a_dry_run_says_what_would_be_written_and_that_nothing_was() {
 fn json_carries_a_schema_version_the_outcome_of_each_target_and_whether_the_run_succeeded() {
     let one = Report {
         dry_run: true,
+        display: None,
         targets: vec![
             TargetOutcome {
                 warnings: vec!["n".to_owned()],
@@ -109,7 +111,7 @@ fn json_carries_a_schema_version_the_outcome_of_each_target_and_whether_the_run_
     assert_eq!(
         json(&one),
         concat!(
-            r#"{"schema_version":1,"dry_run":true,"succeeded":true,"targets":["#,
+            r#"{"schema_version":1,"dry_run":true,"succeeded":true,"display":null,"targets":["#,
             r#"{"target":"dolphin","status":"written","reason":null,"warnings":["n"],"changes":["#,
             r#"{"kind":"keys","path":"/h/a.ini","keys":["k"]},"#,
             r#"{"kind":"placed","path":"/h/p"},"#,
@@ -119,4 +121,26 @@ fn json_carries_a_schema_version_the_outcome_of_each_target_and_whether_the_run_
         )
     );
     assert!(json(&report(false)).contains(r#""succeeded":false"#));
+}
+
+#[test]
+fn the_profile_written_and_why_it_matched_are_in_the_text_and_in_json() {
+    let report = Report {
+        display: Some(emukeep_core::apply::MatchedProfile {
+            profile: "tv".to_owned(),
+            why: "the output is 3840x2160".to_owned(),
+        }),
+        ..report(false)
+    };
+
+    assert!(
+        text(&report).contains("display profile `tv`: the output is 3840x2160\n"),
+        "{}",
+        text(&report)
+    );
+    assert!(
+        json(&report).contains(r#""display":{"profile":"tv","why":"the output is 3840x2160"}"#),
+        "{}",
+        json(&report)
+    );
 }

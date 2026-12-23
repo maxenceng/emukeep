@@ -203,3 +203,25 @@ fn a_native_entry_on_the_disabled_add_ons_loads_when_nothing_is_enabled() {
     let intent = load_eden("[\"qt-config.ini\".DisabledAddOns]\nsize = 0\n").expect("loads");
     assert_eq!(intent.entries().len(), 1);
 }
+
+#[test]
+fn any_profile_owns_the_docked_flag_even_one_that_leaves_it_unset() {
+    // Unset, the flag follows the device and the Switch layouts follow it: a native entry beside
+    // it would let the file and the controller type disagree.
+    let docked = "[\"qt-config.ini\".System]\nuse_docked_mode = 0\n";
+    let refused = files(
+        "[profile.tv]\nmatch = { min_height = 2000 }\n[profile.default]\n",
+        docked,
+    )
+    .expect_err("refused");
+    assert!(
+        refused[0].contains(
+            "use_docked_mode` of `eden` is set globally and also written by display profile"
+        ),
+        "{refused:?}"
+    );
+    assert!(
+        files("", docked).is_ok(),
+        "with no profile it is the user's own"
+    );
+}

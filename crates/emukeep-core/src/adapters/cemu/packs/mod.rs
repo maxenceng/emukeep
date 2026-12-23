@@ -15,12 +15,15 @@ use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
+use super::choose::{AspectRatio, PixelSize, PresetChoice};
 use super::rules::GraphicPackRules;
 use crate::adapters::adapter::read_file;
 use crate::adapters::codec::{self, Format};
 use crate::adapters::content::stage_once;
+use crate::adapters::display::{self, Height, PackPresets};
 use crate::adapters::{AdapterError, GlobalFiles, OpenFile, PlacedFolder};
-use crate::intent::{Content, Enabling};
+use crate::display::Matched;
+use crate::intent::{Aspect, Content, Enabling};
 
 /// The folder Cemu's own downloader fills.
 pub(super) const DOWNLOADED: &str = "downloadedGraphicPacks";
@@ -182,14 +185,14 @@ fn rules_in(
     }
 }
 
-/// Turns the pack named by `enabling` on, with its presets chosen.
-fn enable(
+/// The pack `name` names: the path of its `rules.txt` under the data folder, and its text, as the
+/// run leaves it. The name is refused when no pack of it is on disk or placed by the run, or when
+/// it is in both folders and so could mean either.
+fn locate(
     packs: &Packs<'_>,
-    files: &mut GlobalFiles,
-    enabling: &Enabling,
-    open: &dyn Fn() -> Result<OpenFile, AdapterError>,
-) -> Result<(), AdapterError> {
-    let name = &enabling.name;
+    files: &GlobalFiles,
+    name: &str,
+) -> Result<(String, String), AdapterError> {
     let Some(pack) = plain(Path::new(name)) else {
         return Err(refused(
             packs,
@@ -201,29 +204,36 @@ fn enable(
     let downloaded = own.join(DOWNLOADED);
     let in_own = rules_in(files, &own, &pack)?;
     let in_downloaded = rules_in(files, &downloaded, &pack)?;
-    let (relative, text) = match (in_own, in_downloaded) {
-        (Some(_), Some(_)) => {
-            return Err(refused(
-                packs,
-                name,
-                format!(
-                    "is in both graphicPacks/{name} and graphicPacks/{DOWNLOADED}/{name}, so it could mean either: place one under another name"
-                ),
-            ));
-        }
-        (Some(text), None) => (format!("graphicPacks/{}/rules.txt", pack.display()), text),
-        (None, Some(text)) => (
+    match (in_own, in_downloaded) {
+        (Some(_), Some(_)) => Err(refused(
+            packs,
+            name,
+            format!(
+                "is in both graphicPacks/{name} and graphicPacks/{DOWNLOADED}/{name}, so it could mean either: place one under another name"
+            ),
+        )),
+        (Some(text), None) => Ok((format!("graphicPacks/{}/rules.txt", pack.display()), text)),
+        (None, Some(text)) => Ok((
             format!("graphicPacks/{DOWNLOADED}/{}/rules.txt", pack.display()),
             text,
-        ),
-        (None, None) => {
-            return Err(refused(
-                packs,
-                name,
-                "is not a graphic pack Cemu has: place its folder from files/ or name one under graphicPacks/",
-            ));
-        }
-    };
+        )),
+        (None, None) => Err(refused(
+            packs,
+            name,
+            "is not a graphic pack Cemu has: place its folder from files/ or name one under graphicPacks/",
+        )),
+    }
+}
+
+/// Turns the pack named by `enabling` on, with its presets chosen.
+fn enable(
+    packs: &Packs<'_>,
+    files: &mut GlobalFiles,
+    enabling: &Enabling,
+    open: &dyn Fn() -> Result<OpenFile, AdapterError>,
+) -> Result<(), AdapterError> {
+    let name = &enabling.name;
+    let (relative, text) = locate(packs, files, name)?;
     // The pack is told by the file it resolves to: one pack can be named in several ways.
     for (category, preset) in &enabling.presets {
         let chosen = files
@@ -282,6 +292,69 @@ fn enable(
         presets: enabling.presets.clone(),
     });
     Ok(())
+}
+
+/// The presets that give the pack `enabling` names the size and the ratio the matched display
+/// profile asks for. A pack with no resolution presets has none chosen, and one with none for the
+/// size is named in a warning.
+pub(super) fn display_presets(
+    packs: &Packs<'_>,
+    files: &GlobalFiles,
+    enabling: &Enabling,
+    matched: &Matched,
+) -> Result<PackPresets, AdapterError> {
+    let mut chosen = PackPresets::default();
+    let (_, text) = locate(packs, files, &enabling.name)?;
+    let rules = GraphicPackRules::parse(&text);
+    if !rules.offers_sizes() {
+        return Ok(chosen);
+    }
+    let name = &enabling.name;
+    let height = match display::height(matched) {
+        Height::Wanted(height) => height,
+        Height::Unknown(why) => {
+            chosen.warnings.push(format!("{}: {why}", packs.target));
+            return Ok(chosen);
+        }
+        Height::NotAsked => {
+            if matched.aspect.is_some() {
+                chosen.warnings.push(format!(
+                    "{}: the aspect of the profile is chosen with a render target, and it has none: no preset of `{name}` is chosen",
+                    packs.target
+                ));
+            }
+            return Ok(chosen);
+        }
+    };
+    // The display's own ratio when the profile asks for it and one was detected; else the Wii U's.
+    let (wide, high) = match (matched.aspect, matched.output()) {
+        (Some(Aspect::Display), Some(output)) => {
+            let divisor = gcd(output.width, output.height).max(1);
+            (output.width / divisor, output.height / divisor)
+        }
+        (Some(Aspect::Display), None) => {
+            chosen.warnings.push(format!(
+                "{}: the profile asks for the display's aspect and no output was detected: 16:9 is used for `{name}`",
+                packs.target
+            ));
+            (16, 9)
+        }
+        _ => (16, 9),
+    };
+    let width = (u64::from(height) * u64::from(wide) + u64::from(high) / 2) / u64::from(high);
+    let width = u32::try_from(width).unwrap_or(u32::MAX);
+    match rules.choose(PixelSize { width, height }, AspectRatio { width: wide, height: high }) {
+        PresetChoice::Chosen(found) => chosen.presets = found.presets(),
+        PresetChoice::NoMatch => chosen.warnings.push(format!(
+            "{}: the graphic pack `{name}` has no preset for {width}x{height} at {wide}:{high}, so it keeps its own",
+            packs.target
+        )),
+    }
+    Ok(chosen)
+}
+
+fn gcd(a: u32, b: u32) -> u32 {
+    if b == 0 { a } else { gcd(b, a % b) }
 }
 
 /// The `settings.xml` of `path` opened when the run has not staged it.

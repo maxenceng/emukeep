@@ -75,11 +75,20 @@ impl TargetOutcome {
     }
 }
 
+/// The display profile an apply run wrote, and why it matched.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MatchedProfile {
+    pub profile: String,
+    pub why: String,
+}
+
 /// An apply run: every target asked for, in order, with its outcome.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Report {
     /// Whether nothing was written: the changes are those that would be made.
     pub dry_run: bool,
+    /// The display profile written; `None` when the run was given none.
+    pub display: Option<MatchedProfile>,
     pub targets: Vec<TargetOutcome>,
 }
 

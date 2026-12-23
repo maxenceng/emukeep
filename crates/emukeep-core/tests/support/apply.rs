@@ -28,6 +28,17 @@ pub fn run<S: AdapterSource + Adapters>(
     names: &[&str],
     flags: Flags,
 ) -> Report {
+    run_displayed(fixture, source, names, flags, None)
+}
+
+/// [`run`] on a machine whose display matched `display`.
+pub fn run_displayed<S: AdapterSource + Adapters>(
+    fixture: &Fixture,
+    source: &S,
+    names: &[&str],
+    flags: Flags,
+    display: Option<&emukeep_core::display::Matched>,
+) -> Report {
     let report = fixture.examine_with(source);
     let Gate::Go { intent, .. } = report.gate(Feature::Apply, Targets::Each) else {
         panic!("the intent does not load: {:?}", report.intent());
@@ -46,6 +57,7 @@ pub fn run<S: AdapterSource + Adapters>(
             targets: &names,
             dry_run: flags.dry_run,
             force: flags.force,
+            display,
         },
     )
 }
@@ -108,6 +120,7 @@ pub fn run_admitted<S: Adapters + AdapterSource>(
             targets: &[],
             dry_run: flags.dry_run,
             force: flags.force,
+            display: None,
         },
     )
 }

@@ -53,6 +53,7 @@ pub fn load(dir: &Path, catalog: &dyn TargetCatalog) -> Result<Intent, Vec<Probl
     loader.check_native_vs_semantic();
     loader.check_mirrored_pairs();
     loader.check_native_vs_enabling();
+    loader.check_presets_vs_profiles();
 
     if loader.problems.is_empty() {
         Ok(Intent {

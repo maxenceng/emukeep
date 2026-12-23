@@ -200,3 +200,21 @@ hints = ["SDL_JOYSTICK_HIDAPI_JOY_CONS=0", "SDL_JOYSTICK_HIDAPI_SWITCH=1", "SDL_
 from = "0.2.2-rc0"
 major = 3
 hints = ["SDL_JOYSTICK_HIDAPI_STEAM=1", "SDL_JOYSTICK_HIDAPI_JOY_CONS=0", "SDL_JOYSTICK_HIDAPI_SWITCH=1", "SDL_JOYSTICK_HIDAPI_XBOX=0"]
+
+# `aspect_ratio` is the index of `enum AspectRatio` (`src/common/settings_enums.h`: R16_9, R4_3,
+# R21_9, R16_10, Stretch), the same at v0.0.3-rc1 and v0.2.1. A name is the enum's without the `R`.
+[[enum]]
+file = "qt-config.ini"
+section = "Renderer"
+key = "aspect_ratio"
+from = "0.0.3-rc1"
+until = "0.2.2-rc0"
+values = { 16_9 = 0, 4_3 = 1, 21_9 = 2, 16_10 = 3, stretch = 4 }
+
+[[enum]]
+file = "custom.ini"
+section = "Renderer"
+key = "aspect_ratio"
+from = "0.0.3-rc1"
+until = "0.2.2-rc0"
+values = { 16_9 = 0, 4_3 = 1, 21_9 = 2, 16_10 = 3, stretch = 4 }

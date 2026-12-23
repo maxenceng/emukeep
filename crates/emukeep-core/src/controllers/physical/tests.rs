@@ -23,6 +23,7 @@ fn pad(bus: u16, vendor: u16, product: u16, hardware: &Hardware) -> PhysicalPad 
 fn machine(product_name: Option<&str>) -> Hardware {
     Hardware::of(&Host {
         product_name: product_name.map(str::to_owned),
+        board_vendor: Some("Valve".to_owned()),
         ..Host::at(Path::new("/home/user"))
     })
 }

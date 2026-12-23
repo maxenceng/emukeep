@@ -20,11 +20,13 @@ use super::adapter::{
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::bindings::Bindings;
 use super::codec::{self, Format};
+use super::display::ProfileEntries;
 use super::host::Host;
 use super::locate;
 use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::sdl::SdlSource;
 use super::version::{self, VersionTables};
+use crate::display::Matched;
 use crate::intent::{Content, NativeEntry, NativeKey, Scope, SemanticEntry, Value};
 use crate::layout::LayoutPlan;
 
@@ -33,6 +35,7 @@ mod bindings;
 mod checks;
 mod content;
 mod cores;
+mod display;
 mod folders;
 mod game;
 mod installs;
@@ -184,6 +187,14 @@ impl Adapter for RetroArchAdapter {
                 self.open_at(file, path, seed)
             }
         }
+    }
+
+    fn display_entries(
+        &self,
+        install: &Install,
+        display: &Matched,
+    ) -> Result<ProfileEntries, AdapterError> {
+        self.display(install, display)
     }
 
     fn game_settings(&self) -> GameSettings {

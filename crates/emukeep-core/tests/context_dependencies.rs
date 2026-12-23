@@ -1,7 +1,8 @@
 //! `intent` reaches the adapters only through the `TargetCatalog` port it declares: no file under
 //! `src/intent/` names the `adapters` module. `doctor` reads every context and none reads it. The
 //! layout vocabulary names no context, `apply` and the adapters name no `controllers` type, and
-//! `controllers` names no `intent` one.
+//! `controllers` names no `intent` one. `display` names only `intent`, and `apply`, `doctor` and
+//! the adapters are handed what it matched as a value, so they name none of its detection.
 
 use std::fs;
 use std::path::Path;
@@ -149,4 +150,43 @@ fn controllers_do_not_depend_on_intent() {
         offenders.is_empty(),
         "controllers names intent in {offenders:?}"
     );
+}
+
+/// `display` reads the machine and matches profiles from the intent alone.
+#[test]
+fn display_depends_on_intent_only() {
+    for module in ["adapters", "apply", "controllers", "doctor"] {
+        let offenders = naming("display", module);
+        assert!(
+            offenders.is_empty(),
+            "display names {module} in {offenders:?}"
+        );
+    }
+}
+
+/// The CLI detects the display and hands the matched profile on: no context it reaches names the
+/// detection, its sources or the system readers.
+#[test]
+fn apply_doctor_and_the_adapters_name_no_detection() {
+    // `detect` alone is a common word (the adapters detect installs), so it counts as a path.
+    const DETECTION: [&str; 4] = ["Detection", "Sources", "SystemX11", "SystemHyprland"];
+    for context in ["apply", "doctor", "adapters"] {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("src")
+            .join(context);
+        let mut files = Vec::new();
+        rust_files(&dir, &mut files);
+        for file in files {
+            let text = fs::read_to_string(&file).expect("read a source file");
+            let named: Vec<&str> = text
+                .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .filter(|word| DETECTION.contains(word))
+                .collect();
+            assert!(
+                named.is_empty() && !text.contains("display::detect"),
+                "{} names display's detection {named:?}",
+                file.display()
+            );
+        }
+    }
 }

@@ -52,9 +52,9 @@ pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
             if profile.aspect.is_some() {
                 keys.push(key("aspect_ratio"));
             }
-            if profile.docked.is_some() {
-                keys.push(key("docked_mode"));
-            }
+            // Unset, the docked flag follows the device, and the Switch layouts follow it too:
+            // every profile owns it.
+            keys.push(key("docked_mode"));
             keys
         }
         SemanticEntry::Layout(layout) if layout.system == "switch" => pads(),

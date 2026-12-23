@@ -115,6 +115,7 @@ pub fn run_with<R: apply::Adapters + AdapterSource>(
             targets: &[],
             dry_run: flags.dry_run,
             force: flags.force,
+            display: None,
         },
     )
 }

@@ -10,12 +10,14 @@ use std::path::Path;
 
 use crate::adapters::{Adapter, AdapterRegistry, ProcessList};
 use crate::apply::Admission;
+use crate::display::Matched;
 use crate::intent::{self, Intent, Target, TargetCatalog};
 
 pub use pads::{AutoMapFinding, AutoMapState};
 pub use render::{check_text, json, text};
 pub use sdl::{SdlFinding, SdlInstall, SdlResult};
 
+mod display;
 mod pads;
 mod render;
 mod sdl;
@@ -37,6 +39,11 @@ pub struct Machine<'a> {
     /// the command that runs `doctor` loads the library, so this context names no `controllers`
     /// type. Whether it loads is only asked once the intent has loaded.
     pub sdl: &'a dyn Fn(&str, &dyn Adapter) -> SdlFinding,
+    /// The display profile the machine's display matches in the loaded intent, `None` when there
+    /// is nothing to choose (no profile and none forced), or why the forced one is refused: the
+    /// command that runs `doctor` detects the display and hands in the matching, as this context
+    /// reads no display.
+    pub display: &'a dyn Fn(&Intent) -> Result<Option<Matched>, String>,
 }
 
 /// The adapters, as `doctor` reaches them: the catalog the intent loads with, and the adapter of
@@ -295,6 +302,12 @@ pub fn examine(machine: &Machine<'_>) -> Report {
         .as_ref()
         .map(|intent| sdl::checks(machine, intent))
         .unwrap_or_default();
+    // Listed under the two features that choose by the display.
+    let display_checks: Vec<Check> = intent
+        .as_ref()
+        .and_then(|intent| display::check((machine.display)(intent)))
+        .into_iter()
+        .collect();
     let features = Feature::ALL
         .into_iter()
         .map(|feature| {
@@ -317,6 +330,7 @@ pub fn examine(machine: &Machine<'_>) -> Report {
                             checks
                                 .into_iter()
                                 .chain(sdl_checks.iter().cloned())
+                                .chain(display_checks.iter().cloned())
                                 .collect(),
                         )
                     })
@@ -327,6 +341,7 @@ pub fn examine(machine: &Machine<'_>) -> Report {
                             checks
                                 .into_iter()
                                 .chain(sdl::for_apply(machine, intent, &sdl_checks))
+                                .chain(display_checks.iter().cloned())
                                 .collect(),
                         )
                     })

@@ -65,6 +65,7 @@ mod tests {
     fn emudeck(home: &Path, product: Option<&str>) -> EmuDeckAdapter {
         let host = Host {
             product_name: product.map(str::to_owned),
+            board_vendor: Some("Valve".to_owned()),
             ..Host::at(home)
         };
         EmuDeckAdapter::new("emudeck", host)

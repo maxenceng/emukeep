@@ -20,6 +20,8 @@ toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
 tempfile = "3"
 # Loads libSDL3 at run time (dlopen), the emulator's own copy when it ships one, so no SDL is linked in.
 libloading = "0.9"
+# Talks to an X server in pure Rust (no libxcb): RandR's outputs and sizes, and gamescope's root atom.
+x11rb = { version = "0.13", default-features = false, features = ["randr"] }
 # Pure Rust inflate, with no default features (no SIMD checksum): reads the deflated entries of the zip files emulators ship.
 miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
 

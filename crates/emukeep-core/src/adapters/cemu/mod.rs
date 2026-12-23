@@ -17,12 +17,14 @@ use super::adapter::{
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
 use super::codec::{self, Codec, Format};
+use super::display::PackPresets;
 use super::host::Host;
 use super::locate;
 use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::sdl::SdlSource;
 use super::version::{VersionScheme, VersionTables};
-use crate::intent::{Content, NativeKey, SemanticEntry, Value};
+use crate::display::Matched;
+use crate::intent::{Content, Enabling, NativeKey, SemanticEntry, Value};
 use crate::layout::LayoutPlan;
 
 mod binary;
@@ -57,6 +59,11 @@ const CONFIG: &str = installs::CONFIG;
 /// The native keys a semantic entry of Cemu writes.
 pub(super) fn owned_keys(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     keys::owned(entry)
+}
+
+/// The preset categories a semantic entry of Cemu chooses.
+pub(super) fn owned_presets(entry: SemanticEntry<'_>) -> Vec<String> {
+    keys::owned_presets(entry)
 }
 
 /// Why `id` is not a Cemu title id, when it is not.
@@ -250,6 +257,31 @@ impl Adapter for CemuAdapter {
         packs::stage(&context, files, source, content, &|| {
             packs::open_config(&self.name, CONFIG, config)
         })
+    }
+
+    fn display_presets(
+        &self,
+        install: &Install,
+        files: &GlobalFiles,
+        enabling: &Enabling,
+        display: &Matched,
+    ) -> Result<PackPresets, AdapterError> {
+        let location = self.location(install).ok_or(Unsupported {
+            what: "graphic packs of an install that is gone",
+        })?;
+        let config = install
+            .files
+            .get(CONFIG)
+            .ok_or_else(|| AdapterError::UnknownFile {
+                target: self.name.clone(),
+                file: CONFIG.to_owned(),
+            })?;
+        let context = packs::Packs {
+            target: &self.name,
+            data_folder: location.data_folder(),
+            config: (CONFIG, config),
+        };
+        packs::display_presets(&context, files, enabling, display)
     }
 
     fn is_running(&self, processes: &dyn ProcessList) -> RunState {

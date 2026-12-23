@@ -21,6 +21,7 @@ mod bindings;
 mod cemu;
 pub mod codec;
 mod content;
+pub mod display;
 mod dolphin;
 mod duckstation;
 mod eden;

@@ -5,8 +5,9 @@
 //! values for these keys is not done here.
 //!
 //! A display profile owns no key: Cemu has no resolution or aspect setting, only the presets of
-//! graphic packs, which are chosen at launch and are the user's own choice when `enable` names
-//! them, so a preset named there wins over the one a profile would pick.
+//! graphic packs. It owns the `Resolution` presets of the packs the intent enables when it has a
+//! render target, and their `Aspect Ratio` presets when it has an aspect ([`owned_presets`]): an
+//! `enable` that names one of those categories is refused at load.
 
 use crate::intent::{NativeKey, SemanticEntry};
 
@@ -85,5 +86,21 @@ pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
             bindings.chain(settings).chain(profiles).collect()
         }
         SemanticEntry::Layout(_) | SemanticEntry::Profile(_) => Vec::new(),
+    }
+}
+
+/// The preset categories of the graphic packs `entry` chooses: a profile with a render target
+/// chooses each pack's `Resolution`, and one with an aspect its `Aspect Ratio`.
+pub(super) fn owned_presets(entry: SemanticEntry<'_>) -> Vec<String> {
+    match entry {
+        SemanticEntry::Profile(profile) => [
+            (profile.target.is_some(), "Resolution"),
+            (profile.aspect.is_some(), "Aspect Ratio"),
+        ]
+        .into_iter()
+        .filter(|(set, _)| *set)
+        .map(|(_, category)| category.to_owned())
+        .collect(),
+        SemanticEntry::Layout(_) | SemanticEntry::Hotkeys(_) => Vec::new(),
     }
 }

@@ -17,11 +17,13 @@ use super::adapter::{
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
 use super::codec::{self, Format};
+use super::display::ProfileEntries;
 use super::host::Host;
 use super::locate;
 use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::sdl::SdlSource;
 use super::version::{self, VersionTables};
+use crate::display::Matched;
 use crate::intent::{Content, NativeEntry, NativeKey, Scope, SemanticEntry};
 use crate::layout::LayoutPlan;
 
@@ -35,6 +37,7 @@ pub(super) const MOTION_SOURCES: &[Motion] = &[Motion::Pad, Motion::Dsu, Motion:
 mod binary;
 mod bindings;
 mod cheats;
+mod display;
 mod entries;
 mod game;
 mod games;
@@ -357,6 +360,14 @@ impl Adapter for RyubingAdapter {
         let location = self.located(install)?;
         let global = self.file_path(install, CONFIG)?;
         bindings::stage_fixes(&self.name, &location, &global, fixes)
+    }
+
+    fn display_entries(
+        &self,
+        install: &Install,
+        display: &Matched,
+    ) -> Result<ProfileEntries, AdapterError> {
+        self.display(install, display)
     }
 
     fn layout_systems(&self) -> &'static [&'static str] {

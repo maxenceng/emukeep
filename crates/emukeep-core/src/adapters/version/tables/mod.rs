@@ -43,6 +43,15 @@ pub enum TranslationGap {
     NotAValue,
 }
 
+/// The largest whole multiplier of the render size a target offers in one range of versions: the
+/// cap a display profile's render target is held to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScaleTable {
+    pub key: NativeKey,
+    pub range: VersionRange,
+    pub max: u32,
+}
+
 /// The names an enum's values go by in one range of versions, with the value each is stored as.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EnumTable {
@@ -116,6 +125,7 @@ pub struct SdlTable {
 pub struct VersionTables {
     scheme: VersionScheme,
     enums: Vec<EnumTable>,
+    scales: Vec<ScaleTable>,
     words: Vec<WordTable>,
     renames: Vec<KeyRename>,
     dropped: Vec<DroppedKey>,
@@ -267,6 +277,17 @@ impl VersionTables {
     pub fn enum_table(&self, key: &NativeKey, version: &Version) -> Lookup<&EnumTable> {
         lookup(
             &self.enums,
+            |table| (about(&table.key, key), &table.range),
+            version,
+        )
+    }
+
+    /// The largest whole multiplier the target offers on the resolution `key` at `version`.
+    /// [`Lookup::Unknown`] for a version newer than every range, and so for one that could not be
+    /// read: the caller cannot cap the multiplier.
+    pub fn scale(&self, key: &NativeKey, version: &Version) -> Lookup<&ScaleTable> {
+        lookup(
+            &self.scales,
             |table| (about(&table.key, key), &table.range),
             version,
         )

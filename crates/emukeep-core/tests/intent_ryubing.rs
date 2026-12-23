@@ -182,3 +182,17 @@ fn the_catalog_reports_the_keys_of_a_profile_and_a_layout() {
             .is_empty()
     );
 }
+
+#[test]
+fn any_profile_owns_the_docked_flag_even_one_that_leaves_it_unset() {
+    let docked = "[\"Config.json\"]\ndocked_mode = false\n";
+    let refused = files("[profile.default]\n", docked).expect_err("refused");
+    assert!(
+        refused[0].contains("docked_mode` of `ryubing` is set globally and also written by display profile `default`"),
+        "{refused:?}"
+    );
+    assert!(
+        files("", docked).is_ok(),
+        "with no profile it is the user's own"
+    );
+}

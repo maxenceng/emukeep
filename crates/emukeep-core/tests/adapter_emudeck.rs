@@ -20,6 +20,7 @@ fn adapter(home: &Home) -> EmuDeckAdapter {
 fn deck(home: &Home, product: &str) -> EmuDeckAdapter {
     let host = Host {
         product_name: Some(product.to_owned()),
+        board_vendor: Some("Valve".to_owned()),
         ..Host::at(home.path())
     };
     EmuDeckAdapter::new("emudeck", host)

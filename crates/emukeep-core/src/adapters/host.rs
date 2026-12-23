@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-/// Where the firmware says the machine's product name is.
-const DMI_PRODUCT_NAME: &str = "/sys/devices/virtual/dmi/id/product_name";
+/// Where under sysfs the firmware names the machine: `board_vendor` and `product_name`.
+const DMI: &str = "devices/virtual/dmi/id";
 
 /// What a Steam Deck's firmware calls itself: the LCD model and the OLED one.
 const DECK_PRODUCTS: [&str; 2] = ["Jupiter", "Galileo"];
@@ -25,6 +25,8 @@ pub struct Host {
     /// The machine's DMI product name (`Jupiter` for a Steam Deck LCD, `Galileo` for an OLED), when
     /// it has one. EmuDeck's launchers read it to tell a Deck from any other machine.
     pub product_name: Option<String>,
+    /// The machine's DMI board vendor (`Valve` for a Steam Deck), when it has one.
+    pub board_vendor: Option<String>,
 }
 
 impl Host {
@@ -37,12 +39,23 @@ impl Host {
             path: Vec::new(),
             flatpak_system: None,
             product_name: None,
+            board_vendor: None,
         }
     }
 
     /// The machine whose environment is `vars` (`std::env::vars_os()` for the real one), with
-    /// Flatpak's usual system installation and the product name its firmware reports.
-    pub fn from_env(home: &Path, vars: impl IntoIterator<Item = (OsString, OsString)>) -> Self {
+    /// Flatpak's usual system installation and the names its firmware reports under `sysfs`
+    /// (`/sys` for the real one).
+    pub fn from_env(
+        home: &Path,
+        vars: impl IntoIterator<Item = (OsString, OsString)>,
+        sysfs: &Path,
+    ) -> Self {
+        let firmware = |name: &str| {
+            std::fs::read_to_string(sysfs.join(DMI).join(name))
+                .ok()
+                .map(|text| text.trim().to_owned())
+        };
         let env: BTreeMap<String, OsString> = vars
             .into_iter()
             .filter_map(|(name, value)| Some((name.into_string().ok()?, value)))
@@ -54,18 +67,21 @@ impl Host {
                 .unwrap_or_default(),
             env,
             flatpak_system: Some(PathBuf::from("/var/lib/flatpak")),
-            product_name: std::fs::read_to_string(DMI_PRODUCT_NAME)
-                .ok()
-                .map(|name| name.trim().to_owned()),
+            product_name: firmware("product_name"),
+            board_vendor: firmware("board_vendor"),
             ..Self::at(home)
         }
     }
 
-    /// Whether this is a Steam Deck: its firmware calls it `Jupiter` (LCD) or `Galileo` (OLED).
+    /// Whether this is a Steam Deck: its firmware's board vendor is `Valve` and it calls itself
+    /// `Jupiter` (LCD) or `Galileo` (OLED). The one rule every context uses; EmuDeck's launchers
+    /// read the product name alone, which every Deck agrees with.
     pub fn is_steam_deck(&self) -> bool {
-        self.product_name
-            .as_deref()
-            .is_some_and(|product| DECK_PRODUCTS.contains(&product))
+        self.board_vendor.as_deref() == Some("Valve")
+            && self
+                .product_name
+                .as_deref()
+                .is_some_and(|product| DECK_PRODUCTS.contains(&product))
     }
 
     /// The first of `names` that a directory of `PATH` holds as a file, looked for directory by
@@ -105,7 +121,7 @@ mod tests {
         ]
         .map(|(name, value)| (OsString::from(name), OsString::from(value)));
 
-        let host = Host::from_env(Path::new("/home/user"), vars);
+        let host = Host::from_env(Path::new("/home/user"), vars, Path::new("/nonexistent"));
 
         assert_eq!(
             host.path_env("SOME_EMULATOR_HOME"),
@@ -116,5 +132,27 @@ mod tests {
             Some(PathBuf::from("/u"))
         );
         assert_eq!(host.path, [PathBuf::from("/a"), PathBuf::from("/b")]);
+    }
+
+    #[test]
+    fn the_deck_is_told_by_the_firmware_vendor_and_product_under_the_sysfs_given() {
+        for (vendor, product, deck) in [
+            ("Valve", "Jupiter", true),
+            ("Valve", "Galileo", true),
+            ("Valve", "Index", false),
+            ("Other", "Jupiter", false),
+        ] {
+            let sys = tempfile::tempdir().expect("temp dir");
+            let dmi = sys.path().join(DMI);
+            std::fs::create_dir_all(&dmi).expect("dmi dir");
+            std::fs::write(dmi.join("board_vendor"), format!("{vendor}\n")).expect("vendor");
+            std::fs::write(dmi.join("product_name"), format!("{product}\n")).expect("product");
+
+            let host = Host::from_env(Path::new("/home/user"), [], sys.path());
+
+            assert_eq!(host.is_steam_deck(), deck, "{vendor} {product}");
+        }
+        let bare = tempfile::tempdir().expect("temp dir");
+        assert!(!Host::from_env(Path::new("/home/user"), [], bare.path()).is_steam_deck());
     }
 }

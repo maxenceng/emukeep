@@ -49,6 +49,14 @@ pub trait TargetCatalog {
     /// The native keys `entry` writes in `target`'s configs.
     fn semantic_keys(&self, target: &str, entry: SemanticEntry<'_>) -> Vec<NativeKey>;
 
+    /// The preset categories of the content `target` turns on that `entry` chooses (Cemu's
+    /// display profile chooses the `Resolution` of a graphic pack). The loader refuses an `enable`
+    /// that names one of them in an intent with such an entry: two inputs for one preset. Empty
+    /// for a target that does not say.
+    fn semantic_presets(&self, _target: &str, _entry: SemanticEntry<'_>) -> Vec<String> {
+        Vec::new()
+    }
+
     /// Why `id` is not a native id of `target`, when it is not; the loader refuses a game
     /// entry with it. `None` for an id the target accepts, and for a target that does not say.
     fn game_id_problem(&self, _target: &str, _id: &str) -> Option<String> {

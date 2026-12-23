@@ -12,8 +12,11 @@ use emukeep_core::adapters::{
     ProcessList, RunState, Unsupported,
 };
 use emukeep_core::apply::Adapters;
+use emukeep_core::display::{Detection, Output, Reading};
 use emukeep_core::doctor::{self, AdapterSource, AutoMapFinding, Machine, Report, SdlFinding};
-use emukeep_core::intent::{AdapterKind, NativeKey, SemanticEntry, Target, TargetCatalog};
+use emukeep_core::intent::{
+    AdapterKind, Device, GpuClass, NativeKey, SemanticEntry, Target, TargetCatalog,
+};
 
 use super::contract::FakeProcesses;
 use super::homes::Home;
@@ -69,6 +72,27 @@ impl Fixture {
         self.examine_all(adapters, AutoMapFinding::NotInstalled, sdl)
     }
 
+    /// `doctor` on this machine, told by `display` what its display matched in the intent.
+    pub fn examine_display(
+        &self,
+        display: &dyn Fn(
+            &emukeep_core::intent::Intent,
+        ) -> Result<Option<emukeep_core::display::Matched>, String>,
+    ) -> Report {
+        let home = self.home.path().to_owned();
+        let env = move |name: &str| (name == "HOME").then(|| OsString::from(&home));
+        let registry = AdapterRegistry::new(self.home.path());
+        doctor::examine(&Machine {
+            intent_flag: None,
+            env: &env,
+            adapters: &registry,
+            processes: self.processes.as_ref(),
+            automap: AutoMapFinding::NotInstalled,
+            sdl: &|_, _| SdlFinding::NotChecked,
+            display,
+        })
+    }
+
     fn examine_finding(&self, adapters: &dyn AdapterSource, automap: AutoMapFinding) -> Report {
         self.examine_all(adapters, automap, &|_, _| SdlFinding::NotChecked)
     }
@@ -88,7 +112,23 @@ impl Fixture {
             processes: self.processes.as_ref(),
             automap,
             sdl,
+            display: &|intent| {
+                emukeep_core::display::match_profile(intent.profiles(), &known(), None)
+            },
         })
+    }
+}
+
+/// A display that is fully known, so that no check of it warns: a desktop with a 1080p output.
+fn known() -> Detection {
+    Detection {
+        device: Reading::Known(Device::Desktop),
+        output: Reading::Known(Output {
+            width: 1920,
+            height: 1080,
+            source: "a fixture".to_owned(),
+        }),
+        gpu: Reading::Known(GpuClass::Discrete),
     }
 }
 

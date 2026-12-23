@@ -9,10 +9,12 @@ use super::adapter::{
 };
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
 use super::codec::{self, Format};
+use super::display::ProfileEntries;
 use super::host::Host;
 use super::process::{ProcessList, run_state, worse};
 use super::sdl::SdlSource;
 use super::version::{self, VersionTables};
+use crate::display::Matched;
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 
 use crate::layout::LayoutPlan;
@@ -32,6 +34,7 @@ const PROCESSES: [&str; 2] = ["dolphin-emu", "dolphin-emu-nogui"];
 mod bindings;
 mod codes;
 mod content;
+mod display;
 mod game;
 mod installs;
 mod keys;
@@ -106,6 +109,14 @@ impl Adapter for DolphinAdapter {
             original,
             codec,
         })
+    }
+
+    fn display_entries(
+        &self,
+        install: &Install,
+        display: &Matched,
+    ) -> Result<ProfileEntries, AdapterError> {
+        self.display(install, display)
     }
 
     fn layout_systems(&self) -> &'static [&'static str] {

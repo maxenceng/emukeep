@@ -122,7 +122,7 @@ fn a_bad_version_or_field_is_refused_with_its_line() {
     );
     assert_eq!(
         refused("[[nope]]\n"),
-        "line 1: unknown table `nope`: expected enum, word, rename, dropped, id_form, mirror or sdl"
+        "line 1: unknown table `nope`: expected enum, scale, word, rename, dropped, id_form, mirror or sdl"
     );
     assert!(refused("[[enum\n").starts_with("line 1: not TOML"));
 }
@@ -436,4 +436,51 @@ fn ranges_of_words_of_one_key_may_not_overlap_and_need_their_words() {
             .message
             .contains("words")
     );
+}
+
+const CAPS: &str = r#"
+[[scale]]
+file = "qt-config.ini"
+section = "Renderer"
+key = "scale"
+until = "2.0"
+max = 10
+
+[[scale]]
+file = "qt-config.ini"
+section = "Renderer"
+key = "scale"
+from = "2.0"
+until = "3.0"
+max = 18
+"#;
+
+fn cap_at(tables: &VersionTables, version: &str) -> Lookup<u32> {
+    match tables.scale(&key(), &v(version)) {
+        Lookup::Found(table) => Lookup::Found(table.max),
+        Lookup::Unknown => Lookup::Unknown,
+        Lookup::NotTabled => Lookup::NotTabled,
+    }
+}
+
+#[test]
+fn the_largest_multiplier_is_the_one_of_the_range_holding_the_version_on_both_sides_of_a_boundary()
+{
+    let tables = VersionTables::parse(SCHEME, CAPS).expect("valid tables");
+
+    assert_eq!(cap_at(&tables, "1.9.9"), Lookup::Found(10));
+    assert_eq!(cap_at(&tables, "2.0"), Lookup::Found(18));
+    assert_eq!(cap_at(&tables, "3.0"), Lookup::Unknown);
+    assert_eq!(
+        cap_at(&VersionTables::parse(SCHEME, SCALE).expect("valid"), "1.0"),
+        Lookup::NotTabled
+    );
+}
+
+#[test]
+fn a_scale_without_a_largest_multiplier_is_refused() {
+    let err = VersionTables::parse(SCHEME, "[[scale]]\nfile = \"a\"\nkey = \"b\"\n")
+        .expect_err("max is needed");
+
+    assert!(err.message.contains("max"), "{err}");
 }

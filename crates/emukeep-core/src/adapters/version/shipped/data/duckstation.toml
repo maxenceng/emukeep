@@ -269,3 +269,13 @@ hints = ["SDL_JOYSTICK_HIDAPI_WII=1", "SDL_JOYSTICK_HIDAPI_PS3=1"]
 from = "0.1-9484"
 major = 3
 hints = ["SDL_JOYSTICK_HIDAPI_WII=1", "SDL_JOYSTICK_HIDAPI_PS3=1", "SDL_JOYSTICK_HIDAPI_XBOX=1"]
+
+# The largest `ResolutionScale` a display profile's render target is written as: 16. The source
+# allows 32 (`GPU_MAX_RESOLUTION_SCALE`, `src/core/gpu.h`, build 13173), and no more than 16 is
+# written, as the older builds' limits were not read. The range has no `until`, as for the renames
+# above.
+[[scale]]
+file = "settings.ini"
+section = "GPU"
+key = "ResolutionScale"
+max = 16

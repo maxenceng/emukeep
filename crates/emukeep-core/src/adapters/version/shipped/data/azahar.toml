@@ -144,3 +144,22 @@ from = "2124"
 
 [[sdl]]
 major = 2
+
+# The largest `resolution_factor` a display profile's render target is written as
+# (`SwitchableSetting<u32, true> resolution_factor{1, 0, <max>}`, `src/common/settings.h`): 10 up to
+# 2126.0, which has the last tag with it, and 18 from 2126.1, the first tag with it, to 2127.1.1.
+[[scale]]
+file = "qt-config.ini"
+section = "Renderer"
+key = "resolution_factor"
+from = "2120"
+until = "2126.1"
+max = 10
+
+[[scale]]
+file = "qt-config.ini"
+section = "Renderer"
+key = "resolution_factor"
+from = "2126.1"
+until = "2127.1.2"
+max = 18

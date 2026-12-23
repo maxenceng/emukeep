@@ -176,6 +176,35 @@ impl Loader<'_> {
         self.problems.extend(found);
     }
 
+    /// An `enable` that chooses a preset category a display profile chooses too is two inputs for
+    /// one preset: keep one. Categories are told apart by case, as a pack's author may not.
+    pub(super) fn check_presets_vs_profiles(&mut self) {
+        let mut found = Vec::new();
+        for content in &self.content {
+            let Content::Enable(enabling) = &content.content else {
+                continue;
+            };
+            for profile in &self.profiles {
+                let owned = self
+                    .catalog
+                    .semantic_presets(&content.target, SemanticEntry::Profile(profile));
+                for category in enabling.presets.keys() {
+                    if owned.iter().any(|own| own.eq_ignore_ascii_case(category)) {
+                        found.push(Problem {
+                            at: content.at.clone(),
+                            message: format!(
+                                "`{}` of `{}` chooses the `{category}` preset, which display profile `{}` chooses too: keep one of the two",
+                                enabling.name, content.target, profile.name
+                            ),
+                            also: Some(profile.at.clone()),
+                        });
+                    }
+                }
+            }
+        }
+        self.problems.extend(found);
+    }
+
     /// A key and the twin a write to it is copied to are two inputs for one setting: keep one.
     pub(super) fn check_mirrored_pairs(&mut self) {
         let mut found = Vec::new();
