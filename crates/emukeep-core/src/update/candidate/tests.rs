@@ -117,6 +117,7 @@ fn the_stable_channel_downloads_the_appimage_into_the_cache_and_says_it_was_veri
         cache.path().join("cemu/2.6/Cemu-2.6-x86_64.AppImage")
     );
     assert_eq!(fs::read(&fetched.path).expect("read"), bytes);
+    assert_eq!(fetched.tag, "v2.6", "the release tag is what the probe takes as the version");
     assert!(fetched.source.contains("sha256"), "{}", fetched.source);
     use std::os::unix::fs::PermissionsExt as _;
     assert_eq!(

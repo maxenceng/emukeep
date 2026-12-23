@@ -19,6 +19,8 @@ pub struct Fetched {
     pub path: PathBuf,
     /// Where it is from and how it was verified, as the report says it.
     pub source: String,
+    /// The tag of the release it is from.
+    pub tag: String,
 }
 
 /// Why there is no candidate.
@@ -91,6 +93,7 @@ pub fn fetch(settings: &Settings<'_>, http: &dyn Http) -> Result<Fetched, Failur
     let fetched = Fetched {
         path: path.clone(),
         source: format!("{from}, {how}"),
+        tag: release.tag.clone(),
     };
     if path.is_file() && verify(&path, asset, digest.as_deref()).is_ok() {
         return Ok(fetched);

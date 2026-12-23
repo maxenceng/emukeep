@@ -153,10 +153,14 @@ fn probe(
     let Some(adapter) = registry.adapter(name, target) else {
         return refuse(format!("emukeep has no adapter for {name}"));
     };
+    let mut tag = None;
     let (build, source) = match args.build {
         Some(path) => (path.to_owned(), "a build given with --build".to_owned()),
         None => match candidate(intent, name) {
-            Ok(fetched) => (fetched.path, fetched.source),
+            Ok(fetched) => {
+                tag = Some(fetched.tag);
+                (fetched.path, fetched.source)
+            }
             Err(Failure::Refused(why)) => return refuse(why),
             Err(Failure::Unavailable(why)) => {
                 return Report::inconclusive(name, format!("no candidate: {why}"));
@@ -182,6 +186,7 @@ fn probe(
             target: name,
             build: &build,
             source: &source,
+            release_tag: tag.as_deref(),
             timeout: args.timeout,
             home,
             env: &env,

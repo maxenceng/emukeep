@@ -69,6 +69,14 @@ fn with_keys(probe: &Probe) {
 }
 
 fn run(probe: &Probe, machine: &std::rc::Rc<Machine>) -> update::Report {
+    run_tagged(probe, machine, None)
+}
+
+fn run_tagged(
+    probe: &Probe,
+    machine: &std::rc::Rc<Machine>,
+    release_tag: Option<&str>,
+) -> update::Report {
     let ports = probe::Ports(machine.clone());
     let env = |_: &str| None;
     let flatpak = || Ok(());
@@ -79,6 +87,7 @@ fn run(probe: &Probe, machine: &std::rc::Rc<Machine>) -> update::Report {
             target: "eden",
             build: &probe.build,
             source: "a build given with --build",
+            release_tag,
             timeout: Duration::from_secs(60),
             home: probe.home.path(),
             env: &env,
@@ -212,4 +221,56 @@ fn the_build_is_given_a_home_and_xdg_folders_inside_the_scratch_and_none_of_the_
             .iter()
             .any(|name| name == "DBUS_SESSION_BUS_ADDRESS")
     );
+}
+
+fn without_a_version(probe: &Probe) {
+    fs::remove_file(
+        probe
+            .build
+            .join("share/metainfo/dev.eden_emu.eden.metainfo.xml"),
+    )
+    .expect("remove");
+}
+
+#[test]
+fn a_build_whose_version_cannot_be_read_is_inconclusive_without_a_release_tag() {
+    let probe = probe(WANTS, "v0.3.0");
+    with_keys(&probe);
+    without_a_version(&probe);
+    let machine = Machine::new(|_| {});
+
+    let report = run(&probe, &machine);
+
+    assert!(
+        matches!(&report.verdict, Verdict::Inconclusive(why) if why.contains("version")),
+        "{report:?}"
+    );
+    assert!(machine.launches.borrow().is_empty());
+}
+
+#[test]
+fn the_release_tag_a_candidate_came_from_is_its_version_when_the_build_cannot_say() {
+    let probe = probe(WANTS, "v0.3.0");
+    with_keys(&probe);
+    without_a_version(&probe);
+    let machine = Machine::new(edits(|text| {
+        text.replace("resolution_setup=7", "resolution_setup=6")
+    }));
+
+    let report = run_tagged(&probe, &machine, Some("v0.3.0"));
+
+    assert_eq!(report.verdict, Verdict::Affected, "{}", report.text());
+    assert_eq!(report.builds.candidate.as_deref(), Some("0.3.0"));
+}
+
+#[test]
+fn the_downgrade_guard_applies_to_a_version_that_came_from_the_release_tag() {
+    let probe = probe(WANTS, "v0.3.0");
+    with_keys(&probe);
+    without_a_version(&probe);
+    let machine = Machine::new(|_| {});
+
+    let report = run_tagged(&probe, &machine, Some("v0.0.1"));
+
+    assert_eq!(report.exit_code(), 3, "{}", report.text());
 }

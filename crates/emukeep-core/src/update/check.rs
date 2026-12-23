@@ -37,6 +37,10 @@ pub struct Request<'a> {
     pub build: &'a Path,
     /// Where the build is from and how it was checked, for the report.
     pub source: &'a str,
+    /// The release tag a downloaded candidate came from. It is the candidate's version when the
+    /// build itself cannot say one, so a candidate is never inconclusive for want of a version and
+    /// the downgrade guard applies to it.
+    pub release_tag: Option<&'a str>,
     pub timeout: Duration,
     /// The user's home and environment.
     pub home: &'a Path,
@@ -76,6 +80,13 @@ pub fn check(
         return Report::refused(target, why);
     }
     let scheme = adapter.version_scheme();
+    let mut build = build;
+    if build.version.is_none() {
+        build.version = request
+            .release_tag
+            .zip(scheme)
+            .and_then(|(tag, scheme)| scheme.parse(tag));
+    }
     let text = |version: Option<&Version>| match (version, scheme) {
         (Some(version), Some(scheme)) => scheme.format(version),
         _ => "unknown".to_owned(),
