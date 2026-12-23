@@ -22,6 +22,8 @@ pub struct Inputs<'a> {
     pub emulator: &'a str,
     pub forced: &'a Result<Option<ForcedName>, String>,
     pub detection: &'a emukeep_core::display::Detection,
+    /// When a pad listing inside a Flatpak's sandbox must have ended.
+    pub sandbox_deadline: std::time::Instant,
 }
 
 /// The steps of one launch.
@@ -69,6 +71,13 @@ impl<'a> Machine<'a> {
             adapter,
             unstartable,
         }
+    }
+
+    /// What is left for a pad listing inside a Flatpak's sandbox.
+    fn sandbox_time(&self) -> std::time::Duration {
+        self.inputs
+            .sandbox_deadline
+            .saturating_duration_since(std::time::Instant::now())
     }
 
     fn intent(&self) -> Result<&Intent, String> {
@@ -176,7 +185,7 @@ impl Steps for Machine<'_> {
         let automap = automap::view(&self.inputs.registry.emudeck());
         let gate = |target: &str| self.inputs.report.admission(target);
         let targets = [name.to_owned()];
-        let result = sdl::on_this_machine(self.inputs.host, |resolver| {
+        let result = sdl::within(self.inputs.host, Some(self.sandbox_time()), |resolver| {
             let composed = layouts::Composed {
                 host: self.inputs.host,
                 resolver,
@@ -227,7 +236,7 @@ impl Steps for Machine<'_> {
         let automap = automap::view(&self.inputs.registry.emudeck());
         let gate = |target: &str| pads::gate(self.inputs.report, target);
         let targets = [self.inputs.emulator.to_owned()];
-        let result = sdl::on_this_machine(self.inputs.host, |resolver| {
+        let result = sdl::within(self.inputs.host, Some(self.sandbox_time()), |resolver| {
             pads::run(
                 intent.targets(),
                 &pads::Machine {

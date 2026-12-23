@@ -5,13 +5,20 @@
 //! a launch that cannot fix something must not stop the game being played.
 
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use super::game::{
     Entries, GameEntries, GameMatch, Invocation, StartCommand, invocation, match_game,
 };
 use super::hook::{HOOK_TIMEOUT, HookEnd, Hooks};
 use super::log::{Level, Log};
+
+/// When, counted from the command's start, a pad listing inside a Flatpak's sandbox must have
+/// ended: the work before the start is at most 1 s when pads are listed there. A listing still
+/// running then is given up, logged, and costs only the steps that need the pads; the rest of the
+/// second is for what follows, the host's libSDL3 tried in its place included. A real listing
+/// took about 200 ms on a desktop, so this is about three times that.
+pub const SANDBOX_LISTING_ENDS: Duration = Duration::from_millis(600);
 
 /// What a launch was asked.
 pub struct Request<'a> {
@@ -208,7 +215,7 @@ pub fn prepare(
 fn report(log: &mut Log, step: &str, result: Result<Vec<String>, String>) {
     match result {
         Ok(lines) => {
-            for line in lines {
+            for line in lines.iter().filter(|line| !line.trim().is_empty()) {
                 log.note(Level::Step, &format!("{step}: {line}"));
             }
         }

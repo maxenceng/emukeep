@@ -21,5 +21,8 @@ pub use hook::{HOOK_TIMEOUT, HookEnd, Hooks, SystemHooks};
 pub use log::{CAP, Level, Log, log_path};
 pub use parent::{Machine as ParentMachine, hand_over, supervise};
 pub use procs::tree_pids;
-pub use run::{Decision, Launching, Request, Running, Steps, TargetEntries, prepare, rom_of};
+pub use run::{
+    Decision, Launching, Request, Running, SANDBOX_LISTING_ENDS, Steps, TargetEntries, prepare,
+    rom_of,
+};
 pub use x11::{SystemWindows, Windows};

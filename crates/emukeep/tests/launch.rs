@@ -446,6 +446,114 @@ fn automap_on_for_the_target_gets_no_drift_fix_and_the_log_says_how_to_let_emuke
     assert!(!log.contains("drift fix: cemu"), "{log}");
 }
 
+/// A home with Eden as a Flatpak whose own libSDL3 is only loaded inside its sandbox, and a fake
+/// `flatpak` that lists no pads there after `delay` seconds, counting each listing in `listings`.
+fn home_with_a_flatpak_listing(delay: &str) -> tempfile::TempDir {
+    let home = tempfile::tempdir().expect("temp dir");
+    emulator(
+        home.path(),
+        "bin/flatpak",
+        &format!(
+            "[ \"$1\" = ps ] && exit 0\n\
+             case \"$2\" in --command=*)\n\
+               /bin/sleep {delay}\n\
+               echo x >> \"$HOME/listings\"\n\
+               printf '%s\\n' '{{\"library\":\"/app/lib/libSDL3.so.0\",\"pads\":[]}}'\n\
+               exit 0;;\n\
+             esac\n\
+             printf '%s\\n' \"$@\" > \"$HOME/args\"\nexit 0\n"
+        ),
+    );
+    let files = ".local/share/flatpak/app/dev.eden_emu.eden/current/active/files";
+    write(
+        home.path(),
+        &format!("{files}/lib/libSDL3.so.0"),
+        "not a library the host loads",
+    );
+    write(
+        home.path(),
+        &format!("{files}/share/metainfo/dev.eden_emu.eden.metainfo.xml"),
+        "<component><id>dev.eden_emu.eden</id><releases><release version=\"0.2.1\"/></releases></component>",
+    );
+    write(
+        home.path(),
+        ".var/app/dev.eden_emu.eden/config/eden/qt-config.ini",
+        "[Controls]\nplayer_0_connected=true\nplayer_0_connected\\default=false\n",
+    );
+    write(home.path(), ".config/emukeep/emulators/eden.toml", "");
+    fs::create_dir_all(home.path().join("sys/class/input")).expect("no input devices");
+    fs::create_dir_all(home.path().join("dev-input")).expect("an empty dev/input");
+    home
+}
+
+fn launch_eden(home: &Path) -> Output {
+    command(home)
+        .env("PATH", home.join("bin"))
+        .args(["launch", "eden", "--", "-g", "game.nsp"])
+        .output()
+        .expect("run emukeep")
+}
+
+/// The milliseconds the last launch in the log took before the start.
+fn ready_after(log: &str) -> u128 {
+    log.lines()
+        .rev()
+        .find_map(|line| line.split("ready to start after ").nth(1))
+        .and_then(|rest| rest.split(" ms").next())
+        .and_then(|ms| ms.parse().ok())
+        .unwrap_or_else(|| panic!("no start in {log}"))
+}
+
+#[test]
+fn pads_listed_in_a_flatpak_sandbox_stay_within_a_second_and_the_next_launch_reads_them_cached() {
+    let _one = one_named_emulator_at_a_time();
+    // A sandbox that takes 300 ms to list the pads, beside the 200 ms a real one took on a desktop.
+    let home = home_with_a_flatpak_listing("0.3");
+
+    let first = launch_eden(home.path());
+
+    assert_eq!(first.status.code(), Some(0), "{}", stderr(&first));
+    let log = log(home.path());
+    assert_eq!(
+        read(home.path(), "listings"),
+        "x\n",
+        "listed once for the launch: {log}"
+    );
+    assert!(ready_after(&log) <= 1_000, "{log}");
+
+    let second = launch_eden(home.path());
+
+    assert_eq!(second.status.code(), Some(0), "{}", stderr(&second));
+    let log = self::log(home.path());
+    assert_eq!(
+        read(home.path(), "listings"),
+        "x\n",
+        "the same pads are read from the cache: {log}"
+    );
+    assert!(ready_after(&log) <= 300, "{log}");
+}
+
+#[test]
+fn a_sandbox_slower_than_the_budget_is_given_up_and_the_emulator_still_starts_within_it() {
+    let _one = one_named_emulator_at_a_time();
+    let home = home_with_a_flatpak_listing("5");
+
+    let output = launch_eden(home.path());
+
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let log = log(home.path());
+    assert!(ready_after(&log) <= 1_000, "{log}");
+    assert_eq!(
+        read(home.path(), "listings"),
+        "",
+        "the listing was stopped: {log}"
+    );
+    assert!(
+        read(home.path(), "args").contains("game.nsp"),
+        "it started: {log}"
+    );
+}
+
 #[test]
 fn an_unwritable_log_never_blocks_play() {
     let home = home();

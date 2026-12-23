@@ -14,8 +14,8 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use emukeep_core::adapters::{AdapterRegistry, RemembersImages, RunsImage, SystemProcesses};
 use emukeep_core::doctor::Report;
 use emukeep_core::launch::{
-    Decision, Evdev, Level, Log, ParentMachine, Request, SystemHooks, SystemWindows, hand_over,
-    log_path, prepare, supervise,
+    Decision, Evdev, Level, Log, ParentMachine, Request, SANDBOX_LISTING_ENDS, SystemHooks,
+    SystemWindows, hand_over, log_path, prepare, supervise,
 };
 
 use crate::{display, host};
@@ -64,6 +64,7 @@ pub fn run(
             emulator: args.emulator,
             forced: &forced,
             detection: &detection,
+            sandbox_deadline: began + SANDBOX_LISTING_ENDS,
         });
         prepare(
             &Request {

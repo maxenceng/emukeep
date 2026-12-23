@@ -130,7 +130,11 @@ never blocks play.
 ## Time
 
 The work before the start takes under 300 ms on a normal launch, and at most 1 s when the pads must
-be listed inside a Flatpak's sandbox (that listing is cached, keyed on the connected devices).
+be listed inside a Flatpak's sandbox (that listing is cached, keyed on the connected devices, so the
+next launch with the same pads does not list them again). A sandbox that has not listed the pads
+0.6 s after the launch began is given up: that is logged, the steps that need the pads go without
+them, and the emulator starts. `emukeep pads` waits as long as the sandbox needs and fills the same
+cache.
 Hooks are not counted. The log says how long it took (`ready to start after N ms`).
 
 ## ES-DE
