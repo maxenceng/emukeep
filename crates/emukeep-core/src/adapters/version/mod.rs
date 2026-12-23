@@ -10,8 +10,8 @@ pub use shipped::{
     ryubing,
 };
 pub use tables::{
-    DroppedKey, EnumTable, IdForm, KeyRename, Lookup, Mirror, ScaleTable, SdlTable, TableError,
-    Translation, TranslationGap, VersionTables, WordTable,
+    DroppedKey, EnumTable, IdForm, KeyRename, Lookup, Mirror, Named, ScaleTable, SdlTable,
+    TableError, Translation, TranslationGap, VersionTables, WordTable,
 };
 
 /// A target's version, comparable with others parsed by the same [`VersionScheme`].
