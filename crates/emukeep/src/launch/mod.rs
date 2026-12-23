@@ -93,7 +93,7 @@ pub fn run(
                 &launching.invocation,
                 &mut ParentMachine {
                     pads: &mut Evdev::at(&display::sysfs(), &display::dev_input()),
-                    windows: &SystemWindows,
+                    windows: &SystemWindows::default(),
                     proc_root: Path::new("/proc"),
                 },
                 &mut log,

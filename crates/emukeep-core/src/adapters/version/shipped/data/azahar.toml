@@ -1,8 +1,10 @@
 # Azahar (https://github.com/azahar-emu/azahar), checked against the source of the release tags
 # from 2120 to 2127.1.1, and 2128.0-alpha1 (`src/common/settings.h`, `src/common/settings.cpp`
 # and `src/citra_qt/configuration/config.cpp`). Azahar tags a release `<year>.<n>[.<m>]`
-# (`2127.1.1`), and its pre-releases `-alpha`, `-beta` and `-rc`; those are not versions here: a
-# build whose version is not plain dotted numbers is unknown, and the tables refuse a name on it.
+# (`2127.1.1`), and its pre-releases `-alphaN`, `-betaN` and `-rcN`, which come before their
+# release (`2128.0-alpha1` is after 2127.1.1 and before 2128). A pre-release is a version, so a
+# probe can read it and guard a downgrade, but no range below goes past 2127.1.1, so the tables
+# know none after it and refuse a name on one.
 #
 # A range runs from `from` up to, not including, `until`. The newest range of each key ends at
 # 2127.1.2, as nothing after 2127.1.1 is vouched for: 2128.0-alpha1 was read and has the same

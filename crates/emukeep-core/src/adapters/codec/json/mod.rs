@@ -159,7 +159,42 @@ impl JsonFile {
     }
 }
 
+/// Every plain value below `node`, as the key that reads it: the path to its object and its name.
+/// An array's items are named by their position, and an array of objects is walked into.
+fn leaves(node: &Node, path: &mut Vec<String>, found: &mut Vec<NativeKey>) {
+    let (Kind::Object(container) | Kind::Array(container)) = &node.kind else {
+        return;
+    };
+    let escape = |name: &str| name.replace('~', "~0").replace('/', "~1");
+    for (position, member) in container.members.iter().enumerate() {
+        let name = member.name.clone().unwrap_or_else(|| position.to_string());
+        match &member.value.kind {
+            Kind::Object(_) | Kind::Array(_) => {
+                path.push(escape(&name));
+                leaves(&member.value, path, found);
+                path.pop();
+            }
+            Kind::Null => {}
+            _ => found.push(NativeKey::new(
+                "",
+                (!path.is_empty()).then(|| path.join("/")).as_deref(),
+                &name,
+            )),
+        }
+    }
+}
+
 impl Codec for JsonFile {
+    fn reopen(&self, text: &str) -> Result<Box<dyn Codec>, CodecError> {
+        Ok(Box::new(Self::open(&self.file, text)?))
+    }
+
+    fn keys(&self) -> Vec<NativeKey> {
+        let mut found = Vec::new();
+        leaves(&self.root, &mut Vec::new(), &mut found);
+        found
+    }
+
     fn get(&self, key: &NativeKey) -> Result<Option<Value>, CodecError> {
         let segments = path::segments(key.section.as_deref());
         let Walk::Found(node) = self.walk(&segments)? else {

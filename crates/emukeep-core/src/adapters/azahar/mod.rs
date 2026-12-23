@@ -6,10 +6,11 @@ use std::sync::Arc;
 
 use super::adapter::{
     Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, GlobalFiles, IdRules, Install,
-    OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
+    OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, WriteMoment, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
+use super::build::Build;
 use super::codec::{self, Format};
 use super::display::ProfileEntries;
 use super::host::Host;
@@ -209,6 +210,10 @@ impl Adapter for AzaharAdapter {
         .fold(RunState::NotRunning, worse)
     }
 
+    fn read_build(&self, path: &Path) -> Result<Build, AdapterError> {
+        installs::read_build(path, self.runtime.as_ref())
+    }
+
     fn probe_recipe(&self, install: &Install) -> Result<ProbeRecipe, Unsupported> {
         // Azahar starts in a nested display and closes as its window does, on
         // `WM_DELETE_WINDOW`. Without its data folder it offers to migrate from a Citra or Lime3DS
@@ -216,7 +221,7 @@ impl Adapter for AzaharAdapter {
         // `[Miscellaneous]` (`config.cpp`), and a copied config that holds
         // `[Data%20Storage] use_custom_storage = true` would open the user's own NAND and SD card
         // (`ReadDataStorageValues`), so the probe turns it off.
-        self.location(install).ok_or(Unsupported {
+        let location = self.location(install).ok_or(Unsupported {
             what: "probing an install that is gone",
         })?;
         Ok(ProbeRecipe::new(
@@ -233,7 +238,8 @@ impl Adapter for AzaharAdapter {
                 ),
             ],
         )
-        .creating_data_folder())
+        .creating(location.data_folder())
+        .writing(WriteMoment::AtStart))
     }
 
     fn bindings(&self, install: &Install) -> Result<Bindings, Unsupported> {

@@ -59,7 +59,6 @@ mod running;
 mod save;
 mod stage;
 mod target;
-mod translate;
 
 use crate::adapters::{Adapter, ProcessList};
 use crate::display::Matched;

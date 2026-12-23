@@ -16,6 +16,7 @@ use super::adapter::{
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
+use super::build::Build;
 use super::codec::{self, Codec, Format};
 use super::display::PackPresets;
 use super::host::Host;
@@ -299,6 +300,10 @@ impl Adapter for CemuAdapter {
                 run_state(processes, None, Some(installs::FLATPAK_ID)),
                 worse,
             )
+    }
+
+    fn read_build(&self, path: &Path) -> Result<Build, AdapterError> {
+        installs::read_build(path, self.runtime.as_ref())
     }
 
     fn probe_recipe(&self, install: &Install) -> Result<ProbeRecipe, Unsupported> {

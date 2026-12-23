@@ -535,7 +535,47 @@ impl XmlDocument {
     }
 }
 
+/// The keys of the leaf elements below `elements`, and of the attributes of each element: an
+/// element whose name another sibling shares is reached by its position, as a section path is.
+fn leaf_keys(elements: &[Element], path: &mut Vec<String>, found: &mut Vec<NativeKey>) {
+    let section = |path: &Vec<String>| (!path.is_empty()).then(|| path.join("/"));
+    for element in elements {
+        let same = elements.iter().filter(|e| e.name == element.name).count();
+        if element.children.is_empty() {
+            // The one that holds a plain value; a repeated one is not addressable by name alone.
+            if same == 1 {
+                found.push(NativeKey::new("", section(path).as_deref(), &element.name));
+            }
+            continue;
+        }
+        path.push(element.name.clone());
+        if same > 1 {
+            let position = elements
+                .iter()
+                .filter(|e| e.name == element.name)
+                .position(|e| std::ptr::eq(e, element))
+                .unwrap_or(0);
+            path.push(position.to_string());
+        }
+        leaf_keys(&element.children, path, found);
+        if same > 1 {
+            path.pop();
+        }
+        path.pop();
+    }
+}
+
 impl Codec for XmlDocument {
+    fn reopen(&self, text: &str) -> Result<Box<dyn Codec>, CodecError> {
+        Ok(Box::new(Self::open(&self.file, text)?))
+    }
+
+    fn keys(&self) -> Vec<NativeKey> {
+        let mut found = Vec::new();
+        leaf_keys(&self.roots, &mut Vec::new(), &mut found);
+        found
+    }
+
     fn get(&self, key: &NativeKey) -> Result<Option<Value>, CodecError> {
         let segments = path::segments(key.section.as_deref());
         let Located::Found(scope) = self.locate(&segments)? else {

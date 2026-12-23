@@ -16,6 +16,7 @@ use crate::intent::{self, Intent, Target, TargetCatalog};
 pub use pads::{AutoMapFinding, AutoMapState};
 pub use render::{check_text, json, text};
 pub use sdl::{SdlFinding, SdlInstall, SdlResult};
+pub use update::{FLATPAK_MINIMUM, UpdateTools};
 
 mod display;
 mod pads;
@@ -23,6 +24,7 @@ mod render;
 mod sdl;
 mod targets;
 mod translations;
+mod update;
 
 /// What `doctor` examines: where the intent dir is, the adapters and what runs.
 pub struct Machine<'a> {
@@ -44,6 +46,9 @@ pub struct Machine<'a> {
     /// command that runs `doctor` detects the display and hands in the matching, as this context
     /// reads no display.
     pub display: &'a dyn Fn(&Intent) -> Result<Option<Matched>, String>,
+    /// What the machine has of the tools a probe needs, asked only when the intent names an
+    /// emulator: the command that runs `doctor` hands in the machine's.
+    pub update: &'a dyn UpdateTools,
 }
 
 /// The adapters, as `doctor` reaches them: the catalog the intent loads with, and the adapter of
@@ -368,10 +373,11 @@ pub fn examine(machine: &Machine<'_>) -> Report {
                         )
                     })
                 }
-                // Their checks arrive with the features; until then nothing uses them.
-                (Some(_), Feature::Update | Feature::Import | Feature::MergeDiscs) => {
-                    Usage::NotUsed
+                (Some(intent), Feature::Update) => {
+                    update::checks(machine, intent).map_or(Usage::NotUsed, Usage::Used)
                 }
+                // Their checks arrive with the features; until then nothing uses them.
+                (Some(_), Feature::Import | Feature::MergeDiscs) => Usage::NotUsed,
             };
             (feature, usage)
         })

@@ -484,3 +484,39 @@ fn a_scale_without_a_largest_multiplier_is_refused() {
 
     assert!(err.message.contains("max"), "{err}");
 }
+
+#[test]
+fn a_stored_value_is_named_by_the_table_of_the_version_asked_about() {
+    let tables = scale();
+
+    // The same stored 1 is `high` below the boundary and `mid` at it.
+    assert_eq!(
+        tables.name_of(&key(), &Value::Integer(1), &v("1.9.9")),
+        Named::Is("high")
+    );
+    assert_eq!(
+        tables.name_of(&key(), &Value::Integer(1), &v("2.0")),
+        Named::Is("mid")
+    );
+}
+
+#[test]
+fn a_stored_value_no_name_goes_by_and_a_version_no_table_holds_say_so() {
+    let tables = scale();
+
+    assert_eq!(
+        tables.name_of(&key(), &Value::Integer(2), &v("1.0")),
+        Named::NoName,
+        "the older table has no 2"
+    );
+    assert_eq!(
+        tables.name_of(&key(), &Value::Integer(1), &v("3.0")),
+        Named::Unknown,
+        "no table holds 3.0"
+    );
+    let other = NativeKey::new("qt-config.ini", Some("Renderer"), "other");
+    assert_eq!(
+        tables.name_of(&other, &Value::Integer(1), &v("2.0")),
+        Named::NotTabled
+    );
+}

@@ -5,6 +5,7 @@ mod support;
 
 use std::sync::Arc;
 
+use emukeep_core::adapters::WriteMoment;
 use emukeep_core::adapters::{
     Adapter, CemuAdapter, CloseMethod, Host, ProcessList, RunState, StartMode,
 };
@@ -200,6 +201,8 @@ fn the_probe_starts_in_a_nested_display_closes_the_window_and_seeds_a_scratch_ml
     let recipe = adapter.probe_recipe(install).expect("a recipe");
 
     assert_eq!(recipe.start, StartMode::NestedDisplay);
+
+    assert_eq!(recipe.writes, WriteMoment::OnClose);
     assert_eq!(recipe.close, CloseMethod::WmDeleteWindow);
     assert_eq!(
         recipe.seed,
@@ -209,5 +212,5 @@ fn the_probe_starts_in_a_nested_display_closes_the_window_and_seeds_a_scratch_ml
         ]
     );
     assert!(recipe.link.is_empty());
-    assert!(!recipe.create_config_folder);
+    assert!(recipe.folders.is_empty());
 }

@@ -19,6 +19,19 @@ pub enum Lookup<T> {
     NotTabled,
 }
 
+/// What a stored value is called at one version, as [`VersionTables::name_of`] answers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Named<'a> {
+    /// The name the version's table gives the value.
+    Is(&'a str),
+    /// A table holds the version, and no name in it is stored as the value.
+    NoName,
+    /// The key has tables, but none holds the version.
+    Unknown,
+    /// The key has no enum table: its values are not named.
+    NotTabled,
+}
+
 /// What a value written on a tabled key becomes at one version.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Translation<'a> {
@@ -280,6 +293,20 @@ impl VersionTables {
             |table| (about(&table.key, key), &table.range),
             version,
         )
+    }
+
+    /// The name `version` gives the stored `value` of `key`: the reverse of [`translate`](Self::translate),
+    /// which is how a config is read back with the tables of the version that wrote it.
+    pub fn name_of(&self, key: &NativeKey, value: &Value, version: &Version) -> Named<'_> {
+        match self.enum_table(key, version) {
+            Lookup::Found(table) => table
+                .values
+                .iter()
+                .find(|(_, stored)| *stored == value)
+                .map_or(Named::NoName, |(name, _)| Named::Is(name)),
+            Lookup::Unknown => Named::Unknown,
+            Lookup::NotTabled => Named::NotTabled,
+        }
     }
 
     /// The largest whole multiplier the target offers on the resolution `key` at `version`.

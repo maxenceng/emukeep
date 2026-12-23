@@ -1,0 +1,57 @@
+//! What a probe needs from the machine, asked of it: gamescope with a headless backend, a Flatpak
+//! new enough to run an app folder, and the room a candidate takes.
+
+use std::path::Path;
+use std::process::Command;
+
+/// Whether `gamescope` is installed and has `--backend headless`. The reason when it does not.
+pub fn gamescope_headless() -> Result<(), String> {
+    let output = Command::new("gamescope")
+        .arg("--help")
+        .output()
+        .map_err(|err| format!("gamescope cannot be run: {err}"))?;
+    let help = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    if help.contains("headless") {
+        Ok(())
+    } else {
+        Err("this gamescope has no headless backend (--backend headless)".to_owned())
+    }
+}
+
+/// The version `flatpak --version` prints, as its numbers.
+pub fn flatpak_version() -> Result<Vec<u64>, String> {
+    let output = Command::new("flatpak")
+        .arg("--version")
+        .output()
+        .map_err(|err| format!("flatpak cannot be run: {err}"))?;
+    parse_flatpak(&String::from_utf8_lossy(&output.stdout))
+        .ok_or_else(|| "flatpak printed no version".to_owned())
+}
+
+/// The numbers of `Flatpak 1.14.10`.
+pub fn parse_flatpak(text: &str) -> Option<Vec<u64>> {
+    let number = text.split_whitespace().last()?;
+    let parts: Option<Vec<u64>> = number.split('.').map(|part| part.parse().ok()).collect();
+    parts.filter(|parts| !parts.is_empty())
+}
+
+/// The bytes free for the user on the filesystem `path` is on.
+pub fn free_space(path: &Path) -> Result<u64, String> {
+    let stat = rustix::fs::statvfs(path).map_err(|err| format!("{}: {err}", path.display()))?;
+    Ok(stat.f_bavail.saturating_mul(stat.f_frsize))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_flatpak;
+
+    #[test]
+    fn a_flatpak_version_line_is_read_as_numbers() {
+        assert_eq!(parse_flatpak("Flatpak 1.14.10\n"), Some(vec![1, 14, 10]));
+        assert_eq!(parse_flatpak("nothing"), None);
+    }
+}

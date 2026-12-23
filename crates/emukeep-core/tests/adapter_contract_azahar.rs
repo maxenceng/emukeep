@@ -5,6 +5,7 @@ mod support;
 
 use std::sync::Arc;
 
+use emukeep_core::adapters::WriteMoment;
 use emukeep_core::adapters::{
     Adapter, AzaharAdapter, CloseMethod, Host, ProcessList, RunState, StartMode,
 };
@@ -149,8 +150,15 @@ fn a_system_that_will_not_list_processes_leaves_it_not_known() {
 
 #[test]
 fn the_probe_recipe_is_the_nested_display_the_close_message_the_seeds_and_the_data_folder() {
-    for fixture in ["azahar-flatpak", "azahar-native"] {
+    for (fixture, data) in [
+        (
+            "azahar-flatpak",
+            ".var/app/org.azahar_emu.Azahar/data/azahar-emu",
+        ),
+        ("azahar-native", ".local/share/azahar-emu"),
+    ] {
         let home = Home::from_fixture(fixture);
+        let data = home.path().join(data);
         let host = Host {
             path: vec![home.path().join("usr/bin")],
             ..Host::at(home.path())
@@ -162,6 +170,8 @@ fn the_probe_recipe_is_the_nested_display_the_close_message_the_seeds_and_the_da
         let recipe = adapter.probe_recipe(&installs[0]).expect("a recipe");
 
         assert_eq!(recipe.start, StartMode::NestedDisplay);
+
+        assert_eq!(recipe.writes, WriteMoment::AtStart);
         assert_eq!(recipe.close, CloseMethod::WmDeleteWindow);
         assert_eq!(
             recipe.seed,
@@ -177,11 +187,11 @@ fn the_probe_recipe_is_the_nested_display_the_close_message_the_seeds_and_the_da
             ],
             "so no update check starts and a copied config never opens the real NAND or SD card"
         );
-        assert!(
-            recipe.create_data_folder,
+        assert_eq!(
+            recipe.folders,
+            [data],
             "so the Citra and Lime3DS migration prompt does not show"
         );
-        assert!(!recipe.create_config_folder);
         assert!(recipe.link.is_empty());
     }
 }

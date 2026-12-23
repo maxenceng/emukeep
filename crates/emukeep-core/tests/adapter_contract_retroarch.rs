@@ -3,6 +3,7 @@
 
 mod support;
 
+use emukeep_core::adapters::WriteMoment;
 use emukeep_core::adapters::{Adapter, CloseMethod, ProcessList, RunState, StartMode};
 use emukeep_core::intent::{NativeKey, Value};
 use support::appimage::StandIn;
@@ -131,6 +132,8 @@ fn the_probe_turns_video_and_audio_off_saves_on_exit_and_closes_on_sigterm() {
         .expect("a recipe");
 
     assert_eq!(recipe.start, StartMode::NoDisplay);
+
+    assert_eq!(recipe.writes, WriteMoment::OnClose);
     assert_eq!(recipe.close, CloseMethod::Sigterm);
     assert_eq!(
         recipe.seed,
@@ -143,6 +146,6 @@ fn the_probe_turns_video_and_audio_off_saves_on_exit_and_closes_on_sigterm() {
             (key("log_to_file"), Value::Boolean(false)),
         ]
     );
-    assert!(!recipe.create_config_folder && !recipe.create_data_folder);
+    assert!(recipe.folders.is_empty());
     assert!(recipe.link.is_empty());
 }

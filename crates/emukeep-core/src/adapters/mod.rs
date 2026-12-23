@@ -18,6 +18,7 @@ mod appimage;
 mod azahar;
 mod binary_version;
 mod bindings;
+mod build;
 mod cemu;
 pub mod codec;
 mod content;
@@ -35,8 +36,10 @@ mod inilines;
 mod launched;
 mod locate;
 mod metainfo;
+mod native_stage;
 mod pcsx2;
 mod player_slot;
+mod probe_stage;
 mod process;
 mod registry;
 pub mod restore;
@@ -44,13 +47,14 @@ mod retroarch;
 mod ryubing;
 mod sdl;
 mod stage;
+mod translate;
 pub mod version;
 mod zip;
 
 pub use adapter::{
     Adapter, AdapterError, CloseMethod, Earlier, GameFiles, GameSettings, GlobalFiles, IdRules,
     Install, InstallKind, Mirrored, OpenFile, OtherConfig, ProbeLink, ProbeRecipe, Run, RunState,
-    StartCommand, StartMode, Unsupported,
+    StartCommand, StartMode, Unsupported, WriteMoment,
 };
 pub use appimage::{
     AppImageRuntime, Extracted, RemembersImages, RunsImage, extract as extract_appimage,
@@ -60,6 +64,7 @@ pub use bindings::{
     BindingFix, Bindings, ControllerIdForm, PadFacts, StagedFile, StoredBinding, StoredId,
     Unreadable,
 };
+pub use build::{Build, BuildRun};
 pub use cemu::{
     AspectRatio, CemuAdapter, ChosenPresets, GraphicPackPreset, GraphicPackRules, PixelSize,
     PresetChoice, PresetPick,
@@ -72,7 +77,9 @@ pub use emudeck::{AutoMap, AutoMapEmulator, EmuDeckAdapter};
 pub use esde::EsDeAdapter;
 pub use generic::GenericFileAdapter;
 pub use host::Host;
+pub use native_stage::{GameStaged, GlobalStaged, Written, describe, stage_game, stage_global};
 pub use pcsx2::Pcsx2Adapter;
+pub use probe_stage::{ProbedEntry, StagedConfig, StagedProbe, stage_for_probe};
 pub use process::{ProcessList, SystemProcesses};
 pub use registry::AdapterRegistry;
 pub use retroarch::RetroArchAdapter;
@@ -80,3 +87,4 @@ pub use ryubing::RyubingAdapter;
 pub use sdl::{SandboxSource, SdlSource, Shipped};
 pub use stage::stage_entries;
 pub(crate) use stage::write_file;
+pub use translate::{Translated, translate_entries};

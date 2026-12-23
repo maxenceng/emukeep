@@ -89,6 +89,10 @@ fn written(key: &NativeKey, value: &Value) -> Result<Value, CodecError> {
 }
 
 impl Codec for GameProfile {
+    fn reopen(&self, text: &str) -> Result<Box<dyn Codec>, CodecError> {
+        Ok(Box::new(Self::open("", text)?))
+    }
+
     fn get(&self, key: &NativeKey) -> Result<Option<Value>, CodecError> {
         Ok(self.effective(key).map(|(_, _, value)| infer_value(&value)))
     }

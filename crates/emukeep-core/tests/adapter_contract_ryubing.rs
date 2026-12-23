@@ -3,6 +3,7 @@
 
 mod support;
 
+use emukeep_core::adapters::WriteMoment;
 use emukeep_core::adapters::{Adapter, CloseMethod, ProcessList, RunState, StartMode, Unsupported};
 use emukeep_core::intent::NativeKey;
 use emukeep_core::intent::Value;
@@ -144,6 +145,8 @@ fn a_build_is_probed_without_a_display_started_headless_and_closed_by_sigterm() 
             .expect("a recipe");
 
         assert_eq!(recipe.start, StartMode::NoDisplay, "{fixture}");
+
+        assert_eq!(recipe.writes, WriteMoment::AtStartWhenMigrating);
         assert_eq!(recipe.close, CloseMethod::Sigterm, "{fixture}");
         assert_eq!(
             recipe.args,
@@ -156,7 +159,7 @@ fn a_build_is_probed_without_a_display_started_headless_and_closed_by_sigterm() 
             "{fixture}"
         );
         assert!(recipe.seed.is_empty(), "{fixture}");
-        assert!(!recipe.create_config_folder && !recipe.create_data_folder);
+        assert!(recipe.folders.is_empty());
         assert!(recipe.link.is_empty());
     }
 }

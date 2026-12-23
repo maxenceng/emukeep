@@ -8,8 +8,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::adapters::build::{self, Shape};
 use crate::adapters::version::{Version, VersionScheme};
-use crate::adapters::{Host, Install, InstallKind, Shipped, StartCommand};
+use crate::adapters::{AdapterError, Build, Host, Install, InstallKind, Shipped, StartCommand};
 use crate::adapters::{flatpak, metainfo};
 
 pub(super) const FLATPAK_ID: &str = "org.DolphinEmu.dolphin-emu";
@@ -172,4 +173,21 @@ fn profiles(config: &Path, kind: &str) -> Vec<(String, PathBuf)> {
             Some((format!("Config/Profiles/{kind}/{name}"), path))
         })
         .collect()
+}
+
+/// The build at `path`: a Flatpak app folder, or an unpacked prefix holding `bin/dolphin-emu`.
+/// Dolphin publishes no AppImage, so one is refused.
+pub(super) fn read_build(path: &Path) -> Result<Build, AdapterError> {
+    let shape = build::shape(path, &BINARIES, &[FLATPAK_ID])?;
+    if matches!(shape, Shape::AppImage(_)) {
+        return Err(AdapterError::Io {
+            path: path.to_owned(),
+            message: "is an AppImage, which Dolphin does not publish: give a Flatpak app folder or an unpacked prefix".to_owned(),
+        });
+    }
+    Ok(shape.build(InstallKind::Native, |shape| match shape {
+        Shape::Flatpak { files, .. } => read_version(&files.join(METAINFO)),
+        Shape::Folder { prefix, .. } => read_version(&prefix.join(METAINFO)),
+        Shape::AppImage(_) => None,
+    }))
 }

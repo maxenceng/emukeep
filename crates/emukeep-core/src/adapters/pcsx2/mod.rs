@@ -6,10 +6,11 @@ use std::sync::Arc;
 
 use super::adapter::{
     Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, GlobalFiles, IdRules, Install,
-    OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
+    OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, WriteMoment, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::bindings::{Bindings, read_sdl_index};
+use super::build::Build;
 use super::codec::{self, Format};
 use super::content::Resources;
 use super::display::ProfileEntries;
@@ -207,6 +208,10 @@ impl Adapter for Pcsx2Adapter {
         .fold(RunState::NotRunning, worse)
     }
 
+    fn read_build(&self, path: &Path) -> Result<Build, AdapterError> {
+        installs::read_build(path, self.runtime.as_ref())
+    }
+
     fn probe_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
         // Observed on the v2.9.219 AppImage, on a scratch config: the Qt build starts in a nested
         // display and SIGTERM to its `pcsx2-qt` process ends it with exit 0. A config without
@@ -225,7 +230,8 @@ impl Adapter for Pcsx2Adapter {
                     Value::Boolean(false),
                 ),
             ],
-        ))
+        )
+        .writing(WriteMoment::AtStartWhenMigrating))
     }
 
     fn display_entries(

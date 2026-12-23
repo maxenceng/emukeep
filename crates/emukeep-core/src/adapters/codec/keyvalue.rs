@@ -566,6 +566,21 @@ impl Codec for KeyValueFile {
             .map(|e| scalar::infer(&self.dialect.decode(self.raw(e)))))
     }
 
+    fn get_saved(&self, key: &NativeKey) -> Result<(Option<Value>, bool), CodecError> {
+        if self.dialect != Dialect::Qt {
+            return Ok((self.get(key)?, false));
+        }
+        self.check_section(key)?;
+        let section = key.section.as_deref();
+        let Some(ix) = self.find(section, &key.key)? else {
+            return Ok((None, false));
+        };
+        let value = self
+            .entry(ix)
+            .map(|e| scalar::infer(&self.dialect.decode(self.raw(e))));
+        Ok((value, self.ignores_value(section, &key.key)?))
+    }
+
     fn set(&mut self, key: &NativeKey, value: &Value) -> Result<(), CodecError> {
         if self.dialect == Dialect::QtGame {
             return self.set_game(key, value);
@@ -684,6 +699,20 @@ impl Codec for KeyValueFile {
 
     fn render(&self) -> &str {
         &self.text
+    }
+
+    fn reopen(&self, text: &str) -> Result<Box<dyn Codec>, CodecError> {
+        Ok(Box::new(Self::open(self.dialect, &self.file, text)?))
+    }
+
+    fn keys(&self) -> Vec<NativeKey> {
+        // Qt's `key\default` and a game's `key\use_global` only qualify the key beside them.
+        let companion = |key: &str| key.ends_with("\\default") || key.ends_with("\\use_global");
+        (0..self.lines.len())
+            .filter_map(|ix| self.entry(ix))
+            .filter(|entry| self.dialect != Dialect::Qt || !companion(&entry.key))
+            .map(|entry| NativeKey::new("", entry.section.as_deref(), &entry.key))
+            .collect()
     }
 }
 

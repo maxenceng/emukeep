@@ -350,3 +350,31 @@ fn yaml_double_quoted_escapes_read_as_the_characters_they_stand_for() {
     codec.set(&key, &held).unwrap();
     assert_eq!(codec.render(), text);
 }
+
+#[test]
+fn a_qt_value_the_emulator_marked_as_its_default_is_hidden_from_a_read_but_not_from_its_save() {
+    // Azahar and Eden save a value equal to their default with `key\default=true`: Qt then reads
+    // the default instead, so `get` sees nothing, but the build that saved it holds that value.
+    let codec = open(
+        Format::QtIni,
+        "f",
+        "[Renderer]\nframe_limit=100\nframe_limit\\default=true\nspeed=@Variant(\\0\\0\\0\\x81\\0\\0\\0\\0\\0\\0\\0\\x64)\nspeed\\default=true\nscale=2\nscale\\default=false\n",
+    )
+    .unwrap();
+    let key = |name: &str| NativeKey::new("f", Some("Renderer"), name);
+
+    assert_eq!(codec.get(&key("frame_limit")).unwrap(), None);
+    assert_eq!(
+        codec.get_saved(&key("frame_limit")).unwrap(),
+        (Some(Value::Integer(100)), true)
+    );
+    assert_eq!(
+        codec.get_saved(&key("speed")).unwrap(),
+        (Some(Value::Integer(100)), true)
+    );
+    assert_eq!(
+        codec.get_saved(&key("scale")).unwrap(),
+        (Some(Value::Integer(2)), false)
+    );
+    assert_eq!(codec.get_saved(&key("absent")).unwrap(), (None, false));
+}

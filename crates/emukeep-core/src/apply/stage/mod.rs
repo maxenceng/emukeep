@@ -4,11 +4,9 @@ use std::path::PathBuf;
 
 use super::layouts::{self, Layouts, Planned};
 use super::placements::{self, Placement};
-use super::{Change, games, global, translate};
+use super::{Change, games, global};
 use crate::adapters::display::ProfileEntries;
-use crate::adapters::{
-    Adapter, AdapterError, GameFiles, Install, OpenFile, PlacedFolder, stage_entries,
-};
+use crate::adapters::{Adapter, GameFiles, Install, OpenFile, PlacedFolder, stage_global};
 use crate::display::Matched;
 use crate::intent::{Intent, NativeEntry, NativeKey, Scope};
 
@@ -158,18 +156,21 @@ pub(super) fn stage(
             }
         }
         let global: Vec<&NativeEntry> = named.iter().copied().chain(&profile_entries).collect();
-        let translated = translate::entries(adapter, &install, &global)?;
-        let mut entries = translated.entries;
-        // What the target keeps in two files is written to both in this one run, which is saved
-        // and put back as one.
-        let mirrored = adapter.mirror(&entries).map_err(describe)?;
-        entries.extend(mirrored.entries);
-        for warning in translated.warnings.into_iter().chain(mirrored.warnings) {
+        // The one staging `check-update` takes too; what the target keeps in two files is written
+        // to both in this one run, which is saved and put back as one.
+        let staged_global = stage_global(adapter, &install, &global)?;
+        let entries = staged_global.entries();
+        for warning in staged_global.warnings {
             if !warnings.contains(&warning) {
                 warnings.push(warning);
             }
         }
-        let own = stage_entries(adapter, &install, &entries).map_err(describe)?;
+        let own: Vec<OpenFile> = staged_global
+            .files
+            .into_iter()
+            .map(|(_, open)| open)
+            .filter(OpenFile::changed)
+            .collect();
         let global = global::stage(adapter, intent, name, &install, own, display)?;
         for warning in global.warnings {
             if !warnings.contains(&warning) {
@@ -332,15 +333,7 @@ fn logical_files(entries: &[NativeEntry]) -> Vec<&str> {
     files
 }
 
-/// What an adapter's refusal says, with a file that is there and could not be read said so.
-pub(super) fn describe(err: AdapterError) -> String {
-    match err {
-        AdapterError::Io { path, message } => {
-            format!("{} could not be read: {message}", path.display())
-        }
-        other => other.to_string(),
-    }
-}
+pub(super) use crate::adapters::describe;
 
 #[cfg(test)]
 mod tests;

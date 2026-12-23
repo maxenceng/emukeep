@@ -5,6 +5,7 @@ mod support;
 
 use std::sync::Arc;
 
+use emukeep_core::adapters::WriteMoment;
 use emukeep_core::adapters::{Adapter, DuckstationAdapter, Host};
 use emukeep_core::intent::{NativeKey, Value};
 use support::appimage::StandIn;
@@ -217,6 +218,7 @@ fn the_probe_recipe_is_what_the_probe_observed() {
     // main window's geometry was only saved on exit with `NoDesktopFile` set, which keeps
     // DuckStation from asking whether to create a launcher shortcut.
     assert_eq!(recipe.start, StartMode::NestedDisplay);
+    assert_eq!(recipe.writes, WriteMoment::OnClose);
     assert_eq!(recipe.close, CloseMethod::Sigterm);
     assert_eq!(
         recipe.seed,

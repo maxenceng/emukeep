@@ -283,6 +283,10 @@ fn is_null(text: &str) -> bool {
 }
 
 impl Codec for YamlFile {
+    fn reopen(&self, text: &str) -> Result<Box<dyn Codec>, CodecError> {
+        Ok(Box::new(Self::open(&self.file, text)?))
+    }
+
     fn get(&self, key: &NativeKey) -> Result<Option<Value>, CodecError> {
         let segments = path::segments(key.section.as_deref());
         let Spot::Block(block) = self.walk(&segments)? else {

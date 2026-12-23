@@ -221,3 +221,35 @@ fn no_context_names_launch() {
         );
     }
 }
+
+/// `update` reads the intent's channel settings and the adapters' builds, recipes and staging, and
+/// nothing else: the verdict of another context reaches it as a value the CLI hands in. The layout
+/// vocabulary is shared, and `x11` and `procs` belong to no context.
+#[test]
+fn update_depends_on_intent_and_adapters_only() {
+    for module in contexts_but("update") {
+        if matches!(module.as_str(), "intent" | "adapters" | "layout") {
+            continue;
+        }
+        let offenders = naming("update", &module);
+        assert!(
+            offenders.is_empty(),
+            "update names {module} in {offenders:?}"
+        );
+    }
+}
+
+/// Only `doctor` reads `update` (what its machine offers), and the CLI composes the rest.
+#[test]
+fn no_context_but_doctor_names_update() {
+    for context in contexts_but("update") {
+        if context == "doctor" {
+            continue;
+        }
+        let offenders = naming(&context, "update");
+        assert!(
+            offenders.is_empty(),
+            "{context} names update in {offenders:?}"
+        );
+    }
+}

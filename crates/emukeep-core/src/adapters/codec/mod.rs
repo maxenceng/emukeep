@@ -74,6 +74,15 @@ pub trait Codec {
     /// uses its own default, which is also why `set` does not count it as held.
     fn get(&self, key: &NativeKey) -> Result<Option<Value>, CodecError>;
 
+    /// What a program that saved this file left at an entry: the value written, and whether the
+    /// format marks it as the program's own default (Qt-INI's `key\default=true`, which an
+    /// emulator writes when the value is its default). [`get`](Self::get) hides such a value, as
+    /// Qt does when it reads it; the program that saved it wrote its own default there, so that
+    /// is the value it holds.
+    fn get_saved(&self, key: &NativeKey) -> Result<(Option<Value>, bool), CodecError> {
+        Ok((self.get(key)?, false))
+    }
+
     /// Makes the entry hold `value`. A value it already holds, and that the format already
     /// honours, changes no bytes: in Qt-INI a held value whose `key\default` is `true` still gets
     /// `key\default=false` written, because Qt ignores the value until then. A missing entry is
@@ -119,6 +128,22 @@ pub trait Codec {
 
     /// The file as it now stands.
     fn render(&self) -> &str;
+
+    /// A codec of the same format on `text`, which is how a file is read back from another place
+    /// once something else has written it: `check-update` reads the config a probed build saved.
+    /// A codec that cannot says so.
+    fn reopen(&self, _text: &str) -> Result<Box<dyn Codec>, CodecError> {
+        Err(CodecError::new(
+            "",
+            "this file cannot be read back from other text",
+        ))
+    }
+
+    /// The keys the file holds, each with its section and with an empty `file`: what a build left
+    /// in a config beyond what was staged. Empty for a format that does not list them.
+    fn keys(&self) -> Vec<NativeKey> {
+        Vec::new()
+    }
 
     /// Whether the file is content placed whole from the intent's `files/` (a cheat, a patch, a
     /// preset), not a config the emulator edits. Saving content replaces what is at the path, a

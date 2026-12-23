@@ -140,10 +140,53 @@ fn turbo_speed_is_not_a_desktop_key() {
 }
 
 #[test]
-fn azahar_versions_are_dotted_numbers_and_a_pre_release_is_none() {
+fn azahar_versions_are_dotted_numbers_and_a_pre_release_comes_before_its_release() {
     assert!(version("2127.0") == version("2127"));
     assert!(version("2127.1.1") > version("2127.1"));
-    assert!(azahar().version("2127.0-rc1").is_none());
+    let order = [
+        "2127.1.1",
+        "2128.0-alpha1",
+        "2128.0-alpha2",
+        "2128.0-beta1",
+        "2128.0-rc1",
+        "2128.0-rc10",
+        "2128",
+        "2128.0.1",
+    ];
+    for pair in order.windows(2) {
+        assert!(version(pair[0]) < version(pair[1]), "{pair:?}");
+    }
+    for text in ["2128.0-gamma1", "2128.0-alpha", "2128.0-rc1-2", "1.2.3.4"] {
+        assert!(azahar().version(text).is_none(), "{text}");
+    }
+}
+
+#[test]
+fn an_azahar_pre_release_is_written_back_as_its_tag_is() {
+    for text in [
+        "2124",
+        "2127.1",
+        "2127.1.1",
+        "2128.0-alpha1",
+        "2127.0-rc5",
+        "2126.1-beta2",
+    ] {
+        assert_eq!(azahar().scheme().format(&version(text)), text);
+    }
+}
+
+#[test]
+fn an_azahar_pre_release_past_every_range_is_still_unknown_to_the_tables() {
+    let key = key("qt-config.ini", "Layout", "layout_option");
+
+    assert!(matches!(
+        azahar().enum_table(&key, &version("2127.1.1")),
+        Lookup::Found(_)
+    ));
+    assert!(matches!(
+        azahar().enum_table(&key, &version("2128.0-alpha1")),
+        Lookup::Unknown
+    ));
 }
 
 #[test]

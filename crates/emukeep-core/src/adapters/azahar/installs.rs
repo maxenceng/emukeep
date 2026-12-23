@@ -11,10 +11,12 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use super::binary;
+use crate::adapters::build::{self, Shape};
 use crate::adapters::locate::Located;
 use crate::adapters::version::{Version, VersionScheme};
 use crate::adapters::{
-    AppImageRuntime, Host, Install, InstallKind, Shipped, StartCommand, appimage, flatpak, metainfo,
+    AdapterError, AppImageRuntime, Build, Host, Install, InstallKind, Shipped, StartCommand,
+    appimage, flatpak, metainfo,
 };
 
 /// Azahar's app id: the Flatpak's, and what its metainfo file is named after.
@@ -126,6 +128,11 @@ impl Location {
         }
     }
 
+    /// The folder Azahar keeps everything but its config in.
+    pub fn data_folder(&self) -> &Path {
+        &self.data_folder
+    }
+
     /// How the install is started: the AppImage itself, `flatpak run`, or the binary on `PATH`.
     pub fn start(&self) -> Option<StartCommand> {
         Some(match &self.origin {
@@ -164,26 +171,48 @@ impl Location {
     }
 
     fn version(&self, runtime: &dyn AppImageRuntime) -> Option<Version> {
-        match &self.origin {
-            Origin::AppImage(image) => {
-                let extracted = appimage::extract(runtime, image, APPIMAGE_BINARY).ok()?;
-                binary::version_of(&extracted.root().join(APPIMAGE_BINARY))
-            }
-            Origin::Flatpak(files) => newest_in(&files.join("share/metainfo"))
-                .or_else(|| binary::version_of(&files.join("bin").join(BINARY))),
-            Origin::Native(binary) => {
-                // The metainfo is where a package puts it, beside `bin`, wherever a link goes.
-                let packaged = binary
-                    .parent()
-                    .and_then(Path::parent)
-                    .and_then(|prefix| newest_in(&prefix.join("share/metainfo")));
-                packaged.or_else(|| binary::version_of(binary))
-            }
-        }
+        version_of(&self.origin, runtime)
     }
 }
 
 /// The newest release the Azahar metainfo in `dir` lists.
 fn newest_in(dir: &Path) -> Option<Version> {
-    metainfo::newest_for_app(dir, FLATPAK_ID, VersionScheme::Dotted)
+    metainfo::newest_for_app(dir, FLATPAK_ID, VersionScheme::DottedPre)
+}
+
+/// The version of what `origin` is: the same for an install of the user's and a build to probe.
+fn version_of(origin: &Origin, runtime: &dyn AppImageRuntime) -> Option<Version> {
+    match origin {
+        Origin::AppImage(image) => {
+            let extracted = appimage::extract(runtime, image, APPIMAGE_BINARY).ok()?;
+            binary::version_of(&extracted.root().join(APPIMAGE_BINARY))
+        }
+        Origin::Flatpak(files) => newest_in(&files.join("share/metainfo"))
+            .or_else(|| binary::version_of(&files.join("bin").join(BINARY))),
+        Origin::Native(binary) => {
+            // The metainfo is where a package puts it, beside `bin`, wherever a link goes.
+            let packaged = binary
+                .parent()
+                .and_then(Path::parent)
+                .and_then(|prefix| newest_in(&prefix.join("share/metainfo")));
+            packaged.or_else(|| binary::version_of(binary))
+        }
+    }
+}
+
+/// The build at `path`: an AppImage, a Flatpak app folder, or an unpacked folder holding the
+/// executable, with its version read as an install's is.
+pub(super) fn read_build(
+    path: &Path,
+    runtime: &dyn AppImageRuntime,
+) -> Result<Build, AdapterError> {
+    let shape = build::shape(path, &[BINARY], &[FLATPAK_ID])?;
+    Ok(shape.build(InstallKind::Native, |shape| {
+        let origin = match shape {
+            Shape::AppImage(image) => Origin::AppImage(image.clone()),
+            Shape::Flatpak { files, .. } => Origin::Flatpak(files.clone()),
+            Shape::Folder { executable, .. } => Origin::Native(executable.clone()),
+        };
+        version_of(&origin, runtime)
+    }))
 }

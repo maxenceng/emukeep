@@ -2,6 +2,7 @@
 
 mod support;
 
+use emukeep_core::adapters::WriteMoment;
 use emukeep_core::adapters::{Adapter, DolphinAdapter, Host};
 use emukeep_core::intent::{NativeKey, Value};
 use support::contract::{Case, FakeProcesses, run};
@@ -135,6 +136,7 @@ fn the_probe_recipe_is_what_the_probe_observed() {
     // The Flatpak has no `dolphin-emu-nogui`: the Qt build runs in a nested display and
     // SIGTERM makes it save its config and exit.
     assert_eq!(recipe.start, StartMode::NestedDisplay);
+    assert_eq!(recipe.writes, WriteMoment::OnClose);
     assert_eq!(recipe.close, CloseMethod::Sigterm);
     assert_eq!(
         recipe.seed,

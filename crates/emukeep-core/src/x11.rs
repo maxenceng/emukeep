@@ -1,6 +1,9 @@
 //! Closing an emulator's window the way its close button does: `WM_DELETE_WINDOW`, sent over
 //! x11rb. No tool such as `xdotool` is run: under gamescope `xdotool windowquit` sends a message
 //! gamescope does not handle, and `windowclose` destroys the window instead of closing it.
+//!
+//! No context owns this: `launch` closes the emulator it started on the user's display, and
+//! `update` closes the build it probes on gamescope's.
 
 use std::collections::BTreeSet;
 
@@ -17,11 +20,28 @@ pub trait Windows {
     /// Sends `WM_DELETE_WINDOW` to the main window of a process whose host pid is one of `pids`;
     /// whether it found one to send to.
     fn close(&self, pids: &BTreeSet<u32>) -> bool;
+
+    /// Whether a window of such a process is up, without sending it anything. A server that has
+    /// none to ask says no.
+    fn has_window(&self, _pids: &BTreeSet<u32>) -> bool {
+        false
+    }
 }
 
-/// The X server of `$DISPLAY`.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct SystemWindows;
+/// An X server: the one `$DISPLAY` names, or another one, such as the nested display of a probe.
+#[derive(Debug, Default, Clone)]
+pub struct SystemWindows {
+    display: Option<String>,
+}
+
+impl SystemWindows {
+    /// The X server `display` names (`:1`), whatever `$DISPLAY` is.
+    pub fn on_display(display: impl Into<String>) -> Self {
+        Self {
+            display: Some(display.into()),
+        }
+    }
+}
 
 /// How deep below the root a client's window may be: a window manager's frames sit between.
 const DEPTH: usize = 4;
@@ -61,12 +81,20 @@ pub(super) fn owned(
 
 impl Windows for SystemWindows {
     fn close(&self, pids: &BTreeSet<u32>) -> bool {
-        close_on_server(pids).unwrap_or(false)
+        close_on_server(self.display.as_deref(), pids, true).unwrap_or(false)
+    }
+
+    fn has_window(&self, pids: &BTreeSet<u32>) -> bool {
+        close_on_server(self.display.as_deref(), pids, false).unwrap_or(false)
     }
 }
 
-fn close_on_server(pids: &BTreeSet<u32>) -> Result<bool, Box<dyn std::error::Error>> {
-    let (connection, screen) = RustConnection::connect(None)?;
+fn close_on_server(
+    display: Option<&str>,
+    pids: &BTreeSet<u32>,
+    send: bool,
+) -> Result<bool, Box<dyn std::error::Error>> {
+    let (connection, screen) = RustConnection::connect(display)?;
     let root = connection.setup().roots[screen].root;
     let atom = |name: &[u8]| -> Result<Atom, Box<dyn std::error::Error>> {
         Ok(connection.intern_atom(false, name)?.reply()?.atom)
@@ -109,6 +137,9 @@ fn close_on_server(pids: &BTreeSet<u32>) -> Result<bool, Box<dyn std::error::Err
     let Some(window) = choose(&candidates) else {
         return Ok(false);
     };
+    if !send {
+        return Ok(true);
+    }
     let event = ClientMessageEvent::new(
         32,
         window,
@@ -116,7 +147,10 @@ fn close_on_server(pids: &BTreeSet<u32>) -> Result<bool, Box<dyn std::error::Err
         [delete, x11rb::CURRENT_TIME, 0, 0, 0],
     );
     connection.send_event(false, window, EventMask::NO_EVENT, event)?;
-    connection.flush()?;
+    // A request only written is lost when the connection closes before the server reads it: a
+    // release build drops it right after the write, and Azahar never got the close. A request
+    // with a reply is answered only once the server has handled every request before it.
+    connection.get_input_focus()?.reply()?;
     Ok(true)
 }
 
