@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 pub struct Snapshot {
     /// Each path with its bytes, or `None` where there was no file.
     files: Vec<(PathBuf, Option<Vec<u8>>)>,
+    /// The folders taken whole, so a file a build adds to one is found.
+    folders: Vec<PathBuf>,
 }
 
 impl Snapshot {
@@ -17,12 +19,14 @@ impl Snapshot {
     pub fn take(paths: &[PathBuf]) -> Result<Self, String> {
         let mut files: Vec<(PathBuf, Option<Vec<u8>>)> = Vec::new();
         let mut pending: Vec<PathBuf> = paths.to_vec();
+        let mut folders = Vec::new();
         while let Some(path) = pending.pop() {
             if files.iter().any(|(seen, _)| *seen == path) {
                 continue;
             }
             match fs::metadata(&path) {
                 Ok(meta) if meta.is_dir() => {
+                    folders.push(path.clone());
                     let entries = fs::read_dir(&path)
                         .map_err(|err| format!("{} cannot be read: {err}", path.display()))?;
                     pending.extend(entries.filter_map(Result::ok).map(|entry| entry.path()));
@@ -38,7 +42,7 @@ impl Snapshot {
                 Err(err) => return Err(format!("{} cannot be read: {err}", path.display())),
             }
         }
-        Ok(Self { files })
+        Ok(Self { files, folders })
     }
 
     /// Puts back every file that is not as it was and returns them. The reason, when one could not
@@ -60,12 +64,40 @@ impl Snapshot {
             }
             changed.push(path.clone());
         }
+        for folder in &self.folders {
+            for added in files_under(folder) {
+                if !self.files.iter().any(|(known, _)| *known == added) {
+                    match fs::remove_file(&added) {
+                        Ok(()) => {}
+                        Err(err) => stuck.push(format!("{}: {err}", added.display())),
+                    }
+                    changed.push(added);
+                }
+            }
+        }
         if stuck.is_empty() {
             Ok(changed)
         } else {
             Err(format!("could not be put back: {}", stuck.join("; ")))
         }
     }
+}
+
+/// Every file under `dir`, links included, as they are listed.
+fn files_under(dir: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut pending = vec![dir.to_owned()];
+    while let Some(next) = pending.pop() {
+        for entry in fs::read_dir(&next).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                pending.push(path);
+            } else {
+                found.push(path);
+            }
+        }
+    }
+    found
 }
 
 fn put(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
@@ -82,6 +114,23 @@ fn put(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_created_in_a_folder_that_was_taken_is_removed_and_reported() {
+        let dir = tempfile::tempdir().expect("dir");
+        let keys = dir.path().join("keys");
+        fs::create_dir_all(keys.join("sub")).expect("mkdir");
+        fs::write(keys.join("prod.keys"), "k").expect("write");
+        let snapshot = Snapshot::take(std::slice::from_ref(&keys)).expect("taken");
+
+        fs::write(keys.join("leak.keys"), "new").expect("write");
+        fs::write(keys.join("sub/deep.keys"), "new").expect("write");
+        let undone = snapshot.restore().expect("restored");
+
+        assert_eq!(undone.len(), 2, "{undone:?}");
+        assert!(!keys.join("leak.keys").exists() && !keys.join("sub/deep.keys").exists());
+        assert_eq!(fs::read_to_string(keys.join("prod.keys")).expect("read"), "k");
+    }
 
     #[test]
     fn a_changed_a_created_and_a_deleted_file_are_each_put_back_from_their_bytes() {

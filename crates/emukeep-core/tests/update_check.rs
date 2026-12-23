@@ -274,3 +274,28 @@ fn the_downgrade_guard_applies_to_a_version_that_came_from_the_release_tag() {
 
     assert_eq!(report.exit_code(), 3, "{}", report.text());
 }
+
+#[test]
+fn edens_keys_are_a_link_to_the_real_folder_and_a_file_written_through_it_is_removed() {
+    let probe = probe(WANTS, "v0.3.0");
+    with_keys(&probe);
+    let real = probe.home.path().join(".local/share/eden/keys");
+    let seen = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let record = seen.clone();
+    let machine = Machine::new(move |vars| {
+        let keys = Path::new(&vars["XDG_DATA_HOME"]).join("eden/keys");
+        *record.borrow_mut() = fs::read_link(&keys).ok();
+        // The build writes into what it believes is its own keys folder.
+        fs::write(keys.join("leaked.keys"), "new").expect("write through the link");
+    });
+
+    let report = run(&probe, &machine);
+
+    assert_eq!(seen.borrow().as_deref(), Some(real.as_path()), "a link to the real folder");
+    assert!(!real.join("leaked.keys").exists(), "nothing stays in the user's keys");
+    assert!(
+        matches!(&report.verdict, Verdict::Inconclusive(why) if why.contains("restored")),
+        "{report:?}"
+    );
+    assert_eq!(fs::read_to_string(real.join("prod.keys")).expect("read"), "key = value\n");
+}
