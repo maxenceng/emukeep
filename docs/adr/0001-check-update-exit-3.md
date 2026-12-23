@@ -30,3 +30,6 @@ a timer should stop retrying it. An inconclusive probe may be worth running agai
 - A script treats 0 as go, 1 as read the report, 2 as retry or look, 3 as fix the request.
 - `emukeep check-update` is the one command with more than two exits; its documentation says so.
 - Any new refusal reason is exit 3, never 2.
+- An emulator with no native entries in the intent exits 0, not 3, though no build is started:
+  nothing of the intent can be lost, so the update is safe and a timer reading 0 as go is right. A
+  refusal is a request that cannot be probed; an empty one has nothing to probe.

@@ -126,8 +126,8 @@ impl Report {
         self
     }
 
-    /// 0 when every entry was kept, 1 when any was not, 2 when the probe could not tell, 3 when
-    /// nothing was probed.
+    /// 0 when every entry was kept (none to judge included), 1 when any was not, 2 when the probe
+    /// could not tell, 3 when the request was refused and nothing was probed.
     pub fn exit_code(&self) -> u8 {
         match self.verdict {
             Verdict::Intact => 0,

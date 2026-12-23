@@ -18,6 +18,38 @@ pub struct Copy {
     pub game: Option<String>,
     /// The file as the build was given it, read the way the build's save is read back.
     pub given: Box<dyn Codec>,
+    /// The bytes and the stamp of the copy as it was written, to tell whether the build saved it.
+    given_bytes: Vec<u8>,
+    stamp: Stamp,
+}
+
+/// What changes when a file is written: its time, its inode (a save renamed into place) and size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Stamp {
+    modified: Option<std::time::SystemTime>,
+    inode: u64,
+    len: u64,
+}
+
+impl Stamp {
+    fn of(path: &Path) -> std::io::Result<Self> {
+        use std::os::unix::fs::MetadataExt as _;
+        let meta = fs::metadata(path)?;
+        Ok(Self {
+            modified: meta.modified().ok(),
+            inode: meta.ino(),
+            len: meta.len(),
+        })
+    }
+}
+
+impl Copy {
+    /// Whether the build left the copy as it was given: the same bytes, never written again. A
+    /// copy that cannot be read is not said to be untouched; reading it back says why.
+    pub fn untouched(&self) -> bool {
+        Stamp::of(&self.scratch).is_ok_and(|now| now == self.stamp)
+            && fs::read(&self.scratch).is_ok_and(|now| now == self.given_bytes)
+    }
 }
 
 /// What the build is started on.
@@ -106,6 +138,7 @@ pub fn prepare(
         let scratch = layout.of(&config.open.path);
         let text = layout.rewrite(config.open.codec.render());
         write(&scratch, text.as_bytes())?;
+        let stamp = Stamp::of(&scratch).map_err(|err| format!("{}: {err}", scratch.display()))?;
         let given = config
             .open
             .codec
@@ -117,6 +150,8 @@ pub fn prepare(
             file: config.file,
             game: config.game,
             given,
+            given_bytes: text.into_bytes(),
+            stamp,
         });
     }
     // What counts as the build saving: a write to one of its config files, the ones it is given,
@@ -155,6 +190,33 @@ pub fn prepare(
         watched,
         linked,
     })
+}
+
+impl Prepared {
+    /// What to say of each copy holding an entry that the build did not save: its entries are
+    /// judged as it was given. A build saves only what it loaded (RetroArch with no core writes no
+    /// options file), so such a copy does not make the probe inconclusive, but the report says so.
+    pub fn unsaved(&self) -> Vec<String> {
+        self.copies
+            .iter()
+            .filter(|copy| {
+                self.entries
+                    .iter()
+                    .any(|entry| entry.file == copy.file && entry.game == copy.game)
+            })
+            .filter(|copy| copy.untouched())
+            .map(|copy| {
+                let of = copy
+                    .game
+                    .as_ref()
+                    .map_or(String::new(), |game| format!(" of game {game}"));
+                format!(
+                    "{}{of} was not saved by the build: its entries are judged as it was given",
+                    copy.file
+                )
+            })
+            .collect()
+    }
 }
 
 fn seed_text(value: &Value) -> String {

@@ -113,9 +113,13 @@ pub fn check(
         return Report::inconclusive(target, "the build's version cannot be read").about(builds);
     };
     let entries: Vec<&NativeEntry> = intent.entries_of(target);
+    // Intact, not refused: with no entry to judge, the update loses nothing of the intent, and a
+    // timer reading 0 as go is right. Recorded in ADR 0001.
     if entries.is_empty() {
-        return Report::judged(target, builds, Vec::new())
-            .noting("the intent has no native entries for this emulator, so nothing was probed");
+        return Report::judged(target, builds, Vec::new()).noting(
+            "the intent has no native entries for this emulator: there is nothing an update could \
+             lose, so no build was started",
+        );
     }
     let mut notes = Vec::new();
     if intent.entries().iter().any(|entry| {
@@ -344,6 +348,8 @@ fn run_in(
         report
             .notes
             .push("the build found nothing to migrate and wrote no config: it was closed, and each entry is kept as the build was given it".to_owned());
+    } else {
+        report.notes.extend(prepared.unsaved());
     }
     Ok(report)
 }

@@ -134,6 +134,49 @@ fn a_build_that_saves_what_it_was_given_is_intact_and_the_real_home_is_byte_iden
 }
 
 #[test]
+fn an_emulator_with_no_entries_is_intact_without_starting_the_build() {
+    let probe = probe("", "v0.3.0");
+    with_keys(&probe);
+    let machine = Machine::new(|_| {});
+
+    let report = run(&probe, &machine);
+
+    assert_eq!(report.exit_code(), 0, "{}", report.text());
+    assert!(machine.launches.borrow().is_empty(), "no build is started");
+    assert!(
+        report.text().contains("nothing an update could lose"),
+        "{}",
+        report.text()
+    );
+}
+
+#[test]
+fn a_file_the_build_did_not_save_is_named_and_its_entries_judged_as_given() {
+    let probe = probe(
+        &format!("{WANTS}[game.0100000000010000.\"custom.ini\".System]\nuse_docked_mode = 0\n"),
+        "v0.3.0",
+    );
+    with_keys(&probe);
+    // The global file is saved (a line added), the game's is not touched.
+    let machine = Machine::new(edits(|text| format!("{text}\n")));
+
+    let report = run(&probe, &machine);
+
+    assert_eq!(report.verdict, Verdict::Intact, "{}", report.text());
+    let unsaved: Vec<&String> = report
+        .notes
+        .iter()
+        .filter(|note| note.contains("was not saved by the build"))
+        .collect();
+    assert_eq!(unsaved.len(), 1, "{:?}", report.notes);
+    assert!(
+        unsaved[0].contains("custom.ini of game 0100000000010000"),
+        "{}",
+        unsaved[0]
+    );
+}
+
+#[test]
 fn a_build_that_resets_a_value_is_affected_naming_the_entry() {
     let probe = probe(WANTS, "v0.3.0");
     with_keys(&probe);
