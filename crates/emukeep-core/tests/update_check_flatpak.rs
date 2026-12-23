@@ -98,9 +98,18 @@ fn a_flatpak_build_is_run_by_its_app_folder_with_the_scratch_inside_the_apps_own
     assert_eq!(launch.program.to_str(), Some("flatpak"));
     assert_eq!(launch.flatpak_app.as_deref(), Some(APP));
     let args = launch.args.join(" ");
-    assert!(args.contains(&format!("--app-path={}", setup.build.display())), "{args}");
-    assert!(args.contains("--nofilesystem=host") && args.contains("--nofilesystem=home"), "{args}");
-    let scratch = setup.home.path().join(format!(".var/app/{APP}/emukeep-scratch"));
+    assert!(
+        args.contains(&format!("--app-path={}", setup.build.display())),
+        "{args}"
+    );
+    assert!(
+        args.contains("--nofilesystem=host") && args.contains("--nofilesystem=home"),
+        "{args}"
+    );
+    let scratch = setup
+        .home
+        .path()
+        .join(format!(".var/app/{APP}/emukeep-scratch"));
     let vars = probe::variables(&launch);
     for name in ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"] {
         assert!(
@@ -120,12 +129,8 @@ fn a_flatpak_build_is_run_by_its_app_folder_with_the_scratch_inside_the_apps_own
 fn a_sandbox_that_does_not_redirect_stops_the_probe_before_the_emulator_is_started() {
     let setup = setup();
     let machine = Machine::new(|_| {});
-    *machine.sandbox.borrow_mut() = Some(vec![
-        Some("/the/real/config".to_owned()),
-        None,
-        None,
-        None,
-    ]);
+    *machine.sandbox.borrow_mut() =
+        Some(vec![Some("/the/real/config".to_owned()), None, None, None]);
 
     let report = run(&setup, &machine);
 
@@ -189,7 +194,11 @@ fn ryubings_flatpak_is_refused_naming_why_and_nothing_is_probed() {
         .expect("an adapter");
     let build = home.path().join("publish");
     fs::create_dir_all(&build).expect("mkdir");
-    fs::write(build.join("Ryujinx"), support::ryubing::binary("1.4.15+5716537")).expect("write");
+    fs::write(
+        build.join("Ryujinx"),
+        support::ryubing::binary("1.4.15+5716537"),
+    )
+    .expect("write");
     fs::set_permissions(build.join("Ryujinx"), fs::Permissions::from_mode(0o755)).expect("chmod");
     let machine = Machine::new(|_| {});
     let ports = probe::Ports(machine.clone());

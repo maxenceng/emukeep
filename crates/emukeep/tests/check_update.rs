@@ -18,7 +18,11 @@ fn write(home: &Path, relative: &str, text: &str) {
 
 fn generic_home() -> tempfile::TempDir {
     let home = tempfile::tempdir().expect("temp dir");
-    write(home.path(), ".config/demo/config.yml", "Video:\n  Scale: 100\n");
+    write(
+        home.path(),
+        ".config/demo/config.yml",
+        "Video:\n  Scale: 100\n",
+    );
     write(home.path(), ".config/emukeep/emulators/demo.toml", GENERIC);
     home
 }
@@ -72,7 +76,11 @@ fn naming_no_build_is_refused_with_exit_3_and_says_what_to_give() {
     let output = check_update(home.path(), &["demo"]);
 
     assert_eq!(output.status.code(), Some(3), "{}", stdout(&output));
-    assert!(stdout(&output).contains("--build PATH or --candidate"), "{}", stdout(&output));
+    assert!(
+        stdout(&output).contains("--build PATH or --candidate"),
+        "{}",
+        stdout(&output)
+    );
 }
 
 #[test]
@@ -91,7 +99,11 @@ fn a_generic_target_is_refused_with_exit_3_naming_why() {
     let output = check_update(home.path(), &["demo", "--build", "/nowhere"]);
 
     assert_eq!(output.status.code(), Some(3), "{}", stdout(&output));
-    assert!(stdout(&output).contains("generic target"), "{}", stdout(&output));
+    assert!(
+        stdout(&output).contains("generic target"),
+        "{}",
+        stdout(&output)
+    );
 }
 
 #[test]
