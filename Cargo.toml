@@ -22,6 +22,11 @@ tempfile = "3"
 libloading = "0.9"
 # Talks to an X server in pure Rust (no libxcb): RandR's outputs and sizes, and gamescope's root atom.
 x11rb = { version = "0.13", default-features = false, features = ["randr"] }
+# Signals to a process and its group, without `unsafe` or a libc binding: already in the tree through x11rb,
+# which is what makes it free; `process` is what kills a hook or an emulator that will not close.
+rustix = { version = "1", default-features = false, features = ["std", "process"] }
+# Catches SIGTERM and SIGINT (a safe wrapper over sigaction) so `launch` can pass them to the emulator it stays the parent of.
+signal-hook = { version = "0.4", default-features = false }
 # Pure Rust inflate, with no default features (no SIMD checksum): reads the deflated entries of the zip files emulators ship.
 miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
 
