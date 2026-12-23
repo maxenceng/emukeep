@@ -6,7 +6,10 @@ use std::io::{Read as _, Write as _};
 use std::path::Path;
 use std::time::Duration;
 
+use std::sync::Arc;
+
 use ureq::Agent;
+use ureq::tls::{TlsConfig, TlsProvider};
 
 use crate::update::candidate::{Http, Reply};
 
@@ -20,8 +23,16 @@ const API_LIMIT: u64 = 8 * 1024 * 1024;
 /// The real network.
 pub struct SystemHttp;
 
+// ring's provider is marked deprecated only for lacking post-quantum key exchange, which the
+// release servers do not need.
+#[allow(deprecated)]
 fn agent(wait: Duration) -> Agent {
+    let tls = TlsConfig::builder()
+        .provider(TlsProvider::Rustls)
+        .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
+        .build();
     Agent::config_builder()
+        .tls_config(tls)
         .timeout_global(Some(wait))
         .timeout_connect(Some(Duration::from_secs(10)))
         .http_status_as_error(false)
