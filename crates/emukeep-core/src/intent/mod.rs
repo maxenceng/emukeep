@@ -14,7 +14,8 @@ pub use load::load;
 pub use locate::{IntentDir, IntentDirSource, LocateError, locate};
 pub use model::{
     Aspect, Content, ContentRef, DEFAULT_PROFILE, Device, DisplayProfile, Element, Enabling,
-    FileFormat, GenericFile, GpuClass, Hotkey, HotkeyEntry, Intent, Layout, Motion, NativeEntry,
+    FileFormat, GameLaunch, GenericFile, GpuClass, Hotkey, HotkeyEntry, Intent, Launch, Layout,
+    Motion, NativeEntry,
     NativeKey, Nintendo, ProcessSpec, ProfileMatch, RenderTarget, Scope, Setting, Target,
     TargetKind, Value,
 };

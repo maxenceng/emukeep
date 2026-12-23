@@ -23,6 +23,7 @@ pub struct Intent {
     pub(super) hotkeys: Option<HotkeyEntry>,
     pub(super) players: Vec<String>,
     pub(super) content: Vec<ContentRef>,
+    pub(super) game_launches: Vec<GameLaunch>,
 }
 
 impl Intent {
@@ -83,6 +84,59 @@ impl Intent {
     pub fn content(&self) -> &[ContentRef] {
         &self.content
     }
+
+    /// What launching `target` adds whatever the game: its `[launch]` table, empty when it has
+    /// none or the intent does not name the target.
+    pub fn launch_of(&self, target: &str) -> &Launch {
+        static NONE: Launch = Launch::none();
+        self.targets.get(target).map_or(&NONE, |t| &t.launch)
+    }
+
+    /// The `[game.<id>.launch]` tables of `target`, in file order.
+    pub fn game_launches(&self, target: &str) -> Vec<&GameLaunch> {
+        self.game_launches
+            .iter()
+            .filter(|game| game.target == target)
+            .collect()
+    }
+}
+
+/// What starting a target, or one game of it, adds: set in a `[launch]` table.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Launch {
+    /// Environment variables the emulator is started with.
+    pub env: BTreeMap<String, String>,
+    /// Arguments added before the ones `launch` is given.
+    pub args: Vec<String>,
+    /// Variables handed into a Flatpak's sandbox with `--env`, which the host's environment does
+    /// not reach.
+    pub flatpak_env: BTreeMap<String, String>,
+    /// The pre-launch hook: a command and its arguments, run before the emulator starts.
+    pub before: Option<Vec<String>>,
+}
+
+impl Launch {
+    const fn none() -> Self {
+        Self {
+            env: BTreeMap::new(),
+            args: Vec::new(),
+            flatpak_env: BTreeMap::new(),
+            before: None,
+        }
+    }
+}
+
+/// A game's `[game.<id>.launch]` table: what launching it adds, and how its ROM is told.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GameLaunch {
+    pub target: String,
+    /// The game's native id, which is how the adapter's reader of the ROM matches it.
+    pub id: String,
+    /// A glob of the ROM's path (`/` or `~/` first) that matches the game when its id cannot be
+    /// read from the ROM.
+    pub rom: Option<String>,
+    pub launch: Launch,
+    pub at: Place,
 }
 
 /// What kind of thing a target is.
@@ -105,6 +159,10 @@ pub struct Target {
     pub process: Option<ProcessSpec>,
     /// Where a generic target reads content files from, as written (`~` is expanded when used).
     pub content_dir: Option<String>,
+    /// The command that starts a generic target: the program and its arguments, as written.
+    pub start: Option<Vec<String>>,
+    /// What launching the target adds, from its `[launch]` table.
+    pub launch: Launch,
 }
 
 impl Target {
@@ -114,6 +172,8 @@ impl Target {
             paths: BTreeMap::new(),
             process: None,
             content_dir: None,
+            start: None,
+            launch: Launch::none(),
         }
     }
 }
