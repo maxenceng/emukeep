@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 
 use emukeep_core::adapters::{Adapter, AdapterRegistry, Host, Install, ProcessList};
 use emukeep_core::controllers::Resolver;
+use emukeep_core::doctor::{self, Feature, Targets};
 use emukeep_core::intent::{Target, TargetKind};
 
 pub use fix::automap_refusal;
@@ -23,6 +24,16 @@ pub use render::text;
 /// What the doctor's checks of `pads` say of one target: the warnings to print, or the missing
 /// checks that stop it.
 pub type Gate = Result<Vec<String>, Vec<String>>;
+
+/// The doctor's checks of `pads` for one target, as `pads` and the drift fix of `launch` both
+/// take them.
+pub fn gate(report: &doctor::Report, name: &str) -> Gate {
+    let say = |check: &&doctor::Check| doctor::check_text(check).trim_end().to_owned();
+    match report.gate(Feature::Pads, Targets::One(name)) {
+        doctor::Gate::Go { warnings, .. } => Ok(warnings.iter().map(say).collect()),
+        doctor::Gate::Stop { missing } => Err(missing.iter().map(say).collect()),
+    }
+}
 
 /// What `pads` reads of the machine.
 pub struct Machine<'a> {

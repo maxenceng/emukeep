@@ -66,12 +66,16 @@ fn a_message_of_several_lines_is_one_line_each_so_the_cap_drops_whole_lines() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = dir.path().join("launch.log");
     let mut log = log_at(&path);
-    log.note(Level::Failure, "first\nsecond");
+    log.note(Level::Failure, "first\n\n  \nsecond");
     log.flush();
 
     let text = fs::read_to_string(&path).expect("the log is there");
 
-    assert_eq!(text.lines().count(), 2, "{text}");
+    assert_eq!(
+        text.lines().count(),
+        2,
+        "a blank line is not logged: {text}"
+    );
     assert!(text.lines().all(|line| line.starts_with("2027-")), "{text}");
 }
 

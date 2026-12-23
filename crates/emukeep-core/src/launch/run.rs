@@ -51,14 +51,17 @@ pub trait Steps {
     fn running(&self) -> Running;
     /// How the emulator is started; the reason when there is nothing to start.
     fn start(&self) -> Result<StartCommand, String>;
-    /// What the checks of `launch` find missing, which stops the steps that need them.
+    /// What the checks of `launch` find missing. It is logged and stops nothing by itself: each
+    /// step is judged by its own feature's checks, so a missing check costs only the steps that
+    /// need it.
     fn missing_checks(&self) -> Option<String>;
     /// A full `apply` of the target with the display profile matched now, which also plans the
-    /// layouts and the player order. What it did, line by line.
+    /// layouts and the player order, gated by the checks of `apply`. What it did, line by line.
     fn apply(&self) -> Result<Vec<String>, String>;
     /// Why the target gets no drift fix: EmuDeck's AutoMap rewrites its pad bindings.
     fn drift_blocked(&self) -> Option<String>;
-    /// The drift fix of the target's pad bindings. What it did, line by line.
+    /// The drift fix of the target's pad bindings, gated by the checks of `pads`. What it did,
+    /// line by line.
     fn drift_fix(&self) -> Result<Vec<String>, String>;
     /// The launch entries of the target, or why the intent could not give them.
     fn entries(&self) -> Result<TargetEntries, String>;
@@ -122,22 +125,18 @@ pub fn prepare(
             return Decision::Refused(reason);
         }
     };
-    let checked = match steps.missing_checks() {
-        Some(missing) => {
-            log.note(
-                Level::Warning,
-                &format!("a check of launch is missing, so apply and the drift fix are skipped: {missing}"),
-            );
-            false
-        }
-        None => true,
-    };
-    if checked {
-        report(log, "apply", steps.apply());
-        match steps.drift_blocked() {
-            Some(reason) => log.note(Level::Warning, &format!("no drift fix: {reason}")),
-            None => report(log, "drift fix", steps.drift_fix()),
-        }
+    if let Some(missing) = steps.missing_checks() {
+        log.note(
+            Level::Warning,
+            &format!(
+                "a check of launch is missing, so the steps that need it are skipped: {missing}"
+            ),
+        );
+    }
+    report(log, "apply", steps.apply());
+    match steps.drift_blocked() {
+        Some(reason) => log.note(Level::Warning, &format!("no drift fix: {reason}")),
+        None => report(log, "drift fix", steps.drift_fix()),
     }
     let rom = rom_of(request.args);
     let configured = steps.entries().unwrap_or_else(|reason| {

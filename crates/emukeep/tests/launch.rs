@@ -256,7 +256,7 @@ fn an_apply_that_is_refused_is_logged_and_the_emulator_still_starts_with_what_is
 }
 
 #[test]
-fn a_failed_check_of_launch_skips_apply_and_is_logged_and_the_emulator_still_starts() {
+fn a_failed_check_of_launch_is_logged_apply_refuses_on_its_own_and_the_emulator_still_starts() {
     let home = home();
     fs::remove_file(home.path().join(".config/demo/config.yml")).expect("remove the config");
 
@@ -266,7 +266,15 @@ fn a_failed_check_of_launch_skips_apply_and_is_logged_and_the_emulator_still_sta
     assert_eq!(read(home.path(), "args"), "game.iso\n", "it started");
     let log = log(home.path());
     assert!(log.contains("a check of launch is missing"), "{log}");
-    assert!(!log.contains("apply:"), "{log}");
+    assert!(log.contains("failure  apply: refused"), "{log}");
+    assert!(
+        !home.path().join(".config/demo/config.yml").exists(),
+        "apply wrote nothing"
+    );
+    assert!(
+        log.contains("drift fix: demo"),
+        "the drift fix is not apply's: {log}"
+    );
 }
 
 #[test]
@@ -400,6 +408,42 @@ fn cemu_stays_the_parent_and_the_launch_exits_with_its_code() {
         "{}",
         log(home.path())
     );
+}
+
+#[test]
+fn automap_on_for_the_target_gets_no_drift_fix_and_the_log_says_how_to_let_emukeep_keep_them() {
+    let _one = one_named_emulator_at_a_time();
+    let home = tempfile::tempdir().expect("temp dir");
+    emulator(
+        home.path(),
+        "Applications/cemu-test.AppImage",
+        "case \"$1\" in --appimage-extract*) exit 1;; esac\nexit 0\n",
+    );
+    fs::create_dir_all(home.path().join("dev-input")).expect("an empty dev/input");
+    write(
+        home.path(),
+        ".config/EmuDeck/settings.json",
+        "{\n  \"automap\": {\n    \"dolphin\": false,\n    \"yuzu\": false,\n    \"cemu\": true\n  }\n}\n",
+    );
+    write(
+        home.path(),
+        ".config/EmuDeck/settings.sh",
+        "autoMapDolphin=false\nautoMapCemu=true\nautoMapSwitch=false\n",
+    );
+
+    let output = command(home.path())
+        .args(["launch", "cemu", "--", "-g", "game.wua"])
+        .output()
+        .expect("run emukeep");
+
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let log = log(home.path());
+    assert!(log.contains("warning  no drift fix:"), "{log}");
+    assert!(
+        log.contains("not under emukeep launch: turn it off in EmuDeck"),
+        "{log}"
+    );
+    assert!(!log.contains("drift fix: cemu"), "{log}");
 }
 
 #[test]

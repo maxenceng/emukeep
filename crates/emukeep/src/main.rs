@@ -326,13 +326,7 @@ fn pads(report: &Report, request: &pads::Request<'_>) -> ExitCode {
     let host = host();
     let processes = SystemProcesses::new();
     let automap = automap::view(&registry.emudeck());
-    let gate = |name: &str| -> pads::Gate {
-        let say = |check: &&doctor::Check| doctor::check_text(check).trim_end().to_owned();
-        match report.gate(Feature::Pads, Targets::One(name)) {
-            doctor::Gate::Go { warnings, .. } => Ok(warnings.iter().map(say).collect()),
-            doctor::Gate::Stop { missing } => Err(missing.iter().map(say).collect()),
-        }
-    };
+    let gate = |name: &str| pads::gate(report, name);
     let ran = gate::gated(
         report,
         Feature::Pads,

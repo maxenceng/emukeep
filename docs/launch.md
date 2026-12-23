@@ -16,8 +16,11 @@ emukeep launch cemu -- -f -g "/roms/wiiu/Mario Kart 8.wua"
 2. **Applies the target**: a full `apply` of that one target, with the display profile that matches
    the display now, the layouts and the order of the players. Only the keys that differ are
    written.
-3. **Fixes drifted pad bindings** (what `pads --fix` does for the target). A target that EmuDeck's
-   AutoMap rewrites at each launch gets none, and that is logged.
+3. **Fixes drifted pad bindings** (what `pads --fix` does for the target). A target AutoMap is on
+   for in EmuDeck gets none, and that is logged: AutoMap on is EmuDeck's claim on those bindings,
+   as it is for `pads --fix`. AutoMap itself runs only from EmuDeck's launchers, never under
+   `emukeep launch`, so to have emukeep keep a target's bindings, turn AutoMap off for it in
+   EmuDeck.
 4. **Runs the pre-launch hooks**, the emulator's and then the game's.
 5. **Adds the launch entries** of the emulator and of the game, and **starts the emulator**.
 
@@ -26,8 +29,9 @@ or a generic target that names no `start` command). Any other step that fails, w
 that is refused or fails, a config that cannot be read, SDL3 that does not load, pads that cannot be
 listed, a hook that fails or times out, or a game id that cannot be read, is written to
 [launch.log](#launchlog) and the emulator starts with what is on disk. A check of `doctor`'s
-`launch` feature that is missing skips the steps that need it (`apply` and the drift fix) and is
-logged too.
+`launch` feature that is missing is logged, and costs only the steps that need it: `apply` goes by
+the checks of `apply` and the drift fix by those of `pads`, so a display profile that cannot be
+matched stops `apply` and leaves the drift fix to run.
 
 If the intent does not load, `launch` logs why and starts the emulator without launch entries.
 

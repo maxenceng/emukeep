@@ -280,9 +280,12 @@ fn a_failed_drift_fix_is_logged_and_the_emulator_still_starts() {
 }
 
 #[test]
-fn a_failed_check_of_launch_skips_the_steps_that_need_it_and_is_logged() {
+fn a_failed_check_of_launch_is_logged_and_each_step_is_left_to_its_own_checks() {
     let machine = Machine {
         checks: Some("install of emu: no version table".to_owned()),
+        apply: Some(Err(
+            "refused emu: install of emu: no version table".to_owned()
+        )),
         ..Machine::good()
     };
 
@@ -290,11 +293,14 @@ fn a_failed_check_of_launch_skips_the_steps_that_need_it_and_is_logged() {
 
     started(&run);
     let calls = machine.calls();
-    assert!(!calls.contains(&"apply".to_owned()), "{calls:?}");
-    assert!(!calls.contains(&"drift".to_owned()), "{calls:?}");
     assert!(
-        calls.contains(&"entries".to_owned()),
-        "the launch entries need no check"
+        calls.contains(&"apply".to_owned()) && calls.contains(&"drift".to_owned()),
+        "a check apply needs does not cost the drift fix: {calls:?}"
+    );
+    assert!(
+        run.log.contains("failure  apply: refused emu"),
+        "{}",
+        run.log
     );
     assert!(
         run.log.contains("install of emu: no version table"),

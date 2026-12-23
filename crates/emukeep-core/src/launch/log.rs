@@ -56,10 +56,10 @@ impl Log {
         }
     }
 
-    /// Notes `message`, one line for each of its lines.
+    /// Notes `message`, one line for each of its lines that is not blank.
     pub fn note(&mut self, level: Level, message: &str) {
         let stamp = stamp((self.now)());
-        for line in message.lines() {
+        for line in message.lines().filter(|line| !line.trim().is_empty()) {
             self.pending
                 .push(format!("{stamp} {:<8} {line}\n", level.word()));
         }

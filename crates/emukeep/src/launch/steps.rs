@@ -211,7 +211,12 @@ impl Steps for Machine<'_> {
 
     fn drift_blocked(&self) -> Option<String> {
         let automap = automap::view(&self.inputs.registry.emudeck());
-        pads::automap_refusal(self.inputs.emulator, &automap)
+        pads::automap_refusal(self.inputs.emulator, &automap).map(|reason| {
+            format!(
+                "{reason}. AutoMap runs only from EmuDeck's launchers, not under emukeep launch: \
+                 turn it off in EmuDeck for emukeep to keep these bindings"
+            )
+        })
     }
 
     fn drift_fix(&self) -> Result<Vec<String>, String> {
@@ -220,7 +225,7 @@ impl Steps for Machine<'_> {
             return Ok(Vec::new());
         }
         let automap = automap::view(&self.inputs.registry.emudeck());
-        let gate = |_: &str| -> pads::Gate { Ok(Vec::new()) };
+        let gate = |target: &str| pads::gate(self.inputs.report, target);
         let targets = [self.inputs.emulator.to_owned()];
         let result = sdl::on_this_machine(self.inputs.host, |resolver| {
             pads::run(
