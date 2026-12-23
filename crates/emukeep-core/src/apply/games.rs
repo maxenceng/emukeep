@@ -3,10 +3,12 @@
 
 use super::Change;
 use super::stage::{Expected, Reopen, describe};
-use super::translate;
+
 use std::path::PathBuf;
 
-use crate::adapters::{Adapter, GameFiles, GameSettings, Install, OpenFile, Run, Unsupported};
+use crate::adapters::{
+    Adapter, GameFiles, GameSettings, Install, OpenFile, Run, Unsupported, translate_entries,
+};
 use crate::intent::{Content, ContentRef, Intent, NativeEntry, Scope, Setting};
 
 /// The games of a target staged in one install.
@@ -44,7 +46,7 @@ pub(super) fn stage(
                 e.target == name && matches!(&e.scope, Scope::Game { id: game, .. } if *game == id)
             })
             .collect();
-        let mut translated = translate::entries(adapter, install, &entries)?;
+        let mut translated = translate_entries(adapter, install, &entries)?;
         // What the game's files take from the global entries comes first: the game's own win.
         let inherited = adapter.inherited(global, &id, &entries).map_err(describe)?;
         let mut entries = inherited.entries;

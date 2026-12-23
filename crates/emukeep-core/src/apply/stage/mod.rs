@@ -4,10 +4,11 @@ use std::path::PathBuf;
 
 use super::layouts::{self, Layouts, Planned};
 use super::placements::{self, Placement};
-use super::{Change, games, global, translate};
+use super::{Change, games, global};
 use crate::adapters::display::ProfileEntries;
 use crate::adapters::{
     Adapter, AdapterError, GameFiles, Install, OpenFile, PlacedFolder, stage_entries,
+    translate_entries,
 };
 use crate::display::Matched;
 use crate::intent::{Intent, NativeEntry, NativeKey, Scope};
@@ -158,7 +159,7 @@ pub(super) fn stage(
             }
         }
         let global: Vec<&NativeEntry> = named.iter().copied().chain(&profile_entries).collect();
-        let translated = translate::entries(adapter, &install, &global)?;
+        let translated = translate_entries(adapter, &install, &global)?;
         let mut entries = translated.entries;
         // What the target keeps in two files is written to both in this one run, which is saved
         // and put back as one.

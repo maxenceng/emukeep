@@ -44,6 +44,7 @@ mod retroarch;
 mod ryubing;
 mod sdl;
 mod stage;
+mod translate;
 pub mod version;
 mod zip;
 
@@ -80,3 +81,4 @@ pub use ryubing::RyubingAdapter;
 pub use sdl::{SandboxSource, SdlSource, Shipped};
 pub use stage::stage_entries;
 pub(crate) use stage::write_file;
+pub use translate::{Translated, translate_entries};
