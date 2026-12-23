@@ -10,6 +10,7 @@ use super::adapter::{
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
+use super::build::Build;
 use super::codec::{self, Format};
 use super::display::ProfileEntries;
 use super::host::Host;
@@ -213,6 +214,10 @@ impl Adapter for EdenAdapter {
         ]
         .into_iter()
         .fold(RunState::NotRunning, worse)
+    }
+
+    fn read_build(&self, path: &Path) -> Result<Build, AdapterError> {
+        installs::read_build(path, self.runtime.as_ref())
     }
 
     fn probe_recipe(&self, install: &Install) -> Result<ProbeRecipe, Unsupported> {

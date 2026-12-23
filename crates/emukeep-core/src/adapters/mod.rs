@@ -18,6 +18,7 @@ mod appimage;
 mod azahar;
 mod binary_version;
 mod bindings;
+mod build;
 mod cemu;
 pub mod codec;
 mod content;
@@ -61,6 +62,7 @@ pub use bindings::{
     BindingFix, Bindings, ControllerIdForm, PadFacts, StagedFile, StoredBinding, StoredId,
     Unreadable,
 };
+pub use build::{Build, BuildRun};
 pub use cemu::{
     AspectRatio, CemuAdapter, ChosenPresets, GraphicPackPreset, GraphicPackRules, PixelSize,
     PresetChoice, PresetPick,

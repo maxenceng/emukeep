@@ -12,12 +12,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::ini;
+use crate::adapters::build::{self, Shape};
 use crate::adapters::content::Resource;
 use crate::adapters::locate::Located;
 use crate::adapters::version::{Version, VersionScheme};
 use crate::adapters::{
-    AdapterError, AppImageRuntime, Host, Install, InstallKind, Shipped, StartCommand, appimage,
-    files, flatpak, metainfo,
+    AdapterError, AppImageRuntime, Build, Host, Install, InstallKind, Shipped, StartCommand,
+    appimage, files, flatpak, metainfo,
 };
 
 /// PCSX2's app id: the Flatpak's, and what its metainfo file is named after in every install.
@@ -203,16 +204,7 @@ impl Location {
     }
 
     fn version(&self, runtime: &dyn AppImageRuntime) -> Option<Version> {
-        let scheme = VersionScheme::DottedTag;
-        match &self.origin {
-            Origin::AppImage(image) => {
-                let extracted = appimage::extract(runtime, image, APPIMAGE_METAINFO).ok()?;
-                let dir = extracted.root().join("usr/share/metainfo");
-                newest_in(&dir, scheme)
-            }
-            Origin::Flatpak(files) => newest_in(&files.join("share/metainfo"), scheme),
-            Origin::Native(prefix) => newest_in(&prefix.join("share/metainfo"), scheme),
-        }
+        version_of(&self.origin, runtime)
     }
 }
 
@@ -252,4 +244,35 @@ fn newest_in(dir: &Path, scheme: VersionScheme) -> Option<Version> {
 /// that holds its binary.
 fn prefix_of(binary: &Path) -> Option<PathBuf> {
     binary.parent()?.parent().map(Path::to_owned)
+}
+
+/// The version of what `origin` is: the same for an install of the user's and a build to probe.
+fn version_of(origin: &Origin, runtime: &dyn AppImageRuntime) -> Option<Version> {
+    let scheme = VersionScheme::DottedTag;
+    match origin {
+        Origin::AppImage(image) => {
+            let extracted = appimage::extract(runtime, image, APPIMAGE_METAINFO).ok()?;
+            let dir = extracted.root().join("usr/share/metainfo");
+            newest_in(&dir, scheme)
+        }
+        Origin::Flatpak(files) => newest_in(&files.join("share/metainfo"), scheme),
+        Origin::Native(prefix) => newest_in(&prefix.join("share/metainfo"), scheme),
+    }
+}
+
+/// The build at `path`: an AppImage, a Flatpak app folder, or an unpacked folder holding the
+/// executable, with its version read as an install's is.
+pub(super) fn read_build(
+    path: &Path,
+    runtime: &dyn AppImageRuntime,
+) -> Result<Build, AdapterError> {
+    let shape = build::shape(path, &[BINARY], &[FLATPAK_ID])?;
+    Ok(shape.build(InstallKind::Native, |shape| {
+        let origin = match shape {
+            Shape::AppImage(image) => Origin::AppImage(image.clone()),
+            Shape::Flatpak { files, .. } => Origin::Flatpak(files.clone()),
+            Shape::Folder { prefix, .. } => Origin::Native(prefix.clone()),
+        };
+        version_of(&origin, runtime)
+    }))
 }

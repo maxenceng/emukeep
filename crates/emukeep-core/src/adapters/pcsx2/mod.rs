@@ -10,6 +10,7 @@ use super::adapter::{
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::bindings::{Bindings, read_sdl_index};
+use super::build::Build;
 use super::codec::{self, Format};
 use super::content::Resources;
 use super::display::ProfileEntries;
@@ -205,6 +206,10 @@ impl Adapter for Pcsx2Adapter {
         ]
         .into_iter()
         .fold(RunState::NotRunning, worse)
+    }
+
+    fn read_build(&self, path: &Path) -> Result<Build, AdapterError> {
+        installs::read_build(path, self.runtime.as_ref())
     }
 
     fn probe_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {

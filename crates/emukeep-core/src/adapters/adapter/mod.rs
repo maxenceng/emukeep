@@ -558,6 +558,16 @@ pub trait Adapter {
     /// is where that install keeps it, as the Flatpak's differs from the host's.
     fn probe_recipe(&self, install: &Install) -> Result<ProbeRecipe, Unsupported>;
 
+    /// The build at `path`, which is not an install of the user's: an AppImage, a folder, or a
+    /// Flatpak app folder, with its version read the way an install's is. What `check-update`
+    /// probes. Refused when `path` is no build of this target's.
+    fn read_build(&self, _path: &Path) -> Result<super::Build, AdapterError> {
+        Err(Unsupported {
+            what: "probing a build",
+        }
+        .into())
+    }
+
     /// How `install` writes controller and game ids.
     fn id_rules(&self, install: &Install) -> Result<IdRules, Unsupported>;
 

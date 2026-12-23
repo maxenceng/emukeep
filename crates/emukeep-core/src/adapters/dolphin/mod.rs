@@ -8,6 +8,7 @@ use super::adapter::{
     OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
 };
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
+use super::build::Build;
 use super::codec::{self, Format};
 use super::display::ProfileEntries;
 use super::host::Host;
@@ -245,6 +246,10 @@ impl Adapter for DolphinAdapter {
             .map(|name| run_state(processes, Some(name), None))
             .chain([run_state(processes, None, Some(installs::FLATPAK_ID))])
             .fold(RunState::NotRunning, worse)
+    }
+
+    fn read_build(&self, path: &Path) -> Result<Build, AdapterError> {
+        installs::read_build(path)
     }
 
     fn probe_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
