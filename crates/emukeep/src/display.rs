@@ -18,6 +18,15 @@ pub const PROFILE_VARIABLE: &str = "EMUKEEP_PROFILE";
 /// binary: they hand it a fixture so the machine's own hardware never decides one.
 pub const SYSFS_VARIABLE: &str = "EMUKEEP_SYSFS";
 
+/// The variable that points the quit combo at another `/dev/input` than the machine's, for the
+/// tests that run the binary: they hand it a fixture so no real pad is read.
+pub const DEV_INPUT_VARIABLE: &str = "EMUKEEP_DEV_INPUT";
+
+/// Where the evdev nodes are: `/dev/input`, or what `EMUKEEP_DEV_INPUT` points at.
+pub fn dev_input() -> PathBuf {
+    std::env::var_os(DEV_INPUT_VARIABLE).map_or_else(|| PathBuf::from("/dev/input"), PathBuf::from)
+}
+
 /// The root of sysfs: `/sys`, or what `EMUKEEP_SYSFS` points at. The `Host` reads the firmware
 /// under it, and detection the GPU.
 pub fn sysfs() -> PathBuf {

@@ -52,7 +52,9 @@ pub use adapter::{
     Install, InstallKind, Mirrored, OpenFile, OtherConfig, ProbeLink, ProbeRecipe, Run, RunState,
     Start, StartMode, Unsupported,
 };
-pub use appimage::{AppImageRuntime, Extracted, RunsImage, extract as extract_appimage};
+pub use appimage::{
+    AppImageRuntime, Extracted, RemembersImages, RunsImage, extract as extract_appimage,
+};
 pub use azahar::AzaharAdapter;
 pub use bindings::{
     BindingFix, Bindings, ControllerIdForm, PadFacts, StagedFile, StoredBinding, StoredId,

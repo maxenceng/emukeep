@@ -14,6 +14,7 @@ use emukeep_core::intent;
 mod automap;
 mod display;
 mod gate;
+mod launch;
 mod layouts;
 mod pads;
 mod sdl;
@@ -62,6 +63,22 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Start an emulator the way the intent sets it up: refused when it runs, then a full apply
+    /// of that one target, the layouts, the drift fixes and the pre-launch hooks, then the game's
+    /// launch entries. A step that fails is logged to launch.log and the emulator starts all the
+    /// same. Exits with the emulator's code when it stays the parent (Cemu, Azahar).
+    Launch {
+        /// The emulator to start, as the intent names it.
+        #[arg(value_name = "EMULATOR")]
+        emulator: String,
+        /// Write this display profile whatever the display matches. Otherwise EMUKEEP_PROFILE,
+        /// else the first profile that matches the display, else `default`.
+        #[arg(long, value_name = "NAME")]
+        profile: Option<String>,
+        /// The arguments the emulator is given, after `--`.
+        #[arg(last = true, value_name = "EMULATOR ARGS")]
+        args: Vec<String>,
+    },
     /// List every pad binding of the emulators, in their active configs and saved profiles, as ok,
     /// drifted (the same pad on another connection), stale (no such pad is connected) or unknown.
     /// With --fix, rewrite the drifted ones to the id the pad has now. Fails while a stale binding
@@ -100,8 +117,27 @@ enum Command {
 }
 
 fn main() -> ExitCode {
+    let began = std::time::Instant::now();
     let cli = Cli::parse();
     match cli.command {
+        Command::Launch {
+            emulator,
+            profile,
+            args,
+        } => {
+            let registry = launch::registry();
+            let report = examine_with(&registry, cli.intent.as_deref(), false, profile.as_deref());
+            launch::run(
+                &report,
+                registry,
+                &launch::Args {
+                    emulator: &emulator,
+                    args: &args,
+                    profile: profile.as_deref(),
+                },
+                began,
+            )
+        }
         Command::SdlEnumerate {
             libraries,
             hints,
@@ -173,12 +209,21 @@ fn registry() -> AdapterRegistry {
 /// it loads libraries and may start a Flatpak's sandbox, which only `doctor` needs. `profile` is
 /// what `--profile` forced.
 fn examine(intent_flag: Option<&Path>, check_sdl: bool, profile: Option<&str>) -> Report {
+    examine_with(&registry(), intent_flag, check_sdl, profile)
+}
+
+/// [`examine`], reading the targets' installs through `registry`.
+fn examine_with(
+    registry: &AdapterRegistry,
+    intent_flag: Option<&Path>,
+    check_sdl: bool,
+    profile: Option<&str>,
+) -> Report {
     let env = |name: &str| std::env::var_os(name);
     let forced = display::forced(profile, &env);
     let host = host();
     let detection = display::detection(host.is_steam_deck());
     let matched = |intent: &intent::Intent| display::matched(intent, &detection, &forced);
-    let registry = registry();
     let sdl = |_: &str, adapter: &dyn emukeep_core::adapters::Adapter| {
         if check_sdl {
             sdl::this_machine(&host, adapter)
@@ -189,7 +234,7 @@ fn examine(intent_flag: Option<&Path>, check_sdl: bool, profile: Option<&str>) -
     doctor::examine(&Machine {
         intent_flag,
         env: &env,
-        adapters: &registry,
+        adapters: registry,
         processes: &SystemProcesses::new(),
         automap: automap::finding(&registry.emudeck()),
         sdl: &sdl,

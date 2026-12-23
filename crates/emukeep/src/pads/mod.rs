@@ -16,6 +16,7 @@ use emukeep_core::adapters::{Adapter, AdapterRegistry, Host, Install, ProcessLis
 use emukeep_core::controllers::Resolver;
 use emukeep_core::intent::{Target, TargetKind};
 
+pub use fix::automap_refusal;
 pub use model::{AutoMapState, AutoMapView, Report, Request};
 pub use render::text;
 

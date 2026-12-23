@@ -219,6 +219,12 @@ impl Report {
         &self.intent_check
     }
 
+    /// The intent, when it loaded, whether or not a check of a feature is missing: what a command
+    /// that goes on despite a missing check (`launch`) reads its entries from.
+    pub fn loaded(&self) -> Option<&Intent> {
+        self.intent.as_ref()
+    }
+
     pub fn usage(&self, feature: Feature) -> &Usage {
         self.features
             .iter()
