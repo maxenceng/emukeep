@@ -210,3 +210,29 @@ fn a_core_wide_option_is_given_to_the_folder_file_too_as_apply_writes_it_and_jud
     );
     assert_eq!(staged.entries.len(), 2, "the copy is not judged");
 }
+
+#[test]
+fn a_run_apply_refuses_as_a_whole_is_refused_for_the_probe_too() {
+    let home = Home::from_fixture("retroarch-native");
+    let adapter = support::retroarch::native(&home);
+    let install = &adapter.installs()[0];
+    let global = |file: &str, key: &str, value: &str| NativeEntry {
+        target: "retroarch".to_owned(),
+        scope: Scope::Global,
+        key: NativeKey::new(file, None, key),
+        setting: Setting::Set(Value::String(value.to_owned())),
+        at: Place {
+            file: "emulators/retroarch.toml".into(),
+            line: 1,
+        },
+    };
+    let moved = global("retroarch.cfg", "rgui_config_directory", "/elsewhere");
+    let option = global("Flycast.opt", "reicast_texupscale", "4");
+
+    let refused = stage_for_probe(&adapter, install, &[&moved, &option])
+        .err()
+        .expect("the folders move and a file is written in them");
+
+    assert!(refused.contains("rgui_config_directory"), "{refused}");
+    assert!(stage_for_probe(&adapter, install, &[&moved]).is_ok());
+}
