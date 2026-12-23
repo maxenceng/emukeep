@@ -5,10 +5,19 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+/// What one path of the user's was.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Was {
+    Missing,
+    File(Vec<u8>),
+    /// A link to a folder: kept as the link it is, never followed into, so the folder it points
+    /// at is not taken as files a build added.
+    FolderLink(PathBuf),
+}
+
 /// The files of the user's a probe must not change, as they were.
 pub struct Snapshot {
-    /// Each path with its bytes, or `None` where there was no file.
-    files: Vec<(PathBuf, Option<Vec<u8>>)>,
+    files: Vec<(PathBuf, Was)>,
     /// The folders taken whole, so a file a build adds to one is found.
     folders: Vec<PathBuf>,
 }
@@ -17,29 +26,38 @@ impl Snapshot {
     /// The bytes of `paths`, and of every file under a folder among them. The reason, when a file
     /// that is there cannot be read: a probe that could not be undone is not started.
     pub fn take(paths: &[PathBuf]) -> Result<Self, String> {
-        let mut files: Vec<(PathBuf, Option<Vec<u8>>)> = Vec::new();
+        let mut files: Vec<(PathBuf, Was)> = Vec::new();
+        let unreadable =
+            |path: &Path, err: std::io::Error| format!("{} cannot be read: {err}", path.display());
         let mut pending: Vec<PathBuf> = paths.to_vec();
         let mut folders = Vec::new();
         while let Some(path) = pending.pop() {
             if files.iter().any(|(seen, _)| *seen == path) {
                 continue;
             }
+            // A path the probe was given is followed when it is a link; one found inside a folder
+            // is kept as the link it is.
+            let given = paths.contains(&path);
+            let link = fs::symlink_metadata(&path).is_ok_and(|meta| meta.file_type().is_symlink());
             match fs::metadata(&path) {
+                Ok(meta) if meta.is_dir() && link && !given => {
+                    let target = fs::read_link(&path).map_err(|err| unreadable(&path, err))?;
+                    files.push((path, Was::FolderLink(target)));
+                }
                 Ok(meta) if meta.is_dir() => {
                     folders.push(path.clone());
-                    let entries = fs::read_dir(&path)
-                        .map_err(|err| format!("{} cannot be read: {err}", path.display()))?;
-                    pending.extend(entries.filter_map(Result::ok).map(|entry| entry.path()));
+                    for entry in fs::read_dir(&path).map_err(|err| unreadable(&path, err))? {
+                        pending.push(entry.map_err(|err| unreadable(&path, err))?.path());
+                    }
                 }
                 Ok(_) => {
-                    let bytes = fs::read(&path)
-                        .map_err(|err| format!("{} cannot be read: {err}", path.display()))?;
-                    files.push((path, Some(bytes)));
+                    let bytes = fs::read(&path).map_err(|err| unreadable(&path, err))?;
+                    files.push((path, Was::File(bytes)));
                 }
                 Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                    files.push((path, None));
+                    files.push((path, Was::Missing));
                 }
-                Err(err) => return Err(format!("{} cannot be read: {err}", path.display())),
+                Err(err) => return Err(unreadable(&path, err)),
             }
         }
         Ok(Self { files, folders })
@@ -51,13 +69,17 @@ impl Snapshot {
         let mut changed = Vec::new();
         let mut stuck = Vec::new();
         for (path, before) in &self.files {
-            let now = fs::read(path).ok();
-            if now == *before {
+            // A path that cannot be read is not taken as unchanged: it is put back.
+            let now = now(path, before).unwrap_or_default();
+            if now.as_ref() == Some(before) {
                 continue;
             }
             let done = match before {
-                Some(bytes) => put(path, bytes),
-                None => fs::remove_file(path),
+                Was::File(bytes) => put(path, bytes),
+                Was::Missing => remove(path),
+                Was::FolderLink(target) => {
+                    remove(path).and_then(|()| std::os::unix::fs::symlink(target, path))
+                }
             };
             if let Err(err) = done {
                 stuck.push(format!("{}: {err}", path.display()));
@@ -65,7 +87,12 @@ impl Snapshot {
             changed.push(path.clone());
         }
         for folder in &self.folders {
-            for added in files_under(folder) {
+            let (found, unlisted) = files_under(folder);
+            for (dir, err) in unlisted {
+                stuck.push(format!("{} cannot be listed: {err}", dir.display()));
+                changed.push(dir);
+            }
+            for added in found {
                 if !self.files.iter().any(|(known, _)| *known == added) {
                     match fs::remove_file(&added) {
                         Ok(()) => {}
@@ -83,12 +110,62 @@ impl Snapshot {
     }
 }
 
-/// Every file under `dir`, links included, as they are listed.
-fn files_under(dir: &Path) -> Vec<PathBuf> {
+/// What `path` is now, as [`Was`] knows it: `None` for what it never was (a folder where a file
+/// was). The error when it cannot be read, which is never taken as missing.
+fn now(path: &Path, before: &Was) -> std::io::Result<Option<Was>> {
+    let meta = match fs::symlink_metadata(path) {
+        Ok(meta) => meta,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Some(Was::Missing)),
+        Err(err) => return Err(err),
+    };
+    if let Was::FolderLink(_) = before {
+        return meta
+            .file_type()
+            .is_symlink()
+            .then(|| fs::read_link(path).map(Was::FolderLink))
+            .transpose();
+    }
+    match fs::read(path) {
+        Ok(bytes) => Ok(Some(Was::File(bytes))),
+        Err(err) if err.kind() == std::io::ErrorKind::IsADirectory => Ok(None),
+        // A dangling link reads as missing, as it did when taken.
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(Some(Was::Missing)),
+        Err(err) => Err(err),
+    }
+}
+
+/// Takes away what is at `path`, a folder a build made included.
+fn remove(path: &Path) -> std::io::Result<()> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_dir() => fs::remove_dir_all(path),
+        Ok(_) => fs::remove_file(path),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(err),
+    }
+}
+
+/// Every file under `dir`, links included and never followed, as they are listed; and each folder
+/// that could not be listed, with why.
+fn files_under(dir: &Path) -> (Vec<PathBuf>, Vec<(PathBuf, std::io::Error)>) {
     let mut found = Vec::new();
+    let mut unlisted = Vec::new();
     let mut pending = vec![dir.to_owned()];
     while let Some(next) = pending.pop() {
-        for entry in fs::read_dir(&next).into_iter().flatten().flatten() {
+        let entries = match fs::read_dir(&next) {
+            Ok(entries) => entries,
+            Err(err) => {
+                unlisted.push((next, err));
+                continue;
+            }
+        };
+        for entry in entries {
+            let entry = match entry {
+                Ok(entry) => entry,
+                Err(err) => {
+                    unlisted.push((next.clone(), err));
+                    continue;
+                }
+            };
             let path = entry.path();
             if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
                 pending.push(path);
@@ -97,13 +174,14 @@ fn files_under(dir: &Path) -> Vec<PathBuf> {
             }
         }
     }
-    found
+    (found, unlisted)
 }
 
 fn put(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    // A symlink is replaced by the file it was, never written through.
-    if fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink()) {
-        fs::remove_file(path)?;
+    // A symlink is replaced by the file it was, never written through; a folder made where the
+    // file was goes too.
+    if fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink() || meta.is_dir()) {
+        remove(path)?;
     }
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
@@ -161,5 +239,75 @@ mod tests {
             snapshot.restore().expect("restored").is_empty(),
             "nothing left to undo"
         );
+    }
+
+    #[test]
+    fn a_link_to_a_folder_inside_a_taken_folder_is_left_as_it_is() {
+        let dir = tempfile::tempdir().expect("dir");
+        let keys = dir.path().join("keys");
+        let elsewhere = dir.path().join("elsewhere");
+        fs::create_dir_all(&keys).expect("mkdir");
+        fs::create_dir_all(&elsewhere).expect("mkdir");
+        fs::write(elsewhere.join("title.keys"), "t").expect("write");
+        std::os::unix::fs::symlink(&elsewhere, keys.join("sub")).expect("link");
+        let snapshot = Snapshot::take(std::slice::from_ref(&keys)).expect("taken");
+
+        let undone = snapshot.restore().expect("restored");
+
+        assert!(undone.is_empty(), "{undone:?}");
+        assert_eq!(fs::read_link(keys.join("sub")).expect("link"), elsewhere);
+        assert!(elsewhere.join("title.keys").exists());
+    }
+
+    #[test]
+    fn a_link_to_a_folder_pointed_elsewhere_is_put_back() {
+        let dir = tempfile::tempdir().expect("dir");
+        let keys = dir.path().join("keys");
+        let (one, two) = (dir.path().join("one"), dir.path().join("two"));
+        for folder in [&keys, &one, &two] {
+            fs::create_dir_all(folder).expect("mkdir");
+        }
+        std::os::unix::fs::symlink(&one, keys.join("sub")).expect("link");
+        let snapshot = Snapshot::take(std::slice::from_ref(&keys)).expect("taken");
+
+        fs::remove_file(keys.join("sub")).expect("unlink");
+        std::os::unix::fs::symlink(&two, keys.join("sub")).expect("link");
+        let undone = snapshot.restore().expect("restored");
+
+        assert_eq!(undone, vec![keys.join("sub")]);
+        assert_eq!(fs::read_link(keys.join("sub")).expect("link"), one);
+    }
+
+    #[test]
+    fn a_folder_or_an_unreadable_file_where_there_was_none_is_not_taken_as_missing() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().expect("dir");
+        let folder = dir.path().join("a.ini");
+        let locked = dir.path().join("b.ini");
+        let snapshot = Snapshot::take(&[folder.clone(), locked.clone()]).expect("taken");
+
+        fs::create_dir_all(folder.join("inside")).expect("mkdir");
+        fs::write(&locked, "new").expect("write");
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).expect("chmod");
+        let mut undone = snapshot.restore().expect("restored");
+        undone.sort();
+
+        assert_eq!(undone, vec![folder.clone(), locked.clone()]);
+        assert!(!folder.exists() && !locked.exists());
+    }
+
+    #[test]
+    fn a_folder_made_where_a_file_was_is_replaced_by_the_file() {
+        let dir = tempfile::tempdir().expect("dir");
+        let file = dir.path().join("a.ini");
+        fs::write(&file, "a").expect("write");
+        let snapshot = Snapshot::take(std::slice::from_ref(&file)).expect("taken");
+
+        fs::remove_file(&file).expect("remove");
+        fs::create_dir_all(file.join("inside")).expect("mkdir");
+        let undone = snapshot.restore().expect("restored");
+
+        assert_eq!(undone, vec![file.clone()]);
+        assert_eq!(fs::read_to_string(&file).expect("read"), "a");
     }
 }

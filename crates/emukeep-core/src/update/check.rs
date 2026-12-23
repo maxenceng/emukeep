@@ -261,7 +261,17 @@ fn probe(
         None => request.scratch.to_owned(),
     };
     let dir = scratch_root.join(format!("{target}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
+    // A scratch left by an earlier probe of this pid is not handed to the build.
+    match fs::remove_dir_all(&dir) {
+        Ok(()) => {}
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+        Err(err) => {
+            return Err(format!(
+                "the old scratch {} cannot be removed: {err}",
+                dir.display()
+            ));
+        }
+    }
     let all_roots: Vec<PathBuf> = roots.iter().map(|(_, path)| path.clone()).collect();
     let layout = Layout::new(&dir, home, &all_roots);
 
@@ -274,10 +284,21 @@ fn probe(
     let result = run_in(
         adapter, install, build, recipe, staged, facts, request, ports, &layout, &roots,
     );
-    let _ = fs::remove_dir_all(&dir);
-    // The folder of scratches goes with its last one, so a probe leaves nothing in an app's folder.
+    let left = fs::remove_dir_all(&dir)
+        .err()
+        .map(|err| format!("the scratch {} was left behind: {err}", dir.display()));
+    // The folder of scratches goes with its last one, so a probe leaves nothing in an app's folder;
+    // another probe's scratch still in it keeps it.
     let _ = fs::remove_dir(&scratch_root);
     let restored = snapshot.restore();
+    let result = match (result, left) {
+        (Ok(mut report), Some(left)) => {
+            report.notes.push(left);
+            Ok(report)
+        }
+        (Err(why), Some(left)) => Err(format!("{why}; {left}")),
+        (result, None) => result,
+    };
     match (result, restored) {
         (_, Err(why)) => Err(format!("the build changed your real files and they {why}")),
         (_, Ok(changed)) if !changed.is_empty() => Err(format!(
