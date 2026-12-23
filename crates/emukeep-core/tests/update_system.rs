@@ -82,7 +82,9 @@ fn a_write_in_a_watched_folder_is_seen_and_a_quiet_folder_is_not() {
 fn a_log_written_first_does_not_end_the_wait_for_the_config() {
     let dir = tempfile::tempdir().expect("dir");
     let config = dir.path().join("config.ini");
-    let mut watch = SystemWatcher.watch(&[config.clone()]).expect("watching");
+    let mut watch = SystemWatcher
+        .watch(std::slice::from_ref(&config))
+        .expect("watching");
 
     fs::write(dir.path().join("emulator.log"), "starting").expect("write");
     assert!(
