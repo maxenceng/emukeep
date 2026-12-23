@@ -212,5 +212,5 @@ fn the_probe_starts_in_a_nested_display_closes_the_window_and_seeds_a_scratch_ml
         ]
     );
     assert!(recipe.link.is_empty());
-    assert!(!recipe.create_config_folder);
+    assert!(recipe.folders.is_empty());
 }

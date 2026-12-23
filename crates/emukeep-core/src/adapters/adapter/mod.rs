@@ -160,13 +160,12 @@ pub struct ProbeRecipe {
     /// Keys to write in the scratch config before the start, so a first-run prompt does not wait
     /// for an answer.
     pub seed: Vec<(NativeKey, Value)>,
-    /// Whether the scratch config folder is made before the start, so a target that asks about
-    /// importing from another emulator when its config folder is missing does not ask.
-    pub create_config_folder: bool,
-    /// Whether the scratch data folder is made before the start, so a target that offers to
-    /// migrate another emulator's data when its own folder is missing (Azahar's, from Citra or
+    /// Folders the probe makes in the scratch before the start, each by the absolute path this
+    /// install has it at: a config folder, so a target that asks about importing from another
+    /// emulator when it is missing does not ask (Eden), or a data folder, so a target that offers
+    /// to migrate another emulator's data when its own is missing (Azahar's, from Citra or
     /// Lime3DS) does not offer.
-    pub create_data_folder: bool,
+    pub folders: Vec<PathBuf>,
     /// Folders of the user's that the probe links into the scratch data folder: what the target
     /// asks for on every start without them, such as keys.
     pub link: Vec<ProbeLink>,
@@ -195,8 +194,7 @@ impl ProbeRecipe {
             close,
             writes: WriteMoment::OnClose,
             seed,
-            create_config_folder: false,
-            create_data_folder: false,
+            folders: Vec::new(),
             link: Vec::new(),
             args: Vec::new(),
             env: Vec::new(),
@@ -228,22 +226,11 @@ impl ProbeRecipe {
         }
     }
 
-    /// The same recipe, making the scratch config folder before the start.
+    /// The same recipe, making the folder `folder` of the install in the scratch before the start.
     #[must_use]
-    pub fn creating_config_folder(self) -> Self {
-        Self {
-            create_config_folder: true,
-            ..self
-        }
-    }
-
-    /// The same recipe, making the scratch data folder before the start.
-    #[must_use]
-    pub fn creating_data_folder(self) -> Self {
-        Self {
-            create_data_folder: true,
-            ..self
-        }
+    pub fn creating(mut self, folder: impl Into<PathBuf>) -> Self {
+        self.folders.push(folder.into());
+        self
     }
 
     /// The same recipe, linking the user's folder `from` as `to` under the scratch data folder.

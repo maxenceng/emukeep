@@ -221,7 +221,7 @@ impl Adapter for AzaharAdapter {
         // `[Miscellaneous]` (`config.cpp`), and a copied config that holds
         // `[Data%20Storage] use_custom_storage = true` would open the user's own NAND and SD card
         // (`ReadDataStorageValues`), so the probe turns it off.
-        self.location(install).ok_or(Unsupported {
+        let location = self.location(install).ok_or(Unsupported {
             what: "probing an install that is gone",
         })?;
         Ok(ProbeRecipe::new(
@@ -238,7 +238,7 @@ impl Adapter for AzaharAdapter {
                 ),
             ],
         )
-        .creating_data_folder()
+        .creating(location.data_folder())
         .writing(WriteMoment::AtStart))
     }
 

@@ -128,6 +128,11 @@ impl Location {
         }
     }
 
+    /// The folder Azahar keeps everything but its config in.
+    pub fn data_folder(&self) -> &Path {
+        &self.data_folder
+    }
+
     /// How the install is started: the AppImage itself, `flatpak run`, or the binary on `PATH`.
     pub fn start(&self) -> Option<StartCommand> {
         Some(match &self.origin {

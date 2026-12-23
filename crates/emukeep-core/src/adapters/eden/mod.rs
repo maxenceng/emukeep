@@ -236,7 +236,7 @@ impl Adapter for EdenAdapter {
                 Value::Boolean(false),
             )],
         )
-        .creating_config_folder()
+        .creating(location.config_folder())
         .linking(location.keys(), "keys")
         .writing(WriteMoment::AtStart))
     }

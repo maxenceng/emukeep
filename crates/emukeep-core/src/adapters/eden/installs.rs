@@ -161,6 +161,11 @@ impl Location {
         files
     }
 
+    /// The folder Eden keeps its config in.
+    pub fn config_folder(&self) -> &Path {
+        &self.config_root
+    }
+
     /// The `qt-config.ini` emukeep writes.
     pub fn config(&self) -> PathBuf {
         self.config_root.join(CONFIG)

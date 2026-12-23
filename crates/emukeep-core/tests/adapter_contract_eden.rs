@@ -132,9 +132,13 @@ fn the_probe_recipe_is_the_nested_display_the_config_folder_the_seed_and_the_key
     use emukeep_core::adapters::{CloseMethod, ProbeLink, StartMode};
     // The keys are linked from where the probed install keeps them: the Flatpak's sandbox, or
     // the host's data folder.
-    for (fixture, keys) in [
-        ("eden-flatpak", ".var/app/dev.eden_emu.eden/data/eden/keys"),
-        ("eden-native", ".local/share/eden/keys"),
+    for (fixture, keys, config) in [
+        (
+            "eden-flatpak",
+            ".var/app/dev.eden_emu.eden/data/eden/keys",
+            ".var/app/dev.eden_emu.eden/config/eden",
+        ),
+        ("eden-native", ".local/share/eden/keys", ".config/eden"),
     ] {
         let home = Home::from_fixture(fixture);
         let host = Host {
@@ -151,8 +155,9 @@ fn the_probe_recipe_is_the_nested_display_the_config_folder_the_seed_and_the_key
 
         assert_eq!(recipe.writes, WriteMoment::AtStart);
         assert_eq!(recipe.close, CloseMethod::Sigterm);
-        assert!(
-            recipe.create_config_folder,
+        assert_eq!(
+            recipe.folders,
+            [home.path().join(config)],
             "so the migration prompt does not show"
         );
         assert_eq!(

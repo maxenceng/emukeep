@@ -146,6 +146,6 @@ fn the_probe_turns_video_and_audio_off_saves_on_exit_and_closes_on_sigterm() {
             (key("log_to_file"), Value::Boolean(false)),
         ]
     );
-    assert!(!recipe.create_config_folder && !recipe.create_data_folder);
+    assert!(recipe.folders.is_empty());
     assert!(recipe.link.is_empty());
 }

@@ -159,7 +159,7 @@ fn a_build_is_probed_without_a_display_started_headless_and_closed_by_sigterm() 
             "{fixture}"
         );
         assert!(recipe.seed.is_empty(), "{fixture}");
-        assert!(!recipe.create_config_folder && !recipe.create_data_folder);
+        assert!(recipe.folders.is_empty());
         assert!(recipe.link.is_empty());
     }
 }
