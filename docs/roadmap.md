@@ -16,8 +16,9 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
   #36 RetroArch adapter, #37 Ryubing adapter.
 - Done: phase 4, controllers: #40 SDL3 layer and physical pad identity, #41 `emukeep pads`,
   #43 controller layouts and hotkey sets.
-- Ready to start: #42 display detection and #45 `check-update` probe engine. Build tickets
-  #44, #46–#50, #58–#63, #70, #75 and #76 are drafts; next is starting #42 for phase 5.
+- Done in phase 5: #42 display detection and profile matching.
+- Ready to start: #45 `check-update` probe engine. Build tickets #44, #46–#50, #58–#63, #70,
+  #75 and #76 are drafts; next is refining #44 `emukeep launch` to finish phase 5.
 
 ## Phase 0: import design (done)
 
@@ -62,7 +63,7 @@ touches diff clean against today's.
 
 ## Phase 5: display and launch
 
-- [ ] #42 display detection and profile matching
+- [x] #42 display detection and profile matching
 - [ ] #44 `emukeep launch`
 
 **Done when** ES-DE launches every emulator through `emukeep launch` and the `*-run.sh`
