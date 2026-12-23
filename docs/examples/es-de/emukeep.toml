@@ -1,0 +1,4 @@
+# The intent that places the two ES-DE files beside it: `emukeep apply esde` puts them in
+# ~/ES-DE/custom_systems/, where ES-DE reads them.
+[frontend.esde]
+place = ["es_find_rules.xml", "es_systems.xml"]

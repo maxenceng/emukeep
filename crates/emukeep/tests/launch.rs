@@ -79,6 +79,8 @@ fn command(home: &Path) -> Command {
     command
         .env_clear()
         .env("HOME", home)
+        // Flatpak's own variable: the machine's system installation is not looked in.
+        .env("FLATPAK_SYSTEM_DIR", home.join("no-flatpak"))
         .env("EMUKEEP_SYSFS", home.join("sys"))
         .env("EMUKEEP_DEV_INPUT", home.join("dev-input"));
     command
@@ -435,4 +437,65 @@ fn the_work_before_the_start_stays_within_three_hundred_milliseconds_on_a_normal
         .unwrap_or_else(|| panic!("no readiness line in {log}"));
     assert!(ready < 300, "{ready} ms\n{log}");
     let _: PathBuf = home.path().into();
+}
+
+/// The emulators with a named adapter and the binary each is installed as, which a launch
+/// starts from `PATH`.
+const NAMED: [(&str, &str); 8] = [
+    ("cemu", "Cemu"),
+    ("eden", "eden"),
+    ("dolphin", "dolphin-emu"),
+    ("retroarch", "retroarch"),
+    ("azahar", "azahar"),
+    ("pcsx2", "pcsx2-qt"),
+    ("duckstation", "duckstation-qt"),
+    ("ryubing", "Ryujinx"),
+];
+
+/// The emulators the generic file adapter handles, which name their start command.
+const GENERIC: [&str; 4] = ["rpcs3", "ppsspp", "shadps4", "primehack"];
+
+#[test]
+fn every_v1_emulator_is_started_by_its_own_install_or_declared_command() {
+    for (name, binary) in NAMED {
+        let home = tempfile::tempdir().expect("temp dir");
+        emulator(
+            home.path(),
+            &format!("usr/bin/{binary}"),
+            "printf '%s\\n' \"$@\" > \"$HOME/args\"\nexit 0\n",
+        );
+        fs::create_dir_all(home.path().join("dev-input")).expect("an empty dev/input");
+
+        let output = command(home.path())
+            .env("PATH", home.path().join("usr/bin"))
+            .args(["launch", name, "--", "-x", "game"])
+            .output()
+            .expect("run emukeep");
+
+        assert_eq!(output.status.code(), Some(0), "{name}: {}", stderr(&output));
+        assert_eq!(read(home.path(), "args"), "-x\ngame\n", "{name}");
+    }
+    for name in GENERIC {
+        let home = tempfile::tempdir().expect("temp dir");
+        emulator(
+            home.path(),
+            "bin/start",
+            "printf '%s\\n' \"$@\" > \"$HOME/args\"\nexit 0\n",
+        );
+        write(
+            home.path(),
+            &format!(".config/emukeep/emulators/{name}.toml"),
+            &format!(
+                "start = [\"~/bin/start\", \"--first\"]\n[paths]\n\"c.yml\" = {{ path = \"~/c.yml\", format = \"yaml\" }}\n"
+            ),
+        );
+
+        let output = command(home.path())
+            .args(["launch", name, "--", "game"])
+            .output()
+            .expect("run emukeep");
+
+        assert_eq!(output.status.code(), Some(0), "{name}: {}", stderr(&output));
+        assert_eq!(read(home.path(), "args"), "--first\ngame\n", "{name}");
+    }
 }
