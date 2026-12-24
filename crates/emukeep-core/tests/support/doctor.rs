@@ -94,6 +94,7 @@ impl Fixture {
             sdl: &|_, _| SdlFinding::NotChecked,
             display,
             update: &Tools::default(),
+            import: &ImportKit::default(),
         })
     }
 
@@ -120,6 +121,7 @@ impl Fixture {
                 emukeep_core::display::match_profile(intent.profiles(), &known(), None)
             },
             update: &Tools::default(),
+            import: &ImportKit::default(),
         })
     }
 
@@ -136,7 +138,62 @@ impl Fixture {
             sdl: &|_, _| SdlFinding::NotChecked,
             display: &|_| Ok(None),
             update: tools,
+            import: &ImportKit::default(),
         })
+    }
+
+    /// `doctor` on this machine, told by `kit` what import has on it.
+    pub fn examine_import(&self, kit: &ImportKit) -> Report {
+        let home = self.home.path().to_owned();
+        let env = move |name: &str| (name == "HOME").then(|| OsString::from(&home));
+        doctor::examine(&Machine {
+            intent_flag: None,
+            env: &env,
+            adapters: &AdapterRegistry::new(self.home.path()),
+            processes: self.processes.as_ref(),
+            automap: AutoMapFinding::NotInstalled,
+            sdl: &|_, _| SdlFinding::NotChecked,
+            display: &|_| Ok(None),
+            update: &Tools::default(),
+            import: kit,
+        })
+    }
+}
+
+/// What a machine has for `import`: every tool, and an importer for the systems named.
+pub struct ImportKit {
+    pub systems: Vec<String>,
+    pub seven_zip: Result<(), String>,
+    pub notify_send: Result<(), String>,
+}
+
+impl Default for ImportKit {
+    fn default() -> Self {
+        Self::importing(&[])
+    }
+}
+
+impl ImportKit {
+    pub fn importing(systems: &[&str]) -> Self {
+        Self {
+            systems: systems.iter().map(|s| (*s).to_owned()).collect(),
+            seven_zip: Ok(()),
+            notify_send: Ok(()),
+        }
+    }
+}
+
+impl emukeep_core::doctor::ImportTools for ImportKit {
+    fn importers(&self) -> Vec<String> {
+        self.systems.clone()
+    }
+
+    fn seven_zip(&self) -> Result<(), String> {
+        self.seven_zip.clone()
+    }
+
+    fn notify_send(&self) -> Result<(), String> {
+        self.notify_send.clone()
     }
 }
 

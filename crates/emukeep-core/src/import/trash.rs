@@ -187,3 +187,14 @@ fn stamp(time: SystemTime) -> String {
     )
     .iso()
 }
+
+/// The user id of this process, which names a mount's `.Trash-<uid>`.
+pub fn current_uid() -> u32 {
+    rustix::process::getuid().as_raw()
+}
+
+/// The filesystem `path` is on, by its device number (the file itself, not what a link points at).
+pub fn device_of_path(path: &Path) -> Option<u64> {
+    use std::os::unix::fs::MetadataExt as _;
+    path.symlink_metadata().ok().map(|meta| meta.dev())
+}

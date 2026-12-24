@@ -14,6 +14,7 @@ use emukeep_core::intent;
 mod automap;
 mod display;
 mod gate;
+mod import;
 mod launch;
 mod layouts;
 mod merge_discs;
@@ -184,6 +185,25 @@ enum Command {
         #[arg(long)]
         force: bool,
     },
+    /// Import games downloaded into the watch folders of `[import.watch]` (`~/Downloads/switch`,
+    /// `ps3`, `ps4` and `wiiu` by default): wait for each download to settle, extract archives with
+    /// your `7z`, hand the files to the system's importer, send what was consumed to the Trash and
+    /// what failed to `~/Downloads/emu-import-failed/<system>/`, and tell you once. Then runs
+    /// merge-discs. A system with no importer yet has its folder left as it is. An item that fails
+    /// is reported and still exits 0; a refusal exits 1.
+    Import {
+        /// Import these now, without the wait to settle, in the system of the watch folder each is
+        /// in. With none, every watch folder is passed over.
+        #[arg(value_name = "PATH", conflicts_with = "install_watch")]
+        paths: Vec<PathBuf>,
+        /// The system of the paths, when they are in no watch folder.
+        #[arg(long, value_name = "SYSTEM", requires = "paths")]
+        system: Option<String>,
+        /// Write and enable the systemd user units that run `import` when a watch folder changes,
+        /// and every 15 minutes. Refused while emuscripts' emu-import units are enabled.
+        #[arg(long)]
+        install_watch: bool,
+    },
     /// Lists the pads a copy of libSDL3 sees, as JSON. emukeep runs this itself inside a Flatpak's
     /// sandbox, where its own libSDL3 loads; it is not for people.
     #[command(name = "sdl-enumerate", hide = true)]
@@ -307,6 +327,24 @@ fn main() -> ExitCode {
                 &registry,
                 &host(),
                 &merge_discs::Args { dry_run, force },
+            )
+        }
+        Command::Import {
+            paths,
+            system,
+            install_watch,
+        } => {
+            let registry = registry();
+            let report = examine_with(&registry, cli.intent.as_deref(), Look::NOTHING, None);
+            import::run(
+                &report,
+                &registry,
+                &host(),
+                &import::Args {
+                    paths: &paths,
+                    system: system.as_deref(),
+                    install_watch,
+                },
             )
         }
         Command::Rollback { emulator } => {
@@ -438,6 +476,7 @@ fn examine_with(
         sdl: &sdl,
         display: &matched,
         update: &update::SystemTools { asked: look.update },
+        import: &import::SystemTools,
     })
 }
 

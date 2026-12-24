@@ -138,6 +138,12 @@ impl Intent {
             .collect()
     }
 
+    /// Whether the intent lists its watch folders in `[import.watch]`, and so uses `import`
+    /// whatever is in `~/Downloads`.
+    pub fn names_watch_folders(&self) -> bool {
+        self.watch.is_some()
+    }
+
     /// The `[game.<id>.launch]` tables of `target`, in file order.
     pub fn game_launches(&self, target: &str) -> Vec<&GameLaunchEntries> {
         self.game_launches
