@@ -2,7 +2,7 @@
 //! archive.
 
 /// Suffixes a downloader gives a file until it is whole.
-const PARTIAL: [&str; 7] = [
+pub(super) const PARTIAL: [&str; 7] = [
     ".part",
     ".crdownload",
     ".tmp",
@@ -31,9 +31,26 @@ fn number(text: &str, least: usize) -> Option<u64> {
 struct Volume {
     base: String,
     number: u64,
-    /// Whether the name ends in an extension that only an archive has: `.zip`, `.7z`, `.rar` or a
-    /// volume suffix.
-    archive: bool,
+    /// Which kind of set it is: only volumes of the same kind belong together, so `Game.rar` does
+    /// not claim `Game.zip.002`.
+    kind: Kind,
+}
+
+/// The kinds of volume sets, told apart by their names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// `.rar`, `.partN.rar`, `.rNN`.
+    Rar,
+    /// `.zip` and the old split volumes `.zNN` that follow it.
+    Zip,
+    /// `.7z`, which has no later volumes.
+    SevenZip,
+    /// `.7z.NNN`.
+    SevenZipVolumes,
+    /// `.zip.NNN`.
+    ZipVolumes,
+    /// A bare `.NNN`.
+    Numbered,
 }
 
 /// Cuts `name` into the set it belongs to and its volume, `None` when it is no archive file.
@@ -47,48 +64,57 @@ fn volume_of(name: &str) -> Option<Volume> {
             return Some(Volume {
                 base: base.to_owned(),
                 number: n,
-                archive: true,
+                kind: Kind::Rar,
             });
         }
         return Some(Volume {
             base: stem.to_owned(),
             number: 1,
-            archive: true,
+            kind: Kind::Rar,
         });
     }
-    for single in [".7z", ".zip"] {
+    for (single, kind) in [(".7z", Kind::SevenZip), (".zip", Kind::Zip)] {
         if let Some(stem) = lower.strip_suffix(single) {
             return Some(Volume {
                 base: stem.to_owned(),
                 number: 1,
-                archive: true,
+                kind,
             });
         }
     }
     let (stem, extension) = lower.rsplit_once('.')?;
     // `.r00` and `.z01`: the old RAR and split zip volumes, which follow `.rar` and `.zip`.
-    if let Some(digits) = extension
+    let old_style = extension
         .strip_prefix('r')
-        .or_else(|| extension.strip_prefix('z'))
+        .map(|digits| (digits, Kind::Rar))
+        .or_else(|| {
+            extension
+                .strip_prefix('z')
+                .map(|digits| (digits, Kind::Zip))
+        });
+    if let Some((digits, kind)) = old_style
         && digits.len() == 2
         && let Some(n) = number(digits, 2)
     {
         return Some(Volume {
             base: stem.to_owned(),
             number: n + 2,
-            archive: true,
+            kind,
         });
     }
     // `.001`, `.002`: volumes of a split archive, whose name may keep `.7z` or `.zip` before them.
     let n = number(extension, 3)?;
-    let base = stem
-        .strip_suffix(".7z")
-        .or_else(|| stem.strip_suffix(".zip"))
-        .unwrap_or(stem);
+    let (base, kind) = if let Some(base) = stem.strip_suffix(".7z") {
+        (base, Kind::SevenZipVolumes)
+    } else if let Some(base) = stem.strip_suffix(".zip") {
+        (base, Kind::ZipVolumes)
+    } else {
+        (stem, Kind::Numbered)
+    };
     Some(Volume {
         base: base.to_owned(),
         number: n,
-        archive: true,
+        kind,
     })
 }
 
@@ -96,7 +122,7 @@ fn volume_of(name: &str) -> Option<Volume> {
 /// `Game.zip`, `Game.7z`, `Game.rar`, `Game.part1.rar`, `Game.7z.001`, `Game.zip.001`, `Game.001`.
 pub(super) fn archive_base(name: &str) -> Option<String> {
     volume_of(name)
-        .filter(|volume| volume.archive && volume.number == 1)
+        .filter(|volume| volume.number == 1)
         .map(|volume| volume.base)
 }
 
@@ -106,19 +132,34 @@ pub(super) fn is_later_volume(name: &str) -> bool {
     volume_of(name).is_some_and(|volume| volume.number > 1)
 }
 
-/// The names among `names` that are later volumes of the set the first volume `first` belongs to.
+/// The names among `names` that are later volumes of the set the first volume `first` belongs to,
+/// of the same kind. A volume still being downloaded (`Game.7z.002.crdownload`) is one of them, so
+/// the set waits for it.
 pub(super) fn later_volumes_of<'a>(
     first: &str,
     names: impl IntoIterator<Item = &'a str>,
 ) -> Vec<String> {
-    let Some(base) = archive_base(first) else {
+    let Some(set) = volume_of(first).filter(|volume| volume.number == 1) else {
         return Vec::new();
     };
     names
         .into_iter()
-        .filter(|name| volume_of(name).is_some_and(|v| v.number > 1 && v.base == base))
+        .filter(|name| {
+            volume_of(without_partial(name))
+                .is_some_and(|v| v.number > 1 && v.base == set.base && v.kind == set.kind)
+        })
         .map(str::to_owned)
         .collect()
+}
+
+/// `name` without the suffix a downloader gives a file until it is whole.
+fn without_partial(name: &str) -> &str {
+    let lower = name.to_lowercase();
+    PARTIAL
+        .iter()
+        .find(|suffix| lower.ends_with(*suffix))
+        .and_then(|suffix| name.get(..name.len() - suffix.len()))
+        .unwrap_or(name)
 }
 
 /// The name a download goes by, from the name of its file or folder: the extension and the volume
@@ -282,13 +323,45 @@ mod tests {
             ["GAME.R00", "Game.r01"]
         );
         let names = ["Game.7z.001", "Game.7z.002", "Game.002"];
-        assert_eq!(
-            later_volumes_of("Game.7z.001", names),
-            ["Game.7z.002", "Game.002"]
-        );
+        assert_eq!(later_volumes_of("Game.7z.001", names), ["Game.7z.002"]);
         assert_eq!(
             later_volumes_of("Game.nsp", ["Game.002"]),
             Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn a_set_claims_only_volumes_of_its_own_kind() {
+        let names = [
+            "Game.rar",
+            "Game.r00",
+            "Game.zip.001",
+            "Game.zip.002",
+            "Game.z01",
+        ];
+        assert_eq!(later_volumes_of("Game.rar", names), ["Game.r00"]);
+        assert_eq!(later_volumes_of("Game.zip.001", names), ["Game.zip.002"]);
+        assert_eq!(later_volumes_of("Game.zip", names), ["Game.z01"]);
+        assert!(later_volumes_of("Game.7z", ["Game.7z.002"]).is_empty());
+        let names = ["Game.7z.002", "Game.002", "Game.zip.002"];
+        assert_eq!(later_volumes_of("Game.7z.001", names), ["Game.7z.002"]);
+        assert_eq!(later_volumes_of("Game.001", names), ["Game.002"]);
+    }
+
+    #[test]
+    fn a_later_volume_still_being_downloaded_belongs_to_its_set() {
+        let names = [
+            "Game.7z.001",
+            "Game.7z.002.crdownload",
+            "Game.part2.rar.part",
+        ];
+        assert_eq!(
+            later_volumes_of("Game.7z.001", names),
+            ["Game.7z.002.crdownload"]
+        );
+        assert_eq!(
+            later_volumes_of("Game.part1.rar", names),
+            ["Game.part2.rar.part"]
         );
     }
 }

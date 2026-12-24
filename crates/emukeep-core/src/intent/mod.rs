@@ -17,6 +17,6 @@ pub use model::{
     Enabling, FileFormat, GameLaunchEntries, GenericFile, GpuClass, Hotkey, HotkeyEntry,
     IMPORT_SYSTEMS, Intent, LaunchEntries, Layout, Motion, NativeEntry, NativeKey, Nintendo,
     ProcessSpec, ProfileMatch, RenderTarget, Scope, Setting, Target, TargetKind, UpdateChannel,
-    Value, WatchFolder,
+    Value, WatchFolder, import_systems_text,
 };
 pub use problem::{Place, Problem};

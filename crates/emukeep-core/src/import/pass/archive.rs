@@ -5,14 +5,14 @@ use std::path::Path;
 
 use super::extract::{Extraction, extract};
 use super::importer::Importer;
-use super::item::{Handled, Sweep, display_name};
+use super::item::{Handled, Run, display_name};
 use super::log::Level;
 use super::names::clean_title;
 
 /// What marks a scratch folder as this pass's own.
 pub(super) const SCRATCH_PREFIX: &str = ".emukeep-import-";
 
-impl Sweep<'_> {
+impl Run<'_> {
     /// Removes the scratch folders a run that was killed left in `folder`: they hold copies of
     /// archives that are still where they were.
     pub(super) fn remove_stale_scratch(&mut self, folder: &Path) {
@@ -99,7 +99,7 @@ impl Sweep<'_> {
             Extraction::Done => {
                 let title = clean_title(&name, false);
                 let found = importer.import(scratch.path(), &title, self.machine.interrupted);
-                match self.apply(system, &found) {
+                match self.apply(system, scratch.path(), &found) {
                     Handled::Nothing => self.fail_archive(
                         system,
                         first,

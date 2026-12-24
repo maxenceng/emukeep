@@ -160,6 +160,29 @@ fn a_part_still_downloading_keeps_the_whole_archive_untouched() {
 }
 
 #[test]
+fn a_later_part_still_downloading_under_its_partial_name_keeps_the_set_untouched() {
+    let rig = Rig::new();
+    let tools = tempfile::tempdir().expect("tools");
+    let seven = fake_7z(tools.path(), "");
+    rig.put("switch", "Game.7z.001", "Game.ok\n");
+    rig.put_aged(
+        "switch",
+        "Game.7z.002.crdownload",
+        "x",
+        Duration::from_secs(7200),
+    );
+
+    let go = rig.go().importing(&["switch"]).extractor(&seven.program);
+    go.run();
+
+    assert!(!seven.calls.exists(), "7z was not run");
+    assert_eq!(
+        rig.names("Downloads/switch"),
+        ["Game.7z.001", "Game.7z.002.crdownload"]
+    );
+}
+
+#[test]
 fn a_truncated_archive_fails_with_7zs_last_line_and_takes_every_part_to_the_failed_folder() {
     let rig = Rig::new();
     let tools = tempfile::tempdir().expect("tools");

@@ -87,10 +87,7 @@ fn install(intent: &emukeep_core::intent::Intent, home: &Path) -> ExitCode {
     let folders: Vec<PathBuf> = intent
         .watch_folders()
         .into_iter()
-        .map(|watch| match watch.folder.strip_prefix("~/") {
-            Some(rest) => home.join(rest),
-            None => PathBuf::from(watch.folder),
-        })
+        .map(|watch| watch.path(home))
         .collect();
     let systemctl = SystemSystemctl::new();
     match install_watch(&user_units(home), &exe, &folders, &|args| {

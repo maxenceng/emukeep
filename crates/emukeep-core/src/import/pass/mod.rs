@@ -1,6 +1,7 @@
-//! The import pass: one sweep over the watch folders that settles each item, extracts an archive,
-//! hands the files to the system's importer, and sends what was consumed to the Trash and what
-//! failed to the failed folder, with a log and one notification.
+//! The import run: under a lock, import passes over the watch folders, each of which settles each
+//! item, extracts an archive, hands the files to the system's importer, and sends what was consumed
+//! to the Trash and what failed to the failed folder; then a log, one notification and
+//! `merge-discs`.
 //!
 //! An importer is the seam: the pass knows nothing of a Switch or a PS3 file. A system with no
 //! importer has its watch folder left completely untouched.
@@ -16,15 +17,15 @@ mod log;
 mod named;
 mod names;
 mod report;
+mod run;
 mod settle;
-mod sweep;
 
 pub use clock::{Clock, SystemClock};
 pub use importer::{Found, Importer, Importers};
 pub use lock::Lock;
 pub use report::{Failure, Report, text};
+pub use run::run;
 pub use settle::{SETTLE, WRITING};
-pub use sweep::run;
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -32,7 +33,7 @@ use std::time::Duration;
 use super::trash::Trash;
 use crate::notify::Notify;
 
-/// How long a pass waits, and for what.
+/// How long a run waits, and for what.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
     /// A run that is still waiting for downloads after this long stops, and the next run goes on.
@@ -53,13 +54,13 @@ impl Default for Limits {
     }
 }
 
-/// `merge-discs`, run once the pass is done.
+/// `merge-discs`, run once the run is done.
 pub struct Merge<'a> {
     pub machine: &'a super::Machine<'a>,
     pub request: &'a super::Request<'a>,
 }
 
-/// What a pass reads and does on the machine.
+/// What a run reads and does on the machine.
 pub struct Machine<'a> {
     pub importers: &'a Importers,
     pub clock: &'a dyn Clock,
@@ -71,12 +72,12 @@ pub struct Machine<'a> {
     /// Asked between steps, and by what waits: a run that is interrupted leaves each item either
     /// fully imported or where it was, and removes its scratch.
     pub interrupted: &'a dyn Fn() -> bool,
-    /// Run after the pass, when given.
+    /// Run once the run is done, when given.
     pub merge: Option<Merge<'a>>,
     pub limits: Limits,
 }
 
-/// Where a pass keeps what is its own.
+/// Where a run keeps what is its own.
 pub struct Paths<'a> {
     /// The user's home: `~` in a watch folder, and the failed folder under `Downloads`.
     pub home: &'a Path,
@@ -86,7 +87,7 @@ pub struct Paths<'a> {
     pub log: &'a Path,
 }
 
-/// What a pass works on.
+/// What a run works on.
 pub enum Selection<'a> {
     /// Every item of every watch folder, as the timer and the path unit start it.
     Watching,

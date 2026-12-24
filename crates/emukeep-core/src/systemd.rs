@@ -57,7 +57,9 @@ pub fn write_units(dir: &Path, units: &[(&str, String)]) -> Result<(), String> {
 /// A path as a `PathChanged=` line holds it: refused when a unit file cannot hold it as it is.
 pub fn path_text(path: &Path) -> Result<String, String> {
     let text = path.to_string_lossy();
-    if text.contains(['\n', '%']) {
+    // systemd cuts the whitespace that ends a line, and a `\` there continues the line.
+    let cut = text.ends_with(char::is_whitespace) || text.ends_with('\\');
+    if cut || text.contains(['\n', '%']) {
         return Err(format!(
             "{} cannot be written into a unit file as it is: use a plain path",
             path.display()

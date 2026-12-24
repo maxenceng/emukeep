@@ -7,7 +7,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use emukeep_core::systemd::{Answer, MARKER, SystemSystemctl, enable_now, is_enabled, write_unit};
+use emukeep_core::systemd::{
+    Answer, MARKER, SystemSystemctl, enable_now, is_enabled, path_text, write_unit,
+};
 
 /// A script; commands inside it are called by absolute path.
 fn script(dir: &Path, name: &str, body: &str) -> PathBuf {
@@ -143,4 +145,21 @@ fn a_systemctl_that_hangs_is_given_up_on() {
         "{:?}",
         began.elapsed()
     );
+}
+
+#[test]
+fn a_path_a_unit_file_would_cut_or_continue_is_refused() {
+    assert_eq!(
+        path_text(Path::new("/home/u/Downloads/My Switch")).expect("plain"),
+        "/home/u/Downloads/My Switch"
+    );
+    for refused in [
+        "/home/u/Downloads/switch ",
+        "/home/u/Downloads/switch\t",
+        "/home/u/Downloads/switch\\",
+        "/home/u/Downloads/50%",
+        "/home/u/Down\nloads",
+    ] {
+        assert!(path_text(Path::new(refused)).is_err(), "{refused:?}");
+    }
 }

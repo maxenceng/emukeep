@@ -5,6 +5,7 @@
 //! the adapters are handed what it matched as a value, so they name none of its detection. `launch`
 //! names no other context at all: the CLI hands it each step's result as a value, and no context
 //! names `launch`. `import` names only `intent` and the adapters, and only `doctor` names `import`.
+//! The shared files directly under `src/` name no context.
 
 use std::fs;
 use std::path::Path;
@@ -136,6 +137,34 @@ fn the_layout_vocabulary_depends_on_no_context() {
             offenders.is_empty(),
             "layout names {context} in {offenders:?}"
         );
+    }
+}
+
+/// The shared modules that are one file under `src/` (`notify`, `systemd`, `civil`, `x11`,
+/// `procs` and the JSON helpers) name no context, so every context may use them. The layout
+/// vocabulary is shared too, and is the one folder they may name.
+#[test]
+fn the_shared_files_depend_on_no_context() {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let shared: Vec<std::path::PathBuf> = fs::read_dir(&src)
+        .expect("read src")
+        .map(|entry| entry.expect("read a src entry").path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "rs"))
+        .filter(|path| !path.ends_with("lib.rs"))
+        .collect();
+    assert!(
+        shared.iter().any(|path| path.ends_with("systemd.rs")),
+        "the shared files are found"
+    );
+    for file in shared {
+        let text = fs::read_to_string(&file).expect("read a source file");
+        for context in contexts_but("layout") {
+            assert!(
+                !text.contains(&format!("{context}::")),
+                "{} names {context}",
+                file.display()
+            );
+        }
     }
 }
 

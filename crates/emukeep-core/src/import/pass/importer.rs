@@ -4,6 +4,8 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use crate::intent::{IMPORT_SYSTEMS, import_systems_text};
+
 /// What an importer found in a tree, one for each thing it recognised.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Found {
@@ -44,9 +46,19 @@ impl Importers {
         Self::default()
     }
 
-    /// These importers plus `importer` for `system`.
+    /// These importers plus `importer` for `system`, which must be one of [`IMPORT_SYSTEMS`]: an
+    /// importer under any other name would never be asked, so that is refused where it is made.
+    ///
+    /// # Panics
+    ///
+    /// When `system` is not one of [`IMPORT_SYSTEMS`].
     #[must_use]
     pub fn with(mut self, system: &str, importer: impl Importer + 'static) -> Self {
+        assert!(
+            IMPORT_SYSTEMS.contains(&system),
+            "`{system}` is no system `import` handles: expected {}",
+            import_systems_text()
+        );
         self.by_system.insert(system.to_owned(), Box::new(importer));
         self
     }
@@ -58,5 +70,30 @@ impl Importers {
     /// The systems that have an importer.
     pub fn systems(&self) -> impl Iterator<Item = &str> {
         self.by_system.keys().map(String::as_str)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Nothing;
+
+    impl Importer for Nothing {
+        fn import(&self, _: &Path, _: &str, _: &dyn Fn() -> bool) -> Vec<Found> {
+            Vec::new()
+        }
+    }
+
+    #[test]
+    fn an_importer_is_registered_under_a_system_import_handles() {
+        let importers = Importers::none().with("switch", Nothing);
+        assert!(importers.get("switch").is_some());
+    }
+
+    #[test]
+    #[should_panic(expected = "`Switch` is no system `import` handles")]
+    fn an_importer_under_any_other_name_is_refused() {
+        let _ = Importers::none().with("Switch", Nothing);
     }
 }

@@ -103,4 +103,8 @@ fn a_timer_someone_else_wrote_is_left_as_it_is() {
         fs::read_to_string(&theirs).expect("timer"),
         "[Timer]\nOnCalendar=hourly\n"
     );
+    assert!(
+        !units.path().join("emukeep-update.service").exists(),
+        "the service beside it is not written either"
+    );
 }

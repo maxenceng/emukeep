@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-use super::names::is_partial;
+use super::names::{PARTIAL, is_partial};
 
 /// How long nothing in an item must have changed before it is touched.
 pub const SETTLE: Duration = Duration::from_secs(20);
@@ -40,23 +40,26 @@ impl Look {
 }
 
 /// Looks at `path`, and at everything in it when it is a folder (links are looked at, not
-/// followed). A sibling `<name>.aria2` marks it unfinished too.
+/// followed). A sibling of the same name with a partial suffix (`<name>.aria2`, or the `<name>.part`
+/// a browser writes into beside the empty file it made first) marks it unfinished too.
 pub(super) fn look(path: &Path) -> Look {
     let mut found = Look {
-        partial: sibling_aria2(path),
+        partial: partial_sibling(path),
         newest: Some(SystemTime::UNIX_EPOCH),
     };
     visit(path, &mut found);
     found
 }
 
-fn sibling_aria2(path: &Path) -> bool {
+fn partial_sibling(path: &Path) -> bool {
     let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
         return false;
     };
-    let mut control = name.to_os_string();
-    control.push(".aria2");
-    folder.join(control).symlink_metadata().is_ok()
+    PARTIAL.iter().any(|suffix| {
+        let mut sibling = name.to_os_string();
+        sibling.push(suffix);
+        folder.join(sibling).symlink_metadata().is_ok()
+    })
 }
 
 fn visit(path: &Path, found: &mut Look) {
@@ -160,6 +163,12 @@ mod tests {
         assert!(!look(&file).partial);
         fs::write(dir.path().join("a.nsp.aria2"), "x").expect("control file");
         assert!(look(&file).partial);
+
+        // A browser makes the final name empty and writes into `<name>.part` beside it.
+        let empty = dir.path().join("b.nsp");
+        fs::write(&empty, "").expect("file");
+        fs::write(dir.path().join("b.nsp.part"), "x").expect("download");
+        assert!(look(&empty).partial);
     }
 
     #[test]

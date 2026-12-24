@@ -33,7 +33,8 @@ folder that is not absolute are refused when the intent loads, with their place 
 
 An item (a file or a folder) is touched only once it is **settled**: nothing in it changed for more
 than 20 seconds and it holds no partial download (`.part`, `.crdownload`, `.tmp`, `.download`,
-`.!qb`, `.aria2`, `.opdownload`, or a sibling `<name>.aria2`). Hidden entries (names starting with
+`.!qb`, `.aria2`, `.opdownload`), and no sibling of its own name carries one of those suffixes
+(`<name>.aria2`, or the `<name>.part` a browser writes beside the empty file it makes first). Hidden entries (names starting with
 `.`) are ignored. While an item was changed in the last 10 minutes, the run passes again every 15
 seconds; it stops when none is, or after 6 hours, and the next run goes on. Paths named on the
 command line skip the wait, but a partial download is refused.
@@ -43,7 +44,9 @@ command line skip the wait, but a partial download is refused.
 `.zip`, `.7z` and `.rar` archives, multi-part included (`.part1.rar` with `.part2.rar`, `.rar`
 with `.r00`, `.7z.001`, `.zip.001`, `.001`), are extracted with your `7z` into a hidden scratch
 folder in the watch folder, so it is on the same filesystem. Extraction waits until every part is
-settled, and a later part is never opened on its own.
+settled, a later part still under a partial suffix (`Game.7z.002.crdownload`) included, and a
+later part is never opened on its own. Only parts of the same kind make a set: `Game.rar` takes
+`Game.r00`, never `Game.zip.002`, and a bare `Game.002` belongs to `Game.001`, not `Game.7z.001`.
 
 - `7z` fails (a truncated archive exits 2 with "Unexpected end of archive"): the archive and every
   part go to the failed folder, with `7z`'s last line as the reason.
@@ -62,7 +65,8 @@ settled, and a later part is never opened on its own.
 
 The Trash is the freedesktop one, written by emukeep itself: `files/` and `info/<name>.trashinfo`
 in the home trash for a file on its filesystem, `$topdir/.Trash-$uid` for a file on another mount.
-When neither can be written the file stays where it is and the run warns. Nothing is deleted.
+When neither can be written the file stays where it is and the run warns; the run does not go
+back to it until the next run. Nothing is deleted.
 
 ## Every run
 

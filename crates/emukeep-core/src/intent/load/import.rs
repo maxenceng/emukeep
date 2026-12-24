@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use toml::Spanned;
 use toml::de::DeValue;
 
-use super::super::model::IMPORT_SYSTEMS;
+use super::super::model::{IMPORT_SYSTEMS, import_systems_text};
 use super::{Loader, Source};
 
 impl Loader<'_> {
@@ -36,7 +36,8 @@ impl Loader<'_> {
                 self.problem(
                     source.place(folder.span()),
                     format!(
-                        "`{system}` is no system `import` handles: expected switch, ps3, ps4 or wiiu"
+                        "`{system}` is no system `import` handles: expected {}",
+                        import_systems_text()
                     ),
                 );
                 continue;

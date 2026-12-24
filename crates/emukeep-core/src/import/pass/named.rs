@@ -5,10 +5,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::Machine;
-use super::item::Sweep;
+use super::item::Run;
 use super::names::{archive_base, is_later_volume, later_volumes_of};
 use super::settle::look;
-use crate::intent::{IMPORT_SYSTEMS, Intent};
+use crate::intent::{IMPORT_SYSTEMS, Intent, import_systems_text};
 
 /// Each path with its system, or why the run is refused. Nothing is changed.
 pub(super) fn resolve(
@@ -22,14 +22,15 @@ pub(super) fn resolve(
         && !IMPORT_SYSTEMS.contains(&system)
     {
         return Err(format!(
-            "no system `{system}` is handled: expected switch, ps3, ps4 or wiiu"
+            "no system `{system}` is handled: expected {}",
+            import_systems_text()
         ));
     }
     let folders: Vec<(String, PathBuf)> = intent
         .watch_folders()
         .into_iter()
         .map(|watch| {
-            let folder = super::sweep::expand(&watch.folder, home);
+            let folder = watch.path(home);
             (watch.system, fs::canonicalize(&folder).unwrap_or(folder))
         })
         .collect();
@@ -79,7 +80,7 @@ pub(super) fn resolve(
     Ok(found)
 }
 
-impl Sweep<'_> {
+impl Run<'_> {
     /// Imports each named item now, without waiting for it to settle.
     pub(super) fn named(&mut self, items: &[(String, PathBuf)]) {
         for (system, path) in items {

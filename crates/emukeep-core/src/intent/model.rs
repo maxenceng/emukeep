@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::problem::Place;
 use crate::layout::LayoutEntry;
@@ -156,12 +156,31 @@ impl Intent {
 /// The systems `import` has a watch folder for.
 pub const IMPORT_SYSTEMS: [&str; 4] = ["switch", "ps3", "ps4", "wiiu"];
 
+/// [`IMPORT_SYSTEMS`] as a message lists them: `switch, ps3, ps4 or wiiu`.
+pub fn import_systems_text() -> String {
+    match IMPORT_SYSTEMS.split_last() {
+        Some((last, [])) => (*last).to_owned(),
+        Some((last, rest)) => format!("{} or {last}", rest.join(", ")),
+        None => String::new(),
+    }
+}
+
 /// A folder `import` reads one system's downloads from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WatchFolder {
     pub system: String,
     /// As written in the intent: an absolute path or one under `~/`.
     pub folder: String,
+}
+
+impl WatchFolder {
+    /// The folder on this machine: a leading `~/` is `home`.
+    pub fn path(&self, home: &Path) -> PathBuf {
+        match self.folder.strip_prefix("~/") {
+            Some(rest) => home.join(rest),
+            None => PathBuf::from(&self.folder),
+        }
+    }
 }
 
 /// A set of discs the user lists as one game: `[multidisc.groups.<system>]`, set name → files.

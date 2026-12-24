@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 
 use super::store::{Store, write_file};
-use crate::systemd::{Answer, enable_now, exec_start, write_unit};
+use crate::systemd::{Answer, enable_now, exec_start, write_units};
 
 /// How old the last good run is before a scheduled run acts.
 pub const SCHEDULE_DAYS: u64 = 7;
@@ -84,8 +84,7 @@ pub fn install_timer(
          [Install]\n\
          WantedBy=timers.target\n"
     );
-    write_unit(units, SERVICE, &service)?;
-    write_unit(units, TIMER, &timer)?;
+    write_units(units, &[(SERVICE, service), (TIMER, timer)])?;
     enable_now(systemctl, &[TIMER])?;
     Ok(format!(
         "{TIMER} is installed in {} and enabled: it runs daily, and updates when the last good run is {SCHEDULE_DAYS} days old or more",

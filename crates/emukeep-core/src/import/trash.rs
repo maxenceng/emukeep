@@ -122,7 +122,11 @@ impl<'a> Trash<'a> {
                     Ok(mut file) => Some(
                         file.write_all(text.as_bytes())
                             .map(|()| (files.join(&candidate), claim.clone()))
-                            .map_err(|err| format!("{}: {err}", claim.display())),
+                            .map_err(|err| {
+                                // A claim that could not be written claims nothing.
+                                let _ = fs::remove_file(&claim);
+                                format!("{}: {err}", claim.display())
+                            }),
                     ),
                     Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => None,
                     Err(err) => Some(Err(format!("{}: {err}", claim.display()))),

@@ -1,6 +1,7 @@
 //! One item of a watch folder: handed to the importer, and what becomes of it after.
 
-use std::path::Path;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 
 use super::failed;
 use super::importer::{Found, Importer};
@@ -9,12 +10,14 @@ use super::names::clean_title;
 use super::report::{Failure, Report};
 use super::{Machine, Paths};
 
-/// A pass in progress: what it reads, its log and what it has reported so far.
-pub(super) struct Sweep<'a> {
+/// An import run in progress: what it reads, its log, what it has reported so far and the items
+/// it has handled.
+pub(super) struct Run<'a> {
     pub(super) machine: &'a Machine<'a>,
     pub(super) paths: &'a Paths<'a>,
     pub(super) log: Log<'a>,
     pub(super) report: Report,
+    pub(super) handled: BTreeSet<PathBuf>,
 }
 
 /// What the importer's answers add up to.
@@ -27,7 +30,7 @@ pub(super) enum Handled {
     Interrupted,
 }
 
-impl Sweep<'_> {
+impl Run<'_> {
     pub(super) fn note(&mut self, level: Level, message: &str) {
         self.log.note(level, message);
     }
@@ -48,7 +51,7 @@ impl Sweep<'_> {
         let name = display_name(path);
         let title = clean_title(&name, path.is_dir());
         let found = importer.import(path, &title, self.machine.interrupted);
-        match self.apply(system, &found) {
+        match self.apply(system, path, &found) {
             Handled::Nothing => {
                 self.fail(
                     system,
@@ -61,8 +64,10 @@ impl Sweep<'_> {
         }
     }
 
-    /// Records what the importer found, and moves to the failed folder what it failed.
-    pub(super) fn apply(&mut self, system: &str, found: &[Found]) -> Handled {
+    /// Records what the importer found in `tree`, and moves to the failed folder what it failed.
+    /// A failed path outside `tree` is reported and left where it is: the pass moves nothing it
+    /// did not hand over.
+    pub(super) fn apply(&mut self, system: &str, tree: &Path, found: &[Found]) -> Handled {
         if found.is_empty() {
             return Handled::Nothing;
         }
@@ -77,7 +82,17 @@ impl Sweep<'_> {
                     self.log.note(Level::Skip, what);
                     self.report.skipped.push(what.clone());
                 }
-                Found::Failed { path, reason } => self.fail(system, path, reason),
+                Found::Failed { path, reason } if within(path, tree) => {
+                    self.fail(system, path, reason);
+                }
+                Found::Failed { path, reason } => {
+                    self.record_failure(path, reason);
+                    self.warn(format!(
+                        "the importer named {} as failed, which is outside {}: it stays where it is",
+                        path.display(),
+                        tree.display()
+                    ));
+                }
                 Found::Interrupted => interrupted = true,
             }
         }
@@ -90,13 +105,18 @@ impl Sweep<'_> {
 
     /// Sends `path` to the failed folder and reports why. What cannot be moved stays where it is.
     pub(super) fn fail(&mut self, system: &str, path: &Path, reason: &str) {
+        self.record_failure(path, reason);
+        self.send_to_failed(system, path);
+    }
+
+    /// Logs and reports that `path` failed, for `reason`.
+    fn record_failure(&mut self, path: &Path, reason: &str) {
         let name = display_name(path);
         self.log.note(Level::Fail, &format!("{name}: {reason}"));
         self.report.failed.push(Failure {
             name,
             reason: reason.to_owned(),
         });
-        self.send_to_failed(system, path);
     }
 
     /// Moves `path` to the failed folder of `system`, when it is still there.
@@ -126,4 +146,12 @@ pub(super) fn display_name(path: &Path) -> String {
         || path.display().to_string(),
         |name| name.to_string_lossy().into_owned(),
     )
+}
+
+/// Whether `path` is `tree` or inside it, read as written: a `..` anywhere is never inside.
+fn within(path: &Path, tree: &Path) -> bool {
+    path.starts_with(tree)
+        && !path
+            .components()
+            .any(|part| part == std::path::Component::ParentDir)
 }

@@ -27,10 +27,7 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check
         .watch_folders()
         .into_iter()
         .map(|watch| {
-            let folder = match watch.folder.strip_prefix("~/") {
-                Some(rest) => home.join(rest),
-                None => PathBuf::from(&watch.folder),
-            };
+            let folder = watch.path(&home);
             (watch.system, folder)
         })
         .collect();

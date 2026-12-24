@@ -1,11 +1,12 @@
-//! The run: the lock, the passes over the watch folders for as long as a download is still being
-//! written, then the notification and `merge-discs`.
+//! The import run: the lock, the import passes over the watch folders for as long as a download is
+//! still being written, then the notification and `merge-discs`.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use super::item::Sweep;
+use super::item::Run;
 use super::lock::Lock;
 use super::log::{Level, Log};
 use super::names::{archive_base, is_later_volume, later_volumes_of};
@@ -21,7 +22,7 @@ struct Watched {
     folder: PathBuf,
 }
 
-/// Runs an import pass. Everything the request names is imported, or reported as it was.
+/// Starts an import run. Everything the request names is imported, or reported as it was.
 pub fn run(intent: &Intent, machine: &Machine<'_>, request: &Request<'_>) -> Report {
     let home = request.paths.home;
     let mut unsupported = Vec::new();
@@ -32,7 +33,7 @@ pub fn run(intent: &Intent, machine: &Machine<'_>, request: &Request<'_>) -> Rep
             continue;
         }
         watched.push(Watched {
-            folder: expand(&watch.folder, home),
+            folder: watch.path(home),
             system: watch.system,
         });
     }
@@ -55,25 +56,26 @@ pub fn run(intent: &Intent, machine: &Machine<'_>, request: &Request<'_>) -> Rep
         }
         Err(why) => return Report::refused(why),
     };
-    let mut sweep = Sweep {
+    let mut run = Run {
         machine,
         paths: &request.paths,
         log: Log::at(request.paths.log, machine.clock),
         report: Report::default(),
+        handled: BTreeSet::new(),
     };
     match named {
         None => {
-            sweep.report.unsupported = unsupported;
-            sweep.watch(&watched);
+            run.report.unsupported = unsupported;
+            run.watch(&watched);
         }
-        Some(items) => sweep.named(&items),
+        Some(items) => run.named(&items),
     }
-    sweep.finish(intent);
+    run.finish(intent);
     drop(lock);
-    sweep.report
+    run.report
 }
 
-impl Sweep<'_> {
+impl Run<'_> {
     /// Passes over the watch folders until nothing is left to do and nothing is still being
     /// written, or the run has waited as long as it may.
     fn watch(&mut self, watched: &[Watched]) {
@@ -82,7 +84,7 @@ impl Sweep<'_> {
         }
         let began = self.machine.clock.now();
         loop {
-            let did = self.once(watched);
+            let did = self.pass(watched);
             if self.interrupted() {
                 return;
             }
@@ -119,8 +121,11 @@ impl Sweep<'_> {
         }
     }
 
-    /// One pass: every settled item of every watch folder. Whether anything was done.
-    fn once(&mut self, watched: &[Watched]) -> bool {
+    /// One import pass: every settled item of every watch folder that this run has not handled
+    /// yet. Whether anything was done. An item handled once is not handled again in the same run,
+    /// even when it is still there (the Trash or the failed folder could not take it): the run
+    /// warned about it, and going round again would only repeat that until the cap.
+    fn pass(&mut self, watched: &[Watched]) -> bool {
         let mut did = false;
         for watch in watched {
             let Some(importer) = self.machine.importers.get(&watch.system) else {
@@ -145,7 +150,7 @@ impl Sweep<'_> {
                     return did;
                 }
                 let path = watch.folder.join(&name);
-                if !look(&path).settled(self.machine.clock.now()) {
+                if self.handled.contains(&path) || !look(&path).settled(self.machine.clock.now()) {
                     continue;
                 }
                 let volumes: Vec<PathBuf> = later_volumes_of(&name, all.iter().map(String::as_str))
@@ -161,6 +166,7 @@ impl Sweep<'_> {
                 } else {
                     self.loose(&watch.system, importer, &path);
                 }
+                self.handled.insert(path);
                 did = true;
             }
         }
@@ -202,7 +208,7 @@ impl Sweep<'_> {
     }
 }
 
-impl Sweep<'_> {
+impl Run<'_> {
     /// Runs `merge-discs` when the run was given it. What it says is logged; a refusal is no
     /// failure of the import.
     fn merge_discs(&mut self, intent: &Intent) {
@@ -221,13 +227,5 @@ impl Sweep<'_> {
             self.note(Level::Info, &format!("merge-discs: {}", said.trim_end()));
             self.report.merge = Some(said);
         }
-    }
-}
-
-/// `folder` with a leading `~/` taken as the home.
-pub(super) fn expand(folder: &str, home: &std::path::Path) -> PathBuf {
-    match folder.strip_prefix("~/") {
-        Some(rest) => home.join(rest),
-        None => PathBuf::from(folder),
     }
 }

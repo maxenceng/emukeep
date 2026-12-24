@@ -172,3 +172,16 @@ fn a_pass_that_imports_something_passes_again_for_what_arrived_meanwhile() {
     assert_eq!(report.done, ["imported A.ok", "imported B.ok"]);
     assert!(rig.names("Downloads/switch").is_empty());
 }
+
+#[test]
+fn the_empty_file_a_browser_makes_under_the_final_name_waits_for_its_part_file() {
+    let rig = Rig::new();
+    rig.put_aged("switch", "Game.ok", "", Duration::from_secs(7200));
+    rig.put_aged("switch", "Game.ok.part", "x", Duration::from_secs(7200));
+
+    let go = rig.go().importing(&["switch"]);
+    go.run();
+
+    assert!(go.seen.borrow().is_empty(), "{:?}", go.seen.borrow());
+    assert_eq!(rig.names("Downloads/switch"), ["Game.ok", "Game.ok.part"]);
+}

@@ -215,3 +215,64 @@ fn the_folders_come_from_the_intent_and_a_folder_that_is_not_there_is_not_made()
         "a watch folder is not made by a pass"
     );
 }
+
+#[test]
+fn an_item_that_cannot_be_moved_is_handled_once_and_the_run_ends() {
+    let rig = Rig::new();
+    rig.put("switch", "Game.ok", "bytes");
+    // A file where the Trash should be: nothing can be trashed.
+    fs::create_dir_all(rig.path(".local/share")).expect("share");
+    fs::write(rig.path(".local/share/Trash"), "not a folder").expect("blocker");
+
+    let go = rig.go().importing(&["switch"]);
+    let report = go.run();
+
+    assert_eq!(go.seen.borrow().len(), 1, "{:?}", go.seen.borrow());
+    assert_eq!(report.done, ["imported Game.ok"]);
+    assert_eq!(
+        rig.names("Downloads/switch"),
+        ["Game.ok"],
+        "it stays where it is"
+    );
+    assert_eq!(report.warnings.len(), 1, "{report:?}");
+}
+
+#[test]
+fn a_failed_path_outside_the_item_is_reported_and_left_where_it_is() {
+    let rig = Rig::new();
+    rig.put("switch", "Game.ok", "bytes");
+    let library = rig.path("Emulation/roms/switch/Kept.nsp");
+    fs::create_dir_all(library.parent().expect("parent")).expect("library");
+    fs::write(&library, "a game in the library").expect("game");
+    let importers = {
+        struct Strays(std::path::PathBuf);
+        impl emukeep_core::import::pass::Importer for Strays {
+            fn import(
+                &self,
+                _: &std::path::Path,
+                _: &str,
+                _: &dyn Fn() -> bool,
+            ) -> Vec<emukeep_core::import::pass::Found> {
+                vec![emukeep_core::import::pass::Found::Failed {
+                    path: self.0.clone(),
+                    reason: "broken".to_owned(),
+                }]
+            }
+        }
+        emukeep_core::import::pass::Importers::none().with("switch", Strays(library.clone()))
+    };
+
+    let report = rig.go().importers(importers).run();
+
+    assert!(library.exists(), "the library file is not moved");
+    assert!(
+        rig.failed("switch").is_empty(),
+        "{:?}",
+        rig.failed("switch")
+    );
+    assert_eq!(report.failed.len(), 1, "{report:?}");
+    assert!(
+        report.warnings.iter().any(|w| w.contains("outside")),
+        "{report:?}"
+    );
+}
