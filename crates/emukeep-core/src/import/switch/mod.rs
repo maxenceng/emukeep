@@ -150,7 +150,7 @@ impl Job<'_> {
         let keep = self.kept_compressed(&extension, content, inspection.compression, facts);
         let prepared = match keep {
             Keep::AsItIs => Prepared::plain(self.path, &name),
-            Keep::Decompress(why) => match self.decompressed(&name, &extension, &why, facts) {
+            Keep::Decompress(why) => match self.decompressed(&name, &extension, why, facts) {
                 Ok(prepared) => prepared,
                 Err(found) => return found,
             },

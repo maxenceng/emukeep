@@ -10,9 +10,9 @@ emukeep import --system ps3 ~/x.pkg # a path that is in no watch folder
 emukeep import --install-watch      # run it when a watch folder changes
 ```
 
-Each system has its own importer, and the core ships none yet: a system with no importer is listed
-as not supported yet and its watch folder is left completely untouched. Nothing in it is
-extracted, moved to the failed folder or trashed. `emukeep doctor` lists the same.
+Each system has its own importer, and only `switch` has one so far (see [Switch](#switch)): a system
+with no importer is listed as not supported yet and its watch folder is left completely untouched.
+Nothing in it is extracted, moved to the failed folder or trashed. `emukeep doctor` lists the same.
 
 ## Watch folders
 
@@ -104,8 +104,53 @@ systemctl --user disable --now emu-import.path emu-import.timer
 
 emukeep never touches a unit it did not write.
 
+## Switch
+
+`.nsp`, `.xci`, `.nsz` and `.xcz` files, loose or from an archive, are told apart by their title id:
+the `[01...]` of 16 hex digits in the name, else the `.tik` name inside the NSP. A last three digits
+of `000` is a base game, `800` an update, anything else DLC; a file with no readable title id is a
+base game.
+
+- A base game goes to ES-DE's `switch` folder. An update or DLC goes to the first
+  `Paths\external_content_dirs\N\path` of Eden's `qt-config.ini` (`[UI]`), for the Eden install
+  emukeep detects. emukeep reads that file and never writes it. With no external content folder
+  every update and DLC fails with the reason (add one in Eden's Settings, General, External
+  Content); base games still import.
+- A truncated or invalid NSP (no `PFS0`, data past the end of the file, no `.nca` or `.ncz` in it)
+  or XCI (no `HEAD` magic, valid size past the end) fails with that reason and goes to the failed
+  folder.
+- An update or DLC `.nsz` or `.xcz` stays compressed when the installed Eden reads them (from
+  `0.2.2-rc0`; an Eden whose version cannot be read counts as not reading them). A base one stays
+  compressed only when ES-DE's `switch` system (`custom_systems` over the shipped list) also lists
+  the extension. A solid NCZ (not block-compressed) is always decompressed. Otherwise
+  `nsz -D -o <scratch> --keys <Eden's keys folder> <file>` runs and the `.nsp` or `.xci` it makes is
+  imported in its place. A missing `nsz`, a failing one or one that makes no `.nsp` or `.xci` fails
+  the file, naming the tool; nothing half-written stays in the library.
+- Only the newest update of a game is kept. A newer update replaces the one in the external content
+  folder, which goes to the Trash; an older or equal one is already in the library. An update with
+  no `[vNNN]` in its name, or beside an installed one with none, keeps both and warns in the log and
+  the notification.
+- A base game whose title id is in the ROM folder, or a DLC of the same title id and version in the
+  external content folder, is already in the library. A base game with no title id is when a file of
+  the same name and size is there; a different file of that name is placed with ` (2)` added.
+
+```toml
+[import.switch]
+keep_old_updates = true     # keep every version of an update (default false)
+
+[import.tools]
+nsz = "/opt/nsz/nsz"        # absolute, or under ~/; default: nsz on PATH
+```
+
+An unknown key under either table, a `keep_old_updates` that is not true or false and a relative
+`nsz` path are refused when the intent loads.
+
 ## Checks
 
 `emukeep doctor` reports, for each watched system that has an importer, the watch folder (there and
 writable, or makeable) and ES-DE's ROM folder (writable); a warning when `7z` or `notify-send` is
-missing; and the systems with no importer yet.
+missing; and the systems with no importer yet. When `switch` is watched it also reports `nsz`
+(ready, or a warning with the fix that says whether the installed Eden still needs it), Eden's
+`keys/prod.keys` (a warning when absent) and Eden's external content folder (missing when none is
+set). That last check is about Eden, not about every import: it is shown by `doctor` and does not
+stop `import`, so base games and other systems still go.
