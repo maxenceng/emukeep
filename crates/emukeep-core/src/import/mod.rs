@@ -13,6 +13,7 @@ mod scan;
 mod set;
 mod sheets;
 mod steps;
+pub mod switch;
 mod system;
 pub mod trash;
 mod verdict;
