@@ -289,6 +289,11 @@ enum Named {
     EsDe,
 }
 
+/// Whether `target` names an emulator emukeep has a full adapter for.
+pub(crate) fn is_emulator(target: &str) -> bool {
+    !matches!(named(target), None | Some(Named::EmuDeck | Named::EsDe))
+}
+
 fn named(target: &str) -> Option<Named> {
     match target {
         "dolphin" => Some(Named::Dolphin),

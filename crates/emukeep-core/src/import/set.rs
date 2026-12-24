@@ -6,10 +6,13 @@
 //! (different subtitles, a gap, no first disc) are an [`UncertainSet`], never merged unless the
 //! intent lists them.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use super::name::{DiscName, DiscTag};
+use super::scan::{self, Found, Listing};
+use super::sheets;
+use crate::intent::DiscGroup;
 
 /// One disc: the file the playlist lists, and the files that move with it (a `.cue` sheet's
 /// tracks).
@@ -45,12 +48,14 @@ pub(super) fn stem_of(file: &str) -> String {
         .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned())
 }
 
-/// The discs of one game, in the order the playlist lists them. At least two, so a set is never
-/// built from a single disc.
+/// The discs of one game, in the order the playlist lists them, and which of their files are in
+/// the set's `Game.m3u/` folder already. At least two discs, so a set is never built from a single
+/// disc.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiscSet {
     name: String,
     discs: Vec<Disc>,
+    inside: BTreeSet<String>,
 }
 
 impl DiscSet {
@@ -59,7 +64,28 @@ impl DiscSet {
         (discs.len() >= 2).then(|| Self {
             name: name.to_owned(),
             discs,
+            inside: BTreeSet::new(),
         })
+    }
+
+    /// The set, with `inside` the files of it that are in its folder already.
+    #[must_use]
+    pub fn holding(mut self, inside: BTreeSet<String>) -> Self {
+        self.inside = inside;
+        self
+    }
+
+    /// The files of the set that are in its `Game.m3u/` folder already.
+    pub fn inside(&self) -> &BTreeSet<String> {
+        &self.inside
+    }
+
+    /// Whether every file of the set is in its folder already, so there is nothing to merge.
+    pub fn is_merged(&self) -> bool {
+        self.discs
+            .iter()
+            .flat_map(Disc::files)
+            .all(|file| self.inside.contains(file))
     }
 
     /// What `Game.m3u/` and `Game.m3u` are called.
@@ -124,6 +150,7 @@ pub fn group(candidates: Vec<Disc>) -> Grouping {
                 Ok(()) if discs.len() >= 2 => grouping.sets.push(DiscSet {
                     name: discs[0].0.without_tag(),
                     discs: discs.into_iter().map(|(_, disc)| disc).collect(),
+                    inside: BTreeSet::new(),
                 }),
                 Ok(()) => left.extend(discs),
                 Err(reason) => {
@@ -161,6 +188,113 @@ pub fn group(candidates: Vec<Disc>) -> Grouping {
         });
     }
     grouping
+}
+
+/// The sets of one system's folder, and what looked like a set and is not one.
+#[derive(Debug, Default)]
+pub(super) struct Sets {
+    /// The sets the intent lists, in its order, then those the names make.
+    pub sets: Vec<DiscSet>,
+    pub uncertain: Vec<UncertainSet>,
+    /// A file an intent group lists that is nowhere in the folder: the group, then the file.
+    pub missing: Vec<(String, String)>,
+    /// A set the intent lists that cannot be merged: its name, then why.
+    pub refused: Vec<(String, String)>,
+}
+
+/// The sets of the folder `dir`: those the intent's `groups` list, then those the names of the
+/// other discs make. `found` is what the folder holds of discs, `folders` its `Game.m3u/` folders
+/// with the discs their playlists list, and `listing` every file directly in it.
+pub(super) fn sets_of(
+    dir: &Path,
+    groups: &[&DiscGroup],
+    found: &Found,
+    folders: &[(String, Vec<Disc>)],
+    listing: &Listing,
+) -> Sets {
+    let mut out = Sets::default();
+    let mut claimed: BTreeSet<String> = BTreeSet::new();
+    for group in groups {
+        let mut discs = Vec::new();
+        let mut inside = BTreeSet::new();
+        let mut refused = None;
+        for file in &group.discs {
+            claimed.insert(file.clone());
+            if let Some(disc) = found.discs.iter().find(|disc| disc.file == *file) {
+                discs.push(disc.clone());
+            } else if let Some(disc) = folders
+                .iter()
+                .filter(|(name, _)| *name == group.name)
+                .flat_map(|(_, discs)| discs)
+                .find(|disc| disc.file == *file)
+            {
+                inside.extend(disc.files().map(str::to_owned));
+                discs.push(disc.clone());
+            } else if listing.files.contains(file) {
+                match unlisted(dir, file, found, listing) {
+                    Ok(disc) => discs.push(disc),
+                    Err(why) => {
+                        refused.get_or_insert(why);
+                    }
+                }
+            } else {
+                out.missing.push((group.name.clone(), file.clone()));
+            }
+        }
+        if let Some(why) = refused {
+            out.refused.push((group.name.clone(), why));
+        } else if let Some(set) = DiscSet::listed(&group.name, discs) {
+            out.sets.push(set.holding(inside));
+        }
+    }
+    let mut candidates: Vec<Disc> = found
+        .discs
+        .iter()
+        .filter(|disc| !claimed.contains(&disc.file))
+        .cloned()
+        .collect();
+    let mut inside_of: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
+    for (name, discs) in folders {
+        for disc in discs.iter().filter(|disc| !claimed.contains(&disc.file)) {
+            inside_of
+                .entry(name)
+                .or_default()
+                .extend(disc.files().map(str::to_owned));
+            candidates.push(disc.clone());
+        }
+    }
+    let grouping = group(candidates);
+    for set in grouping.sets {
+        let inside = inside_of.get(set.name()).cloned().unwrap_or_default();
+        out.sets.push(set.holding(inside));
+    }
+    out.uncertain = grouping.uncertain;
+    out
+}
+
+/// The disc of a file the intent lists that ES-DE does not list for the system: never an archive
+/// or a sheet's track, and a sheet moves with its tracks.
+fn unlisted(dir: &Path, file: &str, found: &Found, listing: &Listing) -> Result<Disc, String> {
+    if scan::is_archive(file) {
+        return Err(format!(
+            "the intent lists {file}, an archive: archives are never merged"
+        ));
+    }
+    if let Some(sheet) = found
+        .discs
+        .iter()
+        .find(|disc| disc.tracks.iter().any(|track| track == file))
+    {
+        return Err(format!(
+            "the intent lists {file}, a track of {}: list the sheet instead",
+            sheet.file
+        ));
+    }
+    let mut disc = Disc::new(file);
+    if sheets::is_sheet(file) {
+        disc.tracks = scan::sheet_tracks(dir, file, listing)?;
+    }
+    Ok(disc)
 }
 
 /// Whether `tags`, sorted, number unbroken from the first disc.

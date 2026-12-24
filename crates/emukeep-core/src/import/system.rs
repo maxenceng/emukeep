@@ -3,17 +3,16 @@
 //! Each repair and each set is a unit that is done whole or put back whole, and the game list is
 //! carried from one to the next as the text it has after the units done so far.
 
-use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use super::merge::{self, Place};
+use super::merge::Place;
 use super::report::{Kind, Outcome, SystemReport};
 use super::scan::{self, Found, Listing};
-use super::set::{Disc, DiscSet, group, stem_of};
+use super::set::{self, DiscSet};
 use super::steps::{self, Step};
 use super::{Machine, Request, Verdict, repair, saves};
-use crate::adapters::{Active, Emulator, EsDeLibrary, EsSystem, Gamelist, RunState};
+use crate::adapters::{Active, DolphinAdapter, Emulator, EsDeLibrary, EsSystem, running_refusal};
 use crate::intent::{Intent, Setting};
 
 /// What a run of one system reads and carries.
@@ -37,13 +36,9 @@ pub(super) fn verdict_of(
     system: &EsSystem,
     list: Option<&str>,
 ) -> Result<(Verdict, Option<Active>), String> {
-    let label = match list {
-        Some(text) => Gamelist::parse(text)
-            .and_then(|list| list.system_emulator())
-            .map_err(|err| err.to_string())?,
-        None => None,
-    };
-    let active = library.active(system, label.as_deref());
+    let active = library
+        .active_of(system, list)
+        .map_err(|err| err.to_string())?;
     Ok((Verdict::of(system, active.as_ref()), active))
 }
 
@@ -87,21 +82,36 @@ impl System<'_> {
                 return report;
             }
         };
-        let repairs = {
-            let place = place(&folder, &media, list.as_ref());
-            if self.system.lists(".m3u") {
-                repair::media(&place, &listing)
-            } else {
-                repair::splits(
-                    &place,
-                    &listing,
-                    list.as_ref().map(|list| list.text.as_str()),
-                )
+        if self.system.lists(".m3u") {
+            let repairs = repair::media(&place(&folder, &media, list.as_ref()), &listing);
+            for repair in repairs {
+                let outcome = self.unit(repair.outcome, repair.steps, repair.gamelist, &mut list);
+                report.outcomes.push(outcome);
             }
-        };
-        for repair in repairs {
-            let outcome = self.unit(repair.outcome, repair.steps, repair.gamelist, &mut list);
-            report.outcomes.push(outcome);
+        } else {
+            // A split moves the discs the system's emulator reads, so it waits while that runs.
+            let blocked = active
+                .as_ref()
+                .and_then(|active| active.emulator.as_ref())
+                .and_then(|emulator| self.running(emulator));
+            for name in repair::set_folders(&listing) {
+                if (self.machine.interrupted)() {
+                    break;
+                }
+                // Planned from the list as the splits before it left it.
+                let Some(repair) = repair::split(&place(&folder, &media, list.as_ref()), name)
+                else {
+                    continue;
+                };
+                let outcome = match &blocked {
+                    Some(why) if !repair.steps.is_empty() => {
+                        Outcome::new(Kind::Skipped, format!("splitting {name}.m3u"))
+                            .note(why.clone())
+                    }
+                    _ => self.unit(repair.outcome, repair.steps, repair.gamelist, &mut list),
+                };
+                report.outcomes.push(outcome);
+            }
         }
         if let Verdict::Skip(why) = verdict {
             report.skipped = Some(why);
@@ -132,68 +142,23 @@ impl System<'_> {
         report: &mut SystemReport,
     ) {
         let found = Found::of(folder, listing, self.system);
-        let mut sets: Vec<(DiscSet, BTreeSet<String>)> = Vec::new();
-        let members = existing_folders(folder, listing);
-        let mut claimed: BTreeSet<String> = BTreeSet::new();
-        for group in self.intent.disc_groups(&self.system.name) {
-            let mut discs = Vec::new();
-            let mut inside = BTreeSet::new();
-            for file in &group.discs {
-                claimed.insert(file.clone());
-                if let Some(disc) = found.discs.iter().find(|disc| disc.file == *file) {
-                    discs.push(disc.clone());
-                } else if let Some(disc) = members
-                    .iter()
-                    .filter(|(name, _)| *name == group.name)
-                    .flat_map(|(_, discs)| discs)
-                    .find(|disc| disc.file == *file)
-                {
-                    inside.insert(disc.file.clone());
-                    inside.extend(disc.tracks.iter().cloned());
-                    discs.push(disc.clone());
-                } else if listing.files.contains(file) {
-                    // A file ES-DE does not list for the system, or a sheet with a problem.
-                    discs.push(Disc::new(file));
-                } else {
-                    report
-                        .outcomes
-                        .push(
-                            Outcome::new(Kind::Warning, group.name.clone()).note(format!(
-                                "the intent lists {file}, which is nowhere in {}",
-                                folder.display()
-                            )),
-                        );
-                }
-            }
-            if let Some(set) = DiscSet::listed(&group.name, discs) {
-                sets.push((set, inside));
-            }
+        let folders = scan::set_folders(folder, listing);
+        let groups = self.intent.disc_groups(&self.system.name);
+        let sets = set::sets_of(folder, &groups, &found, &folders, listing);
+        for (group, file) in sets.missing {
+            report
+                .outcomes
+                .push(Outcome::new(Kind::Warning, group).note(format!(
+                    "the intent lists {file}, which is nowhere in {}",
+                    folder.display()
+                )));
         }
-        let mut candidates: Vec<Disc> = found
-            .discs
-            .iter()
-            .filter(|disc| !claimed.contains(&disc.file))
-            .cloned()
-            .collect();
-        let mut inside_of: std::collections::BTreeMap<String, BTreeSet<String>> =
-            Default::default();
-        for (name, discs) in &members {
-            for disc in discs {
-                if claimed.contains(&disc.file) {
-                    continue;
-                }
-                let held = inside_of.entry(name.clone()).or_default();
-                held.insert(disc.file.clone());
-                held.extend(disc.tracks.iter().cloned());
-                candidates.push(disc.clone());
-            }
+        for (name, why) in sets.refused {
+            report
+                .outcomes
+                .push(Outcome::new(Kind::Skipped, name).note(why));
         }
-        let grouping = group(candidates);
-        for set in grouping.sets {
-            let inside = inside_of.get(set.name()).cloned().unwrap_or_default();
-            sets.push((set, inside));
-        }
-        for uncertain in grouping.uncertain {
+        for uncertain in sets.uncertain {
             let mut outcome = Outcome::new(Kind::Uncertain, uncertain.title).note(uncertain.reason);
             outcome
                 .notes
@@ -214,15 +179,14 @@ impl System<'_> {
                 )));
         }
         let mut dolphin_merged = false;
-        for (set, inside) in sets {
+        for set in sets.sets {
             if (self.machine.interrupted)() {
                 break;
             }
-            let all: BTreeSet<&str> = set.discs().iter().flat_map(Disc::files).collect();
-            if all.iter().all(|file| inside.contains(*file)) {
+            if set.is_merged() {
                 continue;
             }
-            let outcome = self.set(&set, &inside, folder, media, &found, active, list);
+            let outcome = self.set(&set, folder, media, &found, active, list);
             dolphin_merged |= matches!(outcome.kind, Kind::Merged | Kind::Extended)
                 && self.emulator_of(&set, list.as_ref(), active) == Some(Emulator::Dolphin);
             report.outcomes.push(outcome);
@@ -237,11 +201,9 @@ impl System<'_> {
     }
 
     /// One set: its plan, then the plan done or listed.
-    #[allow(clippy::too_many_arguments)]
     fn set(
         &self,
         set: &DiscSet,
-        inside: &BTreeSet<String>,
         folder: &Path,
         media: &Path,
         found: &Found,
@@ -272,7 +234,7 @@ impl System<'_> {
             backups: &backups,
         });
         let place = place(folder, media, list.as_ref());
-        let plan = match merge::plan(&place, set, inside, source.as_ref()) {
+        let plan = match set.plan(&place, source.as_ref()) {
             Ok(plan) => plan,
             Err(why) => return skip(why),
         };
@@ -320,29 +282,21 @@ impl System<'_> {
         list: Option<&List>,
         active: Option<&Active>,
     ) -> Result<Emulator, String> {
-        let own = list
-            .and_then(|list| Gamelist::parse(&list.text).ok())
-            .and_then(|parsed| parsed.games().ok())
-            .and_then(|games| {
-                games
-                    .into_iter()
-                    .find(|game| game.file() == Some(set.first().file.as_str()))
-                    .and_then(|game| game.emulator)
-            });
-        let active = match own {
-            Some(label) => {
-                let active = self.library.active(self.system, Some(&label));
-                match Verdict::of(self.system, active.as_ref()) {
-                    Verdict::Merge => active,
-                    Verdict::Skip(why) => {
-                        return Err(format!("its game starts with {label}: {why}"));
-                    }
-                }
-            }
-            None => active.cloned(),
-        };
-        active
-            .and_then(|active| active.emulator)
+        let own = self
+            .library
+            .active_for(
+                self.system,
+                list.map(|list| list.text.as_str()),
+                &set.first().file,
+            )
+            .map_err(|err| format!("the game list cannot be read: {err}"))?;
+        if own.as_ref() != active
+            && let Verdict::Skip(why) = Verdict::of(self.system, own.as_ref())
+        {
+            let label = own.as_ref().map_or("", |own| own.label.as_str());
+            return Err(format!("its game starts with {label}: {why}"));
+        }
+        own.and_then(|own| own.emulator)
             .ok_or_else(|| "no emulator starts it".to_owned())
     }
 
@@ -355,27 +309,25 @@ impl System<'_> {
         self.emulator_of_checked(set, list, active).ok()
     }
 
-    /// Why the set's emulator may not be touched now, when it may not: it runs, or whether it
-    /// runs is not known and `--force` does not vouch for it.
+    /// Why the files `emulator` reads may not be touched now, as for every command that writes
+    /// what a target reads.
     fn running(&self, emulator: &Emulator) -> Option<String> {
         let target = emulator.target()?;
         let adapter = self.machine.registry.emulator(target)?;
-        match adapter.is_running(self.machine.processes) {
-            RunState::Running => Some(format!("{target} is running: close it to merge this set")),
-            RunState::CannotList if !self.request.force => Some(format!(
-                "whether {target} runs is not known, as the running processes could not be listed: close it, then run again with --force"
-            )),
-            _ => None,
-        }
+        running_refusal(
+            target,
+            adapter.is_running(self.machine.processes),
+            self.request.force,
+            "merge-discs",
+        )
     }
 
     fn intent_sets_auto_disc_change(&self) -> bool {
-        self.intent.entries_of("dolphin").iter().any(|entry| {
-            entry.key.file == "Dolphin.ini"
-                && entry.key.section.as_deref() == Some("Core")
-                && entry.key.key == "AutoDiscChange"
-                && matches!(entry.setting, Setting::Set(_))
-        })
+        let key = DolphinAdapter::disc_switch_key();
+        self.intent
+            .entries_of("dolphin")
+            .iter()
+            .any(|entry| entry.key == key && matches!(entry.setting, Setting::Set(_)))
     }
 }
 
@@ -385,33 +337,4 @@ fn place<'a>(folder: &'a Path, media: &'a Path, list: Option<&'a List>) -> Place
         media,
         gamelist: list.map(|list| (list.path.as_path(), list.text.as_str())),
     }
-}
-
-/// The `Game.m3u/` folders of the listing and the discs their playlists list.
-fn existing_folders(folder: &Path, listing: &Listing) -> Vec<(String, Vec<Disc>)> {
-    let mut found = Vec::new();
-    for dir in &listing.dirs {
-        let Some(name) = dir.strip_suffix(".m3u").filter(|name| !name.is_empty()) else {
-            continue;
-        };
-        let inner = folder.join(dir);
-        let (Ok(files), Ok(listed)) = (Listing::of(&inner), scan::playlist(&inner, name)) else {
-            continue;
-        };
-        let discs = listed
-            .iter()
-            .map(|file| {
-                let mut disc = Disc::new(file);
-                if super::sheets::is_sheet(file)
-                    && let Ok(tracks) = scan::sheet_tracks(&inner, file, &files)
-                {
-                    disc.tracks = tracks;
-                }
-                disc
-            })
-            .filter(|disc| files.files.contains(&disc.file) && !stem_of(&disc.file).is_empty())
-            .collect();
-        found.push((name.to_owned(), discs));
-    }
-    found
 }

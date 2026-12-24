@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use super::entries;
 use super::media;
 use super::saves;
-use super::set::{Disc, DiscSet};
+use super::set::DiscSet;
 use super::steps::Step;
 
 /// A system's folders and its game list as it is now.
@@ -39,79 +39,80 @@ pub(super) fn folder_name(set: &DiscSet) -> String {
     format!("{}.m3u", set.name())
 }
 
-/// The plan for `set`, whose files in `inside` are in its folder already; the reason it cannot be
-/// merged when it cannot.
-pub(super) fn plan(
-    place: &Place<'_>,
-    set: &DiscSet,
-    inside: &BTreeSet<String>,
-    saves: Option<&saves::Source<'_>>,
-) -> Result<Plan, String> {
-    let folder_name = folder_name(set);
-    let target = place.folder.join(&folder_name);
-    let extends = target.is_dir();
-    if target.symlink_metadata().is_ok() && !extends {
-        return Err(format!("{folder_name} is already a file in the folder"));
-    }
-    let mut steps = Vec::new();
-    if !extends {
-        steps.push(Step::MakeDir(target.clone()));
-    }
-    let mut moved: BTreeSet<String> = BTreeSet::new();
-    for disc in set.discs() {
-        for file in disc.files() {
-            if inside.contains(file) {
-                continue;
-            }
-            if target.join(file).symlink_metadata().is_ok() {
-                return Err(format!("{folder_name}/ already holds {file}"));
-            }
-            if !place.folder.join(file).is_file() {
-                return Err(format!("{file} is not in the folder"));
-            }
-            steps.push(Step::Move {
-                from: place.folder.join(file),
-                to: target.join(file),
-            });
-            moved.insert(file.to_owned());
+impl DiscSet {
+    /// The plan of the set's merge, moving what is not in its folder yet; the reason it cannot be
+    /// merged when it cannot.
+    pub(super) fn plan(
+        &self,
+        place: &Place<'_>,
+        saves: Option<&saves::Source<'_>>,
+    ) -> Result<Plan, String> {
+        let set = self;
+        if set.is_merged() {
+            return Err("every disc is in its folder already".to_owned());
         }
-    }
-    if moved.is_empty() {
-        return Err("every disc is in its folder already".to_owned());
-    }
-    steps.push(playlist(&target, set)?);
+        let folder_name = folder_name(set);
+        let target = place.folder.join(&folder_name);
+        let extends = target.is_dir();
+        if target.symlink_metadata().is_ok() && !extends {
+            return Err(format!("{folder_name} is already a file in the folder"));
+        }
+        let mut steps = Vec::new();
+        if !extends {
+            steps.push(Step::MakeDir(target.clone()));
+        }
+        let mut moved: BTreeSet<String> = BTreeSet::new();
+        for disc in set.discs() {
+            for file in disc.files() {
+                if set.inside().contains(file) {
+                    continue;
+                }
+                if target.join(file).symlink_metadata().is_ok() {
+                    return Err(format!("{folder_name}/ already holds {file}"));
+                }
+                if !place.folder.join(file).is_file() {
+                    return Err(format!("{file} is not in the folder"));
+                }
+                steps.push(Step::Move {
+                    from: place.folder.join(file),
+                    to: target.join(file),
+                });
+                moved.insert(file.to_owned());
+            }
+        }
+        steps.push(playlist(&target, set)?);
 
-    let mut notes = Vec::new();
-    let first = set.first();
-    let mut new_gamelist = None;
-    if let Some((path, text)) = place.gamelist
-        && let Some(edited) = entries::merged(text, &folder_name, &first.file, &moved)
-            .map_err(|why| format!("{} cannot be edited: {why}", path.display()))?
-    {
-        steps.push(Step::Replace {
-            path: path.to_owned(),
-            bytes: edited.clone().into_bytes(),
-            original: text.as_bytes().to_vec(),
-        });
-        new_gamelist = Some(edited);
+        let mut notes = Vec::new();
+        let first = set.first();
+        let mut new_gamelist = None;
+        if let Some((path, text)) = place.gamelist
+            && let Some(edited) = entries::merged(text, &folder_name, &first.file, &moved)
+                .map_err(|why| format!("{} cannot be edited: {why}", path.display()))?
+        {
+            steps.push(Step::Replace {
+                path: path.to_owned(),
+                bytes: edited.clone().into_bytes(),
+                original: text.as_bytes().to_vec(),
+            });
+            new_gamelist = Some(edited);
+        }
+        if moved.contains(&first.file) {
+            let renames = media::rename(place.media, &first.stem(), &folder_name, &|_| false);
+            steps.extend(renames.steps);
+            notes.extend(renames.conflicts);
+        }
+        if let Some(source) = saves {
+            let renames = source.renames(set, place.folder, &target);
+            steps.extend(renames.steps);
+            notes.extend(renames.notes);
+        }
+        Ok(Plan {
+            steps,
+            notes,
+            gamelist: new_gamelist,
+            extends,
+        })
     }
-    if moved.contains(&first.file) {
-        let renames = media::rename(place.media, &first.stem(), &folder_name, &|_| false);
-        steps.extend(renames.steps);
-        notes.extend(renames.conflicts);
-    }
-    if let Some(source) = saves {
-        let others: Vec<String> = set.discs().iter().skip(1).map(Disc::stem).collect();
-        let renames = source.renames(set.name(), &first.stem(), &others, place.folder, &target);
-        steps.extend(renames.steps);
-        notes.extend(renames.notes);
-    }
-    Ok(Plan {
-        steps,
-        notes,
-        gamelist: new_gamelist,
-        extends,
-    })
 }
 
 /// The step that writes the playlist: the discs' files in order, one per line, relative.

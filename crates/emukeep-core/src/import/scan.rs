@@ -55,6 +55,11 @@ fn extension(file: &str) -> String {
         .unwrap_or_default()
 }
 
+/// Whether `file` is an archive, which is never merged.
+pub(super) fn is_archive(file: &str) -> bool {
+    ARCHIVES.contains(&extension(file).as_str())
+}
+
 impl Found {
     /// The discs among the files of `listing`, which is the folder `dir`.
     pub fn of(dir: &Path, listing: &Listing, system: &EsSystem) -> Self {
@@ -63,7 +68,7 @@ impl Found {
         let mut listed: Vec<Disc> = Vec::new();
         for file in &listing.files {
             let ext = extension(file);
-            if ARCHIVES.contains(&ext.as_str()) {
+            if is_archive(file) {
                 if DiscName::parse(&stem_of(file)).is_some() {
                     found.archives.push(file.clone());
                 }
@@ -125,4 +130,36 @@ pub(super) fn playlist(folder: &Path, name: &str) -> Result<Vec<String>, String>
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .map(|line| line.strip_prefix("./").unwrap_or(line).to_owned())
         .collect())
+}
+
+/// The `Game.m3u/` folders of `listing`, the folder `dir`, with the discs their playlists list
+/// that are in them.
+pub(super) fn set_folders(dir: &Path, listing: &Listing) -> Vec<(String, Vec<Disc>)> {
+    let mut found = Vec::new();
+    for name in listing
+        .dirs
+        .iter()
+        .filter_map(|entry| entry.strip_suffix(".m3u"))
+        .filter(|name| !name.is_empty())
+    {
+        let inner = dir.join(format!("{name}.m3u"));
+        let (Ok(files), Ok(listed)) = (Listing::of(&inner), playlist(&inner, name)) else {
+            continue;
+        };
+        let discs = listed
+            .iter()
+            .map(|file| {
+                let mut disc = Disc::new(file);
+                if sheets::is_sheet(file)
+                    && let Ok(tracks) = sheet_tracks(&inner, file, &files)
+                {
+                    disc.tracks = tracks;
+                }
+                disc
+            })
+            .filter(|disc| files.files.contains(&disc.file) && !stem_of(&disc.file).is_empty())
+            .collect();
+        found.push((name.to_owned(), discs));
+    }
+    found
 }

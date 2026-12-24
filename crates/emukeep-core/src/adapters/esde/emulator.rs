@@ -81,15 +81,19 @@ impl Emulator {
         }
     }
 
-    /// The target of the intent that is this emulator, when emukeep has an adapter for it.
-    pub fn target(&self) -> Option<&'static str> {
-        match self {
-            Self::Dolphin => Some("dolphin"),
-            Self::DuckStation => Some("duckstation"),
-            Self::Pcsx2 => Some("pcsx2"),
-            Self::RetroArch { .. } => Some("retroarch"),
-            Self::Flycast | Self::Other(_) | Self::Unknown => None,
-        }
+    /// The target of the intent that is this emulator, when emukeep has an adapter for it: the
+    /// adapter registry says which names it knows.
+    pub fn target(&self) -> Option<&str> {
+        let name = match self {
+            Self::Dolphin => "dolphin",
+            Self::DuckStation => "duckstation",
+            Self::Pcsx2 => "pcsx2",
+            Self::Flycast => "flycast",
+            Self::RetroArch { .. } => "retroarch",
+            Self::Other(name) => name,
+            Self::Unknown => return None,
+        };
+        crate::adapters::registry::is_emulator(name).then_some(name)
     }
 
     /// The RetroArch core, when this is RetroArch with one named.
@@ -199,5 +203,7 @@ mod tests {
         assert_eq!(Emulator::Pcsx2.target(), Some("pcsx2"));
         assert_eq!(Emulator::Flycast.target(), None);
         assert_eq!(Emulator::Other("mame".into()).target(), None);
+        assert_eq!(Emulator::Other("azahar".into()).target(), Some("azahar"));
+        assert_eq!(Emulator::Other("esde".into()).target(), None);
     }
 }

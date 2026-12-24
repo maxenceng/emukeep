@@ -10,6 +10,7 @@
 use std::path::{Path, PathBuf};
 
 use super::emulator::Emulator;
+use super::gamelist::Gamelist;
 use super::systems::{self, EsSystem};
 use super::{CUSTOM_SYSTEMS, EsDeAdapter, FOLDER};
 use crate::adapters::adapter::{AdapterError, read_file};
@@ -126,9 +127,47 @@ impl EsDeLibrary {
         }
     }
 
-    /// The emulator ES-DE starts a game of `system` with: the command `label` names (the list's
-    /// `<alternativeEmulator>` or a game's `<altemulator>`), else the system's first command.
-    pub fn active(&self, system: &EsSystem, label: Option<&str>) -> Option<Active> {
+    /// The emulator ES-DE starts the games of `system` with: the command its list's
+    /// `<alternativeEmulator>` names, else the system's first. `gamelist` is the text of the
+    /// system's list, when it has one.
+    pub fn active_of(
+        &self,
+        system: &EsSystem,
+        gamelist: Option<&str>,
+    ) -> Result<Option<Active>, AdapterError> {
+        let label = match gamelist {
+            Some(text) => Gamelist::parse(text)?.system_emulator()?,
+            None => None,
+        };
+        Ok(self.active(system, label.as_deref()))
+    }
+
+    /// The emulator ES-DE starts the game whose file is `file` with: the command its own
+    /// `<altemulator>` names, when the list gives it one, else what [`Self::active_of`] says.
+    pub fn active_for(
+        &self,
+        system: &EsSystem,
+        gamelist: Option<&str>,
+        file: &str,
+    ) -> Result<Option<Active>, AdapterError> {
+        let Some(text) = gamelist else {
+            return Ok(self.active(system, None));
+        };
+        let list = Gamelist::parse(text)?;
+        let own = list
+            .games()?
+            .into_iter()
+            .find(|game| game.file() == Some(file))
+            .and_then(|game| game.emulator);
+        let label = match own {
+            Some(label) => Some(label),
+            None => list.system_emulator()?,
+        };
+        Ok(self.active(system, label.as_deref()))
+    }
+
+    /// The command `label` names, else the system's first.
+    fn active(&self, system: &EsSystem, label: Option<&str>) -> Option<Active> {
         let command = match label {
             Some(label) => (
                 label.to_owned(),
