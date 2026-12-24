@@ -21,10 +21,13 @@ fn a_second_attempt_fails_while_the_first_is_held_and_succeeds_once_it_is_droppe
     );
     drop(first);
 
-    assert!(
-        Lock::try_acquire(&path).expect("no error").is_some(),
-        "released when dropped"
-    );
+    // A test on another thread may have forked while this lock was held, and that child keeps its
+    // copy of the descriptor until it execs: the lock is free once the last copy is closed.
+    let began = std::time::Instant::now();
+    while Lock::try_acquire(&path).expect("no error").is_none() {
+        assert!(began.elapsed().as_secs() < 5, "released when dropped");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
 }
 
 /// The lock is the kernel's, so a run that dies without cleaning up does not leave it held.

@@ -224,7 +224,7 @@ fn no_context_names_launch() {
 
 /// `update` reads the intent's channel settings and the adapters' builds, recipes and staging, and
 /// nothing else: the verdict of another context reaches it as a value the CLI hands in. The layout
-/// vocabulary is shared, and `x11` and `procs` belong to no context.
+/// vocabulary is shared, and `x11`, `procs`, `notify`, `systemd` and `civil` belong to no context.
 #[test]
 fn update_depends_on_intent_and_adapters_only() {
     for module in contexts_but("update") {
