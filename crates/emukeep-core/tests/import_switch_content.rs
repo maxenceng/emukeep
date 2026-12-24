@@ -341,3 +341,27 @@ fn a_truncated_update_fails_before_anything_is_placed() {
     );
     assert!(home.names("eden-content").is_empty());
 }
+
+#[test]
+fn a_content_folder_with_a_part_that_cannot_be_read_fails_the_update_rather_than_passing_it_over() {
+    let home = SwitchHome::new();
+    let locked = home.path("eden-content/locked");
+    std::fs::create_dir_all(&locked).expect("folder");
+    home.write(
+        &format!("eden-content/locked/{UPDATE}[v131072].nsp"),
+        "held",
+    );
+    let update = home.download(&format!("{UPDATE}[v65536].nsp"), &switch::nsp(None));
+    emukeep_testkit::lock_folder(&locked);
+
+    let found = home.import(options(), &update);
+
+    emukeep_testkit::reopen_folder(&locked);
+    let reason = reason(&found);
+    assert!(
+        reason.contains("cannot be read") && reason.contains("locked"),
+        "{reason}"
+    );
+    assert!(update.exists(), "the source stays where it was");
+    assert_eq!(home.names("eden-content"), ["locked"]);
+}

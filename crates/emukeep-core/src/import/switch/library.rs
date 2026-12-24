@@ -28,23 +28,22 @@ pub(super) struct Held {
 }
 
 /// Every Switch file under `folder`, whatever the depth: Eden scans its content folders that way,
-/// and ES-DE lists a game in a subfolder. Hidden files and folders are not looked at.
-pub(super) fn scan(folder: &Path) -> Vec<Held> {
+/// and ES-DE lists a game in a subfolder. Hidden files and folders are not looked at. A folder or
+/// entry that cannot be read is the reason, never taken for one that holds nothing: a file in it
+/// could be the one an incoming file would duplicate or replace.
+pub(super) fn scan(folder: &Path) -> Result<Vec<Held>, String> {
     let mut found = Vec::new();
     let mut pending = vec![folder.to_owned()];
     while let Some(next) = pending.pop() {
-        let Ok(entries) = fs::read_dir(&next) else {
-            continue;
-        };
-        for entry in entries.filter_map(Result::ok) {
+        let unreadable = |err: std::io::Error| format!("{} cannot be read: {err}", next.display());
+        for entry in fs::read_dir(&next).map_err(unreadable)? {
+            let entry = entry.map_err(unreadable)?;
             let name = entry.file_name().to_string_lossy().into_owned();
             if name.starts_with('.') {
                 continue;
             }
             let path = entry.path();
-            let Ok(kind) = entry.file_type() else {
-                continue;
-            };
+            let kind = entry.file_type().map_err(unreadable)?;
             if kind.is_dir() {
                 pending.push(path);
                 continue;
@@ -70,5 +69,5 @@ pub(super) fn scan(folder: &Path) -> Vec<Held> {
         }
     }
     found.sort_by(|a, b| a.path.cmp(&b.path));
-    found
+    Ok(found)
 }

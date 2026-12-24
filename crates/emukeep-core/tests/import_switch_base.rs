@@ -194,3 +194,25 @@ fn an_interruption_between_files_stops_there() {
     assert_eq!(found, [Found::Interrupted]);
     assert!(home.names("roms/switch").is_empty());
 }
+
+#[test]
+fn a_rom_folder_with_a_part_that_cannot_be_read_fails_the_game_rather_than_passing_it_over() {
+    let home = SwitchHome::new();
+    let locked = home.path("roms/switch/locked");
+    std::fs::create_dir_all(&locked).expect("folder");
+    home.write("roms/switch/locked/Game [0100AAAA00000000].nsp", "held");
+    let path = home.download("Game [0100AAAA00000000][v0].nsp", &switch::nsp(None));
+    emukeep_testkit::lock_folder(&locked);
+
+    let found = home.import(options(), &path);
+
+    emukeep_testkit::reopen_folder(&locked);
+    match found.as_slice() {
+        [Found::Failed { reason, .. }] => assert!(
+            reason.contains("cannot be read") && reason.contains("locked"),
+            "{reason}"
+        ),
+        other => panic!("{other:?}"),
+    }
+    assert!(path.exists(), "the source stays where it was");
+}

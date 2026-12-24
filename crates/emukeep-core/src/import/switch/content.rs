@@ -103,6 +103,7 @@ impl Job<'_> {
     ) -> Result<Plan, Vec<Found>> {
         let folder = self.content_folder(facts).map_err(|why| self.fail(why))?;
         let same_title: Vec<Held> = scan(&folder)
+            .map_err(|why| self.fail(why))?
             .into_iter()
             .filter(|held| held.title.as_ref() == Some(title))
             .collect();
@@ -119,11 +120,7 @@ impl Job<'_> {
                 warning,
             } => Ok(Plan {
                 folder,
-                kind: if content == ContentType::Update {
-                    "update"
-                } else {
-                    "DLC"
-                },
+                content,
                 superseded,
                 warning,
             }),

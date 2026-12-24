@@ -13,7 +13,7 @@ mod nsz;
 mod place;
 mod title;
 
-pub use facts::{EdenFacts, Facts, facts, facts_of};
+pub use facts::{EdenFacts, Facts, SYSTEM, facts, facts_of};
 pub use title::{ContentType, TitleId, title_id_in, version_in};
 
 use std::cell::OnceCell;
@@ -59,8 +59,17 @@ impl SwitchImporter {
 
 impl Importer for SwitchImporter {
     fn import(&self, tree: &Path, _title: &str, interrupted: &dyn Fn() -> bool) -> Vec<Found> {
+        let files = match switch_files(tree) {
+            Ok(files) => files,
+            Err(reason) => {
+                return vec![Found::Failed {
+                    path: tree.to_owned(),
+                    reason,
+                }];
+            }
+        };
         let mut found = Vec::new();
-        for path in switch_files(tree) {
+        for path in files {
             if interrupted() {
                 found.push(Found::Interrupted);
                 break;
@@ -78,19 +87,23 @@ impl Importer for SwitchImporter {
     }
 }
 
-/// The Switch files in `tree`, which is one, or a folder with them somewhere in it.
-fn switch_files(tree: &Path) -> Vec<PathBuf> {
+/// The Switch files in `tree`, which is one, or a folder with them somewhere in it. A part of the
+/// folder that cannot be read is the reason, so no file in it is passed over unsaid.
+fn switch_files(tree: &Path) -> Result<Vec<PathBuf>, String> {
     if tree.is_file() {
         let is_one = extension_of(tree).is_some_and(|e| EXTENSIONS.contains(&e.as_str()));
-        return if is_one {
+        return Ok(if is_one {
             vec![tree.to_owned()]
         } else {
             Vec::new()
-        };
+        });
     }
-    let mut files: Vec<PathBuf> = scan(tree).into_iter().map(|held: Held| held.path).collect();
+    let mut files: Vec<PathBuf> = scan(tree)?
+        .into_iter()
+        .map(|held: Held| held.path)
+        .collect();
     files.sort();
-    files
+    Ok(files)
 }
 
 /// One file being imported.
@@ -103,8 +116,8 @@ pub(super) struct Job<'a> {
 /// Where a file goes, and what it takes to put it there.
 pub(super) struct Plan {
     folder: PathBuf,
-    /// What it is, as the log says: `base game`, `update`, `DLC`.
-    kind: &'static str,
+    /// What it is.
+    content: ContentType,
     /// The installed files that placing it replaces.
     superseded: Vec<PathBuf>,
     warning: Option<String>,
@@ -155,11 +168,12 @@ impl Job<'_> {
                 Err(found) => return found,
             },
         };
-        if title.is_none()
-            && plan.kind == "base game"
-            && let Some(already) = already_by_name(&plan.folder, &prepared)
-        {
-            return vec![Found::AlreadyInLibrary(already)];
+        if title.is_none() && plan.content == ContentType::Base {
+            match already_by_name(&plan.folder, &prepared) {
+                Ok(Some(already)) => return vec![Found::AlreadyInLibrary(already)],
+                Ok(None) => {}
+                Err(why) => return self.fail(why),
+            }
         }
         let placed = free_name(&plan.folder, &prepared.name);
         match move_file(&prepared.path, &plan.folder.join(&placed), self.interrupted) {
@@ -167,7 +181,7 @@ impl Job<'_> {
                 let mut found = vec![Found::Imported(format!(
                     "imported {} ({}) to {}",
                     prepared.name,
-                    plan.kind,
+                    plan.content.word(),
                     plan.folder.display()
                 ))];
                 found.extend(plan.superseded.into_iter().map(|path| Found::Superseded {
@@ -199,10 +213,12 @@ impl Job<'_> {
             }
             Err(why) => return Err(self.fail(why.clone())),
         };
+        let held = match title {
+            Some(_) => scan(&folder).map_err(|why| self.fail(why))?,
+            None => Vec::new(),
+        };
         if let Some(title) = title
-            && let Some(held) = scan(&folder)
-                .iter()
-                .find(|held| held.title.as_ref() == Some(title))
+            && let Some(held) = held.iter().find(|held| held.title.as_ref() == Some(title))
         {
             return Err(vec![Found::AlreadyInLibrary(format!(
                 "{name} (already in the library as {})",
@@ -211,7 +227,7 @@ impl Job<'_> {
         }
         Ok(Plan {
             folder,
-            kind: "base game",
+            content: ContentType::Base,
             superseded: Vec::new(),
             warning: None,
         })
@@ -301,9 +317,11 @@ impl Prepared {
 }
 
 /// What says a base game with no title id is in `folder` already: a file of its name and size.
-fn already_by_name(folder: &Path, file: &Prepared) -> Option<String> {
-    let size = std::fs::metadata(&file.path).ok()?.len();
-    scan(folder)
+fn already_by_name(folder: &Path, file: &Prepared) -> Result<Option<String>, String> {
+    let size = std::fs::metadata(&file.path)
+        .map_err(|err| format!("{} cannot be read: {err}", file.path.display()))?
+        .len();
+    Ok(scan(folder)?
         .iter()
         .any(|held| held.name == file.name && held.size == size)
         .then(|| {
@@ -311,5 +329,5 @@ fn already_by_name(folder: &Path, file: &Prepared) -> Option<String> {
                 "{} (a file of that name and size is in the library)",
                 file.name
             )
-        })
+        }))
 }

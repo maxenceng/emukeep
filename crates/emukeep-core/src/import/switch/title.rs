@@ -12,6 +12,17 @@ pub enum ContentType {
     Dlc,
 }
 
+impl ContentType {
+    /// What it is called in the log: `base game`, `update`, `DLC`.
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Base => "base game",
+            Self::Update => "update",
+            Self::Dlc => "DLC",
+        }
+    }
+}
+
 /// A title id: 16 hex digits, kept in upper case.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TitleId(String);
