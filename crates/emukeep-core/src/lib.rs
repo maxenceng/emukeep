@@ -8,6 +8,7 @@ pub mod apply;
 pub mod controllers;
 pub mod display;
 pub mod doctor;
+pub mod import;
 pub mod intent;
 mod json;
 mod json_read;

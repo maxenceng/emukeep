@@ -16,7 +16,7 @@ use super::codec::{self, Format};
 use super::host::Host;
 use super::process::{ProcessList, run_state, worse};
 use super::version::{self, VersionTables};
-use crate::intent::NativeEntry;
+use crate::intent::{NativeEntry, NativeKey, Value};
 
 mod automap;
 mod installs;
@@ -65,6 +65,24 @@ impl EmuDeckAdapter {
         };
         let deck = self.host.is_steam_deck();
         automap::read(version::emudeck(), json.codec.as_ref(), sh.as_ref(), deck).map(Some)
+    }
+
+    /// The folder EmuDeck keeps the ROMs, BIOS and downloaded media under (`emulationPath` of its
+    /// `settings.sh`), when EmuDeck is installed and says. A `settings.sh` that is there and
+    /// cannot be read is an error.
+    pub fn emulation_path(&self) -> Result<Option<PathBuf>, AdapterError> {
+        let Some(install) = installs::detect(&self.host) else {
+            return Ok(None);
+        };
+        let sh = match self.open(&install, SH) {
+            Ok(file) => file.codec,
+            Err(AdapterError::NotFound { .. }) => return Ok(None),
+            Err(err) => return Err(err),
+        };
+        Ok(match sh.get(&NativeKey::new(SH, None, "emulationPath"))? {
+            Some(Value::String(path)) if !path.is_empty() => Some(PathBuf::from(path)),
+            _ => None,
+        })
     }
 
     /// The setting that turns AutoMap off for `emulator`, as the person who opens the file reads

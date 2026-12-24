@@ -97,6 +97,36 @@ impl AdapterRegistry {
         }
     }
 
+    /// The adapter of the named emulator `name` (`dolphin`, `retroarch`...) whether or not the
+    /// intent names it: `merge-discs` asks whether the emulator of a system runs. `None` for a name
+    /// that is no named emulator.
+    pub fn emulator(&self, name: &str) -> Option<Box<dyn Adapter>> {
+        let named = named(name)?;
+        matches!(
+            named,
+            Named::Dolphin
+                | Named::Pcsx2
+                | Named::Duckstation
+                | Named::Eden
+                | Named::Cemu
+                | Named::Azahar
+                | Named::RetroArch
+                | Named::Ryubing
+        )
+        .then(|| self.adapter(name, &Target::bare(TargetKind::Emulator)))
+        .flatten()
+    }
+
+    /// The ES-DE adapter of this machine, whether or not the intent names it.
+    pub fn esde(&self) -> EsDeAdapter {
+        EsDeAdapter::new("esde", self.host.clone())
+    }
+
+    /// The RetroArch adapter of this machine, whether or not the intent names it.
+    pub fn retroarch(&self) -> RetroArchAdapter {
+        RetroArchAdapter::with_runtime("retroarch", self.host.clone(), self.appimages.clone())
+    }
+
     /// The EmuDeck adapter of this machine, whether or not the intent names it: `doctor` reports
     /// its AutoMap state with or without an entry for it.
     pub fn emudeck(&self) -> EmuDeckAdapter {
@@ -257,6 +287,11 @@ enum Named {
     Ryubing,
     EmuDeck,
     EsDe,
+}
+
+/// Whether `target` names an emulator emukeep has a full adapter for.
+pub(crate) fn is_emulator(target: &str) -> bool {
+    !matches!(named(target), None | Some(Named::EmuDeck | Named::EsDe))
 }
 
 fn named(target: &str) -> Option<Named> {

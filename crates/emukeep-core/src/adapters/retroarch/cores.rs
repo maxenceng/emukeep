@@ -29,6 +29,15 @@ fn names(dir: &Path, core: &str) -> bool {
         .any(|bytes| corename(&String::from_utf8_lossy(&bytes)).is_some_and(|name| name == core))
 }
 
+/// The `corename` of the core whose file is `<stem>.so`, from its info file in the first of `info`
+/// that has one: the name RetroArch calls the core's library, which its folders are named after.
+pub(super) fn library_name(stem: &str, info: &[PathBuf]) -> Option<String> {
+    info.iter().find_map(|dir| {
+        let bytes = fs::read(dir.join(format!("{stem}.info"))).ok()?;
+        corename(&String::from_utf8_lossy(&bytes))
+    })
+}
+
 /// The `corename` an info file holds.
 fn corename(text: &str) -> Option<String> {
     text.lines().find_map(|line| {

@@ -31,7 +31,7 @@ pub(super) struct Folders {
 
 /// A folder `retroarch.cfg` names: where it is, or why emukeep cannot say.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Folder {
+pub(super) enum Folder {
     At(PathBuf),
     /// RetroArch reads nothing from it: the setting is empty.
     None(String),
@@ -123,7 +123,7 @@ impl Folders {
 }
 
 impl Folder {
-    fn path(&self) -> Result<&Path, String> {
+    pub(super) fn path(&self) -> Result<&Path, String> {
         match self {
             Self::At(path) => Ok(path),
             Self::None(why) | Self::Unresolvable(why) => Err(why.to_string()),
@@ -131,7 +131,7 @@ impl Folder {
     }
 }
 
-fn resolve(setting: &str, value: &str, home: &Path) -> Folder {
+pub(super) fn resolve(setting: &str, value: &str, home: &Path) -> Folder {
     let path = if value == "~" {
         home.to_owned()
     } else if let Some(rest) = value.strip_prefix("~/") {

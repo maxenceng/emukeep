@@ -41,6 +41,7 @@ mod pcsx2;
 mod player_slot;
 mod probe_stage;
 mod process;
+mod refusal;
 mod registry;
 pub mod restore;
 mod retroarch;
@@ -74,7 +75,9 @@ pub use dolphin::DolphinAdapter;
 pub use duckstation::DuckstationAdapter;
 pub use eden::EdenAdapter;
 pub use emudeck::{AutoMap, AutoMapEmulator, EmuDeckAdapter};
-pub use esde::EsDeAdapter;
+pub use esde::{
+    Active, Emulator, EsCommand, EsDeAdapter, EsDeLibrary, EsSystem, GameEntry, Gamelist,
+};
 pub use flatpak::{Deployed, Deployment, Installation};
 pub use generic::GenericFileAdapter;
 pub use host::Host;
@@ -82,8 +85,9 @@ pub use native_stage::{GameStaged, GlobalStaged, Written, describe, stage_game, 
 pub use pcsx2::Pcsx2Adapter;
 pub use probe_stage::{ProbedEntry, StagedConfig, StagedProbe, stage_for_probe};
 pub use process::{ProcessList, SystemProcesses};
+pub use refusal::running_refusal;
 pub use registry::AdapterRegistry;
-pub use retroarch::RetroArchAdapter;
+pub use retroarch::{ContentFolder, ContentKind, RetroArchAdapter};
 pub use ryubing::RyubingAdapter;
 pub use sdl::{SandboxSource, SdlSource, Shipped};
 pub use stage::stage_entries;

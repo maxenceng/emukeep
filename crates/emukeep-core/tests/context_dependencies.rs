@@ -4,7 +4,7 @@
 //! `controllers` names no `intent` one. `display` names only `intent`, and `apply`, `doctor` and
 //! the adapters are handed what it matched as a value, so they name none of its detection. `launch`
 //! names no other context at all: the CLI hands it each step's result as a value, and no context
-//! names `launch`.
+//! names `launch`. `import` names only `intent` and the adapters, and only `doctor` names `import`.
 
 use std::fs;
 use std::path::Path;
@@ -250,6 +250,36 @@ fn no_context_but_doctor_names_update() {
         assert!(
             offenders.is_empty(),
             "{context} names update in {offenders:?}"
+        );
+    }
+}
+
+/// `import` (`merge-discs`) reads the intent and the adapters only; the CLI hands it what runs.
+#[test]
+fn import_depends_on_intent_and_adapters_only() {
+    for module in contexts_but("import") {
+        if matches!(module.as_str(), "intent" | "adapters") {
+            continue;
+        }
+        let offenders = naming("import", &module);
+        assert!(
+            offenders.is_empty(),
+            "import names {module} in {offenders:?}"
+        );
+    }
+}
+
+/// Only `doctor` reads `import` (each ES-DE system's verdict), and the CLI composes the rest.
+#[test]
+fn no_context_but_doctor_names_import() {
+    for context in contexts_but("import") {
+        if context == "doctor" {
+            continue;
+        }
+        let offenders = naming(&context, "import");
+        assert!(
+            offenders.is_empty(),
+            "{context} names import in {offenders:?}"
         );
     }
 }

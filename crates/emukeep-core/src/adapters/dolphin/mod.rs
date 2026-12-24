@@ -72,6 +72,12 @@ impl DolphinAdapter {
             host,
         }
     }
+
+    /// The key that lets Dolphin change to the next disc of a playlist by itself, when the game
+    /// asks for it: `Dolphin.ini [Core] AutoDiscChange`.
+    pub fn disc_switch_key() -> NativeKey {
+        NativeKey::new("Dolphin.ini", Some("Core"), "AutoDiscChange")
+    }
 }
 
 impl Adapter for DolphinAdapter {

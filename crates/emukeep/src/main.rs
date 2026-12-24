@@ -16,7 +16,9 @@ mod display;
 mod gate;
 mod launch;
 mod layouts;
+mod merge_discs;
 mod pads;
+mod paths;
 mod promotion;
 mod sdl;
 mod update;
@@ -167,6 +169,21 @@ enum Command {
         #[arg(value_name = "EMULATOR")]
         emulator: String,
     },
+    /// Put the discs of each multi-disc game into one `Game.m3u/` folder ES-DE shows as one game,
+    /// on the systems whose ES-DE extension list holds `.m3u` and whose active emulator reads it;
+    /// the others are skipped with the reason. Moves the first disc's game and media to the
+    /// folder, renames RetroArch's saves after a backup, and puts right what `m3u_merge.py` left.
+    /// Refused while ES-DE runs. Exits 1 for a refusal or a set that was put back.
+    #[command(name = "merge-discs")]
+    MergeDiscs {
+        /// List every merge, uncertain set, skipped system, repair and rename, and write nothing.
+        #[arg(long)]
+        dry_run: bool,
+        /// Go on when the running processes cannot be listed, so whether ES-DE or an emulator
+        /// runs is not known. What is known to run is refused all the same.
+        #[arg(long)]
+        force: bool,
+    },
     /// Lists the pads a copy of libSDL3 sees, as JSON. emukeep runs this itself inside a Flatpak's
     /// sandbox, where its own libSDL3 loads; it is not for people.
     #[command(name = "sdl-enumerate", hide = true)]
@@ -280,6 +297,16 @@ fn main() -> ExitCode {
                     scheduled,
                     timeout: std::time::Duration::from_secs(timeout),
                 },
+            )
+        }
+        Command::MergeDiscs { dry_run, force } => {
+            let registry = registry();
+            let report = examine_with(&registry, cli.intent.as_deref(), Look::NOTHING, None);
+            merge_discs::run(
+                &report,
+                &registry,
+                &host(),
+                &merge_discs::Args { dry_run, force },
             )
         }
         Command::Rollback { emulator } => {

@@ -5,7 +5,7 @@
 //! the build is promoted.
 
 use std::io::Write as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, ExitCode};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -20,6 +20,7 @@ use emukeep_core::update::{
     SystemNotifier, UpdateMachine, UpdateRequest, UpdateSteps,
 };
 
+use crate::paths::{state_root, user_units};
 use crate::{automap, display, gate, layouts, sdl, update as check};
 
 /// What `update` was asked.
@@ -30,23 +31,6 @@ pub struct Args<'a> {
     pub install_timer: bool,
     pub scheduled: bool,
     pub timeout: Duration,
-}
-
-/// `$XDG_STATE_HOME/emukeep`, else `~/.local/state/emukeep`.
-fn state_root(home: &Path) -> PathBuf {
-    xdg("XDG_STATE_HOME", home, ".local/state").join("emukeep")
-}
-
-/// `$XDG_CONFIG_HOME/systemd/user`, else `~/.config/systemd/user`.
-fn user_units(home: &Path) -> PathBuf {
-    xdg("XDG_CONFIG_HOME", home, ".config").join("systemd/user")
-}
-
-fn xdg(name: &str, home: &Path, fallback: &str) -> PathBuf {
-    std::env::var_os(name)
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
-        .unwrap_or_else(|| home.join(fallback))
 }
 
 fn now() -> u64 {

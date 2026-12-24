@@ -20,7 +20,7 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
   `emukeep launch`.
 - Done: phase 6, updates: #45 `check-update` probe engine, #46 Flatpak candidates, #47
   `emukeep update` and rollback.
-- Next: phase 7, starting with #58 `merge-discs` or #59 `import` core. Build tickets #48–#50,
+- Next: phase 7, starting with #59 `import` core (#58 `merge-discs` is done). Build tickets #48–#50,
   #58–#63, #70, #75 and #76 are drafts.
 
 ## Phase 0: import design (done)
@@ -82,7 +82,7 @@ scripts and padquit can be deleted.
 
 ## Phase 7: import and multi-disc
 
-- [ ] #58 `emukeep merge-discs`
+- [x] #58 `emukeep merge-discs`
 - [ ] #59 `emukeep import` core: watch folders, archives, Trash, notifications
 - [ ] #60 Switch · #61 PS3 · #62 PS4 · #63 Wii U (any order, each after its emulator's adapter)
 
