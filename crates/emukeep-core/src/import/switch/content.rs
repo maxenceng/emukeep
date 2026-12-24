@@ -4,9 +4,8 @@
 use std::path::PathBuf;
 
 use super::library::{Held, scan};
-use super::place::{Moved, free_name, move_file};
 use super::title::{ContentType, TitleId, version_in};
-use super::{Facts, Job};
+use super::{Facts, Job, Plan};
 use crate::import::pass::Found;
 
 /// What an incoming update or DLC means for the content folder.
@@ -94,57 +93,40 @@ pub(super) fn judge(
 }
 
 impl Job<'_> {
-    /// An update or DLC: into Eden's first external content folder.
-    pub(super) fn content(
+    /// An update or DLC: into Eden's first external content folder, unless it is there already.
+    pub(super) fn plan_content(
         &self,
         name: &str,
         content: ContentType,
         title: &TitleId,
         facts: &Facts,
-    ) -> Vec<Found> {
-        let folder = match self.content_folder(facts) {
-            Ok(folder) => folder,
-            Err(why) => return self.fail(why),
-        };
-        let version = version_in(name);
+    ) -> Result<Plan, Vec<Found>> {
+        let folder = self.content_folder(facts).map_err(|why| self.fail(why))?;
         let same_title: Vec<Held> = scan(&folder)
             .into_iter()
             .filter(|held| held.title.as_ref() == Some(title))
             .collect();
-        let (superseded, warning) = match judge(
+        match judge(
             content,
-            version,
+            version_in(name),
             name,
             &same_title,
             self.importer.options.keep_old_updates,
         ) {
-            Verdict::Already(what) => return vec![Found::AlreadyInLibrary(what)],
+            Verdict::Already(what) => Err(vec![Found::AlreadyInLibrary(what)]),
             Verdict::Place {
                 superseded,
                 warning,
-            } => (superseded, warning),
-        };
-        let placed = free_name(&folder, name);
-        let kind = if content == ContentType::Update {
-            "update"
-        } else {
-            "DLC"
-        };
-        match move_file(self.path, &folder.join(&placed), self.interrupted) {
-            Moved::Done => {
-                let mut found = vec![Found::Imported(format!(
-                    "imported {name} ({kind}) to {}",
-                    folder.display()
-                ))];
-                found.extend(superseded.into_iter().map(|path| Found::Superseded {
-                    path,
-                    by: placed.clone(),
-                }));
-                found.extend(warning.map(Found::Warning));
-                found
-            }
-            Moved::Interrupted => vec![Found::Interrupted],
-            Moved::Failed(why) => self.fail(why),
+            } => Ok(Plan {
+                folder,
+                kind: if content == ContentType::Update {
+                    "update"
+                } else {
+                    "DLC"
+                },
+                superseded,
+                warning,
+            }),
         }
     }
 

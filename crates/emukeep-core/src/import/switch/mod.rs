@@ -9,6 +9,7 @@ mod container;
 mod content;
 mod facts;
 mod library;
+mod nsz;
 mod place;
 mod title;
 
@@ -20,7 +21,9 @@ use std::path::{Path, PathBuf};
 
 use super::pass::{Found, Importer};
 use crate::adapters::AdapterRegistry;
+use container::Compression;
 use library::{EXTENSIONS, Held, extension_of, scan};
+use nsz::Decompressed;
 use place::{Moved, free_name, move_file};
 
 /// What the user chose, and what the machine has.
@@ -91,10 +94,20 @@ fn switch_files(tree: &Path) -> Vec<PathBuf> {
 }
 
 /// One file being imported.
-struct Job<'a> {
+pub(super) struct Job<'a> {
     importer: &'a SwitchImporter,
     interrupted: &'a dyn Fn() -> bool,
     path: &'a Path,
+}
+
+/// Where a file goes, and what it takes to put it there.
+pub(super) struct Plan {
+    folder: PathBuf,
+    /// What it is, as the log says: `base game`, `update`, `DLC`.
+    kind: &'static str,
+    /// The installed files that placing it replaces.
+    superseded: Vec<PathBuf>,
+    warning: Option<String>,
 }
 
 impl Job<'_> {
@@ -124,54 +137,179 @@ impl Job<'_> {
             .as_ref()
             .map_or(ContentType::Base, TitleId::content_type);
         let facts = self.importer.facts();
-        match content {
-            ContentType::Base => self.base(&name, title.as_ref(), facts),
-            ContentType::Update | ContentType::Dlc => match title.as_ref() {
-                Some(title) => self.content(&name, content, title, facts),
-                None => self.base(&name, None, facts),
-            },
-        }
-    }
-
-    /// A base game: into ES-DE's `switch` folder.
-    fn base(&self, name: &str, title: Option<&TitleId>, facts: &Facts) -> Vec<Found> {
-        let folder = match &facts.roms {
-            Ok(folder) if folder.is_dir() => folder,
-            Ok(folder) => {
-                return self.fail(format!(
-                    "ES-DE's switch folder {} was not found",
-                    folder.display()
-                ));
+        let plan = match (content, title.as_ref()) {
+            (ContentType::Update | ContentType::Dlc, Some(title)) => {
+                self.plan_content(&name, content, title, facts)
             }
-            Err(why) => return self.fail(why.clone()),
+            _ => self.plan_base(&name, title.as_ref(), facts),
         };
-        let held = scan(folder);
-        if let Some(title) = title
-            && let Some(already) = held.iter().find(|held| held.title.as_ref() == Some(title))
-        {
-            return vec![Found::AlreadyInLibrary(format!(
-                "{name} (already in the library as {})",
-                already.name
-            ))];
-        }
-        let size = std::fs::metadata(self.path).map_or(0, |meta| meta.len());
+        let plan = match plan {
+            Ok(plan) => plan,
+            Err(found) => return found,
+        };
+        let keep = self.kept_compressed(&extension, content, inspection.compression, facts);
+        let prepared = match keep {
+            Keep::AsItIs => Prepared::plain(self.path, &name),
+            Keep::Decompress(why) => match self.decompressed(&name, &extension, &why, facts) {
+                Ok(prepared) => prepared,
+                Err(found) => return found,
+            },
+        };
         if title.is_none()
-            && held
-                .iter()
-                .any(|held| held.name == name && held.size == size)
+            && plan.kind == "base game"
+            && let Some(already) = already_by_name(&plan.folder, &prepared)
         {
-            return vec![Found::AlreadyInLibrary(format!(
-                "{name} (a file of that name and size is in the library)"
-            ))];
+            return vec![Found::AlreadyInLibrary(already)];
         }
-        let placed = free_name(folder, name);
-        match move_file(self.path, &folder.join(&placed), self.interrupted) {
-            Moved::Done => vec![Found::Imported(format!(
-                "imported {name} (base game) to {}",
-                folder.display()
-            ))],
+        let placed = free_name(&plan.folder, &prepared.name);
+        match move_file(&prepared.path, &plan.folder.join(&placed), self.interrupted) {
+            Moved::Done => {
+                let mut found = vec![Found::Imported(format!(
+                    "imported {} ({}) to {}",
+                    prepared.name,
+                    plan.kind,
+                    plan.folder.display()
+                ))];
+                found.extend(plan.superseded.into_iter().map(|path| Found::Superseded {
+                    path,
+                    by: placed.clone(),
+                }));
+                found.extend(plan.warning.map(Found::Warning));
+                found
+            }
             Moved::Interrupted => vec![Found::Interrupted],
             Moved::Failed(why) => self.fail(why),
         }
     }
+
+    /// A base game: into ES-DE's `switch` folder, unless its title id is there already.
+    fn plan_base(
+        &self,
+        name: &str,
+        title: Option<&TitleId>,
+        facts: &Facts,
+    ) -> Result<Plan, Vec<Found>> {
+        let folder = match &facts.roms {
+            Ok(folder) if folder.is_dir() => folder.clone(),
+            Ok(folder) => {
+                return Err(self.fail(format!(
+                    "ES-DE's switch folder {} was not found",
+                    folder.display()
+                )));
+            }
+            Err(why) => return Err(self.fail(why.clone())),
+        };
+        if let Some(title) = title
+            && let Some(held) = scan(&folder)
+                .iter()
+                .find(|held| held.title.as_ref() == Some(title))
+        {
+            return Err(vec![Found::AlreadyInLibrary(format!(
+                "{name} (already in the library as {})",
+                held.name
+            ))]);
+        }
+        Ok(Plan {
+            folder,
+            kind: "base game",
+            superseded: Vec::new(),
+            warning: None,
+        })
+    }
+
+    /// Whether a compressed file stays as it is, and if not why it is decompressed.
+    fn kept_compressed(
+        &self,
+        extension: &str,
+        content: ContentType,
+        compression: Compression,
+        facts: &Facts,
+    ) -> Keep {
+        if !matches!(extension, "nsz" | "xcz") {
+            return Keep::AsItIs;
+        }
+        let reads = facts.eden.as_ref().is_ok_and(|eden| eden.reads_compressed);
+        if !reads {
+            return Keep::Decompress("the installed Eden does not read .{ext} files as they are");
+        }
+        if compression == Compression::Solid {
+            return Keep::Decompress("it is a solid NCZ, which Eden does not read");
+        }
+        if content == ContentType::Base && !facts.es_de_lists(&format!(".{extension}")) {
+            return Keep::Decompress("ES-DE's switch system does not list .{ext} files");
+        }
+        Keep::AsItIs
+    }
+
+    /// Decompresses the file with `nsz`.
+    fn decompressed(
+        &self,
+        name: &str,
+        extension: &str,
+        why: &str,
+        facts: &Facts,
+    ) -> Result<Prepared, Vec<Found>> {
+        let why = why.replace("{ext}", extension);
+        let program = match &self.importer.options.nsz {
+            Ok(program) => program,
+            Err(missing) => {
+                return Err(self.fail(format!(
+                    "{missing}: {name} has to be decompressed because {why}"
+                )));
+            }
+        };
+        let keys = facts.eden.as_ref().ok().map(|eden| eden.keys.as_path());
+        match nsz::decompress(program, keys, self.path, self.interrupted) {
+            Decompressed::Interrupted => Err(vec![Found::Interrupted]),
+            Decompressed::Failed(reason) => Err(self.fail(reason)),
+            Decompressed::Made { file, _scratch } => {
+                let made = if extension == "xcz" { "xci" } else { "nsp" };
+                let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+                Ok(Prepared {
+                    path: file,
+                    name: format!("{stem}.{made}"),
+                    _scratch: Some(_scratch),
+                })
+            }
+        }
+    }
+}
+
+/// Whether the file stays compressed.
+enum Keep {
+    AsItIs,
+    /// It is decompressed, because of this.
+    Decompress(&'static str),
+}
+
+/// The file to place, and the name it is placed under.
+struct Prepared {
+    path: PathBuf,
+    name: String,
+    /// What holds `path`, when `nsz` made it.
+    _scratch: Option<tempfile::TempDir>,
+}
+
+impl Prepared {
+    fn plain(path: &Path, name: &str) -> Self {
+        Self {
+            path: path.to_owned(),
+            name: name.to_owned(),
+            _scratch: None,
+        }
+    }
+}
+
+/// What says a base game with no title id is in `folder` already: a file of its name and size.
+fn already_by_name(folder: &Path, file: &Prepared) -> Option<String> {
+    let size = std::fs::metadata(&file.path).ok()?.len();
+    scan(folder)
+        .iter()
+        .any(|held| held.name == file.name && held.size == size)
+        .then(|| {
+            format!(
+                "{} (a file of that name and size is in the library)",
+                file.name
+            )
+        })
 }

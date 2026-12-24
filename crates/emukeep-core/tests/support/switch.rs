@@ -150,3 +150,63 @@ pub fn options() -> Options {
         nsz: Err("nsz is not on PATH".to_owned()),
     }
 }
+
+/// A stand-in `nsz`. It notes its arguments in `calls`, and then does what `behaviour` says:
+/// `Makes` writes `<stem>.<extension>` holding `produced` in the folder it is given with `-o`.
+pub struct FakeNsz {
+    pub program: PathBuf,
+    pub calls: PathBuf,
+}
+
+pub enum Behaviour<'a> {
+    /// Writes the file of that extension, holding these bytes.
+    Makes(&'a str, &'a [u8]),
+    /// Says this on its error output and exits with 1.
+    Fails(&'a str),
+    /// Exits 0 having written nothing.
+    Nothing,
+    /// Waits for a long time.
+    Hangs,
+}
+
+pub fn fake_nsz(dir: &Path, behaviour: &Behaviour<'_>) -> FakeNsz {
+    let program = dir.join("fake-nsz");
+    let calls = dir.join("nsz-calls");
+    let produced = dir.join("nsz-produced");
+    let action = match behaviour {
+        Behaviour::Makes(extension, bytes) => {
+            fs::write(&produced, bytes).expect("write what nsz makes");
+            format!(
+                "stem=\"${{file##*/}}\"; stem=\"${{stem%.*}}\"; /bin/cat {} > \"$out/$stem.{extension}\"",
+                produced.display()
+            )
+        }
+        Behaviour::Fails(said) => format!("printf '%s\\n' '{said}' >&2; exit 1"),
+        Behaviour::Nothing => ":".to_owned(),
+        Behaviour::Hangs => "exec /bin/sleep 600".to_owned(),
+    };
+    emukeep_testkit::write_executable(
+        &program,
+        format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$*\" >> {calls}\nwhile [ $# -gt 0 ]; do\n  case \"$1\" in\n    -o) out=\"$2\"; shift ;;\n    --keys) shift ;;\n    -D) ;;\n    *) file=\"$1\" ;;\n  esac\n  shift\ndone\n{action}\n",
+            calls = calls.display()
+        ),
+    );
+    FakeNsz { program, calls }
+}
+
+impl FakeNsz {
+    /// The argument lines of every call.
+    pub fn calls(&self) -> Vec<String> {
+        fs::read_to_string(&self.calls)
+            .map(|text| text.lines().map(str::to_owned).collect())
+            .unwrap_or_default()
+    }
+
+    pub fn options(&self) -> Options {
+        Options {
+            keep_old_updates: false,
+            nsz: Ok(self.program.clone()),
+        }
+    }
+}
