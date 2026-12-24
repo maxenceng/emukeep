@@ -21,5 +21,8 @@ sha2.workspace = true
 # A scratch folder for what an AppImage is asked to extract, removed when dropped.
 tempfile.workspace = true
 
+[dev-dependencies]
+emukeep-testkit.workspace = true
+
 [lints]
 workspace = true

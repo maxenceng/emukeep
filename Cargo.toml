@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/emukeep", "crates/emukeep-core"]
+members = ["crates/emukeep", "crates/emukeep-core", "crates/emukeep-testkit"]
 
 [workspace.package]
 version = "0.1.0"
@@ -13,6 +13,8 @@ repository = "https://github.com/maxenceng/emukeep"
 [workspace.dependencies]
 clap = { version = "4", features = ["derive"] }
 emukeep-core = { path = "crates/emukeep-core" }
+# Test-only: writes fixture executables from a child process. A dev-dependency only, never in the binary.
+emukeep-testkit = { path = "crates/emukeep-testkit" }
 # Spanned parsing (DeTable) for file:line problems; preserve_order keeps profiles in file order.
 toml = { version = "1.2", default-features = false, features = ["std", "parse", "preserve_order"] }
 # Spans of every entry (Document::parse keeps them), so TOML edits splice bytes like the other codecs.

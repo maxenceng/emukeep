@@ -301,7 +301,7 @@ fn a_folder_of_games_or_profiles_that_cannot_be_listed_is_unreadable_and_not_emp
     let bindings = setup.adapter.bindings(&setup.install).expect("bindings");
 
     for folder in [&games, &profiles] {
-        fs::set_permissions(folder, fs::Permissions::from_mode(0o755)).expect("chmod");
+        emukeep_testkit::reopen_folder(folder);
     }
     for folder in [&games, &profiles] {
         assert!(

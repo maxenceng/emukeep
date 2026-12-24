@@ -3,8 +3,6 @@
 
 mod support;
 
-use std::fs;
-
 use emukeep_core::apply::{Change, Status};
 use support::apply::{Flags, machine, registry, run};
 use support::doctor::{Fixture, snapshot};
@@ -193,18 +191,17 @@ fn content_with_no_game_refuses_the_target() {
 
 #[test]
 fn a_placement_that_fails_after_files_were_saved_puts_the_saved_files_back() {
-    use std::os::unix::fs::PermissionsExt;
     let fixture = with_files(&format!(
         "[\"qt-config.ini\".Renderer]\nframe_limit = 50\n[game.{GAME}]\nplace = [\"mods/Fresh\"]\n"
     ));
     let before = snapshot(fixture.home.path());
     // The mods folder cannot take a new folder, so the placement fails once the config is saved.
     let folder = fixture.home.path().join(DATA).join("load/mods");
-    fs::set_permissions(&folder, fs::Permissions::from_mode(0o555)).unwrap();
+    emukeep_testkit::close_folder(&folder);
 
     let report = run(&fixture, &registry(&fixture), &[], Flags::default());
 
-    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+    emukeep_testkit::reopen_folder(&folder);
     assert_eq!(report.targets[0].status, Status::Failed, "{report:?}");
     assert_eq!(snapshot(fixture.home.path()), before);
 }

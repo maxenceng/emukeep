@@ -174,11 +174,7 @@ fn a_candidate_older_than_the_installed_build_is_told_by_its_version() {
         .expect("adapter");
     let installed = VersionScheme::Dotted.parse("2.6");
     let image = home.path().join("Cemu-candidate.AppImage");
-    fs::write(&image, b"#!").expect("candidate");
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-        fs::set_permissions(&image, fs::Permissions::from_mode(0o755)).expect("chmod");
-    }
+    emukeep_testkit::write_executable(&image, b"#!");
     let candidate = Candidate::local(&image);
 
     let age = update::age(adapter.as_ref(), installed.as_ref(), &candidate);

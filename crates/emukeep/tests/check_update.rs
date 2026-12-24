@@ -2,13 +2,19 @@
 //! probed, with exit 3 and the reason, as text and as JSON.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::process::{Command, Output};
 
 const GENERIC: &str = "[paths]\n\"config.yml\" = { path = \"~/.config/demo/config.yml\", format = \"yaml\" }\n\
                        [process]\nname = \"emukeep-absent\"\n\
                        [\"config.yml\".Video]\nScale = 200\n";
+
+/// An executable file at `relative`, written from a child process.
+fn executable(home: &Path, relative: &str, text: &str) {
+    let path = home.join(relative);
+    fs::create_dir_all(path.parent().expect("a parent")).expect("create dirs");
+    emukeep_testkit::write_executable(&path, text);
+}
 
 fn write(home: &Path, relative: &str, text: &str) {
     let path = home.join(relative);
@@ -30,12 +36,7 @@ fn generic_home() -> tempfile::TempDir {
 /// A home with an Eden install and an entry for it, on a machine with no gamescope.
 fn eden_home() -> tempfile::TempDir {
     let home = tempfile::tempdir().expect("temp dir");
-    write(home.path(), "usr/bin/eden", "#!/bin/sh\n");
-    fs::set_permissions(
-        home.path().join("usr/bin/eden"),
-        fs::Permissions::from_mode(0o755),
-    )
-    .expect("chmod");
+    executable(home.path(), "usr/bin/eden", "#!/bin/sh\n");
     write(
         home.path(),
         "usr/share/metainfo/dev.eden_emu.eden.metainfo.xml",

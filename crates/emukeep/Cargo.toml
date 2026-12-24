@@ -13,6 +13,7 @@ emukeep-core.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+emukeep-testkit.workspace = true
 
 [lints]
 workspace = true

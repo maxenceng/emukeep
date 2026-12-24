@@ -167,7 +167,7 @@ fn a_folder_of_profiles_that_cannot_be_listed_is_unreadable_and_not_empty() {
 
     let bindings = adapter.bindings(&install).expect("bindings");
 
-    fs::set_permissions(&profiles, fs::Permissions::from_mode(0o755)).expect("chmod");
+    emukeep_testkit::reopen_folder(&profiles);
     assert!(
         bindings.unreadable.iter().any(|file| file.file == profiles),
         "{:?}",

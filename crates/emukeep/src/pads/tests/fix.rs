@@ -181,18 +181,17 @@ fn a_saved_profiles_stale_binding_is_only_reported_even_with_yes_and_does_not_fa
 
 #[test]
 fn files_in_a_folder_that_refuses_new_files_are_left_as_they_were() {
-    use std::os::unix::fs::PermissionsExt;
     let machine = Machine1::cemu();
     let second = machine.profiles().join("controller1.xml");
     fs::copy(machine.controller0(), &second).expect("copy");
     let before0 = fs::read(machine.controller0()).expect("read");
     let before1 = fs::read(&second).expect("read");
     // Files the run cannot replace: their directory refuses a new file.
-    fs::set_permissions(machine.profiles(), fs::Permissions::from_mode(0o555)).expect("chmod");
+    emukeep_testkit::close_folder(&machine.profiles());
 
     let report = machine.pads(vec![ds4_usb()], &idle(), &nothing(), &FIX);
 
-    fs::set_permissions(machine.profiles(), fs::Permissions::from_mode(0o755)).expect("chmod");
+    emukeep_testkit::reopen_folder(&machine.profiles());
     assert!(
         matches!(
             controller0_line(&report).change,
@@ -257,7 +256,6 @@ fn a_profile_that_cannot_be_read_does_not_undo_the_fix_of_another_file() {
 
 #[test]
 fn a_save_that_fails_after_another_file_was_written_puts_that_file_back() {
-    use std::os::unix::fs::PermissionsExt;
     let machine = Machine1::cemu();
     // A saved profile that links into a folder the run cannot write: the save follows the link
     // and fails there, after controller0.xml (listed first) has been written.
@@ -268,11 +266,11 @@ fn a_save_that_fails_after_another_file_was_written_puts_that_file_back() {
         .expect("link");
     let before0 = fs::read(machine.controller0()).expect("read");
     let before_zed = fs::read(locked.join("zed.xml")).expect("read");
-    fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).expect("chmod");
+    emukeep_testkit::close_folder(&locked);
 
     let report = machine.pads(vec![ds4_usb()], &idle(), &nothing(), &FIX);
 
-    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).expect("chmod");
+    emukeep_testkit::reopen_folder(&locked);
     let Change::Failed(why) = &controller0_line(&report).change else {
         panic!("a write was made, so the change failed and was not refused: {report:?}");
     };

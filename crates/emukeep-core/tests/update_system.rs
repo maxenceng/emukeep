@@ -150,15 +150,10 @@ fn a_sandbox_is_asked_through_the_same_env_the_build_runs_behind() {
     // nothing of the caller's environment.
     let dir = tempfile::tempdir().expect("temp dir");
     let flatpak = dir.path().join("flatpak");
-    fs::write(
+    emukeep_testkit::write_executable(
         &flatpak,
         "#!/bin/sh\nwhile [ \"$1\" != the.App ]; do shift; done\nshift\nexec /usr/bin/env -i \"$@\"\n",
-    )
-    .expect("write");
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-        fs::set_permissions(&flatpak, fs::Permissions::from_mode(0o755)).expect("chmod");
-    }
+    );
     let mut asked = launch(
         dir.path(),
         flatpak.to_str().expect("utf-8"),

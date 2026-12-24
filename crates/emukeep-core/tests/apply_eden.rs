@@ -305,7 +305,6 @@ fn a_global_mod_with_no_game_refuses_the_target() {
 
 #[test]
 fn a_placement_that_fails_after_files_were_saved_puts_the_saved_files_back() {
-    use std::os::unix::fs::PermissionsExt;
     let fixture = with_mod(&format!(
         "[\"qt-config.ini\".System]\nuse_docked_mode = 0\n[game.{GAME}]\nplace = [\"mods/Fresh\"]\nenable = [\"ModA\"]\n"
     ));
@@ -313,11 +312,11 @@ fn a_placement_that_fails_after_files_were_saved_puts_the_saved_files_back() {
     // The game's mod folder cannot take a new folder, so the placement fails once the
     // configs are saved.
     let folder = fixture.home.path().join(MODS);
-    fs::set_permissions(&folder, fs::Permissions::from_mode(0o555)).unwrap();
+    emukeep_testkit::close_folder(&folder);
 
     let report = run(&fixture, &registry(&fixture), &[], Flags::default());
 
-    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+    emukeep_testkit::reopen_folder(&folder);
     assert_eq!(report.targets[0].status, Status::Failed, "{report:?}");
     assert_eq!(snapshot(fixture.home.path()), before);
 }
@@ -395,7 +394,6 @@ fn a_mod_goes_to_the_load_directory_the_same_run_sets() {
 
 #[test]
 fn a_failed_placement_puts_back_the_same_named_mods_of_two_games() {
-    use std::os::unix::fs::PermissionsExt;
     let fixture = eden(&format!(
         "[game.{GAME}]\nplace = [\"mods/ModA\"]\n[game.0100000000010000]\nplace = [\"mods/ModA\"]\n[game.0100000000020000]\nplace = [\"mods/ModA\"]\n"
     ));
@@ -408,11 +406,11 @@ fn a_failed_placement_puts_back_the_same_named_mods_of_two_games() {
     let before = snapshot(fixture.home.path());
     // The third game's mod folder cannot take a new folder, so the third placement fails
     // after the first two replaced their game's ModA.
-    fs::set_permissions(&last, fs::Permissions::from_mode(0o555)).unwrap();
+    emukeep_testkit::close_folder(&last);
 
     let report = run(&fixture, &registry(&fixture), &[], Flags::default());
 
-    fs::set_permissions(&last, fs::Permissions::from_mode(0o755)).unwrap();
+    emukeep_testkit::reopen_folder(&last);
     assert_eq!(report.targets[0].status, Status::Failed, "{report:?}");
     assert_eq!(snapshot(fixture.home.path()), before);
 }

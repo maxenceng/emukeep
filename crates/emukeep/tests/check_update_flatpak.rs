@@ -5,7 +5,7 @@
 //! `mkdir` silently.
 
 use std::fs;
-use std::os::unix::fs::{PermissionsExt as _, symlink};
+use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -20,16 +20,9 @@ fn write(home: &Path, relative: &str, text: &str) {
 }
 
 fn script(home: &Path, name: &str, body: &str) {
-    write(
-        home,
-        &format!("usr/bin/{name}"),
-        &format!("#!/bin/sh\n{body}\n"),
-    );
-    fs::set_permissions(
-        home.join("usr/bin").join(name),
-        fs::Permissions::from_mode(0o755),
-    )
-    .expect("chmod");
+    let path = home.join("usr/bin").join(name);
+    fs::create_dir_all(path.parent().expect("a parent")).expect("create dirs");
+    emukeep_testkit::write_executable(&path, format!("#!/bin/sh\n{body}\n"));
 }
 
 /// A home with Dolphin deployed as Flatpak leaves it, an intent with no entries (so a candidate

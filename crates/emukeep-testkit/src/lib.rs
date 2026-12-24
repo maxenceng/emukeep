@@ -1,0 +1,96 @@
+//! Test-only helpers shared by the emukeep crates' tests.
+
+mod scan;
+
+pub use scan::executable_modes;
+
+use std::fs;
+use std::io::Write;
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
+use std::process::{Command, Stdio};
+
+/// Writes `contents` to `path` and makes it executable (0o755), from a child process.
+///
+/// A file this process writes holds a write handle, and a `fork` made by a test on another thread
+/// inherits it until that child execs; an exec of the file in that window fails with "text file
+/// busy" (ETXTBSY), inside production code a test cannot retry. The child process holds the handle
+/// instead and is gone before this returns, so no handle in this process ever exists.
+///
+/// # Panics
+///
+/// When the child cannot be started or does not exit successfully.
+pub fn write_executable(path: &Path, contents: impl AsRef<[u8]>) {
+    let mut child = Command::new("/bin/sh")
+        .args(["-c", r#"cat > "$1" && chmod 755 "$1""#, "sh"])
+        .arg(path)
+        .stdin(Stdio::piped())
+        .spawn()
+        .expect("start /bin/sh to write an executable");
+    child
+        .stdin
+        .take()
+        .expect("piped stdin")
+        .write_all(contents.as_ref())
+        .expect("send the file's bytes to the writer");
+    let status = child.wait().expect("wait for the writer");
+    assert!(
+        status.success(),
+        "writing the executable {} failed: {status}",
+        path.display()
+    );
+}
+
+/// Makes the folder unwritable (0o555), so creating or removing an entry in it fails.
+///
+/// # Panics
+///
+/// When the folder's permissions cannot be changed.
+pub fn close_folder(path: &Path) {
+    set_folder_mode(path, 0o555);
+}
+
+/// Makes the folder writable again (0o755), so the temp dir around it can be removed.
+///
+/// # Panics
+///
+/// When the folder's permissions cannot be changed.
+pub fn reopen_folder(path: &Path) {
+    set_folder_mode(path, 0o755);
+}
+
+fn set_folder_mode(path: &Path, mode: u32) {
+    fs::set_permissions(path, fs::Permissions::from_mode(mode))
+        .unwrap_or_else(|e| panic!("chmod {mode:o} {}: {e}", path.display()));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn an_executable_is_written_whole_and_runs() {
+        let dir = std::env::temp_dir().join(format!("testkit-exec-{}", std::process::id()));
+        fs::create_dir_all(&dir).expect("dir");
+        let path = dir.join("hello");
+        write_executable(&path, "#!/bin/sh\necho hi\n");
+        assert_eq!(
+            fs::read_to_string(&path).expect("read"),
+            "#!/bin/sh\necho hi\n"
+        );
+        assert_eq!(
+            fs::metadata(&path).expect("meta").permissions().mode() & 0o777,
+            0o755
+        );
+        let out = Command::new(&path).output().expect("run");
+        assert_eq!(out.stdout, b"hi\n");
+        fs::remove_dir_all(&dir).expect("clean");
+    }
+
+    #[test]
+    #[should_panic(expected = "failed")]
+    fn a_path_that_cannot_be_written_panics() {
+        write_executable(Path::new("/nonexistent-dir-for-testkit/x"), "x");
+    }
+}
