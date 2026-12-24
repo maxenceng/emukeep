@@ -90,6 +90,22 @@ mod tests {
         }
     }
 
+    struct NoImport;
+
+    impl emukeep_core::doctor::ImportTools for NoImport {
+        fn importers(&self) -> Vec<String> {
+            Vec::new()
+        }
+
+        fn seven_zip(&self) -> Result<(), String> {
+            Ok(())
+        }
+
+        fn notify_send(&self) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
     struct NothingRuns;
 
     impl ProcessList for NothingRuns {
@@ -114,6 +130,7 @@ mod tests {
             sdl: &|_, _| SdlFinding::NotChecked,
             display: &|_| Ok(None),
             update: &NoTools,
+            import: &NoImport,
         })
     }
 

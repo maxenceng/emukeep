@@ -24,5 +24,5 @@ pub use program::{promote_program, restore_program};
 pub use rollback::rollback;
 pub use run::{BACKUPS_KEPT, UpdateMachine, UpdateRequest, update_all};
 pub use schedule::{SCHEDULE_DAYS, Schedule, install_timer};
-pub use steps::{Age, Followed, Notify, Promotable, UpdateSteps, Urgency};
+pub use steps::{Age, Followed, Promotable, UpdateSteps};
 pub use store::Store;

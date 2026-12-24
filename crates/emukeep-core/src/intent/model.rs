@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::problem::Place;
 use crate::layout::LayoutEntry;
@@ -26,6 +26,9 @@ pub struct Intent {
     pub(super) game_launches: Vec<GameLaunchEntries>,
     pub(super) updates: BTreeMap<String, UpdateChannel>,
     pub(super) disc_groups: Vec<DiscGroup>,
+    /// `[import.watch]`: the folder of each system as written; `None` when the intent has no such
+    /// table, which watches `~/Downloads/<system>` for every system.
+    pub(super) watch: Option<BTreeMap<String, String>>,
 }
 
 impl Intent {
@@ -116,12 +119,67 @@ impl Intent {
         !self.disc_groups.is_empty()
     }
 
+    /// The folder `import` reads each system's downloads from, in the order of
+    /// [`IMPORT_SYSTEMS`]: what `[import.watch]` lists, or `~/Downloads/<system>` for every system
+    /// when the intent has none. A folder is as written, an absolute path or one under `~/`.
+    pub fn watch_folders(&self) -> Vec<WatchFolder> {
+        IMPORT_SYSTEMS
+            .iter()
+            .filter_map(|system| {
+                let folder = match &self.watch {
+                    Some(listed) => listed.get(*system)?.clone(),
+                    None => format!("~/Downloads/{system}"),
+                };
+                Some(WatchFolder {
+                    system: (*system).to_owned(),
+                    folder,
+                })
+            })
+            .collect()
+    }
+
+    /// Whether the intent lists its watch folders in `[import.watch]`, and so uses `import`
+    /// whatever is in `~/Downloads`.
+    pub fn names_watch_folders(&self) -> bool {
+        self.watch.is_some()
+    }
+
     /// The `[game.<id>.launch]` tables of `target`, in file order.
     pub fn game_launches(&self, target: &str) -> Vec<&GameLaunchEntries> {
         self.game_launches
             .iter()
             .filter(|game| game.target == target)
             .collect()
+    }
+}
+
+/// The systems `import` has a watch folder for.
+pub const IMPORT_SYSTEMS: [&str; 4] = ["switch", "ps3", "ps4", "wiiu"];
+
+/// [`IMPORT_SYSTEMS`] as a message lists them: `switch, ps3, ps4 or wiiu`.
+pub fn import_systems_text() -> String {
+    match IMPORT_SYSTEMS.split_last() {
+        Some((last, [])) => (*last).to_owned(),
+        Some((last, rest)) => format!("{} or {last}", rest.join(", ")),
+        None => String::new(),
+    }
+}
+
+/// A folder `import` reads one system's downloads from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WatchFolder {
+    pub system: String,
+    /// As written in the intent: an absolute path or one under `~/`.
+    pub folder: String,
+}
+
+impl WatchFolder {
+    /// The folder on this machine: a leading `~/` is `home`.
+    pub fn path(&self, home: &Path) -> PathBuf {
+        match self.folder.strip_prefix("~/") {
+            Some(rest) => home.join(rest),
+            None => PathBuf::from(&self.folder),
+        }
     }
 }
 

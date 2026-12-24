@@ -6,6 +6,7 @@ use std::cell::RefCell;
 use std::fs;
 use std::path::Path;
 
+use emukeep_core::systemd::{Answer, MARKER};
 use emukeep_core::update::{Schedule, Store, install_timer};
 
 const DAY: u64 = 86_400;
@@ -41,7 +42,10 @@ fn the_timer_starts_the_scheduled_update_daily_and_is_enabled() {
     let ran: RefCell<Vec<String>> = RefCell::default();
     let systemctl = |args: &[&str]| {
         ran.borrow_mut().push(args.join(" "));
-        Ok(())
+        Ok(Answer {
+            success: true,
+            text: String::new(),
+        })
     };
 
     let done = install_timer(units.path(), Path::new("/opt/emukeep/emukeep"), &systemctl)
@@ -53,6 +57,7 @@ fn the_timer_starts_the_scheduled_update_daily_and_is_enabled() {
         service.contains("ExecStart=\"/opt/emukeep/emukeep\" update --scheduled"),
         "{service}"
     );
+    assert!(service.starts_with(MARKER), "{service}");
     assert!(service.contains("Type=oneshot"), "{service}");
     assert!(timer.contains("OnCalendar=daily"), "{timer}");
     assert!(timer.contains("Persistent=true"), "{timer}");
@@ -70,10 +75,36 @@ fn the_timer_starts_the_scheduled_update_daily_and_is_enabled() {
 #[test]
 fn a_systemctl_that_fails_is_the_error() {
     let units = tempfile::tempdir().expect("units");
-    let systemctl = |_: &[&str]| Err("Failed to connect to bus".to_owned());
+    let systemctl = |_: &[&str]| {
+        Ok(Answer {
+            success: false,
+            text: "Failed to connect to bus".to_owned(),
+        })
+    };
 
     let why = install_timer(units.path(), Path::new("/usr/bin/emukeep"), &systemctl)
         .expect_err("refused");
 
     assert!(why.contains("Failed to connect to bus"), "{why}");
+}
+
+#[test]
+fn a_timer_someone_else_wrote_is_left_as_it_is() {
+    let units = tempfile::tempdir().expect("units");
+    let theirs = units.path().join("emukeep-update.timer");
+    fs::write(&theirs, "[Timer]\nOnCalendar=hourly\n").expect("their timer");
+    let systemctl = |_: &[&str]| -> Result<Answer, String> { panic!("systemctl must not run") };
+
+    let why = install_timer(units.path(), Path::new("/usr/bin/emukeep"), &systemctl)
+        .expect_err("refused");
+
+    assert!(why.contains("was not written by emukeep"), "{why}");
+    assert_eq!(
+        fs::read_to_string(&theirs).expect("timer"),
+        "[Timer]\nOnCalendar=hourly\n"
+    );
+    assert!(
+        !units.path().join("emukeep-update.service").exists(),
+        "the service beside it is not written either"
+    );
 }

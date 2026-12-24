@@ -4,14 +4,14 @@
 mod flatpak;
 mod http;
 mod launcher;
-mod notify;
+mod polkit;
 mod tools;
 mod watcher;
 
 pub use flatpak::{SystemFlatpak, Waits};
 pub use http::SystemHttp;
 pub use launcher::SystemLauncher;
-pub use notify::{PolkitAnswer, SystemNotifier, notify_send_available, polkit_context};
+pub use polkit::{PolkitAnswer, polkit_context};
 pub use tools::{flatpak_version, free_space, gamescope_headless, ostree_available};
 pub use watcher::SystemWatcher;
 

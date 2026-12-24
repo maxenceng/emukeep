@@ -13,12 +13,14 @@ use crate::apply::Admission;
 use crate::display::Matched;
 use crate::intent::{self, Intent, Target, TargetCatalog};
 
+pub use import::ImportTools;
 pub use pads::{AutoMapFinding, AutoMapState};
 pub use render::{check_text, json, text};
 pub use sdl::{SdlFinding, SdlInstall, SdlResult};
 pub use update::{FLATPAK_MINIMUM, RuntimeNeed, UpdateTools, tip_runtime};
 
 mod display;
+mod import;
 mod merge_discs;
 mod pads;
 mod render;
@@ -50,6 +52,9 @@ pub struct Machine<'a> {
     /// What the machine has of the tools a probe needs, asked only when the intent names an
     /// emulator: the command that runs `doctor` hands in the machine's.
     pub update: &'a dyn UpdateTools,
+    /// What the machine has for `import`: the systems that have an importer and the tools it
+    /// uses. The command that runs `doctor` hands it in.
+    pub import: &'a dyn ImportTools,
 }
 
 /// The adapters, as `doctor` reaches them: the catalog the intent loads with, and the adapter of
@@ -390,8 +395,9 @@ pub fn examine(machine: &Machine<'_>) -> Report {
                 (Some(intent), Feature::MergeDiscs) => {
                     merge_discs::checks(machine, intent).map_or(Usage::NotUsed, Usage::Used)
                 }
-                // Its checks arrive with the feature; until then nothing uses it.
-                (Some(_), Feature::Import) => Usage::NotUsed,
+                (Some(intent), Feature::Import) => {
+                    import::checks(machine, intent).map_or(Usage::NotUsed, Usage::Used)
+                }
             };
             (feature, usage)
         })

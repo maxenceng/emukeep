@@ -6,7 +6,7 @@
 
 use std::io::Write as _;
 use std::path::Path;
-use std::process::{Command, ExitCode};
+use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use emukeep_core::adapters::{
@@ -15,9 +15,11 @@ use emukeep_core::adapters::{
 use emukeep_core::apply::{self, Request as ApplyRequest};
 use emukeep_core::doctor::{self, Feature, Gate, Targets};
 use emukeep_core::intent::Intent;
+use emukeep_core::notify::SystemNotifier;
+use emukeep_core::systemd::SystemSystemctl;
 use emukeep_core::update::{
     self, Age, Candidate, Followed, Interrupt, Obtained, Report, Schedule, Store, SystemFlatpak,
-    SystemNotifier, UpdateMachine, UpdateRequest, UpdateSteps,
+    UpdateMachine, UpdateRequest, UpdateSteps,
 };
 
 use crate::paths::{state_root, user_units};
@@ -184,16 +186,8 @@ fn install_timer(home: &Path) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let systemctl = |args: &[&str]| match Command::new("systemctl").args(args).output() {
-        Ok(output) if output.status.success() => Ok(()),
-        Ok(output) => Err(format!(
-            "systemctl {} failed: {}",
-            args.join(" "),
-            String::from_utf8_lossy(&output.stderr).trim()
-        )),
-        Err(err) => Err(format!("systemctl cannot be run: {err}")),
-    };
-    match update::install_timer(&user_units(home), &exe, &systemctl) {
+    let systemctl = SystemSystemctl::new();
+    match update::install_timer(&user_units(home), &exe, &|args| systemctl.run(args)) {
         Ok(done) => {
             println!("{done}");
             ExitCode::SUCCESS
