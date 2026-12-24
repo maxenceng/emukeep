@@ -111,7 +111,7 @@ impl UpdateTools for SystemTools {
         if !self.asked {
             return Err(NOT_ASKED.to_owned());
         }
-        update::notify_send_available()
+        emukeep_core::notify::notify_send_available()
     }
 }
 

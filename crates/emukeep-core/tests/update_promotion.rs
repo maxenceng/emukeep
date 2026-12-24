@@ -10,9 +10,10 @@ use std::fs;
 use std::path::PathBuf;
 
 use emukeep_core::adapters::Installation;
+use emukeep_core::notify::{Notify, Urgency};
 use emukeep_core::update::{
-    self, Backup, Builds, Candidate, Followed, Installed, Notify, Obtained, Outcome, Promotable,
-    Report, Store, UpdateRequest, UpdateSteps, Urgency,
+    self, Backup, Builds, Candidate, Followed, Installed, Obtained, Outcome, Promotable, Report,
+    Store, UpdateRequest, UpdateSteps,
 };
 use support::flatpak::FakeFlatpak;
 

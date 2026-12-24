@@ -6,6 +6,7 @@ use std::fs;
 use std::path::Path;
 
 use super::store::{Store, write_file};
+use crate::systemd::{Answer, enable_now, exec_start, write_unit};
 
 /// How old the last good run is before a scheduled run acts.
 pub const SCHEDULE_DAYS: u64 = 7;
@@ -54,15 +55,9 @@ impl<'a> Schedule<'a> {
 pub fn install_timer(
     units: &Path,
     exe: &Path,
-    systemctl: &dyn Fn(&[&str]) -> Result<(), String>,
+    systemctl: &dyn Fn(&[&str]) -> Result<Answer, String>,
 ) -> Result<String, String> {
-    let exe_text = exe.to_string_lossy();
-    if exe_text.contains(['"', '\\', '\n', '%']) {
-        return Err(format!(
-            "{} cannot be written into a unit file as it is: move emukeep to a plain path",
-            exe.display()
-        ));
-    }
+    let exe_text = exec_start(exe)?;
     let service = format!(
         "[Unit]\n\
          Description=Update the emulators emukeep follows and re-apply your settings\n\
@@ -71,7 +66,7 @@ pub fn install_timer(
          \n\
          [Service]\n\
          Type=oneshot\n\
-         ExecStart=\"{exe_text}\" update --scheduled\n\
+         ExecStart={exe_text} update --scheduled\n\
          Nice=10\n\
          IOSchedulingClass=idle\n\
          TimeoutStartSec=1h\n"
@@ -89,10 +84,9 @@ pub fn install_timer(
          [Install]\n\
          WantedBy=timers.target\n"
     );
-    write_file(&units.join(SERVICE), service.as_bytes())?;
-    write_file(&units.join(TIMER), timer.as_bytes())?;
-    systemctl(&["--user", "daemon-reload"])?;
-    systemctl(&["--user", "enable", "--now", TIMER])?;
+    write_unit(units, SERVICE, &service)?;
+    write_unit(units, TIMER, &timer)?;
+    enable_now(systemctl, &[TIMER])?;
     Ok(format!(
         "{TIMER} is installed in {} and enabled: it runs daily, and updates when the last good run is {SCHEDULE_DAYS} days old or more",
         units.display()

@@ -76,15 +76,3 @@ pub trait UpdateSteps {
     /// `apply` of `emulator` alone: what it wrote, or why it failed.
     fn apply(&self, emulator: &str) -> Result<Vec<String>, String>;
 }
-
-/// How much a notification asks for attention.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Urgency {
-    Normal,
-    Critical,
-}
-
-/// Desktop notifications. One that cannot be shown is not an error of the run.
-pub trait Notify {
-    fn notify(&self, urgency: Urgency, title: &str, body: &str);
-}
