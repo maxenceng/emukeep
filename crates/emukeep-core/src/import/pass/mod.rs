@@ -5,7 +5,9 @@
 //! An importer is the seam: the pass knows nothing of a Switch or a PS3 file. A system with no
 //! importer has its watch folder left completely untouched.
 
+mod archive;
 mod clock;
+mod extract;
 mod failed;
 mod importer;
 mod item;

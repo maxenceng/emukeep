@@ -8,7 +8,7 @@ use std::time::Duration;
 use super::item::Sweep;
 use super::lock::Lock;
 use super::log::{Level, Log};
-use super::names::is_later_volume;
+use super::names::{archive_base, is_later_volume, later_volumes_of};
 use super::report::Report;
 use super::settle::look;
 use super::{Machine, Request, Selection};
@@ -68,6 +68,9 @@ impl Sweep<'_> {
     /// Passes over the watch folders until nothing is left to do and nothing is still being
     /// written, or the run has waited as long as it may.
     fn watch(&mut self, watched: &[Watched]) {
+        for watch in watched {
+            self.remove_stale_scratch(&watch.folder);
+        }
         let began = self.machine.clock.now();
         loop {
             let did = self.once(watched);
@@ -117,12 +120,17 @@ impl Sweep<'_> {
             let Ok(entries) = fs::read_dir(&watch.folder) else {
                 continue;
             };
-            let mut names: Vec<String> = entries
+            let mut all: Vec<String> = entries
                 .filter_map(Result::ok)
                 .map(|entry| entry.file_name().to_string_lossy().into_owned())
-                .filter(|name| !name.starts_with('.') && !is_later_volume(name))
+                .filter(|name| !name.starts_with('.'))
                 .collect();
-            names.sort();
+            all.sort();
+            let names: Vec<String> = all
+                .iter()
+                .filter(|name| !is_later_volume(name))
+                .cloned()
+                .collect();
             for name in names {
                 if self.interrupted() {
                     return did;
@@ -131,7 +139,19 @@ impl Sweep<'_> {
                 if !look(&path).settled(self.machine.clock.now()) {
                     continue;
                 }
-                self.loose(&watch.system, importer, &path);
+                let volumes: Vec<PathBuf> = later_volumes_of(&name, all.iter().map(String::as_str))
+                    .into_iter()
+                    .map(|part| watch.folder.join(part))
+                    .collect();
+                if archive_base(&name).is_some() && path.is_file() {
+                    let now = self.machine.clock.now();
+                    if !volumes.iter().all(|part| look(part).settled(now)) {
+                        continue;
+                    }
+                    self.archive(&watch.system, importer, &path, &volumes);
+                } else {
+                    self.loose(&watch.system, importer, &path);
+                }
                 did = true;
             }
         }

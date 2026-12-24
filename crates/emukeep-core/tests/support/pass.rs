@@ -112,33 +112,85 @@ impl Importer for Fake {
     }
 }
 
-/// What the fake finds in `tree`: by the extension of the file, or of each file in a folder.
+/// What the fake finds in `tree`: by the extension of the file, or of each file in a folder. What
+/// it imports from inside a folder it takes away, as an importer that moves files does.
 pub fn found_in(tree: &Path) -> Vec<Found> {
-    let name = tree
-        .file_name()
-        .expect("a name")
-        .to_string_lossy()
-        .into_owned();
     if tree.is_dir() {
         let mut inner: Vec<PathBuf> = fs::read_dir(tree)
             .expect("list")
             .map(|entry| entry.expect("entry").path())
             .collect();
         inner.sort();
-        return inner.iter().flat_map(|path| found_in(path)).collect();
+        return inner.iter().flat_map(|path| found_inside(path)).collect();
     }
+    found_one(tree)
+}
+
+fn found_inside(path: &Path) -> Vec<Found> {
+    if path.is_dir() {
+        return found_in(path);
+    }
+    let found = found_one(path);
+    if matches!(
+        found.first(),
+        Some(Found::Imported(_) | Found::AlreadyInLibrary(_))
+    ) {
+        fs::remove_file(path).expect("take the file away");
+    }
+    found
+}
+
+fn found_one(file: &Path) -> Vec<Found> {
+    let name = file
+        .file_name()
+        .expect("a name")
+        .to_string_lossy()
+        .into_owned();
     match name.rsplit_once('.').map(|(_, extension)| extension) {
         Some("ok") => vec![Found::Imported(format!("imported {name}"))],
         Some("dup") => vec![Found::AlreadyInLibrary(format!(
             "{name} (already in library)"
         ))],
         Some("bad") => vec![Found::Failed {
-            path: tree.to_owned(),
+            path: file.to_owned(),
             reason: format!("{name} is broken"),
         }],
         Some("stop") => vec![Found::Interrupted],
         _ => Vec::new(),
     }
+}
+
+/// A `7z` that stands in for the real one. Its archives are text: each line names a file to make
+/// in the folder it is asked to extract into, and a line `TRUNCATED` is the archive that ends
+/// early, as 7-Zip 26.06 reports it (exit 2). Every call is noted in `calls`. Commands inside
+/// are called by absolute path, as a fixture PATH hides the rest.
+pub struct Fake7z {
+    pub program: PathBuf,
+    pub calls: PathBuf,
+}
+
+pub fn fake_7z(dir: &Path, extra: &str) -> Fake7z {
+    let program = dir.join("7z");
+    let calls = dir.join("7z-calls");
+    emukeep_testkit::write_executable(
+        &program,
+        format!(
+            "#!/bin/sh\n\
+             printf '%s\\n' \"$*\" >> {calls}\n\
+             out=\"${{3#-o}}\"\n\
+             archive=\"$4\"\n\
+             {extra}\n\
+             while read -r name; do\n\
+               if [ \"$name\" = TRUNCATED ]; then\n\
+                 printf 'ERRORS:\\nUnexpected end of archive\\n' >&2\n\
+                 exit 2\n\
+               fi\n\
+               [ -n \"$name\" ] && : > \"$out/$name\"\n\
+             done < \"$archive\"\n",
+            calls = calls.display()
+        ),
+    );
+    Fake7z { program, calls }
 }
 
 struct FakeCatalog;

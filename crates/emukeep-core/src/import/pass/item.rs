@@ -96,6 +96,11 @@ impl Sweep<'_> {
             name,
             reason: reason.to_owned(),
         });
+        self.send_to_failed(system, path);
+    }
+
+    /// Moves `path` to the failed folder of `system`, when it is still there.
+    pub(super) fn send_to_failed(&mut self, system: &str, path: &Path) {
         if path.symlink_metadata().is_err() {
             return;
         }
@@ -116,7 +121,7 @@ impl Sweep<'_> {
     }
 }
 
-fn display_name(path: &Path) -> String {
+pub(super) fn display_name(path: &Path) -> String {
     path.file_name().map_or_else(
         || path.display().to_string(),
         |name| name.to_string_lossy().into_owned(),
