@@ -356,14 +356,11 @@ fn a_linked_graphic_packs_folder_is_staged_beside_what_it_leads_to() {
     std::os::unix::fs::symlink(card.path().join("packs"), &packs).expect("link");
     // A folder that cannot be written shows the copy is not made in the data folder.
     let data = packs.parent().expect("the data folder").to_path_buf();
-    let writable = fs::metadata(&data).expect("metadata").permissions();
-    let mut closed = writable.clone();
-    std::os::unix::fs::PermissionsExt::set_mode(&mut closed, 0o555);
-    fs::set_permissions(&data, closed).expect("close the data folder");
+    emukeep_testkit::close_folder(&data);
 
     let report = applied(&fixture);
 
-    fs::set_permissions(&data, writable).expect("open it again");
+    emukeep_testkit::reopen_folder(&data);
     assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
     assert!(card.path().join("packs/Fresh/rules.txt").is_file());
     assert_eq!(

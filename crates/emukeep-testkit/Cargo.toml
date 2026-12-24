@@ -1,0 +1,12 @@
+[package]
+name = "emukeep-testkit"
+description = "Test-only helpers shared by the emukeep crates' tests; never a dependency of the binary"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true

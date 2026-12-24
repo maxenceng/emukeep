@@ -20,10 +20,8 @@ fn scratch() -> tempfile::TempDir {
 
 /// An executable file, as an AppImage is.
 fn executable(path: &Path, bytes: &[u8]) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt as _;
     fs::create_dir_all(path.parent().expect("a parent")).expect("create dirs");
-    fs::write(path, bytes).expect("write");
-    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).expect("chmod");
+    emukeep_testkit::write_executable(path, bytes);
     path.to_owned()
 }
 

@@ -76,25 +76,10 @@ fn a_failing_runtime_leaves_no_scratch_folder_behind() {
 }
 
 /// A shell script standing for an AppImage: its runtime answers `--appimage-extract`.
-fn script(dir: &Path, body: &str, mode: u32) -> PathBuf {
+fn script(dir: &Path, body: &str) -> PathBuf {
     let path = dir.join("stand-in.AppImage");
-    fs::write(&path, format!("#!/bin/sh\n{body}\n")).expect("write the script");
-    fs::set_permissions(&path, fs::Permissions::from_mode(mode)).expect("chmod");
+    emukeep_testkit::write_executable(&path, format!("#!/bin/sh\n{body}\n"));
     path
-}
-
-/// Runs `attempt` again while the script is "text file busy": another test's `fork` may hold the
-/// script's write handle for a moment, though it was closed here before the run.
-fn retry_while_busy<T>(mut attempt: impl FnMut() -> io::Result<T>) -> io::Result<T> {
-    for _ in 0..50 {
-        match attempt() {
-            Err(err) if err.kind() == io::ErrorKind::ExecutableFileBusy => {
-                std::thread::sleep(std::time::Duration::from_millis(20));
-            }
-            result => return result,
-        }
-    }
-    attempt()
 }
 
 #[test]
@@ -106,11 +91,9 @@ fn the_images_own_runtime_is_asked_to_extract_the_pattern_into_the_scratch_folde
         r#"[ "$1" = "--appimage-extract" ] || exit 2
 mkdir -p squashfs-root/usr/share/metainfo
 printf '%s' "$2" > squashfs-root/usr/share/metainfo/asked"#,
-        0o755,
     );
 
-    let extracted = retry_while_busy(|| extract(&RunsImage, &image, "usr/share/metainfo/*.xml"))
-        .expect("extracted");
+    let extracted = extract(&RunsImage, &image, "usr/share/metainfo/*.xml").expect("extracted");
 
     assert_eq!(
         fs::read_to_string(extracted.root().join("usr/share/metainfo/asked")).expect("read"),
@@ -121,14 +104,16 @@ printf '%s' "$2" > squashfs-root/usr/share/metainfo/asked"#,
 #[test]
 fn an_image_that_is_not_executable_is_an_error() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let image = script(dir.path(), "exit 0", 0o644);
+    let image = dir.path().join("stand-in.AppImage");
+    fs::write(&image, "#!/bin/sh\nexit 0\n").expect("write the script");
+    fs::set_permissions(&image, fs::Permissions::from_mode(0o644)).expect("chmod");
     assert!(extract(&RunsImage, &image, "*").is_err());
 }
 
 #[test]
 fn an_image_whose_runtime_fails_is_an_error() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let image = script(dir.path(), "exit 3", 0o755);
+    let image = script(dir.path(), "exit 3");
     let err = extract(&RunsImage, &image, "*").expect_err("refused");
     assert!(err.to_string().contains("exited"), "{err}");
 }

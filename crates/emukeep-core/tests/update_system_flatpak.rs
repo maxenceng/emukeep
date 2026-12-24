@@ -2,23 +2,11 @@
 //! what it reads from the answers, and that every wait is capped and can be interrupted.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use emukeep_core::adapters::Installation;
 use emukeep_core::update::{Flatpak, Lookup, SystemFlatpak, Waits};
-
-/// Writing a script and starting it in one test while another test starts a process can fail with
-/// "text file busy": the other's fork holds the script's write handle until it execs. The tests
-/// of this file take turns.
-static TURN: Mutex<()> = Mutex::new(());
-
-fn one_at_a_time() -> MutexGuard<'static, ()> {
-    TURN.lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
 
 const REF: &str = "app/org.DolphinEmu.dolphin-emu/x86_64/stable";
 const TIP: &str = "27b6cccf96636d01c07580c429945f80b7c74773cd4f724bec75158749ef4b67";
@@ -27,8 +15,7 @@ const TIP: &str = "27b6cccf96636d01c07580c429945f80b7c74773cd4f724bec75158749ef4
 /// own PATH loses `sleep` and `cat` silently.
 fn script(dir: &Path, name: &str, body: &str) -> PathBuf {
     let path = dir.join(name);
-    fs::write(&path, format!("#!/bin/sh\n{body}\n")).expect("write");
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("chmod");
+    emukeep_testkit::write_executable(&path, format!("#!/bin/sh\n{body}\n"));
     path
 }
 
@@ -63,7 +50,6 @@ fn system<'a>(
 #[test]
 fn the_remote_is_asked_for_the_ref_in_the_installation_in_the_c_locale_and_its_commit_and_runtime_are_read()
  {
-    let _turn = one_at_a_time();
     let dir = tempfile::tempdir().expect("dir");
     let (flatpak, log) = logging(dir.path(), INFO);
     let port = system(&flatpak, Waits::default(), &|| false);
@@ -87,7 +73,6 @@ fn the_remote_is_asked_for_the_ref_in_the_installation_in_the_c_locale_and_its_c
 
 #[test]
 fn a_commit_flathub_answers_404_for_is_missing_and_another_failure_is_not() {
-    let _turn = one_at_a_time();
     let dir = tempfile::tempdir().expect("dir");
     let (gone, _) = logging(
         dir.path(),
@@ -113,7 +98,6 @@ fn a_commit_flathub_answers_404_for_is_missing_and_another_failure_is_not() {
 
 #[test]
 fn a_pull_is_an_update_that_does_not_deploy_and_asks_nothing() {
-    let _turn = one_at_a_time();
     let dir = tempfile::tempdir().expect("dir");
     let (flatpak, log) = logging(dir.path(), "");
 
@@ -131,7 +115,6 @@ fn a_pull_is_an_update_that_does_not_deploy_and_asks_nothing() {
 
 #[test]
 fn a_deploy_updates_the_installation_to_the_probed_commit_and_asks_nothing() {
-    let _turn = one_at_a_time();
     let dir = tempfile::tempdir().expect("dir");
     let (flatpak, log) = logging(dir.path(), "");
 
@@ -149,7 +132,6 @@ fn a_deploy_updates_the_installation_to_the_probed_commit_and_asks_nothing() {
 
 #[test]
 fn a_deploy_polkit_refuses_is_the_error_with_what_flatpak_said() {
-    let _turn = one_at_a_time();
     let dir = tempfile::tempdir().expect("dir");
     let (flatpak, _) = logging(
         dir.path(),
@@ -165,7 +147,6 @@ fn a_deploy_polkit_refuses_is_the_error_with_what_flatpak_said() {
 
 #[test]
 fn a_runtime_is_installed_in_the_installation_with_no_prompt_and_a_refusal_is_the_error() {
-    let _turn = one_at_a_time();
     let dir = tempfile::tempdir().expect("dir");
     let (flatpak, log) = logging(dir.path(), "");
     let (refusing, _) = {
@@ -201,7 +182,6 @@ fn a_runtime_is_installed_in_the_installation_with_no_prompt_and_a_refusal_is_th
 
 #[test]
 fn a_runtime_is_installed_when_flatpak_info_finds_it_and_not_when_it_says_so() {
-    let _turn = one_at_a_time();
     let dir = tempfile::tempdir().expect("dir");
     let (found, _) = logging(dir.path(), "");
     let other = dir.path().join("none");
@@ -221,7 +201,6 @@ fn a_runtime_is_installed_when_flatpak_info_finds_it_and_not_when_it_says_so() {
 
 #[test]
 fn a_runtimes_download_size_is_read_from_the_remote() {
-    let _turn = one_at_a_time();
     let dir = tempfile::tempdir().expect("dir");
     let (flatpak, log) = logging(
         dir.path(),
@@ -243,7 +222,6 @@ fn a_runtimes_download_size_is_read_from_the_remote() {
 
 #[test]
 fn a_checkout_is_ostrees_with_the_hard_link_flag_of_the_whole_commit() {
-    let _turn = one_at_a_time();
     let dir = tempfile::tempdir().expect("dir");
     let log = dir.path().join("log");
     let ostree = script(
@@ -269,7 +247,6 @@ fn slow(dir: &Path) -> PathBuf {
 
 #[test]
 fn asking_the_remote_and_pulling_are_capped_and_a_slow_flathub_is_an_error_not_a_hang() {
-    let _turn = one_at_a_time();
     let dir = tempfile::tempdir().expect("dir");
     let flatpak = slow(dir.path());
     let waits = Waits {
@@ -301,7 +278,6 @@ fn asking_the_remote_and_pulling_are_capped_and_a_slow_flathub_is_an_error_not_a
 
 #[test]
 fn an_interruption_stops_the_call_and_kills_what_it_started() {
-    let _turn = one_at_a_time();
     let dir = tempfile::tempdir().expect("dir");
     let pid = dir.path().join("pid");
     let flatpak = script(

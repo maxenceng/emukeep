@@ -182,6 +182,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "emukeep-core",
+ "emukeep-testkit",
  "tempfile",
 ]
 
@@ -189,6 +190,7 @@ dependencies = [
 name = "emukeep-core"
 version = "0.1.0"
 dependencies = [
+ "emukeep-testkit",
  "libloading",
  "miniz_oxide",
  "rustix",
@@ -201,6 +203,10 @@ dependencies = [
  "ureq",
  "x11rb",
 ]
+
+[[package]]
+name = "emukeep-testkit"
+version = "0.1.0"
 
 [[package]]
 name = "equivalent"

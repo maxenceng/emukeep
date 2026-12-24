@@ -49,12 +49,7 @@ fn probe_in(toml: &str, version: &str, env: &dyn Fn(&Path) -> Option<(String, Pa
         .expect("an adapter");
     let build = home.path().join("candidate");
     fs::create_dir_all(build.join("bin")).expect("mkdir");
-    fs::write(build.join("bin/eden"), b"\x7fELF").expect("write");
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-        fs::set_permissions(build.join("bin/eden"), fs::Permissions::from_mode(0o755))
-            .expect("chmod");
-    }
+    emukeep_testkit::write_executable(&build.join("bin/eden"), b"\x7fELF");
     fs::create_dir_all(build.join("share/metainfo")).expect("mkdir");
     fs::write(
         build.join("share/metainfo/dev.eden_emu.eden.metainfo.xml"),

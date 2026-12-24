@@ -199,7 +199,6 @@ fn a_flatpak_that_is_too_old_refuses_a_flatpak_build_and_nothing_is_probed() {
 
 #[test]
 fn ryubings_flatpak_is_refused_naming_why_and_nothing_is_probed() {
-    use std::os::unix::fs::PermissionsExt as _;
     let home = Home::from_fixture("ryubing-flatpak");
     let dir = tempfile::tempdir().expect("temp dir");
     fs::create_dir_all(dir.path().join("emulators")).expect("mkdir");
@@ -218,12 +217,10 @@ fn ryubings_flatpak_is_refused_naming_why_and_nothing_is_probed() {
         .expect("an adapter");
     let build = home.path().join("publish");
     fs::create_dir_all(&build).expect("mkdir");
-    fs::write(
-        build.join("Ryujinx"),
+    emukeep_testkit::write_executable(
+        &build.join("Ryujinx"),
         support::ryubing::binary("1.4.15+5716537"),
-    )
-    .expect("write");
-    fs::set_permissions(build.join("Ryujinx"), fs::Permissions::from_mode(0o755)).expect("chmod");
+    );
     let machine = Machine::new(|_| {});
     let ports = probe::Ports(machine.clone());
     let env = |_: &str| None;

@@ -3,7 +3,6 @@
 //! starts a real emulator or touches a real config.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::Duration;
@@ -79,9 +78,9 @@ fn write(home: &Path, relative: &str, text: &str) {
 
 /// An executable shell script at `relative`.
 fn emulator(home: &Path, relative: &str, body: &str) {
-    write(home, relative, &format!("{SHELL_EMULATOR}{body}"));
     let path = home.join(relative);
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("make it executable");
+    fs::create_dir_all(path.parent().expect("a parent")).expect("create dirs");
+    emukeep_testkit::write_executable(&path, format!("{SHELL_EMULATOR}{body}"));
 }
 
 /// `emukeep launch` with a clean environment: the home, and the folders the tests point it at.

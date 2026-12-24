@@ -3,7 +3,6 @@
 #![allow(dead_code)]
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
@@ -44,8 +43,7 @@ pub fn rig(fixture: &str, emulator: &'static str, toml: &str, binary: &str) -> R
         .expect("an adapter");
     let build = home.path().join("candidate");
     fs::create_dir_all(&build).expect("mkdir");
-    fs::write(build.join(binary), b"\x7fELF").expect("write");
-    fs::set_permissions(build.join(binary), fs::Permissions::from_mode(0o755)).expect("chmod");
+    emukeep_testkit::write_executable(&build.join(binary), b"\x7fELF");
     Rig {
         home,
         build,

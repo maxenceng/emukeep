@@ -2,31 +2,19 @@
 //! `pkcheck`: what each is run with, and that a missing program is never an error of the run.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
 
 use emukeep_core::update::{Notify as _, PolkitAnswer, SystemNotifier, Urgency, polkit_context};
-
-/// A script written in one test while another starts a process can fail with "text file busy".
-static TURN: Mutex<()> = Mutex::new(());
-
-fn one_at_a_time() -> MutexGuard<'static, ()> {
-    TURN.lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
 
 /// An executable script; commands inside it are called by absolute path.
 fn script(dir: &Path, name: &str, body: &str) -> PathBuf {
     let path = dir.join(name);
-    fs::write(&path, format!("#!/bin/sh\n{body}\n")).expect("write");
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("chmod");
+    emukeep_testkit::write_executable(&path, format!("#!/bin/sh\n{body}\n"));
     path
 }
 
 #[test]
 fn a_notification_is_sent_with_its_urgency_title_and_body() {
-    let _turn = one_at_a_time();
     let dir = tempfile::tempdir().expect("dir");
     let log = dir.path().join("log");
     let program = script(
@@ -53,7 +41,6 @@ fn a_notification_is_sent_with_its_urgency_title_and_body() {
 
 #[test]
 fn a_missing_or_failing_notify_send_is_silent() {
-    let _turn = one_at_a_time();
     let dir = tempfile::tempdir().expect("dir");
     let failing = script(dir.path(), "notify-send", "exit 1");
 
@@ -63,7 +50,6 @@ fn a_missing_or_failing_notify_send_is_silent() {
 
 #[test]
 fn polkit_says_whether_a_system_flatpak_update_needs_no_prompt_here() {
-    let _turn = one_at_a_time();
     let dir = tempfile::tempdir().expect("dir");
     let log = dir.path().join("log");
     let yes = script(
@@ -96,7 +82,6 @@ fn polkit_says_whether_a_system_flatpak_update_needs_no_prompt_here() {
 
 #[test]
 fn a_notify_send_that_hangs_is_given_up_on() {
-    let _turn = one_at_a_time();
     let dir = tempfile::tempdir().expect("dir");
     let hangs = script(dir.path(), "notify-send", "exec /bin/sleep 30");
     let began = std::time::Instant::now();

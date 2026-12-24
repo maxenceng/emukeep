@@ -289,19 +289,18 @@ fn the_form_of_an_id_follows_the_version_and_the_newest_form_is_taken_for_an_unk
 
 #[test]
 fn a_folder_of_games_or_profiles_that_cannot_be_listed_is_unreadable_and_not_empty() {
-    use std::os::unix::fs::PermissionsExt;
     let setup = setup("1.4.0");
     let games = setup.root().join("games");
     let profiles = setup.root().join("profiles/controller");
     fs::create_dir_all(&games).expect("create");
     for folder in [&games, &profiles] {
-        fs::set_permissions(folder, fs::Permissions::from_mode(0o000)).expect("chmod");
+        emukeep_testkit::lock_folder(folder);
     }
 
     let bindings = setup.adapter.bindings(&setup.install).expect("bindings");
 
     for folder in [&games, &profiles] {
-        fs::set_permissions(folder, fs::Permissions::from_mode(0o755)).expect("chmod");
+        emukeep_testkit::reopen_folder(folder);
     }
     for folder in [&games, &profiles] {
         assert!(

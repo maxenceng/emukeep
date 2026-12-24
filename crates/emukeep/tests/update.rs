@@ -3,7 +3,6 @@
 //! stand-in `systemctl`, and a scheduled run that waits for its week.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::process::{Command, Output};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -99,16 +98,12 @@ fn rollback_with_nothing_kept_refuses_and_changes_nothing() {
 fn the_timer_is_installed_in_the_user_units_and_enabled() {
     let home = generic_home();
     let log = home.path().join("systemctl.log");
-    write(
-        home.path(),
-        "usr/bin/systemctl",
-        &format!("#!/bin/sh\nprintf '%s\\n' \"$*\" >> {}\n", log.display()),
+    let systemctl = home.path().join("usr/bin/systemctl");
+    fs::create_dir_all(systemctl.parent().expect("a parent")).expect("create dirs");
+    emukeep_testkit::write_executable(
+        &systemctl,
+        format!("#!/bin/sh\nprintf '%s\\n' \"$*\" >> {}\n", log.display()),
     );
-    fs::set_permissions(
-        home.path().join("usr/bin/systemctl"),
-        fs::Permissions::from_mode(0o755),
-    )
-    .expect("chmod");
 
     let output = emukeep(home.path(), &["update", "--install-timer"]);
 
