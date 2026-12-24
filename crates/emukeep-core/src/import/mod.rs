@@ -16,11 +16,13 @@ mod steps;
 mod system;
 pub mod trash;
 mod verdict;
+mod watch_units;
 
 pub use name::{DiscName, DiscTag, without_disc_tag};
 pub use report::{Kind, Outcome, Report, SystemReport, text};
 pub use set::{Disc, DiscSet, Grouping, UncertainSet, group};
 pub use verdict::Verdict;
+pub use watch_units::install_watch;
 
 use std::path::Path;
 

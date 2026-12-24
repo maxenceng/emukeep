@@ -31,17 +31,7 @@ pub struct Answer {
 /// Refused, leaving the file as it is, when a file of that name is there without the marker.
 pub fn write_unit(dir: &Path, name: &str, text: &str) -> Result<(), String> {
     let path = dir.join(name);
-    match fs::read_to_string(&path) {
-        Ok(existing) if !existing.starts_with(MARKER) => {
-            return Err(format!(
-                "{} was not written by emukeep and is left as it is: move it aside, or remove it, to install this unit",
-                path.display()
-            ));
-        }
-        Ok(_) => {}
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-        Err(err) => return Err(format!("{}: {err}", path.display())),
-    }
+    check_ours(&path)?;
     fs::create_dir_all(dir).map_err(|err| format!("{}: {err}", dir.display()))?;
     let temp = path.with_extension("part");
     fs::write(&temp, format!("{MARKER}\n{text}"))
@@ -50,6 +40,42 @@ pub fn write_unit(dir: &Path, name: &str, text: &str) -> Result<(), String> {
             let _ = fs::remove_file(&temp);
             format!("{}: {err}", path.display())
         })
+}
+
+/// Writes each of `units` (name and text) into `dir`. Every name is checked first, so a unit that
+/// is not emukeep's leaves the others unwritten.
+pub fn write_units(dir: &Path, units: &[(&str, String)]) -> Result<(), String> {
+    for (name, _) in units {
+        check_ours(&dir.join(name))?;
+    }
+    for (name, text) in units {
+        write_unit(dir, name, text)?;
+    }
+    Ok(())
+}
+
+/// A path as a `PathChanged=` line holds it: refused when a unit file cannot hold it as it is.
+pub fn path_text(path: &Path) -> Result<String, String> {
+    let text = path.to_string_lossy();
+    if text.contains(['\n', '%']) {
+        return Err(format!(
+            "{} cannot be written into a unit file as it is: use a plain path",
+            path.display()
+        ));
+    }
+    Ok(text.into_owned())
+}
+
+fn check_ours(path: &Path) -> Result<(), String> {
+    match fs::read_to_string(path) {
+        Ok(existing) if !existing.starts_with(MARKER) => Err(format!(
+            "{} was not written by emukeep and is left as it is: move it aside, or remove it, to install this unit",
+            path.display()
+        )),
+        Ok(_) => Ok(()),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(format!("{}: {err}", path.display())),
+    }
 }
 
 /// Reloads the user manager, then enables and starts each of `units`.
