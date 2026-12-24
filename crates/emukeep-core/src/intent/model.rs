@@ -29,6 +29,10 @@ pub struct Intent {
     /// `[import.watch]`: the folder of each system as written; `None` when the intent has no such
     /// table, which watches `~/Downloads/<system>` for every system.
     pub(super) watch: Option<BTreeMap<String, String>>,
+    /// `[import.switch] keep_old_updates`.
+    pub(super) keep_old_updates: bool,
+    /// `[import.tools] nsz` as written.
+    pub(super) nsz: Option<String>,
 }
 
 impl Intent {
@@ -142,6 +146,18 @@ impl Intent {
     /// whatever is in `~/Downloads`.
     pub fn names_watch_folders(&self) -> bool {
         self.watch.is_some()
+    }
+
+    /// Whether `[import.switch] keep_old_updates` is on: an update that is not the newest is
+    /// kept. Off unless the intent says so.
+    pub fn keep_old_updates(&self) -> bool {
+        self.keep_old_updates
+    }
+
+    /// The `nsz` program `[import.tools]` names, as written: an absolute path or one under `~/`.
+    /// `None` when the intent names none, which is `nsz` on `PATH`.
+    pub fn nsz_path(&self) -> Option<String> {
+        self.nsz.clone()
     }
 
     /// The `[game.<id>.launch]` tables of `target`, in file order.
