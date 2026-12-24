@@ -6,7 +6,7 @@ mod support;
 
 use emukeep_core::adapters::{AdapterRegistry, Host};
 use emukeep_core::doctor::{Check, Feature, Gate, Report, RuntimeNeed, Status, Targets, Usage};
-use emukeep_core::update::Budget;
+use emukeep_core::update::{Budget, PolkitAnswer};
 use support::contract::FakeProcesses;
 use support::doctor::{Fixture, Tools};
 use support::homes::Home;
@@ -377,4 +377,86 @@ fn the_tips_runtime_is_needed_only_when_no_installation_has_it_and_says_its_down
     assert!(missing.calls_of("remote_info")[0].starts_with("remote_info --system "));
     assert_eq!(none, Ok(None));
     assert!(failed.is_err_and(|why| why.contains("resolve")));
+}
+
+/// Eden deployed in the system installation, as Flatpak leaves it, examined with `tools`.
+fn examine_system_flatpak(tools: &Tools) -> Report {
+    let fixture = Fixture {
+        home: Home::from_fixture("eden-flatpak"),
+        processes: Box::new(FakeProcesses::default()),
+    };
+    fixture.home.deploy_flatpak(
+        EDEN_APP,
+        "stable",
+        COMMIT,
+        &format!(
+            "[Application]\nname={EDEN_APP}\nruntime=org.kde.Platform/x86_64/6.9\ncommand=eden\n"
+        ),
+    );
+    let system = fixture.home.path().join("var-lib-flatpak");
+    std::fs::rename(fixture.home.path().join(".local/share/flatpak"), &system)
+        .expect("move the installation");
+    fixture.intent_file("emulators/eden.toml", EDEN);
+    let host = Host {
+        path: vec![fixture.home.path().join("usr/bin")],
+        flatpak_system: Some(system),
+        ..Host::at(fixture.home.path())
+    };
+    fixture.examine_update(&AdapterRegistry::on(host), tools)
+}
+
+#[test]
+fn a_system_flatpak_target_is_ready_when_polkit_needs_no_prompt_here() {
+    let report = examine_system_flatpak(&Tools::default());
+
+    let polkit = named(&report, "polkit for system Flatpak updates");
+    assert_eq!(polkit.status, Status::Ready);
+    assert!(polkit.detail.contains("eden"), "{}", polkit.detail);
+}
+
+#[test]
+fn a_system_flatpak_target_warns_when_this_context_would_need_a_password() {
+    let tools = Tools {
+        polkit: Ok(PolkitAnswer::NeedsPassword),
+        ..Tools::default()
+    };
+
+    let report = examine_system_flatpak(&tools);
+
+    let polkit = named(&report, "polkit for system Flatpak updates");
+    assert_eq!(polkit.status, Status::Warning);
+    assert!(polkit.detail.contains("password"), "{}", polkit.detail);
+    assert!(polkit.fix.is_some());
+}
+
+#[test]
+fn with_no_system_flatpak_target_the_polkit_check_is_not_reported() {
+    let (_home, report) = examine("eden-native", &Tools::default());
+
+    assert!(
+        !checks(&report)
+            .iter()
+            .any(|check| check.name.starts_with("polkit")),
+        "{:#?}",
+        checks(&report)
+    );
+}
+
+#[test]
+fn a_missing_notify_send_is_a_warning_and_never_stops_an_update() {
+    let tools = Tools {
+        notify_send: Err("notify-send is not on PATH".to_owned()),
+        ..Tools::default()
+    };
+
+    let (_home, report) = examine("eden-native", &tools);
+
+    let notify = named(&report, "notify-send for update notifications");
+    assert_eq!(notify.status, Status::Warning);
+    assert!(notify.fix.is_some());
+    let (_home, ready) = examine("eden-native", &Tools::default());
+    assert_eq!(
+        named(&ready, "notify-send for update notifications").status,
+        Status::Ready
+    );
 }

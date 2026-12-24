@@ -19,7 +19,7 @@ use emukeep_core::doctor::{
 use emukeep_core::intent::{
     AdapterKind, Device, GpuClass, NativeKey, SemanticEntry, Target, TargetCatalog,
 };
-use emukeep_core::update::Budget;
+use emukeep_core::update::{Budget, PolkitAnswer};
 
 use super::contract::FakeProcesses;
 use super::homes::Home;
@@ -151,6 +151,9 @@ pub struct Tools {
     pub runtime: Result<Option<RuntimeNeed>, String>,
     /// The bytes free in a Flatpak installation.
     pub installation_space: Result<u64, String>,
+    /// What polkit says of a system Flatpak update from this process.
+    pub polkit: Result<PolkitAnswer, String>,
+    pub notify_send: Result<(), String>,
 }
 
 impl Default for Tools {
@@ -167,6 +170,8 @@ impl Default for Tools {
             ostree: Ok(()),
             runtime: Ok(None),
             installation_space: Ok(50_000_000_000),
+            polkit: Ok(PolkitAnswer::Authorised),
+            notify_send: Ok(()),
         }
     }
 }
@@ -198,6 +203,14 @@ impl UpdateTools for Tools {
 
     fn free_space_at(&self, _: &Path) -> Result<u64, String> {
         self.installation_space.clone()
+    }
+
+    fn polkit(&self) -> Result<PolkitAnswer, String> {
+        self.polkit.clone()
+    }
+
+    fn notify_send(&self) -> Result<(), String> {
+        self.notify_send.clone()
     }
 }
 

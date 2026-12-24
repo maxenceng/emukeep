@@ -80,6 +80,14 @@ mod tests {
         fn free_space_at(&self, _: &Path) -> Result<u64, String> {
             Ok(u64::MAX)
         }
+
+        fn polkit(&self) -> Result<emukeep_core::update::PolkitAnswer, String> {
+            Ok(emukeep_core::update::PolkitAnswer::Authorised)
+        }
+
+        fn notify_send(&self) -> Result<(), String> {
+            Ok(())
+        }
     }
 
     struct NothingRuns;

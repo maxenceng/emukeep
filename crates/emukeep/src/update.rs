@@ -13,8 +13,8 @@ use emukeep_core::doctor::{
 };
 use emukeep_core::intent::{Intent, TargetKind};
 use emukeep_core::update::{
-    self, Budget, Candidate, Fetcher, Flathub, Interrupt, Obtained, Report, SystemClock,
-    SystemFlatpak, SystemHttp, SystemLauncher, SystemWatcher,
+    self, Budget, Candidate, Fetcher, Flathub, Interrupt, Obtained, PolkitAnswer, Report,
+    SystemClock, SystemFlatpak, SystemHttp, SystemLauncher, SystemWatcher,
 };
 
 /// How long a probe runs before it is killed, when `--timeout` does not say.
@@ -99,16 +99,30 @@ impl UpdateTools for SystemTools {
         }
         update::free_space(path)
     }
+
+    fn polkit(&self) -> Result<PolkitAnswer, String> {
+        if !self.asked {
+            return Err(NOT_ASKED.to_owned());
+        }
+        update::polkit_context(Path::new("pkcheck"))
+    }
+
+    fn notify_send(&self) -> Result<(), String> {
+        if !self.asked {
+            return Err(NOT_ASKED.to_owned());
+        }
+        update::notify_send_available()
+    }
 }
 
-fn token() -> Option<String> {
+pub fn token() -> Option<String> {
     std::env::var("GITHUB_TOKEN")
         .ok()
         .filter(|token| !token.is_empty())
 }
 
 /// `$XDG_CACHE_HOME/emukeep`, else `~/.cache/emukeep`.
-fn cache_root() -> PathBuf {
+pub fn cache_root() -> PathBuf {
     let base = std::env::var_os("XDG_CACHE_HOME")
         .map(PathBuf::from)
         .filter(|path| path.is_absolute())
@@ -214,6 +228,36 @@ fn probe(
             Err(report) => return *report,
         },
     };
+    let report = probe_build(
+        intent,
+        adapter.as_ref(),
+        &Probe {
+            name,
+            home,
+            candidate: &obtained.candidate,
+            timeout: args.timeout,
+            install_runtimes: args.install_runtimes,
+            flathub: &flathub,
+            interrupted: &interrupted,
+        },
+    );
+    // The checkout of a Flathub commit goes whatever the result.
+    obtained.finish(report)
+}
+
+/// What a probe of one candidate is given.
+pub struct Probe<'a> {
+    pub name: &'a str,
+    pub home: &'a Path,
+    pub candidate: &'a Candidate,
+    pub timeout: Duration,
+    pub install_runtimes: bool,
+    pub flathub: &'a SystemFlatpak<'a>,
+    pub interrupted: &'a dyn Fn() -> bool,
+}
+
+/// `check-update` on a candidate that is on disk, on this machine's processes and inotify.
+pub fn probe_build(intent: &Intent, adapter: &dyn Adapter, probe: &Probe<'_>) -> Report {
     let env = |name: &str| std::env::var_os(name);
     let scratch = cache_root().join("scratch");
     let flatpak = || match update::flatpak_version() {
@@ -226,35 +270,33 @@ fn probe(
     };
     let launcher = SystemLauncher::new();
     let clock = SystemClock::new();
-    let report = update::check(
+    update::check(
         intent,
-        adapter.as_ref(),
+        adapter,
         &update::Request {
-            target: name,
-            candidate: &obtained.candidate,
-            timeout: args.timeout,
-            home,
+            target: probe.name,
+            candidate: probe.candidate,
+            timeout: probe.timeout,
+            home: probe.home,
             env: &env,
             scratch: &scratch,
             flatpak: &flatpak,
-            install_runtimes: args.install_runtimes,
-            flathub: &flathub,
+            install_runtimes: probe.install_runtimes,
+            flathub: probe.flathub,
         },
         &update::Ports {
             launcher: &launcher,
             watcher: &SystemWatcher,
             clock: &clock,
-            interrupted: &interrupted,
+            interrupted: probe.interrupted,
         },
-    );
-    // The checkout of a Flathub commit goes whatever the result.
-    obtained.finish(report)
+    )
 }
 
 /// The candidate of the install `launch` starts, into the cache: a Flathub commit for a Flatpak,
 /// the release of the emulator's channel for a program. The report to give instead when there is
 /// none.
-fn followed_candidate(
+pub fn followed_candidate(
     intent: &Intent,
     adapter: &dyn Adapter,
     name: &str,

@@ -17,6 +17,7 @@ mod gate;
 mod launch;
 mod layouts;
 mod pads;
+mod promotion;
 mod sdl;
 mod update;
 
@@ -130,6 +131,42 @@ enum Command {
         #[arg(long, value_name = "SECS", default_value_t = update::DEFAULT_TIMEOUT)]
         timeout: u64,
     },
+    /// Update each emulator to the build of its channel, never through EmuDeck: fetch and verify
+    /// the candidate, probe it with check-update, back up the config, put the new build in place,
+    /// apply the intent and record what is installed. A candidate check-update finds would lose an
+    /// entry is held back and notified. An emulator that runs is skipped; while ES-DE runs nothing
+    /// is done. Exits 1 when an emulator failed; whatever a failure changed is put back.
+    Update {
+        /// The emulators to update; every one the intent names when none is named. Only AppImage
+        /// installs of emulators that publish releases, and Flathub installs, are updated; the
+        /// others are listed as not updated by emukeep.
+        #[arg(value_name = "EMULATOR")]
+        emulators: Vec<String>,
+        /// Also update when check-update cannot tell whether the candidate keeps the intent.
+        #[arg(long)]
+        accept_inconclusive: bool,
+        /// Install a candidate older than the installed build, and restore the config backup
+        /// taken while the emulator had that version; refused when there is none.
+        #[arg(long)]
+        allow_downgrade: bool,
+        /// Install and enable a systemd user timer that runs `update --scheduled` daily, and
+        /// update nothing now.
+        #[arg(long, conflicts_with_all = ["emulators", "scheduled"])]
+        install_timer: bool,
+        /// Update only when the last good run is 7 days old or more: what the timer runs.
+        #[arg(long, hide = true)]
+        scheduled: bool,
+        /// Kill each probed build after this many seconds.
+        #[arg(long, value_name = "SECS", default_value_t = update::DEFAULT_TIMEOUT)]
+        timeout: u64,
+    },
+    /// Put back the build an emulator had before its last update, with the config backup taken
+    /// then. Refused, changing nothing, when the emulator runs or no previous build is kept.
+    Rollback {
+        /// The emulator, as the intent names it.
+        #[arg(value_name = "EMULATOR")]
+        emulator: String,
+    },
     /// Lists the pads a copy of libSDL3 sees, as JSON. emukeep runs this itself inside a Flatpak's
     /// sandbox, where its own libSDL3 loads; it is not for people.
     #[command(name = "sdl-enumerate", hide = true)]
@@ -221,6 +258,34 @@ fn main() -> ExitCode {
                     timeout: std::time::Duration::from_secs(timeout),
                 },
             )
+        }
+        Command::Update {
+            emulators,
+            accept_inconclusive,
+            allow_downgrade,
+            install_timer,
+            scheduled,
+            timeout,
+        } => {
+            let registry = registry();
+            promotion::run(
+                &host(),
+                &registry,
+                || examine_with(&registry, cli.intent.as_deref(), Look::UPDATE, None),
+                &promotion::Args {
+                    emulators: &emulators,
+                    accept_inconclusive,
+                    allow_downgrade,
+                    install_timer,
+                    scheduled,
+                    timeout: std::time::Duration::from_secs(timeout),
+                },
+            )
+        }
+        Command::Rollback { emulator } => {
+            let registry = registry();
+            let report = examine_with(&registry, cli.intent.as_deref(), Look::NOTHING, None);
+            promotion::rollback(&host(), &registry, &report, &emulator)
         }
         Command::Doctor { profile, json } => {
             let report = examine(cli.intent.as_deref(), Look::EVERYTHING, profile.as_deref());

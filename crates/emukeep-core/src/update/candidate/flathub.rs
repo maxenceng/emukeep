@@ -38,6 +38,11 @@ impl Obtained {
         }
     }
 
+    /// Deletes the checkout, if there is one; why it could not be, when it could not.
+    pub fn discard(mut self) -> Result<(), String> {
+        self.checkout.take().map_or(Ok(()), Checkout::delete)
+    }
+
     /// Deletes the checkout, if there is one, and says in `report` when it could not be.
     #[must_use]
     pub fn finish(mut self, report: Report) -> Report {

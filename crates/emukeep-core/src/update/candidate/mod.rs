@@ -16,7 +16,9 @@ pub use chosen::{Candidate, Fetcher};
 pub use fetch::{Failure, Fetched, Settings, fetch};
 pub use flathub::{Flathub, Obtained};
 pub use http::{Http, Reply};
+pub(crate) use source::has_release;
 pub use source::unknown_channel;
+pub(crate) use time::utc;
 
 #[cfg(test)]
 mod tests;
