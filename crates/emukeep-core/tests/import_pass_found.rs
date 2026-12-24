@@ -45,7 +45,8 @@ fn a_file_the_import_made_redundant_goes_to_the_trash_and_is_logged() {
     assert!(!old.exists(), "taken out of the library");
     assert!(rig.trashed().contains(&"Update_v1.nsp".to_owned()));
     assert!(
-        rig.log().contains("Update_v1.nsp was replaced by Update_v2.nsp"),
+        rig.log()
+            .contains("Update_v1.nsp was replaced by Update_v2.nsp"),
         "{}",
         rig.log()
     );
@@ -74,7 +75,9 @@ fn a_warning_is_logged_reported_and_said_in_the_notification() {
     );
     let notes = go.notes.as_ref().expect("notifications").0.borrow();
     assert!(
-        notes[0].2.contains("Update.nsp has no version: both files are kept"),
+        notes[0]
+            .2
+            .contains("Update.nsp has no version: both files are kept"),
         "{notes:?}"
     );
 }

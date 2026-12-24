@@ -76,7 +76,11 @@ mod tests {
         assert_eq!(kind("0100AAAA000007FF"), ContentType::Dlc, "just below 800");
         assert_eq!(kind("0100AAAA00000801"), ContentType::Dlc, "just above 800");
         assert_eq!(kind("0100aaaa00000800"), ContentType::Update, "any case");
-        assert_eq!(kind("0100AAAA0000F800"), ContentType::Update, "only the last three");
+        assert_eq!(
+            kind("0100AAAA0000F800"),
+            ContentType::Update,
+            "only the last three"
+        );
     }
 
     #[test]
@@ -110,7 +114,10 @@ mod tests {
 
     #[test]
     fn the_version_is_the_number_after_v_in_a_bracket() {
-        assert_eq!(version_in("Game [0100AAAA00000800][v131072].nsp"), Some(131_072));
+        assert_eq!(
+            version_in("Game [0100AAAA00000800][v131072].nsp"),
+            Some(131_072)
+        );
         assert_eq!(version_in("Game [v0].nsp"), Some(0));
         assert_eq!(version_in("Game [0100AAAA00000800].nsp"), None);
         assert_eq!(version_in("Game [v].nsp"), None);

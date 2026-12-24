@@ -40,9 +40,7 @@ impl Loader<'_> {
                 }
                 other => self.problem(
                     source.place(key.span()),
-                    format!(
-                        "unknown key `{other}` in [import.switch]: expected keep_old_updates"
-                    ),
+                    format!("unknown key `{other}` in [import.switch]: expected keep_old_updates"),
                 ),
             }
         }

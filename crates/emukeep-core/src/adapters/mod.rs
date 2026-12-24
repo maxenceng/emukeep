@@ -73,7 +73,7 @@ pub use cemu::{
 pub use content::{Placed, PlacedFolder};
 pub use dolphin::DolphinAdapter;
 pub use duckstation::DuckstationAdapter;
-pub use eden::EdenAdapter;
+pub use eden::{EdenAdapter, SwitchContent};
 pub use emudeck::{AutoMap, AutoMapEmulator, EmuDeckAdapter};
 pub use esde::{
     Active, Emulator, EsCommand, EsDeAdapter, EsDeLibrary, EsSystem, GameEntry, Gamelist,

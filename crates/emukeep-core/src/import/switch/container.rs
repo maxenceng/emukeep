@@ -53,11 +53,7 @@ pub fn inspect(path: &Path, xci: bool) -> Result<Inspection, String> {
         file: &mut file,
         length,
     };
-    if xci {
-        reader.xci()
-    } else {
-        reader.nsp()
-    }
+    if xci { reader.xci() } else { reader.nsp() }
 }
 
 /// One entry of a PFS0 or HFS0: where its data is in the file, and its name.
@@ -93,7 +89,11 @@ impl Reader<'_> {
         if &head[..4] != magic {
             return Err(format!(
                 "it is not a {} file: no {} magic",
-                if entry_size == 0x18 { "NSP" } else { "partition" },
+                if entry_size == 0x18 {
+                    "NSP"
+                } else {
+                    "partition"
+                },
                 String::from_utf8_lossy(magic)
             ));
         }
@@ -103,7 +103,8 @@ impl Reader<'_> {
         let names = self.bytes(at + 16 + count * entry_size, names_size)?;
         let data = at + 16 + count * entry_size + names_size;
         let mut found = Vec::new();
-        for raw in entries.chunks(usize::try_from(entry_size).map_err(|_| PAST_THE_END.to_owned())?) {
+        for raw in entries.chunks(usize::try_from(entry_size).map_err(|_| PAST_THE_END.to_owned())?)
+        {
             let name_at = usize::try_from(u32_at(raw, 16)).map_err(|_| PAST_THE_END.to_owned())?;
             let name = names
                 .get(name_at..)
@@ -259,7 +260,10 @@ mod tests {
         let found = nsp(&switch::nsp(Some("0100AAAA00000800"))).expect("whole");
 
         assert_eq!(
-            found.ticket_title.map(|id| id.as_str().to_owned()).as_deref(),
+            found
+                .ticket_title
+                .map(|id| id.as_str().to_owned())
+                .as_deref(),
             Some("0100AAAA00000800")
         );
         assert_eq!(found.compression, Compression::Blocks);
@@ -285,7 +289,10 @@ mod tests {
         let in_header = nsp(&whole[..20]).expect_err("header past the end");
 
         assert!(in_data.contains("past the end of the file"), "{in_data}");
-        assert!(in_header.contains("past the end of the file"), "{in_header}");
+        assert!(
+            in_header.contains("past the end of the file"),
+            "{in_header}"
+        );
     }
 
     #[test]

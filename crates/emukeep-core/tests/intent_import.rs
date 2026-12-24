@@ -179,7 +179,10 @@ fn a_keep_old_updates_that_is_not_a_boolean_is_refused() {
     let problems = refused("[import.switch]\nkeep_old_updates = \"yes\"\n");
 
     assert_eq!(problems.len(), 1, "{problems:?}");
-    assert!(problems[0].contains("must be true or false"), "{problems:?}");
+    assert!(
+        problems[0].contains("must be true or false"),
+        "{problems:?}"
+    );
 }
 
 #[test]
@@ -188,5 +191,8 @@ fn a_relative_nsz_path_is_refused() {
 
     assert_eq!(problems.len(), 1, "{problems:?}");
     assert!(problems[0].contains("emukeep.toml:2"), "{problems:?}");
-    assert!(problems[0].contains("must start with / or ~/"), "{problems:?}");
+    assert!(
+        problems[0].contains("must start with / or ~/"),
+        "{problems:?}"
+    );
 }

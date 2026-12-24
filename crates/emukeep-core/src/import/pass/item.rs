@@ -110,8 +110,10 @@ impl Run<'_> {
                 }
                 Found::Warning(what) => self.warn(what.clone()),
                 Found::Superseded { path, by } => {
-                    self.log
-                        .note(Level::Info, &format!("{} was replaced by {by}", display_name(path)));
+                    self.log.note(
+                        Level::Info,
+                        &format!("{} was replaced by {by}", display_name(path)),
+                    );
                     self.consume(path);
                 }
                 Found::Interrupted => interrupted = true,
