@@ -1,6 +1,7 @@
 //! Test-only helpers shared by the emukeep crates' tests.
 
 mod scan;
+pub mod switch;
 
 pub use scan::executable_modes;
 
