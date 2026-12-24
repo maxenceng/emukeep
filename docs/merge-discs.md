@@ -74,8 +74,13 @@ The exit code is 1 for a refusal (ES-DE running, ES-DE or its ROM folder not fou
 back; uncertain sets and skipped systems alone exit 0. `emukeep doctor` reports ES-DE, its ROM
 and media folders and, per system, the emulator and whether it reads `.m3u`.
 
-## Read from source, not run
+## What was seen, and what was read
 
-RetroArch names the save of an `.m3u` after the playlist's base name, and ES-DE looks for the
-media of a folder named `Game.m3u` as `Game.m3u.<ext>`. Both are read from their source and the
-research notes, not observed on a running install.
+ES-DE looks for the media of a folder named `Game.m3u` as `Game.m3u.<ext>`: seen on a real ES-DE
+library, where merged games showed no cover under `Game.<ext>` and show it under
+`Game.m3u.<ext>`.
+
+RetroArch names the save of an `.m3u` after the playlist's base name (`Game.m3u` saves as
+`Game.srm`). That is read from its source, not seen on a running install. It is relied on because
+a wrong name loses nothing: each save is copied to the backups before it is renamed, and a
+`Game.*` that exists is never overwritten.
