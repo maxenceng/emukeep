@@ -5,8 +5,9 @@ const MODE_CALLS: [&str; 3] = ["from_mode(", "set_mode(", ".mode("];
 /// execute bit, as `(line, call text)`.
 ///
 /// A mode with an execute bit, or one that is not a literal (`from_mode(mode)`), is flagged:
-/// test code makes a file executable only through `write_executable`, which writes it from a
-/// child process. Reading a mode (`.mode()`, no argument) is not flagged.
+/// through the permissions API, test code makes a file executable only with `write_executable`,
+/// which writes it from a child process. Other routes (running `chmod`, copying an executable)
+/// are not seen. Reading a mode (`.mode()`, no argument) is not flagged.
 pub fn executable_modes(source: &str) -> Vec<(usize, String)> {
     let mut found = Vec::new();
     for (start, call) in MODE_CALLS

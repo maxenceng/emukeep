@@ -159,11 +159,10 @@ fn an_install_with_no_pad_configs_yet_has_no_bindings_and_no_unreadable_file() {
 
 #[test]
 fn a_folder_of_profiles_that_cannot_be_listed_is_unreadable_and_not_empty() {
-    use std::os::unix::fs::PermissionsExt;
     let (home, adapter, install) = setup();
     let profiles = config(&home).join("Profiles/GCPad");
     fs::create_dir_all(&profiles).expect("create");
-    fs::set_permissions(&profiles, fs::Permissions::from_mode(0o000)).expect("chmod");
+    emukeep_testkit::lock_folder(&profiles);
 
     let bindings = adapter.bindings(&install).expect("bindings");
 

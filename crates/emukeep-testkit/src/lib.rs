@@ -27,12 +27,18 @@ pub fn write_executable(path: &Path, contents: impl AsRef<[u8]>) {
         .stdin(Stdio::piped())
         .spawn()
         .expect("start /bin/sh to write an executable");
-    child
-        .stdin
-        .take()
-        .expect("piped stdin")
-        .write_all(contents.as_ref())
-        .expect("send the file's bytes to the writer");
+    let mut stdin = child.stdin.take().expect("piped stdin");
+    // A writer that cannot create the file exits before reading its input: the broken pipe is
+    // then not the failure, its exit status below is.
+    if let Err(err) = stdin.write_all(contents.as_ref()) {
+        assert_eq!(
+            err.kind(),
+            std::io::ErrorKind::BrokenPipe,
+            "send the file's bytes to the writer of {}: {err}",
+            path.display()
+        );
+    }
+    drop(stdin);
     let status = child.wait().expect("wait for the writer");
     assert!(
         status.success(),
@@ -50,7 +56,16 @@ pub fn close_folder(path: &Path) {
     set_folder_mode(path, 0o555);
 }
 
-/// Makes the folder writable again (0o755), so the temp dir around it can be removed.
+/// Makes the folder unlistable and unwritable (0o000), so reading or listing it fails too.
+///
+/// # Panics
+///
+/// When the folder's permissions cannot be changed.
+pub fn lock_folder(path: &Path) {
+    set_folder_mode(path, 0o000);
+}
+
+/// Makes the folder listable and writable again (0o755), so the temp dir around it can be removed.
 ///
 /// # Panics
 ///
@@ -92,5 +107,15 @@ mod tests {
     #[should_panic(expected = "failed")]
     fn a_path_that_cannot_be_written_panics() {
         write_executable(Path::new("/nonexistent-dir-for-testkit/x"), "x");
+    }
+
+    #[test]
+    #[should_panic(expected = "failed")]
+    fn a_large_body_for_a_path_that_cannot_be_written_panics_on_the_exit_status() {
+        // Larger than a pipe's buffer, so the writer's early exit breaks the pipe mid-write.
+        write_executable(
+            Path::new("/nonexistent-dir-for-testkit/x"),
+            vec![b'x'; 1 << 20],
+        );
     }
 }

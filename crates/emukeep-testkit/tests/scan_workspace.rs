@@ -20,12 +20,38 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Whether the whole file is test code: under a `tests` dir, or named or nested `tests*` in `src`.
+/// Whether the whole file is test code: under a `tests` dir, or, in `src`, a file or folder whose
+/// name starts with `tests` or ends with `_tests` (`tests.rs`, `tests/fix.rs`, `eden_tests.rs`).
 fn is_test_file(crate_dir: &Path, path: &Path) -> bool {
     let relative = path.strip_prefix(crate_dir).expect("inside the crate");
-    let parts: Vec<_> = relative.iter().map(|p| p.to_string_lossy()).collect();
-    parts.first().is_some_and(|first| first == "tests")
-        || parts.iter().skip(1).any(|part| part.starts_with("tests"))
+    let parts: Vec<_> = relative.iter().map(Path::new).collect();
+    parts
+        .first()
+        .is_some_and(|first| *first == Path::new("tests"))
+        || parts.iter().skip(1).any(|part| {
+            let stem = part.file_stem().unwrap_or_default().to_string_lossy();
+            stem.starts_with("tests") || stem.ends_with("_tests")
+        })
+}
+
+#[test]
+fn whole_file_test_modules_are_told_apart_from_production_files() {
+    let crate_dir = Path::new("/c");
+    for test in [
+        "tests/launch.rs",
+        "tests/support/rig.rs",
+        "src/adapters/appimage/tests.rs",
+        "src/pads/tests/fix.rs",
+        "src/adapters/version/shipped/eden_tests.rs",
+    ] {
+        assert!(is_test_file(crate_dir, &crate_dir.join(test)), "{test}");
+    }
+    for production in ["src/main.rs", "src/update/promote/run.rs", "src/testing.rs"] {
+        assert!(
+            !is_test_file(crate_dir, &crate_dir.join(production)),
+            "{production}"
+        );
+    }
 }
 
 /// The part of the file that is test code: all of it, or what follows the first `#[cfg(test)]`.
@@ -38,15 +64,41 @@ fn test_code<'a>(crate_dir: &Path, path: &Path, source: &'a str) -> Option<(usiz
     Some((source[..at].matches('\n').count(), &source[at..]))
 }
 
+/// The crates of the workspace other than the testkit itself.
+fn other_crates(workspace: &Path) -> Vec<PathBuf> {
+    fs::read_dir(workspace.join("crates"))
+        .expect("crates dir")
+        .map(|e| e.expect("entry").path())
+        .filter(|p| p.is_dir() && !p.ends_with("emukeep-testkit"))
+        .collect()
+}
+
+#[test]
+fn the_testkit_is_only_ever_a_dev_dependency() {
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    for crate_dir in other_crates(&workspace) {
+        let manifest = fs::read_to_string(crate_dir.join("Cargo.toml")).expect("manifest");
+        let mut table = String::new();
+        for line in manifest.lines().map(str::trim) {
+            if line.starts_with('[') {
+                table = line.to_owned();
+            } else if line.starts_with("emukeep-testkit") {
+                assert_eq!(
+                    table,
+                    "[dev-dependencies]",
+                    "{} names emukeep-testkit outside [dev-dependencies]",
+                    crate_dir.display()
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn test_code_makes_files_executable_only_through_the_testkit() {
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut problems = Vec::new();
-    for crate_dir in fs::read_dir(workspace.join("crates"))
-        .expect("crates dir")
-        .map(|e| e.expect("entry").path())
-        .filter(|p| p.is_dir() && !p.ends_with("emukeep-testkit"))
-    {
+    for crate_dir in other_crates(&workspace) {
         let mut files = Vec::new();
         for sub in ["src", "tests"] {
             if crate_dir.join(sub).is_dir() {
