@@ -106,6 +106,10 @@ impl<'a> Trash<'a> {
         let (kept, info_file) = (1..)
             .map(|attempt| numbered(&name, attempt))
             .find_map(|candidate| {
+                // A file with no trashinfo (left by another tool) takes its name too.
+                if files.join(&candidate).symlink_metadata().is_ok() {
+                    return None;
+                }
                 // The trashinfo is made first, and only if it is new: it is what claims the name.
                 let claim = info.join(format!("{candidate}.trashinfo"));
                 let made = fs::OpenOptions::new().write(true).create_new(true).open(&claim);
