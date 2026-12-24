@@ -7,7 +7,9 @@ use std::path::{Path, PathBuf};
 use emukeep_core::adapters::{AdapterRegistry, Host};
 
 pub struct SwitchHome {
-    dir: tempfile::TempDir,
+    root: PathBuf,
+    /// Holds `root` when this home made it.
+    _dir: Option<tempfile::TempDir>,
 }
 
 const METAINFO: &str = "usr/share/metainfo/dev.eden_emu.eden.metainfo.xml";
@@ -17,9 +19,17 @@ impl SwitchHome {
     /// ES-DE with `roms/switch`, and Eden 0.2.1 (native) with `eden-content` as its one external
     /// content folder and a `prod.keys`.
     pub fn new() -> Self {
-        let home = Self {
-            dir: tempfile::tempdir().expect("temp dir"),
-        };
+        let dir = tempfile::tempdir().expect("temp dir");
+        Self::build(dir.path().to_owned(), Some(dir))
+    }
+
+    /// The same, in the home of an import pass rig.
+    pub fn in_home(home: &Path) -> Self {
+        Self::build(home.to_owned(), None)
+    }
+
+    fn build(root: PathBuf, dir: Option<tempfile::TempDir>) -> Self {
+        let home = Self { root, _dir: dir };
         let root = home.home().display().to_string();
         home.write(
             "ES-DE/settings/es_settings.xml",
@@ -37,7 +47,7 @@ impl SwitchHome {
     }
 
     pub fn home(&self) -> &Path {
-        self.dir.path()
+        &self.root
     }
 
     pub fn path(&self, relative: &str) -> PathBuf {
