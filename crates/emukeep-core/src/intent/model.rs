@@ -119,11 +119,20 @@ pub struct UpdateChannel {
     pub name: String,
     /// The one version to update to, when the intent pins it.
     pub pin: Option<String>,
+    /// Whether the intent names the channel, as opposed to the default. A Flatpak follows the
+    /// branch it is installed on unless the intent names another.
+    pub named: bool,
 }
 
 impl UpdateChannel {
     /// The channel of an emulator that names none.
     pub const DEFAULT: &'static str = "stable";
+
+    /// Whether the intent names a channel that is not `branch`, the branch a Flatpak is installed
+    /// on: such a channel is refused, never followed instead of the branch.
+    pub fn off_branch(&self, branch: &str) -> bool {
+        self.named && self.name != branch
+    }
 }
 
 impl Default for UpdateChannel {
@@ -131,6 +140,7 @@ impl Default for UpdateChannel {
         Self {
             name: Self::DEFAULT.to_owned(),
             pin: None,
+            named: false,
         }
     }
 }

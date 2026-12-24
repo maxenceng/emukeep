@@ -137,13 +137,12 @@ impl Steps for Machine<'_> {
             .adapter
             .as_ref()
             .ok_or_else(|| format!("no adapter for `{name}`"))?;
-        let installs = adapter.installs();
-        installs
-            .into_iter()
-            .find_map(|install| install.start)
+        adapter
+            .launched()
+            .and_then(|install| install.start)
             .map(|start| match start {
                 StartCommand::Program { program, args } => LaunchStart::Program { program, args },
-                StartCommand::Flatpak { app_id } => LaunchStart::Flatpak { app_id },
+                StartCommand::Flatpak { app_id, .. } => LaunchStart::Flatpak { app_id },
             })
             .ok_or_else(|| {
                 if self.inputs.registry.kind(name).is_none() {

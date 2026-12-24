@@ -64,6 +64,22 @@ mod tests {
         fn free_space(&self) -> Result<u64, String> {
             Ok(u64::MAX)
         }
+
+        fn ostree(&self) -> Result<(), String> {
+            Ok(())
+        }
+
+        fn tip_runtime(
+            &self,
+            _: emukeep_core::adapters::Installation,
+            _: &str,
+        ) -> Result<Option<emukeep_core::doctor::RuntimeNeed>, String> {
+            Ok(None)
+        }
+
+        fn free_space_at(&self, _: &Path) -> Result<u64, String> {
+            Ok(u64::MAX)
+        }
     }
 
     struct NothingRuns;

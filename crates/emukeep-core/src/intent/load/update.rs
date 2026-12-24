@@ -38,6 +38,7 @@ impl Loader<'_> {
                                 );
                             } else {
                                 channel.name = text;
+                                channel.named = true;
                             }
                         }
                     }

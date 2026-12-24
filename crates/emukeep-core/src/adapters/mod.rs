@@ -75,6 +75,7 @@ pub use duckstation::DuckstationAdapter;
 pub use eden::EdenAdapter;
 pub use emudeck::{AutoMap, AutoMapEmulator, EmuDeckAdapter};
 pub use esde::EsDeAdapter;
+pub use flatpak::{Deployed, Deployment, Installation};
 pub use generic::GenericFileAdapter;
 pub use host::Host;
 pub use native_stage::{GameStaged, GlobalStaged, Written, describe, stage_game, stage_global};

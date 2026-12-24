@@ -20,6 +20,11 @@ pub struct Candidate {
     /// itself cannot say one, so a fetched candidate is never inconclusive for want of a version
     /// and the downgrade guard applies to it.
     pub tag: Option<String>,
+    /// The Flatpak commit it is, in full: a Flathub candidate has one.
+    pub commit: Option<String>,
+    /// The Flatpak installation a Flathub candidate was pulled into: the probe compares it with the
+    /// install there, the one `launch` starts, and not with another the machine has.
+    pub installation: Option<crate::adapters::Installation>,
 }
 
 /// What fetching a channel's candidate needs of the machine.
@@ -40,6 +45,8 @@ impl Candidate {
             path: path.to_owned(),
             source: "a build given with --build".to_owned(),
             tag: None,
+            commit: None,
+            installation: None,
         }
     }
 
@@ -65,6 +72,8 @@ impl Candidate {
                 path: fetched.path,
                 source: fetched.source,
                 tag: Some(fetched.tag),
+                commit: None,
+                installation: None,
             }),
             Err(Failure::Refused(why)) => Err(Box::new(Report::refused(emulator, why))),
             Err(Failure::Unavailable(why)) => Err(Box::new(Report::inconclusive(

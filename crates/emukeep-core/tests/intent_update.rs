@@ -76,6 +76,15 @@ fn a_table_with_only_a_pin_keeps_the_default_channel() {
 }
 
 #[test]
+fn a_channel_is_named_only_when_the_table_says_it() {
+    let intent = loaded("[update.cemu]\npin = \"2.6\"\n\n[update.ryubing]\nchannel = \"stable\"\n");
+
+    assert!(!loaded("").update_channel("cemu").named);
+    assert!(!intent.update_channel("cemu").named);
+    assert!(intent.update_channel("ryubing").named);
+}
+
+#[test]
 fn an_update_table_for_a_target_that_is_no_emulator_is_refused() {
     let lines =
         problems("[update.es-de]\nchannel = \"stable\"\n\n[update.nothing]\nchannel = \"x\"\n");

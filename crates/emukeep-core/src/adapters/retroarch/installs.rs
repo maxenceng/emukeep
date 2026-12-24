@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use super::binary;
 use super::folders::Folders;
 use super::names::CONFIG;
+use crate::adapters::Deployment;
 use crate::adapters::build::{self, Shape};
 use crate::adapters::locate::Located;
 use crate::adapters::version::{Version, VersionScheme};
@@ -53,6 +54,8 @@ pub(super) struct Location {
     pub base: PathBuf,
     /// What `~` is to this install.
     pub home: PathBuf,
+    /// Where the app is deployed, for a Flatpak.
+    deployment: Option<Deployment>,
 }
 
 pub(super) fn locations(host: &Host) -> Vec<Location> {
@@ -82,7 +85,8 @@ pub(super) fn locations(host: &Host) -> Vec<Location> {
         .join("config/retroarch");
     for active in flatpak::active_deployments(host, FLATPAK_ID) {
         found.push(Location {
-            origin: Origin::Flatpak(active.join("files")),
+            origin: Origin::Flatpak(active.path.join("files")),
+            deployment: Some(active.deployment),
             cfg: sandbox.join(CONFIG),
             base: sandbox.clone(),
             home: host.home.clone(),
@@ -132,6 +136,7 @@ impl Location {
             current
         };
         Self {
+            deployment: None,
             origin,
             cfg,
             base,
@@ -166,7 +171,7 @@ impl Location {
     pub fn start(&self) -> Option<StartCommand> {
         Some(match &self.origin {
             Origin::AppImage(image) => StartCommand::program(image),
-            Origin::Flatpak(_) => StartCommand::flatpak(FLATPAK_ID),
+            Origin::Flatpak(_) => StartCommand::flatpak(FLATPAK_ID, self.deployment.clone()),
             Origin::Native(binary) => StartCommand::program(binary),
         })
     }

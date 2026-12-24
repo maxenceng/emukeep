@@ -88,6 +88,8 @@ fn a_flatpak_app_folder_is_read_with_its_app_id_and_the_version_of_its_metainfo(
             // The sandbox mounts what --app-path names on /app: the app's `files`.
             app_path: app.join("files"),
             command: "azahar".into(),
+            // The runtime its metadata names, which `--runtime-version` may have to follow.
+            runtime: Some("org.kde.Platform/x86_64/6.9".into()),
         }
     );
     assert_eq!(

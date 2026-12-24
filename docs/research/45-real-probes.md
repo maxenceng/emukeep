@@ -37,7 +37,8 @@ where its channel has it. Exit 0 is intact, 3 refused.
 | RetroArch | Flatpak (user) | `--build` of the deployed app folder | 1.22.2 → 1.22.2 | intact |
 | Ryubing | tarball | `--build` of the unpacked 1.4.0 tarball | 1.3.3 → 1.4.0 | intact |
 | Ryubing | AppImage | `--candidate` (stable, Forgejo, size only) | 1.3.3 → 1.4.0 | intact |
-| Eden, Dolphin, RetroArch | | `--candidate` | | refused: use `--build` |
+| Eden, Dolphin, RetroArch | | `--candidate` (before Flatpak candidates) | | refused: use `--build` |
+| Dolphin | Flatpak (user) | `--candidate`, a Flathub commit | 2609b (`d9d4e09`) → 2609b (`27b6ccc`) | intact, 6.4 s; see below |
 
 Ryubing 1.3.3 was unpacked where EmuDeck puts the tarball (`~/Applications/publish`) in the decoy
 and started once to write its default `Config.json`.
@@ -76,6 +77,44 @@ with a test that fails without the fix.
    inconclusive. Azahar's versions now read `-alphaN`, `-betaN` and `-rcN` as coming before the
    release; no table range holds one past 2127.1.1.
 
+## A Flathub commit as the candidate
+
+Run on 2026-12-24 with the release binary of the branch, on the same decoy-home method, against the
+user-installed Dolphin (`d9d4e09`, runtime `org.kde.Platform/x86_64/6.11`) and the Flathub tip
+`27b6ccc` of the same version, 2609b. The decoy home held a copy of Dolphin's config, a link to
+`~/.local/share/flatpak` and an intent of five entries (`GFX.ini`, `Dolphin.ini`). A `touch` inside
+the app's sandbox landed in the decoy's `.var/app` and not in the real one before anything was run.
+`--no-runtime-install` was given, so no runtime could be installed: the tip names the installed
+runtime branch, so none was needed.
+
+- `emukeep check-update dolphin --candidate`: pulled `27b6ccc` with
+  `flatpak update --user --noninteractive --no-deploy --commit=… app/org.DolphinEmu.dolphin-emu/x86_64/stable`,
+  checked it out whole with `ostree checkout -U` into the decoy's
+  `~/.cache/emukeep/candidates/dolphin/<commit>/`, ran it with `flatpak run --app-path` under
+  gamescope's headless backend, and reported all five entries kept, exit 0, 6.4 s. The report names
+  `installed 2609b (commit d9d4e09), candidate 2609b (commit 27b6ccc)`.
+- The checkout was gone afterwards. The same run stopped with SIGTERM once the sandbox was up
+  exited 2 ("the probe was interrupted and the build was killed"), left no Dolphin process, and the
+  checkout was gone too.
+- Afterwards the real active commit was still `d9d4e09`, the deploy folder held that commit only,
+  the deployed tree was identical (2,895 entries), and the 130 files of the real
+  `~/.var/app/org.DolphinEmu.dolphin-emu` hashed the same as before. Nothing was written to the real
+  `~/.cache`. The remote ref in the user installation's repo now names `27b6ccc`, which is why the
+  installed commit is read from the deployment's `active` link and not from `flatpak info`.
+- `flatpak update --no-deploy --commit` also pulls the app's related refs: the Locale extensions and
+  `org.kde.KStyle.Adwaita` 6.11, a new extension of the runtime. None of them is deployed
+  (`flatpak list` and `runtime/` are as before); they are only in the repo.
+- Costs, measured: `flatpak remote-info` 0.3 to 2.1 s, `flatpak remote-ls` of Flathub's apps 0.1 s
+  (from its cache), the pull 1.3 s with the objects in the repo, the checkout 0.2 s for 61 MB. The
+  caps are 30 s for asking the remote, 10 minutes for a pull, 30 minutes for a runtime install and
+  2 minutes for a checkout.
+- The first attempt, with no `XDG_RUNTIME_DIR` in the decoy's environment, ended with gamescope
+  aborting at start ("XDG_RUNTIME_DIR is invalid or not set"); the report said so as inconclusive
+  and nothing was left behind. A graphical session always has it.
+- `--runtime-version=<branch>` was not exercised against a real candidate on another runtime branch:
+  none is on Flathub for these apps today, and installing a runtime for real was out of bounds.
+  Research 2 observed the flag with an installed runtime and with a missing one.
+
 ## Limits
 
 - One machine, not a Steam Deck. [Research 20](20-headless-probing-steamos.md) covers what SteamOS
@@ -83,3 +122,5 @@ with a test that fails without the fix.
 - No real run came out affected: no candidate available that day renamed or dropped a key the
   intent named. The classes are tested on the judge.
 - Ryubing's Flatpak is refused by design and was not installed.
+- Not run for real: a pull into the system installation (polkit; the tests cover its refusal as an
+  inconclusive probe), a runtime install, and a candidate on another runtime branch.

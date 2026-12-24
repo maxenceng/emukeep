@@ -18,7 +18,7 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
   #43 controller layouts and hotkey sets.
 - Done: phase 5, display and launch: #42 display detection and profile matching, #44
   `emukeep launch`.
-- Done: phase 6 so far: #45 `check-update` probe engine. Next: #46 Flatpak candidates. Build tickets #46–#50,
+- Done: phase 6 so far: #45 `check-update` probe engine, #46 Flatpak candidates. Next: #47 `update`. Build tickets #47–#50,
   #58–#63, #70, #75 and #76 are drafts.
 
 ## Phase 0: import design (done)
@@ -73,7 +73,7 @@ scripts and padquit can be deleted.
 ## Phase 6: updates
 
 - [x] #45 `check-update` probe engine
-- [ ] #46 Flatpak candidates
+- [x] #46 Flatpak candidates
 - [ ] #47 `emukeep update` and rollback
 
 **Done when** emu-update.sh and its timer can be deleted. Needs phases 2–3, not 4–5.

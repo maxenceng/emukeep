@@ -12,6 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::{binary, ini};
+use crate::adapters::Deployment;
 use crate::adapters::Shipped as SdlShipped;
 use crate::adapters::build::{self, Shape};
 use crate::adapters::content::Resource;
@@ -84,6 +85,8 @@ pub(super) struct Location {
     /// The data root DuckStation reads on the other side of `XDG_CONFIG_HOME`, which a tool that
     /// does not look at the variable may write to; none for the Flatpak, whose variable is its own.
     other_root: Option<PathBuf>,
+    /// Where the app is deployed, for a Flatpak.
+    deployment: Option<Deployment>,
 }
 
 /// The folders DuckStation reads per-game files from, where `settings.ini [Folders]` has moved
@@ -105,6 +108,7 @@ pub(super) fn locations(host: &Host) -> Vec<Location> {
     let mut found = Vec::new();
     for image in appimage::named(&host.home.join("Applications"), "duckstation") {
         found.push(Location {
+            deployment: None,
             origin: Origin::AppImage(image),
             data_root: root.clone(),
             other_root: Some(other.clone()),
@@ -112,7 +116,8 @@ pub(super) fn locations(host: &Host) -> Vec<Location> {
     }
     for active in flatpak::active_deployments(host, APP_ID) {
         found.push(Location {
-            origin: Origin::Flatpak(active.join("files")),
+            origin: Origin::Flatpak(active.path.join("files")),
+            deployment: Some(active.deployment),
             data_root: host
                 .home
                 .join(".var/app")
@@ -123,6 +128,7 @@ pub(super) fn locations(host: &Host) -> Vec<Location> {
     }
     if let Some(binary) = native_binary(host) {
         found.push(Location {
+            deployment: None,
             origin: Origin::Native(binary),
             data_root: root,
             other_root: Some(other),
@@ -180,7 +186,7 @@ impl Location {
     pub fn start(&self) -> Option<StartCommand> {
         Some(match &self.origin {
             Origin::AppImage(image) => StartCommand::program(image),
-            Origin::Flatpak(_) => StartCommand::flatpak(APP_ID),
+            Origin::Flatpak(_) => StartCommand::flatpak(APP_ID, self.deployment.clone()),
             Origin::Native(binary) => StartCommand::program(binary),
         })
     }

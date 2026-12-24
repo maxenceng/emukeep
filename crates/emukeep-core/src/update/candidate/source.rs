@@ -48,7 +48,8 @@ const fn github(name: &'static str, repo: &'static str, pick: Pick) -> Channel {
     }
 }
 
-/// The emulator's source, or `None` when it has no build to download that is not a Flatpak's.
+/// The emulator's source for a program install, or `None` when it has no release to download: a
+/// Flatpak's candidate is a Flathub commit, which is not a release's file.
 pub fn of(emulator: &str) -> Option<Source> {
     Some(match emulator {
         "cemu" => Source {

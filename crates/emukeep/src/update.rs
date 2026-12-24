@@ -7,12 +7,14 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
-use emukeep_core::adapters::AdapterRegistry;
-use emukeep_core::doctor::{self, FLATPAK_MINIMUM, Feature, Gate, Targets, UpdateTools};
+use emukeep_core::adapters::{Adapter, AdapterRegistry, Installation};
+use emukeep_core::doctor::{
+    self, FLATPAK_MINIMUM, Feature, Gate, RuntimeNeed, Targets, UpdateTools,
+};
 use emukeep_core::intent::{Intent, TargetKind};
 use emukeep_core::update::{
-    self, Budget, Candidate, Fetcher, Interrupt, Report, SystemClock, SystemHttp, SystemLauncher,
-    SystemWatcher,
+    self, Budget, Candidate, Fetcher, Flathub, Interrupt, Obtained, Report, SystemClock,
+    SystemFlatpak, SystemHttp, SystemLauncher, SystemWatcher,
 };
 
 /// How long a probe runs before it is killed, when `--timeout` does not say.
@@ -23,6 +25,8 @@ pub struct Args<'a> {
     pub emulator: &'a str,
     pub build: Option<&'a Path>,
     pub candidate: bool,
+    /// Whether a runtime branch the candidate needs may be installed for real.
+    pub install_runtimes: bool,
     pub json: bool,
     pub timeout: Duration,
 }
@@ -68,6 +72,32 @@ impl UpdateTools for SystemTools {
             }
         }
         update::free_space(&at)
+    }
+
+    fn ostree(&self) -> Result<(), String> {
+        if !self.asked {
+            return Err(NOT_ASKED.to_owned());
+        }
+        update::ostree_available()
+    }
+
+    fn tip_runtime(
+        &self,
+        installation: Installation,
+        app_ref: &str,
+    ) -> Result<Option<RuntimeNeed>, String> {
+        if !self.asked {
+            return Err(NOT_ASKED.to_owned());
+        }
+        let never = || false;
+        doctor::tip_runtime(&SystemFlatpak::new(&never), installation, app_ref)
+    }
+
+    fn free_space_at(&self, path: &Path) -> Result<u64, String> {
+        if !self.asked {
+            return Err(NOT_ASKED.to_owned());
+        }
+        update::free_space(path)
     }
 }
 
@@ -169,10 +199,18 @@ fn probe(
     let Some(adapter) = registry.adapter(name, target) else {
         return refuse(format!("emukeep has no adapter for {name}"));
     };
-    let candidate = match args.build {
-        Some(path) => Candidate::local(path),
-        None => match channel_candidate(intent, name) {
-            Ok(candidate) => candidate,
+    // Caught before anything is fetched: a pull or a checkout stopped by Ctrl-C or SIGTERM still
+    // ends cleanly.
+    let interrupt = match Interrupt::catch() {
+        Ok(interrupt) => interrupt,
+        Err(why) => return Report::inconclusive(name, why),
+    };
+    let interrupted = || interrupt.came();
+    let flathub = SystemFlatpak::new(&interrupted);
+    let obtained = match args.build {
+        Some(path) => Obtained::kept(Candidate::local(path)),
+        None => match followed_candidate(intent, adapter.as_ref(), name, &flathub, &interrupted) {
+            Ok(obtained) => obtained,
             Err(report) => return *report,
         },
     };
@@ -186,35 +224,43 @@ fn probe(
         )),
         Err(why) => Err(why),
     };
-    let interrupt = match Interrupt::catch() {
-        Ok(interrupt) => interrupt,
-        Err(why) => return Report::inconclusive(name, why),
-    };
     let launcher = SystemLauncher::new();
     let clock = SystemClock::new();
-    update::check(
+    let report = update::check(
         intent,
         adapter.as_ref(),
         &update::Request {
             target: name,
-            candidate: &candidate,
+            candidate: &obtained.candidate,
             timeout: args.timeout,
             home,
             env: &env,
             scratch: &scratch,
             flatpak: &flatpak,
+            install_runtimes: args.install_runtimes,
+            flathub: &flathub,
         },
         &update::Ports {
             launcher: &launcher,
             watcher: &SystemWatcher,
             clock: &clock,
-            interrupted: &|| interrupt.came(),
+            interrupted: &interrupted,
         },
-    )
+    );
+    // The checkout of a Flathub commit goes whatever the result.
+    obtained.finish(report)
 }
 
-/// The candidate of the emulator's channel, fetched into the cache, or the report to give instead.
-fn channel_candidate(intent: &Intent, name: &str) -> Result<Candidate, Box<Report>> {
+/// The candidate of the install `launch` starts, into the cache: a Flathub commit for a Flatpak,
+/// the release of the emulator's channel for a program. The report to give instead when there is
+/// none.
+fn followed_candidate(
+    intent: &Intent,
+    adapter: &dyn Adapter,
+    name: &str,
+    flathub: &SystemFlatpak<'_>,
+    interrupted: &dyn Fn() -> bool,
+) -> Result<Obtained, Box<Report>> {
     let cache = cache_root().join("candidates");
     let token = token();
     let free = |path: &Path| {
@@ -222,14 +268,20 @@ fn channel_candidate(intent: &Intent, name: &str) -> Result<Candidate, Box<Repor
         while !at.exists() && at.pop() {}
         update::free_space(&at)
     };
-    Candidate::from_channel(
+    Candidate::following(
         intent,
+        adapter,
         name,
         &Fetcher {
             cache: &cache,
             token: token.as_deref(),
             free: &free,
             http: &SystemHttp,
+        },
+        &Flathub {
+            cache: &cache,
+            flatpak: flathub,
+            interrupted,
         },
     )
 }
