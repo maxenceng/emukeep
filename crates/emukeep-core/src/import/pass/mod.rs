@@ -13,6 +13,7 @@ mod importer;
 mod item;
 mod lock;
 mod log;
+mod named;
 mod names;
 mod report;
 mod settle;

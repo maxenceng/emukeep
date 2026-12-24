@@ -36,6 +36,15 @@ pub fn run(intent: &Intent, machine: &Machine<'_>, request: &Request<'_>) -> Rep
             system: watch.system,
         });
     }
+    let named = match &request.selection {
+        Selection::Watching => None,
+        Selection::Items { paths, system } => {
+            match super::named::resolve(intent, machine, home, paths, *system) {
+                Ok(items) => Some(items),
+                Err(why) => return Report::refused(why),
+            }
+        }
+    };
     let lock = match Lock::try_acquire(request.paths.lock) {
         Ok(Some(lock)) => lock,
         Ok(None) => {
@@ -52,12 +61,12 @@ pub fn run(intent: &Intent, machine: &Machine<'_>, request: &Request<'_>) -> Rep
         log: Log::at(request.paths.log, machine.clock),
         report: Report::default(),
     };
-    match &request.selection {
-        Selection::Watching => {
+    match named {
+        None => {
             sweep.report.unsupported = unsupported;
             sweep.watch(&watched);
         }
-        Selection::Items { .. } => {}
+        Some(items) => sweep.named(&items),
     }
     sweep.finish(intent);
     drop(lock);
@@ -184,15 +193,39 @@ impl Sweep<'_> {
                 }
             }
         }
-        let _ = intent;
+        if !self.report.interrupted {
+            self.merge_discs(intent);
+        }
         if let Some(why) = self.log.broken.take() {
             self.report.warnings.push(why);
         }
     }
 }
 
+impl Sweep<'_> {
+    /// Runs `merge-discs` when the run was given it. What it says is logged; a refusal is no
+    /// failure of the import.
+    fn merge_discs(&mut self, intent: &Intent) {
+        let Some(merge) = &self.machine.merge else {
+            return;
+        };
+        let result = super::super::merge_discs(intent, merge.machine, merge.request);
+        let said = super::super::text(&result);
+        let worth_saying = result.refusal.is_some()
+            || result.interrupted
+            || result
+                .systems
+                .iter()
+                .any(|system| !system.outcomes.is_empty());
+        if worth_saying {
+            self.note(Level::Info, &format!("merge-discs: {}", said.trim_end()));
+            self.report.merge = Some(said);
+        }
+    }
+}
+
 /// `folder` with a leading `~/` taken as the home.
-fn expand(folder: &str, home: &std::path::Path) -> PathBuf {
+pub(super) fn expand(folder: &str, home: &std::path::Path) -> PathBuf {
     match folder.strip_prefix("~/") {
         Some(rest) => home.join(rest),
         None => PathBuf::from(folder),
