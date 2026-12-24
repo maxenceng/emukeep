@@ -308,3 +308,36 @@ fn a_7z_that_never_finishes_is_stopped_at_its_cap_and_the_archive_fails() {
     );
     assert!(rig.names("Downloads/switch").is_empty(), "scratch removed");
 }
+
+#[test]
+fn an_archive_whose_every_find_failed_goes_to_the_failed_folder_whole_and_nothing_is_trashed() {
+    let rig = Rig::new();
+    let tools = tempfile::tempdir().expect("tools");
+    let seven = fake_7z(tools.path(), "");
+    rig.put("switch", "Game.part1.rar", "Game.bad\n");
+    rig.put("switch", "Game.part2.rar", "x");
+
+    let go = rig.go().importing(&["switch"]).extractor(&seven.program);
+    let report = go.run();
+
+    assert_eq!(rig.failed("switch"), ["Game.part1.rar", "Game.part2.rar"]);
+    assert!(rig.trashed().is_empty(), "{:?}", rig.trashed());
+    assert!(rig.names("Downloads/switch").is_empty());
+    assert_eq!(report.failed.len(), 1, "{report:?}");
+    assert_eq!(report.failed[0].reason, "Game.bad is broken");
+}
+
+#[test]
+fn an_archive_with_one_find_imported_and_one_failed_sends_the_failed_one_and_trashes_the_archive() {
+    let rig = Rig::new();
+    let tools = tempfile::tempdir().expect("tools");
+    let seven = fake_7z(tools.path(), "");
+    rig.put("switch", "Pack.zip", "Game.ok\nUpdate.bad\n");
+
+    let go = rig.go().importing(&["switch"]).extractor(&seven.program);
+    let report = go.run();
+
+    assert_eq!(rig.failed("switch"), ["Update.bad"]);
+    assert_eq!(rig.trashed(), ["Pack.zip"]);
+    assert_eq!(report.done, ["imported Game.ok"]);
+}

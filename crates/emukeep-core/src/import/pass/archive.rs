@@ -43,9 +43,10 @@ impl Run<'_> {
     }
 
     /// Extracts the archive whose first volume is `first`, with the later `parts` beside it, and
-    /// imports what is in it. The archive and its volumes are consumed only when the importer
-    /// found something; they go to the failed folder when `7z` cannot extract them or nothing in
-    /// them is usable; an interruption leaves them where they are.
+    /// imports what is in it. The archive and its volumes are consumed when the importer
+    /// imported or skipped something; they go to the failed folder when `7z` cannot extract them,
+    /// nothing in them is usable or everything found failed; an interruption leaves them where
+    /// they are.
     pub(super) fn archive(
         &mut self,
         system: &str,
@@ -107,6 +108,7 @@ impl Run<'_> {
                         "archive contained no recognised game files",
                     ),
                     Handled::Interrupted => self.report.interrupted = true,
+                    Handled::Failed => self.send_archive_to_failed(system, first, parts),
                     Handled::Done => {
                         self.note_leftovers(&name, scratch.path());
                         self.consume(first);
@@ -132,7 +134,14 @@ impl Run<'_> {
         parts: &[std::path::PathBuf],
         reason: &str,
     ) {
-        self.fail(system, first, reason);
+        self.record_failure(first, reason);
+        self.send_archive_to_failed(system, first, parts);
+    }
+
+    /// Moves the archive and every volume to the failed folder. The failure itself is reported by
+    /// the caller.
+    fn send_archive_to_failed(&mut self, system: &str, first: &Path, parts: &[std::path::PathBuf]) {
+        self.send_to_failed(system, first);
         let name = display_name(first);
         for part in parts {
             // The archive is the failure; its volumes follow it without a failure of their own.

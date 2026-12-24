@@ -60,8 +60,11 @@ later part is never opened on its own. Only parts of the same kind make a set: `
 
 - **Imported:** the source goes to the Trash.
 - **Already in the library:** logged as skipped, and the source goes to the Trash.
-- **Not recognised, or failed:** it goes to `~/Downloads/emu-import-failed/<system>/`, with ` (2)`,
-  ` (3)` added when the name is taken. The reason goes to the log and the notification.
+- **Not recognised, or everything in it failed:** the whole item (an archive with all its volumes)
+  goes to `~/Downloads/emu-import-failed/<system>/`, with ` (2)`, ` (3)` added when the name is
+  taken, since that is what a retry starts from. Each reason goes to the log and the notification.
+- **Some of it imported, some failed:** the failed files go to the failed folder, and the rest of
+  the item goes to the Trash.
 
 The Trash is the freedesktop one, written by emukeep itself: `files/` and `info/<name>.trashinfo`
 in the home trash for a file on its filesystem, `$topdir/.Trash-$uid` for a file on another mount.

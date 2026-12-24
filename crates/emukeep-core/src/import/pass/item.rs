@@ -26,6 +26,8 @@ pub(super) enum Handled {
     Nothing,
     /// Something was found, and done with.
     Done,
+    /// Everything found failed: the whole item goes to the failed folder, as it was.
+    Failed,
     /// The run was interrupted before the importer was through.
     Interrupted,
 }
@@ -60,17 +62,20 @@ impl Run<'_> {
                 );
             }
             Handled::Interrupted => self.report.interrupted = true,
+            Handled::Failed => self.send_to_failed(system, path),
             Handled::Done => self.consume(path),
         }
     }
 
     /// Records what the importer found in `tree`, and moves to the failed folder what it failed.
-    /// A failed path outside `tree` is reported and left where it is: the pass moves nothing it
-    /// did not hand over.
+    /// When everything found failed, nothing is moved here: the caller sends the whole item to the
+    /// failed folder, since that is what a retry starts from. A failed path outside `tree` is
+    /// reported and left where it is: the pass moves nothing it did not hand over.
     pub(super) fn apply(&mut self, system: &str, tree: &Path, found: &[Found]) -> Handled {
         if found.is_empty() {
             return Handled::Nothing;
         }
+        let all_failed = found.iter().all(|one| matches!(one, Found::Failed { .. }));
         let mut interrupted = false;
         for one in found {
             match one {
@@ -81,6 +86,9 @@ impl Run<'_> {
                 Found::AlreadyInLibrary(what) => {
                     self.log.note(Level::Skip, what);
                     self.report.skipped.push(what.clone());
+                }
+                Found::Failed { path, reason } if all_failed && within(path, tree) => {
+                    self.record_failure(path, reason);
                 }
                 Found::Failed { path, reason } if within(path, tree) => {
                     self.fail(system, path, reason);
@@ -98,6 +106,8 @@ impl Run<'_> {
         }
         if interrupted {
             Handled::Interrupted
+        } else if all_failed {
+            Handled::Failed
         } else {
             Handled::Done
         }
@@ -110,7 +120,7 @@ impl Run<'_> {
     }
 
     /// Logs and reports that `path` failed, for `reason`.
-    fn record_failure(&mut self, path: &Path, reason: &str) {
+    pub(super) fn record_failure(&mut self, path: &Path, reason: &str) {
         let name = display_name(path);
         self.log.note(Level::Fail, &format!("{name}: {reason}"));
         self.report.failed.push(Failure {

@@ -14,7 +14,7 @@ pub enum Found {
     /// Already in the library: nothing was imported, and its source is consumed all the same.
     AlreadyInLibrary(String),
     /// Recognised and could not be imported. `path` is the file or folder at fault, inside the
-    /// tree: it goes to the failed folder.
+    /// tree: it goes to the failed folder, or the whole item does when everything found failed.
     Failed { path: PathBuf, reason: String },
     /// The run was interrupted before this was done. Whatever the importer had started is undone,
     /// and what it was working on is where it was.
@@ -26,7 +26,8 @@ pub trait Importer {
     /// Looks in `tree`, a file or a folder (extracted from an archive, or as it was downloaded),
     /// and imports whatever it recognises. Nothing found is an empty list. `title` is the name
     /// the download goes by, cleaned. An importer that moves what it imports leaves the rest in
-    /// place: the pass trashes what is left of the item once every found thing is done.
+    /// place: the pass trashes what is left of the item once every found thing is done and
+    /// something was imported or skipped.
     ///
     /// `interrupted` says whether the run was asked to stop; an importer that sees it undoes what
     /// it has half done and answers [`Found::Interrupted`].

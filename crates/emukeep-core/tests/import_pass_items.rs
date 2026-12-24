@@ -265,14 +265,42 @@ fn a_failed_path_outside_the_item_is_reported_and_left_where_it_is() {
     let report = rig.go().importers(importers).run();
 
     assert!(library.exists(), "the library file is not moved");
-    assert!(
-        rig.failed("switch").is_empty(),
-        "{:?}",
-        rig.failed("switch")
+    assert_eq!(
+        rig.failed("switch"),
+        ["Game.ok"],
+        "everything found failed, so the item it was handed goes whole, and only it"
     );
     assert_eq!(report.failed.len(), 1, "{report:?}");
     assert!(
         report.warnings.iter().any(|w| w.contains("outside")),
         "{report:?}"
     );
+}
+
+#[test]
+fn a_folder_whose_every_find_failed_goes_to_the_failed_folder_whole() {
+    let rig = Rig::new();
+    let folder = rig.watch("switch").join("Some Game");
+    fs::create_dir_all(&folder).expect("folder");
+    fs::write(folder.join("game.bad"), "x").expect("file");
+    fs::write(folder.join("readme.nfo"), "x").expect("file");
+    for path in [
+        folder.join("game.bad"),
+        folder.join("readme.nfo"),
+        folder.clone(),
+    ] {
+        support::pass::changed_at(&path, support::pass::start() - Duration::from_secs(3600));
+    }
+
+    let report = rig.go().importing(&["switch"]).run();
+
+    assert_eq!(rig.failed("switch"), ["Some Game"]);
+    assert_eq!(
+        rig.names("Downloads/emu-import-failed/switch/Some Game"),
+        ["game.bad", "readme.nfo"],
+        "the folder goes as it was"
+    );
+    assert!(rig.trashed().is_empty(), "{:?}", rig.trashed());
+    assert_eq!(report.failed.len(), 1, "{report:?}");
+    assert_eq!(report.failed[0].reason, "game.bad is broken");
 }

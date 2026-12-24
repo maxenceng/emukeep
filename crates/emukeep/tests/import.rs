@@ -196,3 +196,25 @@ fn install_watch_refuses_while_emuscripts_units_are_enabled() {
     );
     assert!(!home.path().join(".config/systemd/user").exists());
 }
+
+#[test]
+fn an_intent_doctor_refuses_stops_the_import_with_exit_1_and_touches_nothing() {
+    let home = home(&[]);
+    write(
+        home.path(),
+        ".config/emukeep/emukeep.toml",
+        "[import.watch]\nnes = \"~/Downloads/nes\"\n",
+    );
+    write(home.path(), "Downloads/switch/Game.nsp", "bytes");
+
+    let output = emukeep(home.path(), &["import"]);
+
+    assert_eq!(output.status.code(), Some(1), "{}", out(&output));
+    assert!(
+        out(&output).contains("`nes` is no system `import` handles"),
+        "{}",
+        out(&output)
+    );
+    assert!(home.path().join("Downloads/switch/Game.nsp").exists());
+    assert!(!home.path().join(".local/state/emukeep/import.log").exists());
+}
