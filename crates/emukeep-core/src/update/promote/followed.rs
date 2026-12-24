@@ -37,6 +37,13 @@ pub fn followed(
     let install = adapter
         .launched()
         .ok_or_else(|| format!("no install of {emulator} is found"))?;
+    // Nothing is promoted without `check-update`'s gate, so an install it cannot probe is not
+    // updated, whatever its kind.
+    if let Err(unsupported) = adapter.probe_recipe(&install) {
+        return Err(format!(
+            "check-update cannot probe this install of {emulator} ({unsupported}), and nothing is updated without it"
+        ));
+    }
     let promotable = match (&install.start, install.deployment()) {
         (Some(StartCommand::Flatpak { .. }), Some(deployment)) => {
             if let Some(origin) = deployment
@@ -58,7 +65,7 @@ pub fn followed(
             Promotable::Flatpak {
                 installation: deployment.installation,
                 app_ref,
-                commit: deployed.commit.clone(),
+                installed_commit: deployed.commit.clone(),
             }
         }
         (Some(StartCommand::Program { program, .. }), _)

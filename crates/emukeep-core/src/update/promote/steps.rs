@@ -14,11 +14,12 @@ use crate::update::report::Report;
 pub enum Promotable {
     /// A program build: an AppImage at `path`, which the candidate is renamed onto.
     Program { path: PathBuf },
-    /// A Flatpak from Flathub, deployed as `commit` of `app_ref` in `installation`.
+    /// A Flatpak from Flathub: `app_ref` in `installation`, deployed now as `installed_commit`,
+    /// which is what a failed promotion deploys again. The candidate's commit is the one promoted.
     Flatpak {
         installation: Installation,
         app_ref: String,
-        commit: String,
+        installed_commit: String,
     },
 }
 

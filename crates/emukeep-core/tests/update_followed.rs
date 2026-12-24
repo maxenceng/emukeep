@@ -109,9 +109,26 @@ fn a_flathub_install_is_promoted_by_its_commit_in_its_own_installation() {
         Promotable::Flatpak {
             installation: Installation::User,
             app_ref: "app/dev.eden_emu.eden/x86_64/stable".to_owned(),
-            commit,
+            installed_commit: commit,
         }
     );
+}
+
+#[test]
+fn a_flatpak_check_update_cannot_probe_is_not_updated_by_emukeep() {
+    let home = Home::from_fixture("ryubing-flatpak");
+    home.deploy_flatpak(
+        "io.github.ryubing.Ryujinx",
+        "stable",
+        &"cd".repeat(32),
+        "[Application]\nname=io.github.ryubing.Ryujinx\nruntime=org.freedesktop.Platform/x86_64/24.08\n",
+    );
+    let registry = registry(home.path(), StandIn::new());
+    let (_dir, intent) = intent(&registry, &[("emulators/ryubing.toml", "")]);
+
+    let why = followed(&registry, &intent, "ryubing").expect_err("left alone");
+
+    assert!(why.contains("cannot probe"), "{why}");
 }
 
 #[test]

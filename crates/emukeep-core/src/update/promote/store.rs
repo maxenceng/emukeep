@@ -26,6 +26,12 @@ impl Store {
     pub fn rollback(&self, emulator: &str) -> PathBuf {
         self.root.join("rollback").join(emulator)
     }
+
+    /// `staging/<emulator>`: what will be the rollback folder once the promotion under way has
+    /// been applied. A promotion that fails leaves the rollback folder to the last one that held.
+    pub fn staging(&self, emulator: &str) -> PathBuf {
+        self.root.join("staging").join(emulator)
+    }
 }
 
 impl Store {

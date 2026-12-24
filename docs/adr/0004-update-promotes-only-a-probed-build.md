@@ -50,9 +50,21 @@ not.
   run. A Flatpak deploy is not cut short by Ctrl-C: the run waits for it, then deploys the
   previous commit, because a deploy killed halfway would leave the installation in a state that
   cannot be described.
-- **The rollback store never offers the build that is installed.** It is emptied after a failed
-  promotion and after a rollback, so a second rollback refuses rather than reinstalling the same
-  build.
+- **The rollback store never offers the build that is installed, and a failure never loses it.**
+  A promotion keeps the build it replaces, its record and its config backup in a staging folder
+  (`staging/<emulator>`), which replaces the rollback folder by a rename only once `apply` has
+  succeeded. A failed promotion or `apply` deletes the staging folder and leaves the rollback to
+  the last promotion that held, since that one is still a build the user may want back. A
+  rollback empties the store, so a second rollback refuses rather than reinstalling the same build.
+- **The build on disk wins over a stale record.** A software centre, a `flatpak update` or EmuDeck
+  can replace a build without emukeep. When the installed record's sha256 or commit is not the
+  build on disk, the record is replaced by that build (as `unknown`) before it is kept as the
+  previous build, so a rollback puts back what was really there.
+- **An interruption is checked before the promotion too, and an interrupted run is no good run.**
+  An interrupted probe is inconclusive, which `--accept-inconclusive` would let through, so the run
+  stops before anything is promoted. Emulators the run did not reach are listed as interrupted, and
+  the run neither stamps the schedule nor exits 0: a shutdown that stops the timer does not push
+  updates back a week.
 - **An emulator whose processes cannot be listed is skipped like one that runs.** So is ES-DE: if
   the process list cannot be read, the run is postponed. A postponed run exits 0 and does not
   count for the schedule.

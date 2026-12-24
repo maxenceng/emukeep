@@ -38,6 +38,40 @@ fn a_backup_puts_every_file_back_as_it_was() {
 }
 
 #[test]
+fn a_config_the_user_linked_elsewhere_keeps_its_link() {
+    let home = tempfile::tempdir().expect("home");
+    let dotfiles = home.path().join("dotfiles");
+    fs::create_dir_all(&dotfiles).expect("dotfiles");
+    let real = dotfiles.join("settings.ini");
+    fs::write(&real, b"mine").expect("real");
+    let config = home.path().join("config");
+    fs::create_dir_all(&config).expect("config");
+    let settings = config.join("settings.ini");
+    std::os::unix::fs::symlink(&real, &settings).expect("link");
+    let store = Store::at(&home.path().join("state"));
+    let backup = Backup::take(
+        &store,
+        "20261224T100000Z",
+        "pcsx2",
+        "2.4.0",
+        std::slice::from_ref(&settings),
+    )
+    .expect("backed up");
+    fs::write(&settings, b"applied").expect("change through the link");
+
+    backup.restore().expect("restored");
+
+    assert!(
+        fs::symlink_metadata(&settings)
+            .expect("there")
+            .file_type()
+            .is_symlink(),
+        "the link is still a link"
+    );
+    assert_eq!(fs::read(&real).expect("read"), b"mine");
+}
+
+#[test]
 fn only_the_last_runs_are_kept() {
     let home = tempfile::tempdir().expect("home");
     let file = home.path().join("settings.ini");

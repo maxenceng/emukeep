@@ -124,7 +124,7 @@ impl Backup {
             } else {
                 match fs::remove_file(&saved.path) {
                     Ok(()) => Ok(()),
-                    Err(err) if err.kind() == ErrorKind::NotFound => Ok(()),
+                    Err(err) if crate::adapters::restore::absent(&err) => Ok(()),
                     Err(err) => Err(err.to_string()),
                 }
             };
@@ -224,8 +224,16 @@ fn runs(store: &Store) -> Result<Vec<PathBuf>, String> {
     Ok(runs)
 }
 
-/// Writes the bytes of `copy` to `path` through a temporary file beside it.
+/// Writes the bytes of `copy` to `path` through a temporary file beside it. A config the user
+/// linked elsewhere keeps its link: the bytes go to the file it points at, as `apply` writes them.
 fn put_back(copy: &Path, path: &Path) -> Result<(), String> {
+    let is_link = fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink());
+    let resolved = if is_link {
+        fs::canonicalize(path).ok()
+    } else {
+        None
+    };
+    let path = resolved.as_deref().unwrap_or(path);
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder).map_err(|err| err.to_string())?;
     }

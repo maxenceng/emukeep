@@ -42,7 +42,8 @@ needs a probe first, and these installs have none.
    renamed onto its path, in one rename. Launchers and `.desktop` files still point at the same
    path and are not touched. For a Flatpak, emukeep runs `flatpak update --commit=<probed commit>`
    in the app's own installation. The build it replaces is kept under
-   `~/.local/state/emukeep/rollback/<emulator>/`, with that run's config backup.
+   `~/.local/state/emukeep/rollback/<emulator>/`, with that run's config backup, once `apply`
+   has succeeded; until then the rollback to the last update that held stays where it is.
 8. Runs `apply` for the emulator. If `apply` fails, or Ctrl-C or SIGTERM comes during the
    promotion or `apply`, the previous build and the config backup are put back.
 9. Records the new build in `~/.local/state/emukeep/installed.toml`: its tag, sha256 (or commit),

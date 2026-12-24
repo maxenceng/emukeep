@@ -110,7 +110,7 @@ impl UpdateSteps for Rig {
                 promotable: Promotable::Flatpak {
                     installation: Installation::User,
                     app_ref: "app/dev.eden_emu.eden/x86_64/stable".to_owned(),
-                    commit: self.deployed.borrow().clone(),
+                    installed_commit: self.deployed.borrow().clone(),
                 },
                 version: Some("0.1.0".to_owned()),
                 files,

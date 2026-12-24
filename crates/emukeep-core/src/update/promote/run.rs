@@ -75,10 +75,11 @@ pub fn update_all(request: &UpdateRequest<'_>, machine: &UpdateMachine<'_>) -> U
         date: date(request.now),
     };
     for emulator in names(request, machine) {
-        if (machine.interrupted)() {
-            break;
-        }
-        let outcome = run.one(&emulator, &mut installed);
+        let outcome = if (machine.interrupted)() {
+            Outcome::Interrupted("not started: the run was interrupted".to_owned())
+        } else {
+            run.one(&emulator, &mut installed)
+        };
         report.emulators.push(Done { emulator, outcome });
     }
     if let Err(why) = installed.write(machine.store) {
@@ -183,7 +184,12 @@ impl Run<'_> {
             Ok(current) => current,
             Err(why) => return Outcome::Failed(why),
         };
-        if installed.get(emulator).is_none() {
+        // A record another tool made stale (a software centre, EmuDeck) names a build that is no
+        // longer there: the build on disk is what a rollback must put back.
+        if !installed
+            .get(emulator)
+            .is_some_and(|recorded| is_build(recorded, &current))
+        {
             installed.set(emulator, current.clone());
         }
         if is_same(
@@ -209,6 +215,10 @@ impl Run<'_> {
                 None
             }
         };
+        // An interrupted probe is inconclusive, which `--accept-inconclusive` would let through.
+        if (self.machine.interrupted)() {
+            return Outcome::Interrupted("the run was interrupted before the promotion".to_owned());
+        }
         let version = match &age {
             Age::Older(version) | Age::Newer(Some(version)) => Some(version.clone()),
             Age::Newer(None) => None,
@@ -261,9 +271,9 @@ impl Run<'_> {
                     InstalledBuild::unknown(Some(sha), None, &self.date)
                 }
             }
-            Promotable::Flatpak { commit, .. } => {
-                InstalledBuild::unknown(None, Some(commit.clone()), &self.date)
-            }
+            Promotable::Flatpak {
+                installed_commit, ..
+            } => InstalledBuild::unknown(None, Some(installed_commit.clone()), &self.date),
         })
     }
 
@@ -331,12 +341,17 @@ impl Run<'_> {
             Ok(backup) => backup,
             Err(why) => return Outcome::Failed(format!("the config backup failed: {why}")),
         };
-        let keep = machine.store.rollback(emulator);
-        if let Err(why) = keep_previous(&keep, &backup, emulator, previous) {
+        // The rollback folder keeps the last promotion that held until this one has: a failure
+        // below leaves the way back to it.
+        let staging = machine.store.staging(emulator);
+        if let Err(why) = keep_previous(&staging, &backup, emulator, previous) {
+            let _ = fs::remove_dir_all(&staging);
             return Outcome::Failed(format!("the rollback store could not be written: {why}"));
         }
         let promoted = match &followed.promotable {
-            Promotable::Program { path } => promote_program(path, &promotion.candidate.path, &keep),
+            Promotable::Program { path } => {
+                promote_program(path, &promotion.candidate.path, &staging)
+            }
             Promotable::Flatpak {
                 installation,
                 app_ref,
@@ -347,8 +362,7 @@ impl Run<'_> {
             },
         };
         if let Err(why) = promoted {
-            // What was kept is the build still installed: no rollback is offered to it.
-            let _ = fs::remove_dir_all(&keep);
+            let _ = fs::remove_dir_all(&staging);
             return Outcome::Failed(format!(
                 "the promotion failed, and the installed build is unchanged: {why}"
             ));
@@ -371,29 +385,41 @@ impl Run<'_> {
             return Outcome::Interrupted(put_back());
         }
         match applied {
-            Ok(_) => Outcome::Updated {
-                from,
-                to: promotion.built.version.clone(),
-                source: promotion.candidate.source.clone(),
-            },
+            Ok(_) => {
+                let source = match settle(&staging, &machine.store.rollback(emulator)) {
+                    Ok(()) => promotion.candidate.source.clone(),
+                    Err(why) => format!(
+                        "{}; the previous build could not be kept for a rollback: {why}",
+                        promotion.candidate.source
+                    ),
+                };
+                Outcome::Updated {
+                    from,
+                    to: promotion.built.version.clone(),
+                    source,
+                }
+            }
             Err(why) => Outcome::Failed(format!("apply failed: {why}; {}", put_back())),
         }
     }
 
     /// Puts the previous build and the config backup back, and says how that went.
     fn put_back(&self, emulator: &str, followed: &Followed, backup: &Backup) -> String {
-        let keep = self.machine.store.rollback(emulator);
+        let staging = self.machine.store.staging(emulator);
         let build = match &followed.promotable {
-            Promotable::Program { path } => restore_program(path, &keep),
+            Promotable::Program { path } => restore_program(path, &staging),
             Promotable::Flatpak {
                 installation,
                 app_ref,
-                commit,
-            } => self.machine.flatpak.deploy(*installation, app_ref, commit),
+                installed_commit,
+            } => self
+                .machine
+                .flatpak
+                .deploy(*installation, app_ref, installed_commit),
         };
         let config = backup.restore();
         if build.is_ok() {
-            let _ = fs::remove_dir_all(&keep);
+            let _ = fs::remove_dir_all(&staging);
         }
         match (build, config) {
             (Ok(()), Ok(())) => "the previous build and the config backup were put back".to_owned(),
@@ -410,18 +436,52 @@ impl Run<'_> {
     }
 }
 
-/// The record of the build being replaced, and its config backup, in the rollback store.
+/// The record of the build being replaced, and its config backup, in the staging folder; whatever
+/// an interrupted run left there goes first.
 fn keep_previous(
     keep: &Path,
     backup: &Backup,
     emulator: &str,
     previous: &InstalledBuild,
 ) -> Result<(), String> {
+    match fs::remove_dir_all(keep) {
+        Ok(()) => {}
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+        Err(err) => return Err(format!("{}: {err}", keep.display())),
+    }
     fs::create_dir_all(keep).map_err(|err| format!("{}: {err}", keep.display()))?;
     backup.keep_in(keep)?;
     let mut record = Installed::default();
     record.set(emulator, previous.clone());
     record.write_at(&keep.join(super::rollback::PREVIOUS))
+}
+
+/// Makes the staging folder the rollback folder, once its promotion has held. The old rollback
+/// folder is moved aside first, so the new one replaces it by a rename.
+fn settle(staging: &Path, keep: &Path) -> Result<(), String> {
+    let folder = keep
+        .parent()
+        .ok_or_else(|| format!("{} has no folder", keep.display()))?;
+    fs::create_dir_all(folder).map_err(|err| format!("{}: {err}", folder.display()))?;
+    let old = keep.with_extension("old");
+    let _ = fs::remove_dir_all(&old);
+    match fs::rename(keep, &old) {
+        Ok(()) => {}
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+        Err(err) => return Err(format!("{}: {err}", keep.display())),
+    }
+    fs::rename(staging, keep).map_err(|err| format!("{}: {err}", keep.display()))?;
+    let _ = fs::remove_dir_all(&old);
+    Ok(())
+}
+
+/// Whether `recorded` is the build `current` found on disk: the same file, or the same commit.
+fn is_build(recorded: &InstalledBuild, current: &InstalledBuild) -> bool {
+    match (&current.sha256, &current.commit) {
+        (Some(sha), _) => recorded.sha256.as_ref() == Some(sha),
+        (None, Some(commit)) => recorded.commit.as_ref() == Some(commit),
+        (None, None) => false,
+    }
 }
 
 /// Whether the candidate is the build `current` records.

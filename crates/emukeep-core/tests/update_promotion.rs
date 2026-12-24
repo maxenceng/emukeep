@@ -37,6 +37,7 @@ struct Rig {
     candidate_tag: RefCell<String>,
     older: RefCell<bool>,
     interrupt_at_apply: RefCell<bool>,
+    interrupt_at_probe: RefCell<bool>,
     interrupted: RefCell<bool>,
     notes: RefCell<Vec<(Urgency, String, String)>>,
 }
@@ -70,6 +71,7 @@ impl Rig {
             candidate_tag: RefCell::new("v2.7".to_owned()),
             older: RefCell::new(false),
             interrupt_at_apply: RefCell::new(false),
+            interrupt_at_probe: RefCell::new(false),
             interrupted: RefCell::new(false),
             notes: RefCell::default(),
         }
@@ -162,7 +164,7 @@ impl UpdateSteps for Rig {
                 promotable: Promotable::Flatpak {
                     installation: Installation::System,
                     app_ref: "app/dev.eden_emu.eden/x86_64/stable".to_owned(),
-                    commit: COMMIT_OLD.to_owned(),
+                    installed_commit: COMMIT_OLD.to_owned(),
                 },
                 version: Some("0.1.0".to_owned()),
                 files,
@@ -221,6 +223,13 @@ impl UpdateSteps for Rig {
     }
 
     fn probe(&self, emulator: &str, _: &Candidate) -> Report {
+        if *self.interrupt_at_probe.borrow() {
+            *self.interrupted.borrow_mut() = true;
+            return Report::inconclusive(
+                emulator,
+                "the probe was interrupted and the build was killed",
+            );
+        }
         self.verdicts
             .borrow()
             .get(emulator)
@@ -550,10 +559,88 @@ fn an_interruption_during_apply_puts_the_build_and_the_config_back_and_stops() {
         matches!(outcome(&report, "cemu"), Outcome::Interrupted(why) if why.contains("put back")),
         "{report:?}"
     );
-    assert_eq!(report.emulators.len(), 1, "eden is not started");
+    assert!(
+        matches!(outcome(&report, "eden"), Outcome::Interrupted(why) if why.contains("not started")),
+        "eden is listed as not started: {report:?}"
+    );
     assert_eq!(rig.installed(), b"cemu 2.6");
     assert_eq!(rig.config(), b"<fullscreen>true</fullscreen>");
     assert_eq!(report.exit_code(), 1);
+    assert!(
+        !report.good(),
+        "an interrupted run does not count for the schedule"
+    );
+}
+
+#[test]
+fn an_interrupted_probe_promotes_nothing_even_when_inconclusive_is_accepted() {
+    let rig = Rig::new();
+    *rig.interrupt_at_probe.borrow_mut() = true;
+
+    let report = rig.run_with(&["cemu", "eden"], &FakeFlatpak::default(), true, false);
+
+    assert!(
+        matches!(outcome(&report, "cemu"), Outcome::Interrupted(_)),
+        "{report:?}"
+    );
+    assert!(
+        matches!(outcome(&report, "eden"), Outcome::Interrupted(_)),
+        "{report:?}"
+    );
+    assert_eq!(rig.installed(), b"cemu 2.6");
+    assert!(rig.applied.borrow().is_empty());
+    assert!(!rig.store.staging("cemu").exists());
+    assert!(!report.good());
+}
+
+#[test]
+fn a_record_another_tool_made_stale_is_replaced_by_the_build_on_disk() {
+    let rig = Rig::new();
+    let stale = "0".repeat(64);
+    fs::create_dir_all(rig.store.root()).expect("store");
+    fs::write(
+        rig.store.installed(),
+        format!(
+            "[cemu]\nversion = \"v2.5\"\nsha256 = \"{stale}\"\nsource = \"GitHub release v2.5\"\ndate = \"2026-12-01T10:00:00Z\"\n"
+        ),
+    )
+    .expect("stale record");
+
+    let report = rig.run(&["cemu"], &FakeFlatpak::default());
+
+    assert!(
+        matches!(outcome(&report, "cemu"), Outcome::Updated { .. }),
+        "{report:?}"
+    );
+    let previous =
+        Installed::read_at(&rig.store.rollback("cemu").join("previous.toml")).expect("previous");
+    let previous = previous.get("cemu").expect("kept");
+    assert_eq!(previous.version, "unknown", "{previous:?}");
+    assert_ne!(previous.sha256.as_deref(), Some(stale.as_str()));
+}
+
+#[test]
+fn a_failed_promotion_keeps_the_rollback_to_the_last_one_that_held() {
+    let rig = Rig::new();
+    let keep = rig.store.rollback("cemu");
+    fs::create_dir_all(&keep).expect("kept");
+    fs::write(keep.join("build"), b"cemu 2.5").expect("kept build");
+    fs::write(keep.join("previous.toml"), b"kept record").expect("kept record");
+    rig.apply_fails.borrow_mut().push("cemu".to_owned());
+
+    let report = rig.run(&["cemu"], &FakeFlatpak::default());
+
+    assert!(
+        matches!(outcome(&report, "cemu"), Outcome::Failed(_)),
+        "{report:?}"
+    );
+    assert_eq!(rig.installed(), b"cemu 2.6");
+    assert_eq!(fs::read(keep.join("build")).expect("kept"), b"cemu 2.5");
+    assert_eq!(
+        fs::read(keep.join("previous.toml")).expect("kept"),
+        b"kept record"
+    );
+    assert!(!rig.store.staging("cemu").exists());
 }
 
 #[test]
