@@ -63,6 +63,7 @@ fn system<'a>(
 #[test]
 fn the_remote_is_asked_for_the_ref_in_the_installation_in_the_c_locale_and_its_commit_and_runtime_are_read()
  {
+    let _turn = one_at_a_time();
     let dir = tempfile::tempdir().expect("dir");
     let (flatpak, log) = logging(dir.path(), INFO);
     let port = system(&flatpak, Waits::default(), &|| false);
