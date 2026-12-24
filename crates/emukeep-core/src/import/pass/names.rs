@@ -1,0 +1,231 @@
+//! What a name in a watch folder says: a download that is not finished, and the volumes of an
+//! archive.
+
+/// Suffixes a downloader gives a file until it is whole.
+const PARTIAL: [&str; 7] = [
+    ".part",
+    ".crdownload",
+    ".tmp",
+    ".download",
+    ".!qb",
+    ".aria2",
+    ".opdownload",
+];
+
+/// Whether `name` is a download that is not finished.
+pub(super) fn is_partial(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    PARTIAL.iter().any(|suffix| lower.ends_with(suffix))
+}
+
+/// The digits that end `text` after `prefix_end`, as a number, when `text[prefix_end..]` is all
+/// digits and at least `least` of them.
+fn number(text: &str, least: usize) -> Option<u64> {
+    (text.len() >= least && !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| text.parse().ok())
+        .flatten()
+}
+
+/// What an archive name is cut into: the name of the set it belongs to, and which volume it is.
+/// `number` is 1 for the first volume.
+struct Volume {
+    base: String,
+    number: u64,
+    /// Whether the name ends in an extension that only an archive has: `.zip`, `.7z`, `.rar` or a
+    /// volume suffix.
+    archive: bool,
+}
+
+/// Cuts `name` into the set it belongs to and its volume, `None` when it is no archive file.
+fn volume_of(name: &str) -> Option<Volume> {
+    let lower = name.to_lowercase();
+    // `.partN.rar`, then plain `.rar`, then the `.7z`, `.zip` and bare numbered volumes.
+    if let Some(stem) = lower.strip_suffix(".rar") {
+        if let Some((base, digits)) = stem.rsplit_once(".part")
+            && let Some(n) = number(digits, 1)
+        {
+            return Some(Volume {
+                base: base.to_owned(),
+                number: n,
+                archive: true,
+            });
+        }
+        return Some(Volume {
+            base: stem.to_owned(),
+            number: 1,
+            archive: true,
+        });
+    }
+    for single in [".7z", ".zip"] {
+        if let Some(stem) = lower.strip_suffix(single) {
+            return Some(Volume {
+                base: stem.to_owned(),
+                number: 1,
+                archive: true,
+            });
+        }
+    }
+    let (stem, extension) = lower.rsplit_once('.')?;
+    // `.r00` and `.z01`: the old RAR and split zip volumes, which follow `.rar` and `.zip`.
+    if let Some(digits) = extension
+        .strip_prefix('r')
+        .or_else(|| extension.strip_prefix('z'))
+        && digits.len() == 2
+        && let Some(n) = number(digits, 2)
+    {
+        return Some(Volume {
+            base: stem.to_owned(),
+            number: n + 2,
+            archive: true,
+        });
+    }
+    // `.001`, `.002`: volumes of a split archive, whose name may keep `.7z` or `.zip` before them.
+    let n = number(extension, 3)?;
+    let base = stem
+        .strip_suffix(".7z")
+        .or_else(|| stem.strip_suffix(".zip"))
+        .unwrap_or(stem);
+    Some(Volume {
+        base: base.to_owned(),
+        number: n,
+        archive: true,
+    })
+}
+
+/// The name of the set when `name` is the first volume of an archive, or a whole one:
+/// `Game.zip`, `Game.7z`, `Game.rar`, `Game.part1.rar`, `Game.7z.001`, `Game.zip.001`, `Game.001`.
+pub(super) fn archive_base(name: &str) -> Option<String> {
+    volume_of(name)
+        .filter(|volume| volume.archive && volume.number == 1)
+        .map(|volume| volume.base)
+}
+
+/// Whether `name` is a volume after the first, which is never opened on its own: `Game.part2.rar`,
+/// `Game.r00`, `Game.z01`, `Game.002`, `Game.7z.002`.
+pub(super) fn is_later_volume(name: &str) -> bool {
+    volume_of(name).is_some_and(|volume| volume.number > 1)
+}
+
+/// The names among `names` that are later volumes of the set the first volume `first` belongs to.
+pub(super) fn later_volumes_of<'a>(
+    first: &str,
+    names: impl IntoIterator<Item = &'a str>,
+) -> Vec<String> {
+    let Some(base) = archive_base(first) else {
+        return Vec::new();
+    };
+    names
+        .into_iter()
+        .filter(|name| volume_of(name).is_some_and(|v| v.number > 1 && v.base == base))
+        .map(str::to_owned)
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_download_in_progress_is_known_by_its_suffix_in_any_case() {
+        for name in [
+            "a.nsp.part",
+            "a.nsp.CRDOWNLOAD",
+            "a.tmp",
+            "a.download",
+            "a.!qB",
+            "a.aria2",
+            "a.opdownload",
+        ] {
+            assert!(is_partial(name), "{name}");
+        }
+        for name in ["a.nsp", "party.zip", "a.part1.rar", "tmp"] {
+            assert!(!is_partial(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_first_volume_names_its_set() {
+        for (name, base) in [
+            ("Game.zip", "game"),
+            ("Game.7z", "game"),
+            ("Game.RAR", "game"),
+            ("Game.part1.rar", "game"),
+            ("Game.part01.rar", "game"),
+            ("Game.7z.001", "game"),
+            ("Game.zip.001", "game"),
+            ("Game.001", "game"),
+        ] {
+            assert_eq!(archive_base(name).as_deref(), Some(base), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_later_volume_or_a_file_that_is_no_archive_is_not_a_first_volume() {
+        for name in [
+            "Game.part2.rar",
+            "Game.part10.rar",
+            "Game.r00",
+            "Game.z01",
+            "Game.002",
+            "Game.7z.003",
+            "Game.nsp",
+            "Game v1.20",
+            "Game.12",
+            "notes.txt",
+        ] {
+            assert_eq!(archive_base(name), None, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_later_volume_is_known_by_its_suffix() {
+        for name in [
+            "Game.part2.rar",
+            "Game.part02.rar",
+            "Game.part11.rar",
+            "Game.r00",
+            "Game.R01",
+            "Game.z01",
+            "Game.002",
+            "Game.010",
+            "Game.7z.002",
+            "Game.zip.002",
+        ] {
+            assert!(is_later_volume(name), "{name}");
+        }
+        for name in [
+            "Game.part1.rar",
+            "Game.rar",
+            "Game.001",
+            "Game v1.20",
+            "Game.12",
+            "Game.r1",
+            "Game.nsp",
+        ] {
+            assert!(!is_later_volume(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_later_volumes_of_a_set_are_the_siblings_of_its_name_only() {
+        let names = [
+            "Game.part1.rar",
+            "Game.part2.rar",
+            "Game.part3.rar",
+            "Other.part2.rar",
+            "Game.nsp",
+        ];
+        assert_eq!(
+            later_volumes_of("Game.part1.rar", names),
+            ["Game.part2.rar", "Game.part3.rar"]
+        );
+        let names = ["Game.rar", "GAME.R00", "Game.r01", "Game 2.r00"];
+        assert_eq!(later_volumes_of("Game.rar", names), ["GAME.R00", "Game.r01"]);
+        let names = ["Game.7z.001", "Game.7z.002", "Game.002"];
+        assert_eq!(
+            later_volumes_of("Game.7z.001", names),
+            ["Game.7z.002", "Game.002"]
+        );
+        assert_eq!(later_volumes_of("Game.nsp", ["Game.002"]), Vec::<String>::new());
+    }
+}
