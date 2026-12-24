@@ -122,6 +122,12 @@ impl AdapterRegistry {
         EsDeAdapter::new("esde", self.host.clone())
     }
 
+    /// The Eden adapter of this machine, whether or not the intent names it: `import` places
+    /// Switch updates and DLC where Eden looks for them.
+    pub fn eden(&self) -> EdenAdapter {
+        EdenAdapter::with_runtime("eden", self.host.clone(), self.appimages.clone())
+    }
+
     /// The RetroArch adapter of this machine, whether or not the intent names it.
     pub fn retroarch(&self) -> RetroArchAdapter {
         RetroArchAdapter::with_runtime("retroarch", self.host.clone(), self.appimages.clone())

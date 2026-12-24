@@ -24,6 +24,7 @@ pub mod probe;
 pub mod retroarch;
 pub mod rig;
 pub mod ryubing;
+pub mod switch;
 
 use emukeep_core::adapters::codec::Format;
 
