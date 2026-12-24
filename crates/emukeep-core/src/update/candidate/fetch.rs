@@ -50,7 +50,7 @@ pub fn fetch(settings: &Settings<'_>, http: &dyn Http) -> Result<Fetched, Failur
     let emulator = settings.emulator;
     let Some(source) = of(emulator) else {
         return Err(Failure::Refused(format!(
-            "{emulator} has no build to download that is not a Flatpak's: use --build"
+            "{emulator} has no release to download for a program install (only its Flatpak has a source, on Flathub): use --build"
         )));
     };
     let channel = source

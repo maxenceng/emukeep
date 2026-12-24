@@ -100,6 +100,7 @@ fn stable() -> UpdateChannel {
     UpdateChannel {
         name: "stable".to_owned(),
         pin: None,
+        named: true,
     }
 }
 
@@ -283,6 +284,7 @@ fn a_pin_asks_for_that_tag_and_a_missing_one_is_refused() {
     let channel = UpdateChannel {
         name: "stable".to_owned(),
         pin: Some("v2.5".to_owned()),
+        named: true,
     };
 
     let failure = fetch(&settings("cemu", &channel, cache.path(), &plenty), &server)

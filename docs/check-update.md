@@ -42,6 +42,11 @@ emukeep check-update azahar --build ~/Downloads/azahar.AppImage --json
 
 ## `--candidate`
 
+`--candidate` follows the install that `emukeep launch` starts, so a machine with a program and a
+Flatpak of the same emulator follows the Flatpak.
+
+### A program
+
 The channel comes from the intent:
 
 ```toml
@@ -54,11 +59,47 @@ The build is downloaded to `~/.cache/emukeep/candidates/<emulator>/<version>/` a
 sha256 GitHub publishes for the asset (Ryubing's Forgejo publishes none, so only its size is
 checked, and the report says so). A download that does not verify is deleted and refused.
 `GITHUB_TOKEN` is used when set, releases are cached by ETag, and an exhausted rate limit is
-reported with its reset time and never retried. Eden, Dolphin and RetroArch have no source that is
-not a Flatpak: use `--build`.
+reported with its reset time and never retried. Eden, Dolphin and RetroArch have no release to
+download for a program install: use `--build`.
+
+### A Flatpak
+
+The candidate is a Flathub commit of the installed ref (Eden, Dolphin and RetroArch, and Cemu,
+Azahar, PCSX2 and DuckStation when they are Flatpaks):
+
+- The channel is the branch the app is installed on. Leave `channel` out, or name that branch; any
+  other is refused (exit 3), listing the branches Flathub has. `pin` is a Flathub commit id, its 64
+  lowercase hexadecimal digits; without one the candidate is the tip of the branch.
+- Only Flathub is followed: an app installed from another remote is refused (exit 3) before
+  anything is asked, as is a pin Flathub does not have.
+- The commit is pulled with `flatpak update --no-deploy --commit=<commit> --noninteractive` in the
+  installation the app is in (`--user` or `--system`). The installed build and its active commit are
+  not changed. The commit stays in the installation's repo, so a later update does not download it
+  again.
+- The whole commit is checked out with `ostree checkout` into
+  `~/.cache/emukeep/candidates/<emulator>/<commit>/` and run with `flatpak run --app-path`. The
+  checkout is deleted when the probe ends, whatever the result, Ctrl-C and SIGTERM included.
+- When the tip, or the pinned commit, is the commit already installed, nothing is pulled or run:
+  exit 3, `nothing to probe: <commit> is the installed commit`. A pinned commit of an older version
+  is a downgrade and is refused; a new commit of the same version is probed.
+- When the candidate runs on another branch of the runtime than the installed app, that branch is
+  installed for real in the app's own installation, and the report says so with its download size.
+  `--no-runtime-install` installs nothing: the probe is then inconclusive (exit 2), naming the
+  runtime branch and its size. A branch that is already installed, in any installation, is used as
+  it is.
+- The probe is inconclusive when Flathub cannot be reached or the pull, the runtime install or the
+  checkout fails. A system installation asks polkit; with no prompt to answer (over SSH, in a timer)
+  the refusal is such a failure.
+- The candidate runs with the installed app's permissions, not its own.
+- The report names the installed commit and the candidate commit beside the versions, and `--json`
+  carries them as `installed_commit` and `candidate_commit`.
+
+Ryubing's Flatpak is refused before anything is fetched.
 
 ## What `doctor` checks
 
-Under `check-update / update`: gamescope with `--backend headless`, Flatpak 1.14.10 or newer when a
-probed target is a Flatpak, a channel the emulator's releases have, the GitHub API with its rate
-limit, and disk space for candidates.
+Under `check-update / update`: gamescope with `--backend headless`; for a target installed as a
+Flatpak, Flatpak 1.14.10 or newer, `ostree` on `PATH`, and, when the newest commit needs a runtime
+that is not installed, the room for it (a warning, giving its download size, when the installation
+is short of it); a channel the emulator's releases have (for a Flatpak, the installed branch); the
+GitHub API with its rate limit; and disk space for candidates.

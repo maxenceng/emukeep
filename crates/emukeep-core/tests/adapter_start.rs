@@ -105,9 +105,11 @@ fn a_flatpak_is_started_through_flatpak_run_with_its_app_id() {
 
         let found = installs(home.path(), name, Vec::new());
 
-        assert_eq!(
-            started(&found, InstallKind::Flatpak),
-            Some(StartCommand::flatpak(app_id)),
+        assert!(
+            matches!(
+                started(&found, InstallKind::Flatpak),
+                Some(StartCommand::Flatpak { app_id: ref id, .. }) if id == app_id
+            ),
             "{name}"
         );
     }

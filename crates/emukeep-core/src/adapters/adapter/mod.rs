@@ -12,6 +12,7 @@ pub use staged::{GameFiles, GlobalFiles, Mirrored, OpenFile, Run};
 
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, PadFacts, StagedFile};
 use super::display::{PackPresets, ProfileEntries};
+use super::flatpak::Deployment;
 use super::process::ProcessList;
 use super::sdl::SdlSource;
 use super::version::{Version, VersionScheme, VersionTables};
@@ -39,8 +40,12 @@ pub enum StartCommand {
     /// A program and the arguments it always gets: an AppImage run directly, an unpacked
     /// emulator's executable, a binary of the system, or a generic target's declared command.
     Program { program: PathBuf, args: Vec<String> },
-    /// `flatpak run <app_id>`.
-    Flatpak { app_id: String },
+    /// `flatpak run <app_id>`, with where the app is deployed. `None` for a start built by hand,
+    /// which is not read from an installation.
+    Flatpak {
+        app_id: String,
+        deployment: Option<Deployment>,
+    },
 }
 
 impl StartCommand {
@@ -52,10 +57,11 @@ impl StartCommand {
         }
     }
 
-    /// The Flatpak app `app_id`.
-    pub fn flatpak(app_id: impl Into<String>) -> Self {
+    /// The Flatpak app `app_id`, deployed as `deployment` says.
+    pub fn flatpak(app_id: impl Into<String>, deployment: Option<Deployment>) -> Self {
         Self::Flatpak {
             app_id: app_id.into(),
+            deployment,
         }
     }
 }
@@ -71,6 +77,31 @@ pub struct Install {
     /// How `launch` starts this install; `None` for one that is not started (a frontend's, or a
     /// generic target that names no command).
     pub start: Option<StartCommand>,
+}
+
+impl Install {
+    /// Where the install is deployed, when it is a Flatpak read from an installation.
+    pub fn deployment(&self) -> Option<&Deployment> {
+        match &self.start {
+            Some(StartCommand::Flatpak { deployment, .. }) => deployment.as_ref(),
+            _ => None,
+        }
+    }
+
+    /// The ref the install is deployed from (`app/<id>/<arch>/<branch>`), when it is a Flatpak
+    /// whose active deployment leads to one.
+    pub fn app_ref(&self) -> Option<String> {
+        let (Some(StartCommand::Flatpak { app_id, .. }), Some(deployment)) =
+            (&self.start, self.deployment())
+        else {
+            return None;
+        };
+        let deployed = deployment.deployed.as_ref()?;
+        Some(format!(
+            "app/{app_id}/{}/{}",
+            deployed.arch, deployed.branch
+        ))
+    }
 }
 
 /// Whether a target is running, which `apply` must know because most emulators rewrite their
@@ -328,6 +359,14 @@ pub trait Adapter {
 
     /// The installs found on this machine.
     fn installs(&self) -> Vec<Install>;
+
+    /// The install `launch` starts, and so the one an update follows: the first that has a way to
+    /// be started. A Flatpak comes before a program, as it does in [`installs`](Self::installs).
+    fn launched(&self) -> Option<Install> {
+        self.installs()
+            .into_iter()
+            .find(|install| install.start.is_some())
+    }
 
     /// The SDL `install` reads input through: the major version, the hints it sets, and the copy of
     /// libSDL3 it ships, which `pads` enumerates the connected pads with. `None` for a target that

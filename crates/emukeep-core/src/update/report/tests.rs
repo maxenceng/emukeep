@@ -180,3 +180,49 @@ fn a_refusal_in_json_names_its_reason() {
     );
     assert_eq!(json.get("exit_code").and_then(|v| v.as_i64()), Some(3));
 }
+
+const INSTALLED: &str = "d9d4e0994cd845e911622f1d5de8ecfda4658cfb9e3d49b166b1a74c169142a7";
+const CANDIDATE: &str = "27b6cccf96636d01c07580c429945f80b7c74773cd4f724bec75158749ef4b67";
+
+fn flathub_report() -> Report {
+    Report::judged(
+        "dolphin",
+        Builds::new(
+            "2609b",
+            "2609b",
+            "Flathub commit of org.DolphinEmu.dolphin-emu",
+        )
+        .commits(INSTALLED, CANDIDATE),
+        vec![judged("fps", Class::Kept)],
+    )
+}
+
+#[test]
+fn the_text_names_both_commits_beside_the_versions() {
+    let text = flathub_report().text();
+
+    assert!(
+        text.contains("installed 2609b (commit d9d4e09), candidate 2609b (commit 27b6ccc)"),
+        "{text}"
+    );
+}
+
+#[test]
+fn the_json_carries_both_commits_in_full_and_null_for_a_build_that_has_none() {
+    let json = parse(&flathub_report().json()).expect("valid json");
+
+    assert_eq!(
+        json.get("installed_commit").and_then(|v| v.as_str()),
+        Some(INSTALLED)
+    );
+    assert_eq!(
+        json.get("candidate_commit").and_then(|v| v.as_str()),
+        Some(CANDIDATE)
+    );
+    let plain = parse(&report(vec![judged("fps", Class::Kept)]).json()).expect("valid json");
+    assert!(
+        plain
+            .get("candidate_commit")
+            .is_some_and(|v| v.as_str().is_none())
+    );
+}

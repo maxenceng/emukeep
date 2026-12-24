@@ -28,6 +28,21 @@ impl Home {
     pub fn read(&self, relative: &str) -> String {
         super::read(&self.dir.path().join(relative))
     }
+
+    /// Gives the user installation's app `app_id` the shape Flatpak leaves it in: the deployment
+    /// under `x86_64/<branch>/<commit>`, `active` a link to the commit and `current` a link to the
+    /// branch, with `metadata` as the deployment's own. The fixtures keep a plain `current/active`.
+    pub fn deploy_flatpak(&self, app_id: &str, branch: &str, commit: &str, metadata: &str) {
+        let app = self.path().join(".local/share/flatpak/app").join(app_id);
+        let moved = app.join("x86_64").join(branch);
+        fs::create_dir_all(&moved).expect("create the branch");
+        fs::rename(app.join("current/active"), moved.join(commit)).expect("move the deployment");
+        fs::remove_dir(app.join("current")).expect("remove the plain current");
+        fs::write(moved.join(commit).join("metadata"), metadata).expect("write the metadata");
+        std::os::unix::fs::symlink(commit, moved.join("active")).expect("link active");
+        std::os::unix::fs::symlink(Path::new("x86_64").join(branch), app.join("current"))
+            .expect("link current");
+    }
 }
 
 fn copy_tree(from: &Path, to: &Path) {

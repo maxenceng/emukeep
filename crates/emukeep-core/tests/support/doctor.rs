@@ -8,13 +8,13 @@ use std::path::{Path, PathBuf};
 
 use emukeep_core::adapters::version::{self, VersionTables};
 use emukeep_core::adapters::{
-    Adapter, AdapterError, AdapterRegistry, IdRules, Install, InstallKind, OpenFile, ProbeRecipe,
-    ProcessList, RunState, Unsupported,
+    Adapter, AdapterError, AdapterRegistry, IdRules, Install, InstallKind, Installation, OpenFile,
+    ProbeRecipe, ProcessList, RunState, Unsupported,
 };
 use emukeep_core::apply::Adapters;
 use emukeep_core::display::{Detection, Output, Reading};
 use emukeep_core::doctor::{
-    self, AdapterSource, AutoMapFinding, Machine, Report, SdlFinding, UpdateTools,
+    self, AdapterSource, AutoMapFinding, Machine, Report, RuntimeNeed, SdlFinding, UpdateTools,
 };
 use emukeep_core::intent::{
     AdapterKind, Device, GpuClass, NativeKey, SemanticEntry, Target, TargetCatalog,
@@ -146,6 +146,11 @@ pub struct Tools {
     pub flatpak: Result<Vec<u64>, String>,
     pub github: Result<Budget, String>,
     pub space: Result<u64, String>,
+    pub ostree: Result<(), String>,
+    /// The runtime the tip of a Flatpak needs that is not installed, with its download size.
+    pub runtime: Result<Option<RuntimeNeed>, String>,
+    /// The bytes free in a Flatpak installation.
+    pub installation_space: Result<u64, String>,
 }
 
 impl Default for Tools {
@@ -159,6 +164,9 @@ impl Default for Tools {
                 resets: "2026-12-23 14:00:00 UTC".to_owned(),
             }),
             space: Ok(50_000_000_000),
+            ostree: Ok(()),
+            runtime: Ok(None),
+            installation_space: Ok(50_000_000_000),
         }
     }
 }
@@ -178,6 +186,18 @@ impl UpdateTools for Tools {
 
     fn free_space(&self) -> Result<u64, String> {
         self.space.clone()
+    }
+
+    fn ostree(&self) -> Result<(), String> {
+        self.ostree.clone()
+    }
+
+    fn tip_runtime(&self, _: Installation, _: &str) -> Result<Option<RuntimeNeed>, String> {
+        self.runtime.clone()
+    }
+
+    fn free_space_at(&self, _: &Path) -> Result<u64, String> {
+        self.installation_space.clone()
     }
 }
 

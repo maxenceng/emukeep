@@ -16,6 +16,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use super::{CONFIG, binary};
+use crate::adapters::Deployment;
 use crate::adapters::build::{self, Shape};
 use crate::adapters::locate::Located;
 use crate::adapters::version::{Version, VersionScheme};
@@ -59,6 +60,8 @@ pub(super) struct Location {
     base: PathBuf,
     /// The `Config.json` Ryubing reads.
     config: PathBuf,
+    /// Where the app is deployed, for a Flatpak.
+    deployment: Option<Deployment>,
 }
 
 pub(super) fn locations(host: &Host) -> Vec<Location> {
@@ -67,6 +70,7 @@ pub(super) fn locations(host: &Host) -> Vec<Location> {
         .unwrap_or_else(|| host.home.join(".config"))
         .join("Ryujinx");
     let in_standard = |origin| Location {
+        deployment: None,
         origin,
         config: standard.join(CONFIG),
         base: standard.clone(),
@@ -90,7 +94,8 @@ pub(super) fn locations(host: &Host) -> Vec<Location> {
         .join("config/Ryujinx");
     for active in flatpak::active_deployments(host, FLATPAK_ID) {
         found.push(Location {
-            origin: Origin::Flatpak(active.join("files")),
+            origin: Origin::Flatpak(active.path.join("files")),
+            deployment: Some(active.deployment),
             config: sandbox.join(CONFIG),
             base: sandbox.clone(),
         });
@@ -146,6 +151,7 @@ impl Location {
             base.join(CONFIG)
         };
         Self {
+            deployment: None,
             origin,
             base,
             config,
@@ -197,7 +203,7 @@ impl Location {
         Some(match &self.origin {
             Origin::Tarball(binary) | Origin::Native(binary) => StartCommand::program(binary),
             Origin::AppImage(image) => StartCommand::program(image),
-            Origin::Flatpak(_) => StartCommand::flatpak(FLATPAK_ID),
+            Origin::Flatpak(_) => StartCommand::flatpak(FLATPAK_ID, self.deployment.clone()),
         })
     }
 

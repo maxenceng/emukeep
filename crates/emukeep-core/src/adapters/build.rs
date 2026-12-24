@@ -21,6 +21,9 @@ pub enum BuildRun {
         app_id: String,
         app_path: PathBuf,
         command: String,
+        /// The runtime its metadata names (`org.kde.Platform/x86_64/6.11`), which a probe runs
+        /// the app on when it is not the installed app's.
+        runtime: Option<String>,
     },
 }
 
@@ -50,6 +53,7 @@ pub(super) enum Shape {
         files: PathBuf,
         app_id: String,
         command: String,
+        runtime: Option<String>,
     },
 }
 
@@ -93,6 +97,7 @@ pub(super) fn shape(
             files: path.join("files"),
             app_id,
             command,
+            runtime: application(&metadata, "runtime"),
         });
     }
     for prefix in [path.to_owned(), path.join("usr")] {
@@ -114,7 +119,7 @@ pub(super) fn shape(
 
 /// The value of `key` in the `[Application]` group of a Flatpak's `metadata` file: its `name`, the
 /// app id, or its `command`.
-fn application(metadata: &str, key: &str) -> Option<String> {
+pub(super) fn application(metadata: &str, key: &str) -> Option<String> {
     let mut in_application = false;
     for line in metadata.lines().map(str::trim) {
         if let Some(group) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
@@ -152,10 +157,12 @@ impl Shape {
                 files,
                 app_id,
                 command,
+                runtime,
             } => BuildRun::Flatpak {
                 app_id: app_id.clone(),
                 app_path: files.clone(),
                 command: command.clone(),
+                runtime: runtime.clone(),
             },
         }
     }

@@ -51,7 +51,8 @@ struct UserDirs {
 
 pub(super) fn detect(host: &Host) -> Vec<Found> {
     let mut found = Vec::new();
-    for active in flatpak::active_deployments(host, FLATPAK_ID) {
+    for flat in flatpak::active_deployments(host, FLATPAK_ID) {
+        let active = &flat.path;
         let version = read_version(&active.join("files").join(METAINFO));
         let user = host.home.join(".var/app").join(FLATPAK_ID);
         let dirs = UserDirs {
@@ -62,7 +63,7 @@ pub(super) fn detect(host: &Host) -> Vec<Found> {
         let mut one = found_at(
             (
                 InstallKind::Flatpak,
-                Some(StartCommand::flatpak(FLATPAK_ID)),
+                Some(StartCommand::flatpak(FLATPAK_ID, Some(flat.deployment))),
             ),
             version,
             &dirs,

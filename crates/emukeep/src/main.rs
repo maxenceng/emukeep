@@ -113,10 +113,16 @@ enum Command {
         /// A build you have: an AppImage, an unpacked folder or a Flatpak app folder.
         #[arg(long, value_name = "PATH")]
         build: Option<PathBuf>,
-        /// Download the build of the channel the intent's `[update.<emulator>]` names (`stable`
-        /// unless it says otherwise) and probe that.
+        /// Fetch the build of the install that `launch` starts and probe that: for a program, the
+        /// release of the channel the intent's `[update.<emulator>]` names (`stable` unless it says
+        /// otherwise); for a Flatpak, a Flathub commit of its installed ref, pulled without
+        /// deploying it.
         #[arg(long)]
         candidate: bool,
+        /// Do not install a runtime branch the candidate needs: the probe is inconclusive instead,
+        /// naming the branch and its size.
+        #[arg(long)]
+        no_runtime_install: bool,
         /// Print the report as JSON.
         #[arg(long)]
         json: bool,
@@ -196,6 +202,7 @@ fn main() -> ExitCode {
             emulator,
             build,
             candidate,
+            no_runtime_install,
             json,
             timeout,
         } => {
@@ -209,6 +216,7 @@ fn main() -> ExitCode {
                     emulator: &emulator,
                     build: build.as_deref(),
                     candidate,
+                    install_runtimes: !no_runtime_install,
                     json,
                     timeout: std::time::Duration::from_secs(timeout),
                 },

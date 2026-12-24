@@ -22,6 +22,20 @@ pub fn gamescope_headless() -> Result<(), String> {
     }
 }
 
+/// Whether `ostree` runs, which a Flatpak candidate needs to be checked out. The reason when it
+/// does not.
+pub fn ostree_available() -> Result<(), String> {
+    ostree_runs("ostree")
+}
+
+fn ostree_runs(program: &str) -> Result<(), String> {
+    match Command::new(program).arg("--version").output() {
+        Ok(output) if output.status.success() => Ok(()),
+        Ok(output) => Err(format!("{program} --version ended with {}", output.status)),
+        Err(err) => Err(format!("{program} cannot be run: {err}")),
+    }
+}
+
 /// The version `flatpak --version` prints, as its numbers.
 pub fn flatpak_version() -> Result<Vec<u64>, String> {
     let output = Command::new("flatpak")
@@ -47,7 +61,14 @@ pub fn free_space(path: &Path) -> Result<u64, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_flatpak;
+    use super::{ostree_runs, parse_flatpak};
+
+    #[test]
+    fn an_ostree_that_cannot_be_run_is_the_reason() {
+        let why = ostree_runs("/nonexistent/ostree").expect_err("no such program");
+
+        assert!(why.contains("cannot be run"), "{why}");
+    }
 
     #[test]
     fn a_flatpak_version_line_is_read_as_numbers() {

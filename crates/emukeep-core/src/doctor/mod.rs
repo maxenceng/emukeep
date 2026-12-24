@@ -16,7 +16,7 @@ use crate::intent::{self, Intent, Target, TargetCatalog};
 pub use pads::{AutoMapFinding, AutoMapState};
 pub use render::{check_text, json, text};
 pub use sdl::{SdlFinding, SdlInstall, SdlResult};
-pub use update::{FLATPAK_MINIMUM, UpdateTools};
+pub use update::{FLATPAK_MINIMUM, RuntimeNeed, UpdateTools, tip_runtime};
 
 mod display;
 mod pads;

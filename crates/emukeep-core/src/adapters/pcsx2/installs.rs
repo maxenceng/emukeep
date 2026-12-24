@@ -12,6 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::ini;
+use crate::adapters::Deployment;
 use crate::adapters::build::{self, Shape};
 use crate::adapters::content::Resource;
 use crate::adapters::locate::Located;
@@ -51,6 +52,8 @@ pub(super) struct Location {
     data_root: PathBuf,
     /// The binary found on `PATH`, for a native install: `Native` holds the prefix it is under.
     binary: Option<PathBuf>,
+    /// Where the app is deployed, for a Flatpak.
+    deployment: Option<Deployment>,
 }
 
 /// The folders PCSX2 reads per-game content from, where `PCSX2.ini [Folders]` has moved them or
@@ -71,6 +74,7 @@ pub(super) fn locations(host: &Host) -> Vec<Location> {
         .join("PCSX2");
     for image in appimage::named(&host.home.join("Applications"), "pcsx2") {
         found.push(Location {
+            deployment: None,
             origin: Origin::AppImage(image),
             data_root: xdg_root.clone(),
             binary: None,
@@ -78,7 +82,8 @@ pub(super) fn locations(host: &Host) -> Vec<Location> {
     }
     for active in flatpak::active_deployments(host, FLATPAK_ID) {
         found.push(Location {
-            origin: Origin::Flatpak(active.join("files")),
+            origin: Origin::Flatpak(active.path.join("files")),
+            deployment: Some(active.deployment),
             data_root: host
                 .home
                 .join(".var/app")
@@ -91,6 +96,7 @@ pub(super) fn locations(host: &Host) -> Vec<Location> {
         && let Some(prefix) = prefix_of(&binary)
     {
         found.push(Location {
+            deployment: None,
             origin: Origin::Native(prefix),
             data_root: xdg_root,
             binary: Some(binary),
@@ -148,7 +154,7 @@ impl Location {
     pub fn start(&self) -> Option<StartCommand> {
         match &self.origin {
             Origin::AppImage(image) => Some(StartCommand::program(image)),
-            Origin::Flatpak(_) => Some(StartCommand::flatpak(FLATPAK_ID)),
+            Origin::Flatpak(_) => Some(StartCommand::flatpak(FLATPAK_ID, self.deployment.clone())),
             Origin::Native(_) => self.binary.as_ref().map(StartCommand::program),
         }
     }

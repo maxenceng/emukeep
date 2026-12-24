@@ -9,26 +9,19 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::candidate::Candidate;
+use super::flatpak::Flatpak;
 use super::judge::{Facts, ReadBack, judge};
-use super::ports::{Display, Launch};
 use super::report::{Added, Builds, Judged, Report};
 use super::run::{Ports, execute};
+use super::runtime;
 use super::scratch::{Layout, Prepared, Snapshot, prepare};
+use super::start::{launch_for, prove_redirect, roots};
 use crate::adapters::codec::Codec;
 use crate::adapters::version::Version;
 use crate::adapters::{
-    Adapter, Build, BuildRun, Install, InstallKind, ProbeRecipe, StartCommand, StartMode,
-    WriteMoment, stage_for_probe,
+    Adapter, Build, BuildRun, Install, ProbeRecipe, WriteMoment, stage_for_probe,
 };
 use crate::intent::{Intent, NativeEntry, NativeKey, Value};
-
-/// The environment variables a probe redirects into the scratch.
-const REDIRECTED: [&str; 4] = [
-    "XDG_CONFIG_HOME",
-    "XDG_DATA_HOME",
-    "XDG_CACHE_HOME",
-    "XDG_STATE_HOME",
-];
 
 /// What the probe is asked.
 pub struct Request<'a> {
@@ -45,6 +38,11 @@ pub struct Request<'a> {
     /// The oldest Flatpak a probe may run, as the machine says it: `Err` with why, when it is too
     /// old or absent.
     pub flatpak: &'a dyn Fn() -> Result<(), String>,
+    /// Whether a runtime branch the candidate needs may be installed for real: `false` with
+    /// `--no-runtime-install`.
+    pub install_runtimes: bool,
+    /// Flatpak, asked for the runtime a candidate may need.
+    pub flathub: &'a dyn Flatpak,
 }
 
 /// Probes `request.candidate` against the intent's native entries for the target.
@@ -59,7 +57,7 @@ pub fn check(
         Ok(build) => build,
         Err(err) => return Report::refused(target, format!("not a build of {target}: {err}")),
     };
-    let install = match choose(adapter, &build) {
+    let install = match choose(adapter, &build, request.candidate.installation) {
         Ok(install) => install,
         Err(why) => return Report::refused(target, why),
     };
@@ -92,6 +90,11 @@ pub fn check(
         installed: install.version.as_ref().map(|v| text(Some(v))),
         candidate: build.version.as_ref().map(|v| text(Some(v))),
         source: request.candidate.source.clone(),
+        installed_commit: install
+            .deployment()
+            .and_then(|deployment| deployment.deployed.as_ref())
+            .map(|deployed| deployed.commit.clone()),
+        candidate_commit: request.candidate.commit.clone(),
     };
     if let (Some(installed), Some(candidate)) = (&install.version, &build.version)
         && candidate < installed
@@ -134,11 +137,27 @@ pub fn check(
         }
     };
     notes.extend(staged.warnings.clone());
+    let runtime = match runtime::prepare(
+        &install,
+        &build,
+        request.install_runtimes,
+        request.flathub,
+        ports.interrupted,
+    ) {
+        Ok(runtime) => runtime,
+        Err(why) => {
+            let mut report = Report::inconclusive(target, why).about(builds);
+            report.notes = notes;
+            return report;
+        }
+    };
+    notes.extend(runtime.notes);
     let report = probe(
         adapter,
         &install,
         &build,
         &recipe,
+        runtime.branch.as_deref(),
         staged,
         &Facts {
             tables: adapter.version_tables(),
@@ -163,10 +182,33 @@ pub fn check(
     }
 }
 
-/// The install the build is compared with: one of its own kind, or the only one.
-fn choose(adapter: &dyn Adapter, build: &Build) -> Result<Install, String> {
+/// The install the build is compared with: the one in the Flatpak installation a Flathub
+/// candidate was pulled into, else one of the build's own kind, or the only one.
+fn choose(
+    adapter: &dyn Adapter,
+    build: &Build,
+    installation: Option<crate::adapters::Installation>,
+) -> Result<Install, String> {
     let installs = adapter.installs();
     let name = adapter.target();
+    if let Some(installation) = installation {
+        return installs
+            .into_iter()
+            .find(|install| {
+                install
+                    .deployment()
+                    .is_some_and(|deployment| deployment.installation == installation)
+            })
+            .ok_or_else(|| {
+                format!(
+                    "{name} has no Flatpak install in the {} installation, which the candidate was pulled into",
+                    match installation {
+                        crate::adapters::Installation::User => "user",
+                        crate::adapters::Installation::System => "system",
+                    }
+                )
+            });
+    }
     let same: Vec<&Install> = installs
         .iter()
         .filter(|install| install.kind == build.kind)
@@ -222,44 +264,13 @@ impl Saved {
     }
 }
 
-/// The user's folders a scratch config may name: where the build keeps its config, data, cache
-/// and state.
-fn roots(
-    install: &Install,
-    home: &Path,
-    env: &dyn Fn(&str) -> Option<OsString>,
-) -> Vec<(&'static str, PathBuf)> {
-    if let (InstallKind::Flatpak, Some(StartCommand::Flatpak { app_id })) =
-        (install.kind, &install.start)
-    {
-        let own = home.join(".var/app").join(app_id);
-        return vec![
-            ("XDG_CONFIG_HOME", own.join("config")),
-            ("XDG_DATA_HOME", own.join("data")),
-            ("XDG_CACHE_HOME", own.join("cache")),
-            ("XDG_STATE_HOME", own.join(".local/state")),
-        ];
-    }
-    let of = |name: &str, default: &str| {
-        env(name)
-            .map(PathBuf::from)
-            .filter(|path| path.is_absolute())
-            .unwrap_or_else(|| home.join(default))
-    };
-    vec![
-        ("XDG_CONFIG_HOME", of("XDG_CONFIG_HOME", ".config")),
-        ("XDG_DATA_HOME", of("XDG_DATA_HOME", ".local/share")),
-        ("XDG_CACHE_HOME", of("XDG_CACHE_HOME", ".cache")),
-        ("XDG_STATE_HOME", of("XDG_STATE_HOME", ".local/state")),
-    ]
-}
-
 #[allow(clippy::too_many_arguments)]
 fn probe(
     adapter: &dyn Adapter,
     install: &Install,
     build: &Build,
     recipe: &ProbeRecipe,
+    runtime: Option<&str>,
     staged: crate::adapters::StagedProbe,
     facts: &Facts<'_>,
     request: &Request<'_>,
@@ -298,7 +309,7 @@ fn probe(
     let snapshot = Snapshot::take(&guarded)?;
 
     let result = run_in(
-        adapter, install, build, recipe, staged, facts, request, ports, &layout, &roots,
+        adapter, install, build, recipe, runtime, staged, facts, request, ports, &layout, &roots,
     );
     let left = fs::remove_dir_all(&dir)
         .err()
@@ -335,6 +346,7 @@ fn run_in(
     install: &Install,
     build: &Build,
     recipe: &ProbeRecipe,
+    runtime: Option<&str>,
     staged: crate::adapters::StagedProbe,
     facts: &Facts<'_>,
     request: &Request<'_>,
@@ -344,7 +356,7 @@ fn run_in(
 ) -> Result<Report, String> {
     let target = request.target;
     let prepared = prepare(adapter, install, recipe, staged, layout)?;
-    let launch = launch_for(build, recipe, layout, roots, request);
+    let launch = launch_for(build, recipe, runtime, layout, roots, request);
     if launch.flatpak_app.is_some() {
         prove_redirect(&launch, layout, roots, ports)?;
     }
@@ -364,110 +376,6 @@ fn run_in(
         report.notes.extend(prepared.unsaved());
     }
     Ok(report)
-}
-
-/// What the build is started with: its own command, the recipe's arguments and a home and XDG
-/// folders that are the scratch's.
-///
-/// A program is given an XDG folder only where the user has one set: one the user has not set is
-/// removed, so the build works out its folders under the scratch's home as the install does under
-/// the user's. DuckStation's data root is `$XDG_CONFIG_HOME/duckstation` when it is set and
-/// `~/.local/share/duckstation` when not, so setting it moves the config away from the copy. A
-/// Flatpak is given all of them, as Flatpak itself sets them.
-fn launch_for(
-    build: &Build,
-    recipe: &ProbeRecipe,
-    layout: &Layout,
-    roots: &[(&'static str, PathBuf)],
-    request: &Request<'_>,
-) -> Launch {
-    let home = request.home;
-    let flatpak = matches!(build.run, BuildRun::Flatpak { .. });
-    let mut unset = vec!["DBUS_SESSION_BUS_ADDRESS".to_owned()];
-    let mut env: Vec<(String, String)> = Vec::new();
-    for (name, path) in roots {
-        let set = (request.env)(name).is_some_and(|value| Path::new(&value).is_absolute());
-        if flatpak || set {
-            env.push(((*name).to_owned(), layout.of(path).display().to_string()));
-        } else {
-            unset.push((*name).to_owned());
-        }
-    }
-    env.extend(recipe.env.iter().cloned());
-    let nested = recipe.start == StartMode::NestedDisplay;
-    if nested {
-        env.push(("QT_QPA_PLATFORM".to_owned(), "xcb".to_owned()));
-    }
-    let display = if nested {
-        Display::Nested
-    } else {
-        Display::None
-    };
-    match &build.run {
-        BuildRun::Program(program) => {
-            env.push(("HOME".to_owned(), layout.home().display().to_string()));
-            Launch {
-                program: program.clone(),
-                args: recipe.args.clone(),
-                env,
-                unset,
-                dir: layout.home(),
-                display,
-                flatpak_app: None,
-            }
-        }
-        BuildRun::Flatpak {
-            app_id,
-            app_path,
-            command,
-        } => {
-            unset.push("XDG_RUNTIME_DIR_OVERRIDE".to_owned());
-            // Flatpak sets the XDG folders after it applies `--env`, so `--env=XDG_CONFIG_HOME=`
-            // is lost; `env` inside the sandbox sets them before the app's own command runs.
-            let mut args = vec![
-                "run".to_owned(),
-                format!("--app-path={}", app_path.display()),
-                "--nofilesystem=host".to_owned(),
-                "--nofilesystem=home".to_owned(),
-                "--command=env".to_owned(),
-                app_id.clone(),
-            ];
-            args.extend(env.iter().map(|(name, value)| format!("{name}={value}")));
-            args.push(command.clone());
-            args.extend(recipe.args.iter().cloned());
-            Launch {
-                program: PathBuf::from("flatpak"),
-                args,
-                env: Vec::new(),
-                unset: Vec::new(),
-                dir: home.to_owned(),
-                display,
-                flatpak_app: Some(app_id.clone()),
-            }
-        }
-    }
-}
-
-/// Starts nothing of the emulator's: asks the sandbox what it sees, and refuses to go on when a
-/// redirected folder is not the scratch's. A build that ignored the redirect would write the
-/// user's real config.
-fn prove_redirect(
-    launch: &Launch,
-    layout: &Layout,
-    roots: &[(&'static str, PathBuf)],
-    ports: &Ports<'_>,
-) -> Result<(), String> {
-    let seen = ports.launcher.sandbox_env(launch, &REDIRECTED)?;
-    for ((name, real), value) in roots.iter().zip(seen) {
-        let want = layout.of(real);
-        if value.as_deref() != want.to_str() {
-            return Err(format!(
-                "the sandbox does not redirect {name} into the scratch (it sees {}), so the build was not started",
-                value.as_deref().unwrap_or("nothing")
-            ));
-        }
-    }
-    Ok(())
 }
 
 fn judge_all(

@@ -49,6 +49,9 @@ pub struct Builds {
     pub candidate: Option<String>,
     /// Where the candidate is from and how it was checked.
     pub source: String,
+    /// The Flatpak commits, in full: the installed app's and the candidate's.
+    pub installed_commit: Option<String>,
+    pub candidate_commit: Option<String>,
 }
 
 impl Builds {
@@ -57,8 +60,23 @@ impl Builds {
             installed: Some(installed.to_owned()),
             candidate: Some(candidate.to_owned()),
             source: source.to_owned(),
+            installed_commit: None,
+            candidate_commit: None,
         }
     }
+
+    /// The same builds, as the Flatpak commits they are.
+    #[must_use]
+    pub fn commits(mut self, installed: &str, candidate: &str) -> Self {
+        self.installed_commit = Some(installed.to_owned());
+        self.candidate_commit = Some(candidate.to_owned());
+        self
+    }
+}
+
+/// The start of a commit, as `git` shortens one.
+fn short(commit: &str) -> &str {
+    commit.get(..7).unwrap_or(commit)
 }
 
 /// What `check-update` found.
@@ -187,11 +205,20 @@ impl Report {
     fn builds_line(&self) -> Option<String> {
         match (&self.builds.installed, &self.builds.candidate) {
             (None, None) => None,
-            (installed, candidate) => Some(format!(
-                "installed {}, candidate {}",
-                installed.as_deref().unwrap_or("of an unknown version"),
-                candidate.as_deref().unwrap_or("of an unknown version")
-            )),
+            (installed, candidate) => {
+                let named = |version: &Option<String>, commit: &Option<String>| {
+                    let version = version.as_deref().unwrap_or("of an unknown version");
+                    match commit {
+                        Some(commit) => format!("{version} (commit {})", short(commit)),
+                        None => version.to_owned(),
+                    }
+                };
+                Some(format!(
+                    "installed {}, candidate {}",
+                    named(installed, &self.builds.installed_commit),
+                    named(candidate, &self.builds.candidate_commit)
+                ))
+            }
         }
     }
 
@@ -219,6 +246,16 @@ impl Report {
             out,
             "  \"candidate\": {},",
             optional(self.builds.candidate.as_deref())
+        );
+        let _ = writeln!(
+            out,
+            "  \"installed_commit\": {},",
+            optional(self.builds.installed_commit.as_deref())
+        );
+        let _ = writeln!(
+            out,
+            "  \"candidate_commit\": {},",
+            optional(self.builds.candidate_commit.as_deref())
         );
         let _ = writeln!(out, "  \"source\": {},", string(&self.builds.source));
         let entries: Vec<String> = self.entries.iter().map(entry_json).collect();

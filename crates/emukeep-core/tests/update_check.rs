@@ -111,6 +111,8 @@ fn run_with(
             env,
             scratch: probe.scratch.path(),
             flatpak: &flatpak,
+            install_runtimes: true,
+            flathub: &support::flatpak::FakeFlatpak::default(),
         },
         &update::Ports {
             launcher: &ports,

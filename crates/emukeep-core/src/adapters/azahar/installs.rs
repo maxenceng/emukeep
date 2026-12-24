@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use super::binary;
+use crate::adapters::Deployment;
 use crate::adapters::build::{self, Shape};
 use crate::adapters::locate::Located;
 use crate::adapters::version::{Version, VersionScheme};
@@ -48,6 +49,8 @@ pub(super) struct Location {
     pub origin: Origin,
     config_root: PathBuf,
     data_folder: PathBuf,
+    /// Where the app is deployed, for a Flatpak.
+    deployment: Option<Deployment>,
 }
 
 pub(super) fn locations(host: &Host) -> Vec<Location> {
@@ -61,6 +64,7 @@ pub(super) fn locations(host: &Host) -> Vec<Location> {
         xdg("XDG_DATA_HOME", ".local/share"),
     );
     let on_host = |origin| Location {
+        deployment: None,
         origin,
         config_root: config_root.clone(),
         data_folder: data_folder.clone(),
@@ -72,7 +76,8 @@ pub(super) fn locations(host: &Host) -> Vec<Location> {
     let sandbox = host.home.join(".var/app").join(FLATPAK_ID);
     for active in flatpak::active_deployments(host, FLATPAK_ID) {
         found.push(Location {
-            origin: Origin::Flatpak(active.join("files")),
+            origin: Origin::Flatpak(active.path.join("files")),
+            deployment: Some(active.deployment),
             config_root: sandbox.join("config/azahar-emu"),
             data_folder: sandbox.join("data/azahar-emu"),
         });
@@ -137,7 +142,7 @@ impl Location {
     pub fn start(&self) -> Option<StartCommand> {
         Some(match &self.origin {
             Origin::AppImage(image) => StartCommand::program(image),
-            Origin::Flatpak(_) => StartCommand::flatpak(FLATPAK_ID),
+            Origin::Flatpak(_) => StartCommand::flatpak(FLATPAK_ID, self.deployment.clone()),
             Origin::Native(binary) => StartCommand::program(binary),
         })
     }

@@ -6,7 +6,7 @@ mod support;
 use emukeep_core::adapters::version::dolphin;
 use std::fs;
 
-use emukeep_core::adapters::{Adapter, DolphinAdapter, Host, InstallKind};
+use emukeep_core::adapters::{Adapter, DolphinAdapter, Host, InstallKind, Installation};
 use support::homes::Home;
 
 const APP: &str = "app/org.DolphinEmu.dolphin-emu";
@@ -28,6 +28,96 @@ fn the_user_flatpak_is_an_install_with_its_version_and_its_files_under_var_app()
     for file in ["Dolphin.ini", "GFX.ini", "GCPadNew.ini", "WiimoteNew.ini"] {
         assert_eq!(install.files[file], config.join(file), "{file}");
     }
+}
+
+const COMMIT: &str = "d9d4e0994cd845e911622f1d5de8ecfda4658cfb9e3d49b166b1a74c169142a7";
+
+#[test]
+fn a_flatpak_install_records_the_installation_it_is_in_and_the_commit_and_runtime_it_runs() {
+    let home = Home::from_fixture("dolphin-flatpak");
+    home.deploy_flatpak(
+        "org.DolphinEmu.dolphin-emu",
+        "stable",
+        COMMIT,
+        "[Application]\nname=org.DolphinEmu.dolphin-emu\nruntime=org.kde.Platform/x86_64/6.11\ncommand=dolphin-emu-wrapper\n",
+    );
+    let adapter = DolphinAdapter::new("dolphin", Host::at(home.path()));
+
+    let installs = adapter.installs();
+
+    let deployment = installs[0].deployment().expect("a Flatpak install");
+    assert_eq!(deployment.installation, Installation::User);
+    assert_eq!(deployment.root, home.path().join(".local/share/flatpak"));
+    let deployed = deployment.deployed.as_ref().expect("a deployed ref");
+    assert_eq!(deployed.arch, "x86_64");
+    assert_eq!(deployed.branch, "stable");
+    assert_eq!(deployed.commit, COMMIT);
+    assert_eq!(
+        deployment.runtime.as_deref(),
+        Some("org.kde.Platform/x86_64/6.11")
+    );
+}
+
+#[test]
+fn a_system_flatpak_is_recorded_as_the_system_installation() {
+    let home = Home::from_fixture("dolphin-flatpak");
+    let user_root = home.path().join(".local/share/flatpak");
+    let system_root = home.path().join("var/lib/flatpak");
+    fs::create_dir_all(system_root.join("app")).expect("create the system root");
+    fs::rename(user_root.join(APP), system_root.join(APP)).expect("move the app");
+    let host = Host {
+        flatpak_system: Some(system_root.clone()),
+        ..Host::at(home.path())
+    };
+
+    let installs = DolphinAdapter::new("dolphin", host).installs();
+
+    let deployment = installs[0].deployment().expect("a Flatpak install");
+    assert_eq!(deployment.installation, Installation::System);
+    assert_eq!(deployment.root, system_root);
+}
+
+#[test]
+fn a_deployment_whose_active_is_no_link_to_a_commit_has_no_ref() {
+    let home = Home::from_fixture("dolphin-flatpak");
+
+    let installs = DolphinAdapter::new("dolphin", Host::at(home.path())).installs();
+
+    let deployment = installs[0].deployment().expect("a Flatpak install");
+    assert_eq!(deployment.installation, Installation::User);
+    assert_eq!(deployment.deployed, None);
+}
+
+#[test]
+fn with_a_flatpak_and_a_native_install_the_one_launch_starts_is_the_flatpak() {
+    let home = Home::from_fixture("dolphin-flatpak");
+    let bin = home.path().join("usr/bin");
+    fs::create_dir_all(&bin).expect("mkdir");
+    fs::write(bin.join("dolphin-emu"), b"\x7fELF").expect("write");
+    let host = Host {
+        path: vec![bin],
+        ..Host::at(home.path())
+    };
+    let adapter = DolphinAdapter::new("dolphin", host);
+
+    let launched = adapter.launched().expect("an install to start");
+
+    assert_eq!(adapter.installs().len(), 2);
+    assert_eq!(launched.kind, InstallKind::Flatpak);
+}
+
+#[test]
+fn a_native_install_has_no_deployment() {
+    let home = Home::from_fixture("dolphin-native");
+    let host = Host {
+        path: vec![home.path().join("usr/bin")],
+        ..Host::at(home.path())
+    };
+
+    let installs = DolphinAdapter::new("dolphin", host).installs();
+
+    assert_eq!(installs[0].kind, InstallKind::Native);
+    assert!(installs[0].deployment().is_none());
 }
 
 #[test]
