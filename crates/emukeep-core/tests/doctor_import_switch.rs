@@ -97,7 +97,7 @@ fn a_missing_nsz_is_a_warning_with_the_fix_and_says_eden_still_needs_it() {
     assert!(fix.contains("[import.tools] nsz"), "{fix}");
     assert!(!fix.contains("http"), "no download link: {fix}");
     assert!(matches!(
-        report.gate(Feature::Import, Targets::Each),
+        report.gate(Feature::Import, Targets::All),
         Gate::Go { .. }
     ));
 }
@@ -150,7 +150,7 @@ fn edens_keys_are_ready_when_prod_keys_is_there_and_a_warning_when_not() {
 }
 
 #[test]
-fn edens_external_content_folder_is_ready_when_set_and_missing_when_not() {
+fn edens_external_content_folder_is_ready_when_set_and_a_warning_when_not() {
     let (fixture, home) = setup();
 
     let ready = examine(&fixture, &home, &kit());
@@ -163,7 +163,7 @@ fn edens_external_content_folder_is_ready_when_set_and_missing_when_not() {
     assert_eq!(folder.status, Status::Ready);
     assert!(folder.detail.contains("eden-content"), "{}", folder.detail);
     let unset = named(&none, "Eden external content folder");
-    assert_eq!(unset.status, Status::Missing);
+    assert_eq!(unset.status, Status::Warning);
     assert!(
         unset
             .fix
@@ -173,22 +173,28 @@ fn edens_external_content_folder_is_ready_when_set_and_missing_when_not() {
     );
     assert_eq!(
         named(&gone, "Eden external content folder").status,
-        Status::Missing
+        Status::Warning
     );
 }
 
 #[test]
-fn a_missing_content_folder_does_not_stop_import_because_base_games_still_go() {
+fn a_missing_content_folder_or_eden_does_not_stop_import_because_base_games_still_go() {
     let (fixture, home) = setup();
     home.content_folders(&[]);
+    let no_folder = examine(&fixture, &home, &kit());
+    home.without_eden();
+    let no_eden = examine(&fixture, &home, &kit());
 
-    let report = examine(&fixture, &home, &kit());
-
-    assert!(matches!(
-        report.gate(Feature::Import, Targets::Each),
-        Gate::Go { .. }
-    ));
-    assert!(!report.is_ready(), "doctor still says it is missing");
+    for report in [&no_folder, &no_eden] {
+        assert!(matches!(
+            report.gate(Feature::Import, Targets::All),
+            Gate::Go { .. }
+        ));
+    }
+    assert_eq!(
+        named(&no_eden, "Eden external content folder").status,
+        Status::Warning
+    );
 }
 
 #[test]

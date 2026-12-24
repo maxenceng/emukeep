@@ -103,9 +103,7 @@ pub fn run(report: &Report, registry: &AdapterRegistry, host: &Host, args: &Args
     let ran = gate::gated(
         report,
         Feature::Import,
-        // Eden's checks are about the target `eden`: an Eden with no content folder fails the
-        // updates and DLC, and does not stop base games or another system's files.
-        Targets::Each,
+        Targets::All,
         &mut std::io::stderr(),
         |intent| {
             if args.install_watch {

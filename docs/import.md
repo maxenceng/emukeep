@@ -152,6 +152,7 @@ An unknown key under either table, a `keep_old_updates` that is not true or fals
 writable, or makeable) and ES-DE's ROM folder (writable); a warning when `7z` or `notify-send` is
 missing; and the systems with no importer yet. When `switch` is watched it also reports `nsz`
 (ready, or a warning with the fix that says whether the installed Eden still needs it), Eden's
-`keys/prod.keys` (a warning when absent) and Eden's external content folder (missing when none is
-set). That last check is about Eden, not about every import: it is shown by `doctor` and does not
-stop `import`, so base games and other systems still go.
+`keys/prod.keys` (a warning when absent) and Eden's external content folder (a warning when none is
+set, it is not there or Eden is not found). That last check is a warning rather than missing
+because it does not stop `import`: updates and DLC fail one by one, and base games and other
+systems still go.

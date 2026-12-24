@@ -7,8 +7,9 @@ use super::{Check, Machine, Status};
 use crate::import::switch::{Facts, facts_of};
 use crate::intent::Intent;
 
-/// The Switch checks. The checks about Eden are about the target `eden`: an Eden with no content
-/// folder is reported, and does not stop the import of base games or of another system.
+/// The Switch checks. The checks about Eden are about the target `eden`, and are warnings: an Eden
+/// with no content folder fails each update and DLC, and does not stop the import of base games or
+/// of another system.
 pub(super) fn checks(machine: &Machine<'_>, intent: &Intent, home: &Path) -> Vec<Check> {
     let facts = facts_of(
         machine.adapters.esde().as_ref(),
@@ -93,7 +94,7 @@ fn content_folder(facts: &Facts) -> Check {
         Err(why) => {
             return Check::new(
                 name,
-                Status::Missing,
+                Status::Warning,
                 format!("{why}: updates and DLC have nowhere to go"),
             )
             .fix("install Eden and run it once")
@@ -103,7 +104,7 @@ fn content_folder(facts: &Facts) -> Check {
     match &eden.content_folder {
         None => Check::new(
             name,
-            Status::Missing,
+            Status::Warning,
             "Eden lists none: updates and DLC fail, base games still import",
         )
         .fix("add one in Eden's Settings \u{2192} General \u{2192} External Content")
@@ -113,7 +114,7 @@ fn content_folder(facts: &Facts) -> Check {
         }
         Some(folder) => Check::new(
             name,
-            Status::Missing,
+            Status::Warning,
             format!("{} was not found", folder.display()),
         )
         .fix("connect its drive, or change the folder in Eden's Settings \u{2192} General \u{2192} External Content")
