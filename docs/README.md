@@ -10,6 +10,7 @@ changes, on Linux desktop and Steam Deck. Planned; nothing is built yet.
 - [Launching](launch.md): `emukeep launch`, its `[launch]` tables, hooks, the quit combo, launch.log and the ES-DE hook
 - [check-update](check-update.md): `emukeep check-update`, what a probe does, what its report and exit codes mean
 - [update and rollback](update.md): `emukeep update`, what it updates and in what order, what a failure puts back, `emukeep rollback` and the timer
+- [merge-discs](merge-discs.md): `emukeep merge-discs`, which systems and sets it merges, what it moves, renames and repairs, and what a failure puts back
 - [Ryubing settings](ryubing.md): what its numbered settings mean, and what emukeep refuses
 - [Tickets](tickets.md): where the design decisions and build tickets live
 - [Research](research/2-flatpak-candidate-scratch-config.md): what was read before each decision, one page per research ticket; the sidebar lists the rest
