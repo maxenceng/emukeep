@@ -1,0 +1,73 @@
+# 4. `update` promotes only a probed build, and puts everything back when a step fails
+
+Status: accepted
+
+## Context
+
+`emukeep update` replaces emu-update.sh. The order of a run and its state files were decided in
+#25: candidate, verify, `check-update`, config backup, promotion, `apply`, record, then a rollback
+store, `installed.toml` and a weekly timer. Building it (#47) settled the details below. Each could
+be reversed by someone who does not know why it was chosen.
+
+Measured on 2026-12-24 (Arch, Flatpak 1.18.6, polkit with Arch's Flatpak rules): `pkcheck --action-id
+org.freedesktop.Flatpak.app-update` returns 0 (authorised) both from an active local session and
+from a `systemd-run --user` service while that session is active. polkit judges a process outside
+any session by the user's display session, so the timer can update a system Flatpak whenever the
+user is logged in locally and active. `allow_active=yes` with `auth_admin` otherwise
+([research 16](../research/16-flatpak-runtimes-polkit-steamos.md)) means it cannot when they are
+not.
+
+## Decision
+
+- **The order lives in the `update` context, and other contexts are reached through a port.**
+  `update_all` decides the order and what each failure does. The steps that belong to other
+  contexts (which install is followed, whether it runs, the doctor's checks, the fetch and probe,
+  `apply`) are methods of an `UpdateSteps` trait that the CLI implements, as `launch` does with its
+  `Steps`. So the whole run is tested with fakes, and `update` names no `apply` type.
+- **Only an install that `check-update` can probe is updated.** That means an AppImage of an
+  emulator with a release source, or a Flathub install. A tarball, native or portable install, a
+  Flatpak from another remote, a generic target or a frontend is listed as not updated by emukeep.
+  RPCS3 is left out despite #25, because nothing is promoted without a probe.
+- **A program build is copied beside the install, then renamed onto its path.** The candidate is
+  never moved, so the cache keeps it, and the rename is atomic whichever filesystem the cache is
+  on. The previous build is hard-linked into the rollback store (or copied, across filesystems)
+  before the rename. An install that is a symlink is refused: the link is the user's, and its
+  target may belong to another install.
+- **The candidate is the installed build when its sha256 (or commit) is the installed one's.** That
+  is no update, and no probe runs. A rolling tag republished with new bytes (DuckStation's
+  `latest`) is a new build even under the same tag.
+- **The config backup covers what `apply` may write**: every logical file of the install, plus each
+  per-game file the intent names. A file that was absent is recorded as absent, and restoring
+  deletes it. Each run has a folder named after its UTC time, and the last 8 runs are kept. The
+  backup of a promotion is also copied into the rollback store, which pruning does not touch.
+- **A downgrade is installed only with `--allow-downgrade`, without a probe, and only if a config
+  backup from that version exists.** `check-update` refuses to probe a downgrade, so the backup of
+  that version is what guards the config: the older build gets back the config it wrote itself,
+  then `apply` runs. With no such backup the downgrade is refused, which is no update and not a
+  failure.
+- **A failure after the promotion puts both the build and the config back.** That covers a failed
+  `apply`, and Ctrl-C or SIGTERM during the promotion or `apply`. An interruption also stops the
+  run. A Flatpak deploy is not cut short by Ctrl-C: the run waits for it, then deploys the
+  previous commit, because a deploy killed halfway would leave the installation in a state that
+  cannot be described.
+- **The rollback store never offers the build that is installed.** It is emptied after a failed
+  promotion and after a rollback, so a second rollback refuses rather than reinstalling the same
+  build.
+- **An emulator whose processes cannot be listed is skipped like one that runs.** So is ES-DE: if
+  the process list cannot be read, the run is postponed. A postponed run exits 0 and does not
+  count for the schedule.
+- **The schedule's stamp is a good run.** No emulator failed, and the run was not postponed. A run
+  started by hand counts too, so updating by hand pushes the next scheduled run back a week, as
+  emu-update.sh's `--force` did.
+- **The polkit check asks polkit itself.** `doctor` runs `pkcheck` on its own process rather than
+  guessing from session types, which is exactly the question `flatpak update --system` puts to the
+  helper. The check appears only when a system-installation Flatpak target is installed.
+
+## Consequences
+
+- An unattended update of a system Flatpak fails while the user is not logged in locally and
+  active (a lingering timer, SSH alone, or a switched-away session). It is reported, sends a
+  critical notification, and the next daily timer tries again. A user install never asks polkit.
+- `apply` writes for the new build's version only after the promotion. Admission was checked
+  before, against the old build.
+- emuscripts' recomp backup and release report are not replaced, because recomps are undecided.

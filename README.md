@@ -25,6 +25,8 @@ emukeep writes them into each emulator's own format:
 |---|---|
 | `emukeep apply` | writes your settings into each config, leaves every other key alone |
 | `emukeep check-update <emulator> <build>` | runs a new build on a copy of your config and lists the keys it changed, before you update |
+| `emukeep update` | updates each emulator to its channel's build once check-update shows the build keeps your settings, re-applies them, and puts the old build back when anything fails |
+| `emukeep rollback <emulator>` | puts back the build an emulator had before its last update, with its config |
 | `emukeep pads` | lists bindings whose controller id matches no connected pad, and fixes them at launch |
 | `emukeep prune` | lists per-game overrides that repeat the global value or point at missing profiles |
 
