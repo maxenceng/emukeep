@@ -35,8 +35,8 @@ needs a probe first, and these installs have none.
    and a notification names the keys. If the probe could not tell (exit 2), the emulator is held
    back unless you give `--accept-inconclusive`. If the probe refused (exit 3), there is no
    update. None of these is a failure.
-6. Backs up the files `apply` may write: the emulator's logical files and the per-game files your
-   intent names. Each run's backups go under `~/.local/state/emukeep/backups/<run>/`, and the last
+6. Backs up what `apply` may write: the emulator's logical files, the per-game files your intent
+   names, and the content files and folders (graphic packs, mods) `apply` would place. Each run's backups go under `~/.local/state/emukeep/backups/<run>/`, and the last
    8 runs are kept.
 7. Promotes the candidate. For an AppImage, the candidate is copied next to the install and
    renamed onto its path, in one rename. Launchers and `.desktop` files still point at the same

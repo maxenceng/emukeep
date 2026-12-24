@@ -7,7 +7,8 @@ use emukeep_core::update::{Installed, InstalledBuild, Store};
 
 fn promoted() -> InstalledBuild {
     InstalledBuild {
-        version: "v2.7".to_owned(),
+        version: "2.7".to_owned(),
+        tag: Some("v2.7".to_owned()),
         sha256: Some("ab".repeat(32)),
         commit: None,
         source:
@@ -29,6 +30,7 @@ fn a_promotion_is_read_back_as_it_was_recorded() {
         "eden",
         InstalledBuild {
             version: "unknown".to_owned(),
+            tag: None,
             sha256: None,
             commit: Some("cd".repeat(32)),
             source: "Flathub commit \"quoted\" of app/dev.eden_emu.eden/x86_64/stable".to_owned(),
@@ -42,6 +44,15 @@ fn a_promotion_is_read_back_as_it_was_recorded() {
     assert_eq!(again, installed);
     let text = fs::read_to_string(store.root().join("installed.toml")).expect("text");
     assert!(text.contains("[cemu]"), "{text}");
+    assert!(text.contains("tag = \"v2.7\""), "{text}");
+}
+
+#[test]
+fn a_build_is_told_by_its_version_and_by_its_tag_when_the_version_is_unknown() {
+    let mut build = promoted();
+    assert_eq!(build.label(), "2.7");
+    build.version = "unknown".to_owned();
+    assert_eq!(build.label(), "v2.7");
 }
 
 #[test]

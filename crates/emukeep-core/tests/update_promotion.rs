@@ -38,6 +38,8 @@ struct Rig {
     older: RefCell<bool>,
     interrupt_at_apply: RefCell<bool>,
     interrupt_at_probe: RefCell<bool>,
+    /// Whether the installed build's version cannot be read.
+    version_unreadable: RefCell<bool>,
     interrupted: RefCell<bool>,
     notes: RefCell<Vec<(Urgency, String, String)>>,
 }
@@ -57,6 +59,8 @@ impl Rig {
             b"<fullscreen>true</fullscreen>",
         )
         .expect("config");
+        fs::create_dir_all(home.path().join("graphicPacks/pack")).expect("pack");
+        fs::write(home.path().join("graphicPacks/pack/rules.txt"), b"mine").expect("pack");
         let store = Store::at(&home.path().join("state"));
         Self {
             home,
@@ -72,6 +76,7 @@ impl Rig {
             older: RefCell::new(false),
             interrupt_at_apply: RefCell::new(false),
             interrupt_at_probe: RefCell::new(false),
+            version_unreadable: RefCell::new(false),
             interrupted: RefCell::new(false),
             notes: RefCell::default(),
         }
@@ -157,8 +162,9 @@ impl UpdateSteps for Rig {
                 promotable: Promotable::Program {
                     path: self.path("Applications/Cemu.AppImage"),
                 },
-                version: Some("2.6".to_owned()),
+                version: (!*self.version_unreadable.borrow()).then(|| "2.6".to_owned()),
                 files,
+                folders: vec![self.path("graphicPacks/pack")],
             }),
             "eden" => Ok(Followed {
                 promotable: Promotable::Flatpak {
@@ -168,6 +174,7 @@ impl UpdateSteps for Rig {
                 },
                 version: Some("0.1.0".to_owned()),
                 files,
+                folders: vec![self.path("graphicPacks/pack")],
             }),
             _ => Err(format!(
                 "{emulator} is a generic target, which emukeep does not update"
@@ -245,6 +252,7 @@ impl UpdateSteps for Rig {
             b"<fullscreen>applied</fullscreen>",
         )
         .expect("apply writes");
+        fs::write(self.path("graphicPacks/pack/rules.txt"), b"placed").expect("apply places");
         if *self.interrupt_at_apply.borrow() {
             *self.interrupted.borrow_mut() = true;
         }
@@ -291,7 +299,8 @@ fn an_intact_candidate_is_promoted_applied_and_recorded_after_a_backup() {
     assert_eq!(*rig.applied.borrow(), ["cemu"]);
     let installed = Installed::read(&rig.store).expect("record");
     let build = installed.get("cemu").expect("recorded");
-    assert_eq!(build.version, "v2.7");
+    assert_eq!(build.version, "2.7");
+    assert_eq!(build.tag.as_deref(), Some("v2.7"));
     assert!(build.sha256.as_deref().is_some_and(|sha| sha.len() == 64));
     assert_eq!(build.date, "2026-12-24T10:00:00Z");
     let backup = Backup::from_version(&rig.store, "cemu", "2.6").expect("a backup from 2.6");
@@ -395,7 +404,28 @@ fn a_candidate_that_is_the_installed_file_is_current_and_records_its_release() {
         "{report:?}"
     );
     let installed = Installed::read(&rig.store).expect("record");
-    assert_eq!(installed.get("cemu").expect("recorded").version, "v2.7");
+    let build = installed.get("cemu").expect("recorded");
+    assert_eq!(build.tag.as_deref(), Some("v2.7"));
+    assert_eq!(build.version, "2.6", "the installed build's own version");
+}
+
+#[test]
+fn a_backup_is_labelled_with_the_recorded_version_and_not_the_tag_when_the_build_cannot_tell() {
+    let rig = Rig::new();
+    rig.run(&["cemu"], &FakeFlatpak::default());
+    fs::write(rig.path("cache/Cemu-2.7-x86_64.AppImage"), b"cemu 2.8").expect("next");
+    *rig.candidate_tag.borrow_mut() = "v2.8".to_owned();
+    *rig.version_unreadable.borrow_mut() = true;
+
+    let report = rig.run(&["cemu"], &FakeFlatpak::default());
+
+    let Outcome::Updated { from, to, .. } = outcome(&report, "cemu") else {
+        panic!("{report:?}");
+    };
+    assert_eq!((from.as_str(), to.as_str()), ("2.7", "2.8"));
+    let backup = Backup::from_version(&rig.store, "cemu", "2.7").expect("a downgrade finds it");
+    assert_eq!(backup.version(), "2.7");
+    assert!(Backup::from_version(&rig.store, "cemu", "unknown").is_none());
 }
 
 #[test]
@@ -424,6 +454,11 @@ fn a_failed_apply_puts_the_previous_build_and_the_config_back() {
     assert!(why.contains("put back"), "{why}");
     assert_eq!(rig.installed(), b"cemu 2.6");
     assert_eq!(rig.config(), b"<fullscreen>true</fullscreen>");
+    assert_eq!(
+        fs::read(rig.path("graphicPacks/pack/rules.txt")).expect("pack"),
+        b"mine",
+        "a folder apply placed is put back too"
+    );
     assert_eq!(report.exit_code(), 1);
     assert!(!report.good());
     let notes = rig.notes.borrow();
@@ -684,6 +719,7 @@ fn an_allowed_downgrade_restores_the_backup_from_its_version_before_apply() {
         "cemu",
         "2.5",
         std::slice::from_ref(&config),
+        &[],
     )
     .expect("an old backup");
     fs::write(&config, b"<fullscreen>true</fullscreen>").expect("config now");

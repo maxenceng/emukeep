@@ -16,8 +16,11 @@ pub const UNKNOWN: &str = "unknown";
 /// One emulator's build.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstalledBuild {
-    /// The release's tag, or [`UNKNOWN`] for a build installed before emukeep.
+    /// Its version as the adapter's scheme writes it (what a config backup is labelled with), or
+    /// [`UNKNOWN`] when it cannot be read or the build was installed before emukeep.
     pub version: String,
+    /// The tag of the release it came from, when it came from one.
+    pub tag: Option<String>,
     /// The sha256 of a program build's file.
     pub sha256: Option<String>,
     /// The commit of a Flatpak.
@@ -29,10 +32,19 @@ pub struct InstalledBuild {
 }
 
 impl InstalledBuild {
+    /// How a person is told which build it is: its version, else its release's tag.
+    pub fn label(&self) -> &str {
+        match (&self.tag, self.version.as_str()) {
+            (Some(tag), UNKNOWN) => tag,
+            (_, version) => version,
+        }
+    }
+
     /// A build that was there before emukeep installed one, known only by its hash or commit.
     pub fn unknown(sha256: Option<String>, commit: Option<String>, date: &str) -> Self {
         Self {
             version: UNKNOWN.to_owned(),
+            tag: None,
             sha256,
             commit,
             source: "installed before emukeep".to_owned(),
@@ -75,6 +87,7 @@ impl Installed {
             };
             let build = InstalledBuild {
                 version,
+                tag: take("tag"),
                 sha256: take("sha256"),
                 commit: take("commit"),
                 source,
@@ -102,6 +115,9 @@ impl Installed {
     pub fn write_at(&self, path: &Path) -> Result<(), String> {
         let text = flat_toml::write(self.builds.iter().map(|(emulator, build)| {
             let mut fields = vec![("version", build.version.as_str())];
+            if let Some(tag) = &build.tag {
+                fields.push(("tag", tag.as_str()));
+            }
             if let Some(sha256) = &build.sha256 {
                 fields.push(("sha256", sha256.as_str()));
             }

@@ -108,6 +108,7 @@ pub fn followed(
             .zip(adapter.version_scheme())
             .map(|(version, scheme)| scheme.format(version)),
         files: files.into_iter().collect(),
+        folders: Vec::new(),
     })
 }
 

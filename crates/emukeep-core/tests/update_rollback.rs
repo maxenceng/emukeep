@@ -105,6 +105,7 @@ impl UpdateSteps for Rig {
                 },
                 version: Some("2.6".to_owned()),
                 files,
+                folders: Vec::new(),
             },
             _ => Followed {
                 promotable: Promotable::Flatpak {
@@ -114,6 +115,7 @@ impl UpdateSteps for Rig {
                 },
                 version: Some("0.1.0".to_owned()),
                 files,
+                folders: Vec::new(),
             },
         })
     }

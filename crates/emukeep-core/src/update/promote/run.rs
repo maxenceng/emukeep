@@ -199,7 +199,7 @@ impl Run<'_> {
         ) {
             return Outcome::Current(format!(
                 "the candidate is the installed build ({})",
-                current.version
+                current.label()
             ));
         }
         let age = steps.candidate_version(emulator, candidate);
@@ -224,11 +224,8 @@ impl Run<'_> {
             Age::Newer(None) => None,
         };
         let built = InstalledBuild {
-            version: candidate
-                .tag
-                .clone()
-                .or(version)
-                .unwrap_or_else(|| UNKNOWN.to_owned()),
+            version: version.unwrap_or_else(|| UNKNOWN.to_owned()),
+            tag: candidate.tag.clone(),
             sha256: candidate_sha,
             commit: candidate.commit.clone(),
             source: candidate.source.clone(),
@@ -261,7 +258,11 @@ impl Run<'_> {
                 let sha = sha256(path)?;
                 if Some(sha.as_str()) == candidate_sha {
                     InstalledBuild {
-                        version: candidate.tag.clone().unwrap_or_else(|| UNKNOWN.to_owned()),
+                        version: followed
+                            .version
+                            .clone()
+                            .unwrap_or_else(|| UNKNOWN.to_owned()),
+                        tag: candidate.tag.clone(),
                         sha256: Some(sha),
                         commit: None,
                         source: candidate.source.clone(),
@@ -332,12 +333,19 @@ impl Run<'_> {
     ) -> Outcome {
         let machine = self.machine;
         let followed = promotion.followed;
+        // A backup is labelled with the scheme's version, which is what a downgrade looks it up by.
         let from = followed
             .version
             .clone()
             .unwrap_or_else(|| previous.version.clone());
-        let backup = match Backup::take(machine.store, &self.name, emulator, &from, &followed.files)
-        {
+        let backup = match Backup::take(
+            machine.store,
+            &self.name,
+            emulator,
+            &from,
+            &followed.files,
+            &followed.folders,
+        ) {
             Ok(backup) => backup,
             Err(why) => return Outcome::Failed(format!("the config backup failed: {why}")),
         };
@@ -394,8 +402,12 @@ impl Run<'_> {
                     ),
                 };
                 Outcome::Updated {
-                    from,
-                    to: promotion.built.version.clone(),
+                    from: if from == UNKNOWN {
+                        previous.label().to_owned()
+                    } else {
+                        from
+                    },
+                    to: promotion.built.label().to_owned(),
                     source,
                 }
             }

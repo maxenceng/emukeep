@@ -36,9 +36,15 @@ not.
 - **The candidate is the installed build when its sha256 (or commit) is the installed one's.** That
   is no update, and no probe runs. A rolling tag republished with new bytes (DuckStation's
   `latest`) is a new build even under the same tag.
-- **The config backup covers what `apply` may write**: every logical file of the install, plus each
-  per-game file the intent names. A file that was absent is recorded as absent, and restoring
-  deletes it. Each run has a folder named after its UTC time, and the last 8 runs are kept. The
+- **The config backup covers what `apply` may write**: every logical file of the install, each
+  per-game file the intent names, and what `apply` itself says it would write, staged as a dry run
+  stages it (content files, and folders placed whole such as a graphic pack). The CLI asks `apply`
+  for that plan and hands `update` the paths as values. The plan is staged against the build
+  installed before the promotion, which is why the logical and per-game files are added
+  whatever it says. A file or folder that was absent is recorded as absent, and restoring deletes
+  it. A folder is put back whole, through a copy renamed into place. A link is kept a link: a
+  config `apply` wrote through gets its bytes back through the link, and a link a placement
+  replaced is made again. Each run has a folder named after its UTC time, and the last 8 runs are kept. The
   backup of a promotion is also copied into the rollback store, which pruning does not touch.
 - **A downgrade is installed only with `--allow-downgrade`, without a probe, and only if a config
   backup from that version exists.** `check-update` refuses to probe a downgrade, so the backup of
@@ -71,6 +77,17 @@ not.
 - **The schedule's stamp is a good run.** No emulator failed, and the run was not postponed. A run
   started by hand counts too, so updating by hand pushes the next scheduled run back a week, as
   emu-update.sh's `--force` did.
+- **The installed record keeps the release tag and the version apart.** `version` is the
+  adapter's scheme form (or `unknown`), `tag` the release it came from. Config backups are
+  labelled with the scheme form only, which is what a downgrade looks them up by; one labelled
+  `unknown` is never offered to a downgrade.
+- **A build from before emukeep is matched only to the candidate's release.** A match there means
+  the install is up to date and is recorded with that release; an install equal to an older
+  release stays `unknown` until its first promotion rewrites the record. Matching any release
+  would cost a GitHub call per emulator per run for a label.
+- **A missing doctor check fails the emulator.** It can never update until the user acts, so the
+  run is not good and the critical notification repeats daily, as every other command refuses on
+  a missing check.
 - **The polkit check asks polkit itself.** `doctor` runs `pkcheck` on its own process rather than
   guessing from session types, which is exactly the question `flatpak update --system` puts to the
   helper. The check appears only when a system-installation Flatpak target is installed.

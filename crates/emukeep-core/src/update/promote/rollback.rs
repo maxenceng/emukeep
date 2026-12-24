@@ -62,7 +62,7 @@ pub fn rollback(emulator: &str, machine: &UpdateMachine<'_>) -> Result<String, S
     }
     Ok(format!(
         "{emulator}: rolled back to {} with the config backup taken from {}{}",
-        previous.version,
+        previous.label(),
         backup.version(),
         notes.concat()
     ))

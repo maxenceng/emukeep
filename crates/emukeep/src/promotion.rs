@@ -238,6 +238,30 @@ impl CliSteps<'_> {
         let target = self.intent.targets().get(emulator)?;
         self.registry.adapter(emulator, target)
     }
+
+    /// Runs `with` on the display profile and the layouts an apply on this machine uses, so the
+    /// plan backed up and the apply run see the same intent.
+    fn with_apply_inputs<T>(
+        &self,
+        with: impl FnOnce(&dyn apply::Layouts, Option<&emukeep_core::display::Matched>) -> T,
+    ) -> Result<T, String> {
+        let env = |name: &str| std::env::var_os(name);
+        let forced = display::forced(None, &env);
+        let detection = display::detection(self.host.is_steam_deck());
+        let matched = display::matched(self.intent, &detection, &forced)?;
+        let automap = automap::view(&self.registry.emudeck());
+        Ok(sdl::on_this_machine(self.host, |resolver| {
+            let composed = layouts::Composed {
+                host: self.host,
+                resolver,
+                automap: &automap,
+                docked: matched
+                    .as_ref()
+                    .is_some_and(|matched| matched.docked().unwrap_or(false)),
+            };
+            with(&composed, matched.as_ref())
+        }))
+    }
 }
 
 impl UpdateSteps for CliSteps<'_> {
@@ -273,7 +297,24 @@ impl UpdateSteps for CliSteps<'_> {
     }
 
     fn followed(&self, emulator: &str) -> Result<Followed, String> {
-        update::followed(self.intent, emulator, self.adapter(emulator).as_deref())
+        let mut followed =
+            update::followed(self.intent, emulator, self.adapter(emulator).as_deref())?;
+        // What apply would write besides the logical and per-game files: content files and
+        // folders. A target that cannot be staged is no update: apply would refuse it after the
+        // promotion.
+        let writes = self
+            .with_apply_inputs(|layouts, matched| {
+                apply::writes(self.intent, self.registry, layouts, matched, emulator)
+            })
+            .and_then(|writes| writes)
+            .map_err(|why| {
+                format!("what apply would write for {emulator} cannot be told: {why}")
+            })?;
+        let mut files: std::collections::BTreeSet<_> = followed.files.into_iter().collect();
+        files.extend(writes.files);
+        followed.files = files.into_iter().collect();
+        followed.folders = writes.folders;
+        Ok(followed)
     }
 
     fn admitted(&self, emulator: &str) -> Result<(), String> {
@@ -331,38 +372,25 @@ impl UpdateSteps for CliSteps<'_> {
     }
 
     fn apply(&self, emulator: &str) -> Result<Vec<String>, String> {
-        let env = |name: &str| std::env::var_os(name);
-        let forced = display::forced(None, &env);
-        let detection = display::detection(self.host.is_steam_deck());
-        let matched = display::matched(self.intent, &detection, &forced)?;
-        let automap = automap::view(&self.registry.emudeck());
         let gate = |target: &str| self.report.admission(target);
         let targets = [emulator.to_owned()];
-        let result = sdl::on_this_machine(self.host, |resolver| {
-            let composed = layouts::Composed {
-                host: self.host,
-                resolver,
-                automap: &automap,
-                docked: matched
-                    .as_ref()
-                    .is_some_and(|matched| matched.docked().unwrap_or(false)),
-            };
+        let result = self.with_apply_inputs(|layouts, matched| {
             apply::run(
                 self.intent,
                 &apply::Machine {
                     adapters: self.registry,
                     processes: self.processes,
                     gate: &gate,
-                    layouts: &composed,
+                    layouts,
                 },
                 &ApplyRequest {
                     targets: &targets,
                     dry_run: false,
                     force: false,
-                    display: matched.as_ref(),
+                    display: matched,
                 },
             )
-        });
+        })?;
         let lines: Vec<String> = apply::text(&result).lines().map(str::to_owned).collect();
         if result.succeeded() {
             Ok(lines)

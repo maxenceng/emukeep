@@ -29,9 +29,12 @@ pub struct Followed {
     pub promotable: Promotable,
     /// Its version, as the adapter's scheme writes it; `None` when it cannot be read.
     pub version: Option<String>,
-    /// Every file `apply` may write for it: its logical files and the per-game files the intent
-    /// names. They are backed up before a promotion.
+    /// Every file `apply` may write for it: its logical files, the per-game files the intent
+    /// names, and what the CLI adds from `apply`'s own plan (content files). They are backed up
+    /// before a promotion.
     pub files: Vec<PathBuf>,
+    /// Every folder `apply` places whole for it (a graphic pack, a mod), from `apply`'s plan.
+    pub folders: Vec<PathBuf>,
 }
 
 /// The candidate's version against the installed one's.

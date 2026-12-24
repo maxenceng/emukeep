@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use super::flat_toml;
 use super::store::Store;
+use crate::adapters::restore::absent;
 
 const MANIFEST: &str = "manifest.toml";
 const FILES: &str = "files";
@@ -22,22 +23,27 @@ pub struct Backup {
     files: Vec<Saved>,
 }
 
-/// A file, and whether it was there.
+/// A file or a folder, and whether it was there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Saved {
     path: PathBuf,
     present: bool,
+    /// A folder placed whole, which is put back whole.
+    folder: bool,
+    /// Where `path` pointed when it was a symlink.
+    link: Option<PathBuf>,
 }
 
 impl Backup {
-    /// Copies `files` of `emulator`, which has `version`, into the folder of `run`. A file that is
-    /// not there is recorded as absent, and restoring removes it.
+    /// Copies `files` and `folders` of `emulator`, which has `version`, into the folder of `run`.
+    /// One that is not there is recorded as absent, and restoring removes it.
     pub fn take(
         store: &Store,
         run: &str,
         emulator: &str,
         version: &str,
         files: &[PathBuf],
+        folders: &[PathBuf],
     ) -> Result<Self, String> {
         let dir = store.backups().join(run).join(emulator);
         // A folder a killed run left is not mixed into this one.
@@ -45,17 +51,37 @@ impl Backup {
         let copies = dir.join(FILES);
         fs::create_dir_all(&copies).map_err(|err| format!("{}: {err}", copies.display()))?;
         let mut saved = Vec::new();
-        for (at, path) in files.iter().enumerate() {
-            let present = match fs::copy(path, copies.join(at.to_string())) {
-                Ok(_) => true,
-                Err(err) if err.kind() == ErrorKind::NotFound => false,
-                Err(err) => {
-                    return Err(format!("{} could not be backed up: {err}", path.display()));
+        let every = files
+            .iter()
+            .map(|path| (path, false))
+            .chain(folders.iter().map(|path| (path, true)));
+        for (at, (path, folder)) in every.enumerate() {
+            let copy = copies.join(at.to_string());
+            let link = fs::symlink_metadata(path)
+                .is_ok_and(|meta| meta.file_type().is_symlink())
+                .then(|| fs::read_link(path).ok())
+                .flatten();
+            let present = if folder {
+                match fs::metadata(path) {
+                    Ok(meta) if meta.is_dir() => copy_tree(path, &copy).map(|()| true)?,
+                    Ok(_) => return Err(format!("{} is no folder", path.display())),
+                    Err(err) if absent(&err) => false,
+                    Err(err) => return Err(format!("{}: {err}", path.display())),
+                }
+            } else {
+                match fs::copy(path, &copy) {
+                    Ok(_) => true,
+                    Err(err) if absent(&err) => false,
+                    Err(err) => {
+                        return Err(format!("{} could not be backed up: {err}", path.display()));
+                    }
                 }
             };
             saved.push(Saved {
                 path: path.clone(),
                 present,
+                folder,
+                link,
             });
         }
         let backup = Self {
@@ -95,6 +121,8 @@ impl Backup {
             files.push(Saved {
                 path: PathBuf::from(path),
                 present: file.get("present").is_some_and(|present| present == "yes"),
+                folder: file.get("kind").is_some_and(|kind| kind == "folder"),
+                link: file.get("link").map(PathBuf::from),
             });
         }
         Ok(Self {
@@ -119,14 +147,11 @@ impl Backup {
     pub fn restore(&self) -> Result<(), String> {
         let mut problems = Vec::new();
         for (at, saved) in self.files.iter().enumerate() {
-            let done = if saved.present {
-                put_back(&self.dir.join(FILES).join(at.to_string()), &saved.path)
+            let copy = self.dir.join(FILES).join(at.to_string());
+            let done = if saved.folder {
+                put_folder_back(saved.present.then_some(copy.as_path()), &saved.path)
             } else {
-                match fs::remove_file(&saved.path) {
-                    Ok(()) => Ok(()),
-                    Err(err) if crate::adapters::restore::absent(&err) => Ok(()),
-                    Err(err) => Err(err.to_string()),
-                }
+                put_file_back(saved, &copy)
             };
             if let Err(why) = done {
                 problems.push(format!("{}: {why}", saved.path.display()));
@@ -166,6 +191,10 @@ impl Backup {
     /// The newest backup of `emulator` taken while it had `version`: among the runs kept, then the
     /// one in its rollback store.
     pub fn from_version(store: &Store, emulator: &str, version: &str) -> Option<Self> {
+        // A backup taken while the version could not be read is from no known version.
+        if version == super::installed::UNKNOWN {
+            return None;
+        }
         let runs = runs(store).unwrap_or_default();
         runs.iter()
             .rev()
@@ -185,6 +214,16 @@ impl Backup {
             .iter()
             .map(|saved| saved.path.to_string_lossy().into_owned())
             .collect();
+        let links: Vec<Option<String>> = self
+            .files
+            .iter()
+            .map(|saved| {
+                saved
+                    .link
+                    .as_ref()
+                    .map(|link| link.to_string_lossy().into_owned())
+            })
+            .collect();
         let mut tables = vec![(
             "backup",
             vec![
@@ -192,14 +231,18 @@ impl Backup {
                 ("version", self.version.as_str()),
             ],
         )];
-        for ((name, path), saved) in names.iter().zip(&paths).zip(&self.files) {
-            tables.push((
-                name.as_str(),
-                vec![
-                    ("path", path.as_str()),
-                    ("present", if saved.present { "yes" } else { "no" }),
-                ],
-            ));
+        for (((name, path), saved), link) in names.iter().zip(&paths).zip(&self.files).zip(&links) {
+            let mut fields = vec![
+                ("path", path.as_str()),
+                ("present", if saved.present { "yes" } else { "no" }),
+            ];
+            if saved.folder {
+                fields.push(("kind", "folder"));
+            }
+            if let Some(link) = link {
+                fields.push(("link", link.as_str()));
+            }
+            tables.push((name.as_str(), fields));
         }
         let manifest = self.dir.join(MANIFEST);
         fs::write(&manifest, flat_toml::write(tables))
@@ -222,6 +265,60 @@ fn runs(store: &Store) -> Result<Vec<PathBuf>, String> {
         .collect();
     runs.sort();
     Ok(runs)
+}
+
+/// Puts one file back as `saved` found it. A link a placement replaced is made again, and the file
+/// it points at was never written; a link `apply` wrote through gets its bytes back through it.
+fn put_file_back(saved: &Saved, copy: &Path) -> Result<(), String> {
+    let is_link = fs::symlink_metadata(&saved.path).is_ok_and(|meta| meta.file_type().is_symlink());
+    match (&saved.link, saved.present) {
+        (Some(target), _) if !is_link => {
+            remove_file(&saved.path)?;
+            std::os::unix::fs::symlink(target, &saved.path).map_err(|err| err.to_string())
+        }
+        (_, true) => put_back(copy, &saved.path),
+        // A dangling link that is still there is as it was.
+        (Some(_), false) => Ok(()),
+        (None, false) => remove_file(&saved.path),
+    }
+}
+
+fn remove_file(path: &Path) -> Result<(), String> {
+    match fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(err) if absent(&err) => Ok(()),
+        Err(err) => Err(err.to_string()),
+    }
+}
+
+/// Puts a folder back whole from `copy`, or removes it when there was none: the copy is made
+/// beside it and renamed into place, so the folder is the old one or the restored one.
+fn put_folder_back(copy: Option<&Path>, path: &Path) -> Result<(), String> {
+    let Some(copy) = copy else {
+        return remove_tree(path);
+    };
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let restored = path.with_file_name(format!(".{name}.emukeep-restore"));
+    let aside = path.with_file_name(format!(".{name}.emukeep-aside"));
+    remove_tree(&restored)?;
+    remove_tree(&aside)?;
+    copy_tree(copy, &restored)?;
+    match fs::rename(path, &aside) {
+        Ok(()) => {}
+        Err(err) if absent(&err) => {}
+        Err(err) => {
+            let _ = remove_tree(&restored);
+            return Err(format!("{}: {err}", path.display()));
+        }
+    }
+    if let Err(err) = fs::rename(&restored, path) {
+        let _ = fs::rename(&aside, path);
+        return Err(format!("{}: {err}", path.display()));
+    }
+    remove_tree(&aside)
 }
 
 /// Writes the bytes of `copy` to `path` through a temporary file beside it. A config the user

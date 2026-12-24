@@ -59,6 +59,7 @@ mod running;
 mod save;
 mod stage;
 mod target;
+mod writes;
 
 use crate::adapters::{Adapter, ProcessList};
 use crate::display::Matched;
@@ -68,6 +69,7 @@ pub use layouts::Layouts;
 pub use outcome::{Change, MatchedProfile, Report, Status, TargetOutcome};
 pub use render::{json, text};
 pub use running::running_refusal;
+pub use writes::{Writes, writes};
 
 /// What `apply` was asked.
 #[derive(Debug, Clone, Copy)]
