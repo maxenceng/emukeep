@@ -26,6 +26,9 @@ pub struct Intent {
     pub(super) game_launches: Vec<GameLaunchEntries>,
     pub(super) updates: BTreeMap<String, UpdateChannel>,
     pub(super) disc_groups: Vec<DiscGroup>,
+    /// `[import.watch]`: the folder of each system as written; `None` when the intent has no such
+    /// table, which watches `~/Downloads/<system>` for every system.
+    pub(super) watch: Option<BTreeMap<String, String>>,
 }
 
 impl Intent {
@@ -116,6 +119,25 @@ impl Intent {
         !self.disc_groups.is_empty()
     }
 
+    /// The folder `import` reads each system's downloads from, in the order of
+    /// [`IMPORT_SYSTEMS`]: what `[import.watch]` lists, or `~/Downloads/<system>` for every system
+    /// when the intent has none. A folder is as written, an absolute path or one under `~/`.
+    pub fn watch_folders(&self) -> Vec<WatchFolder> {
+        IMPORT_SYSTEMS
+            .iter()
+            .filter_map(|system| {
+                let folder = match &self.watch {
+                    Some(listed) => listed.get(*system)?.clone(),
+                    None => format!("~/Downloads/{system}"),
+                };
+                Some(WatchFolder {
+                    system: (*system).to_owned(),
+                    folder,
+                })
+            })
+            .collect()
+    }
+
     /// The `[game.<id>.launch]` tables of `target`, in file order.
     pub fn game_launches(&self, target: &str) -> Vec<&GameLaunchEntries> {
         self.game_launches
@@ -123,6 +145,17 @@ impl Intent {
             .filter(|game| game.target == target)
             .collect()
     }
+}
+
+/// The systems `import` has a watch folder for.
+pub const IMPORT_SYSTEMS: [&str; 4] = ["switch", "ps3", "ps4", "wiiu"];
+
+/// A folder `import` reads one system's downloads from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WatchFolder {
+    pub system: String,
+    /// As written in the intent: an absolute path or one under `~/`.
+    pub folder: String,
 }
 
 /// A set of discs the user lists as one game: `[multidisc.groups.<system>]`, set name → files.

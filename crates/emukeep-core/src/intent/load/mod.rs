@@ -21,6 +21,7 @@ mod checks;
 mod emulators;
 mod fields;
 mod generic;
+mod import;
 mod launch;
 mod layouts;
 mod multidisc;
@@ -49,6 +50,7 @@ pub fn load(dir: &Path, catalog: &dyn TargetCatalog) -> Result<Intent, Vec<Probl
         game_launches: Vec::new(),
         updates: BTreeMap::new(),
         disc_groups: Vec::new(),
+        watch: None,
     };
     // Emulator files first: they declare the generic targets profiles may name.
     loader.load_emulators();
@@ -76,6 +78,7 @@ pub fn load(dir: &Path, catalog: &dyn TargetCatalog) -> Result<Intent, Vec<Probl
             game_launches: loader.game_launches,
             updates: loader.updates,
             disc_groups: loader.disc_groups,
+            watch: loader.watch,
         })
     } else {
         let mut problems = loader.problems;
@@ -134,6 +137,7 @@ struct Loader<'a> {
     game_launches: Vec<GameLaunchEntries>,
     updates: BTreeMap<String, UpdateChannel>,
     disc_groups: Vec<DiscGroup>,
+    watch: Option<BTreeMap<String, String>>,
 }
 
 impl Loader<'_> {
