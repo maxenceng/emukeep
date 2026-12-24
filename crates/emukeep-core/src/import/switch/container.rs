@@ -19,7 +19,7 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
-use super::title::TitleId;
+use crate::adapters::SwitchTitleId;
 
 /// How an NCZ is compressed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,7 +34,7 @@ pub enum Compression {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Inspection {
     /// The title id the ticket of an NSP is named after, when it holds one.
-    pub ticket_title: Option<TitleId>,
+    pub ticket_title: Option<SwitchTitleId>,
     pub compression: Compression,
 }
 
@@ -225,9 +225,9 @@ fn is_content(name: &str) -> bool {
 
 /// The title id a ticket's name starts with: `<rights id>.tik`, where the rights id is the title id
 /// and 16 more digits.
-fn ticket_title(name: &str) -> Option<TitleId> {
+fn ticket_title(name: &str) -> Option<SwitchTitleId> {
     let stem = name.to_lowercase().strip_suffix(".tik")?.to_owned();
-    TitleId::parse(stem.get(..16)?)
+    SwitchTitleId::parse(stem.get(..16)?)
 }
 
 #[cfg(test)]

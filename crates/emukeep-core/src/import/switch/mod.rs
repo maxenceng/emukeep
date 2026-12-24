@@ -14,13 +14,13 @@ mod place;
 mod title;
 
 pub use facts::{EdenFacts, Facts, SYSTEM, facts, facts_of};
-pub use title::{ContentType, TitleId, title_id_in, version_in};
+pub use title::{title_id_in, version_in};
 
 use std::cell::OnceCell;
 use std::path::{Path, PathBuf};
 
 use super::pass::{Found, Importer};
-use crate::adapters::AdapterRegistry;
+use crate::adapters::{AdapterRegistry, SwitchContentType, SwitchTitleId};
 use container::Compression;
 use library::{EXTENSIONS, Held, extension_of, scan};
 use nsz::Decompressed;
@@ -117,7 +117,7 @@ pub(super) struct Job<'a> {
 pub(super) struct Plan {
     folder: PathBuf,
     /// What it is.
-    content: ContentType,
+    content: SwitchContentType,
     /// The installed files that placing it replaces.
     superseded: Vec<PathBuf>,
     warning: Option<String>,
@@ -148,10 +148,10 @@ impl Job<'_> {
         let title = title_id_in(&name).or(inspection.ticket_title);
         let content = title
             .as_ref()
-            .map_or(ContentType::Base, TitleId::content_type);
+            .map_or(SwitchContentType::Base, SwitchTitleId::content_type);
         let facts = self.importer.facts();
         let plan = match (content, title.as_ref()) {
-            (ContentType::Update | ContentType::Dlc, Some(title)) => {
+            (SwitchContentType::Update | SwitchContentType::Dlc, Some(title)) => {
                 self.plan_content(&name, content, title, facts)
             }
             _ => self.plan_base(&name, title.as_ref(), facts),
@@ -168,7 +168,7 @@ impl Job<'_> {
                 Err(found) => return found,
             },
         };
-        if title.is_none() && plan.content == ContentType::Base {
+        if title.is_none() && plan.content == SwitchContentType::Base {
             match already_by_name(&plan.folder, &prepared) {
                 Ok(Some(already)) => return vec![Found::AlreadyInLibrary(already)],
                 Ok(None) => {}
@@ -200,7 +200,7 @@ impl Job<'_> {
     fn plan_base(
         &self,
         name: &str,
-        title: Option<&TitleId>,
+        title: Option<&SwitchTitleId>,
         facts: &Facts,
     ) -> Result<Plan, Vec<Found>> {
         let folder = match &facts.roms {
@@ -227,7 +227,7 @@ impl Job<'_> {
         }
         Ok(Plan {
             folder,
-            content: ContentType::Base,
+            content: SwitchContentType::Base,
             superseded: Vec::new(),
             warning: None,
         })
@@ -237,7 +237,7 @@ impl Job<'_> {
     fn kept_compressed(
         &self,
         extension: &str,
-        content: ContentType,
+        content: SwitchContentType,
         compression: Compression,
         facts: &Facts,
     ) -> Keep {
@@ -251,7 +251,7 @@ impl Job<'_> {
         if compression == Compression::Solid {
             return Keep::Decompress("it is a solid NCZ, which Eden does not read");
         }
-        if content == ContentType::Base && !facts.es_de_lists(&format!(".{extension}")) {
+        if content == SwitchContentType::Base && !facts.es_de_lists(&format!(".{extension}")) {
             return Keep::Decompress("ES-DE's switch system does not list .{ext} files");
         }
         Keep::AsItIs

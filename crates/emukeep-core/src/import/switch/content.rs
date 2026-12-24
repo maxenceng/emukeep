@@ -4,8 +4,9 @@
 use std::path::PathBuf;
 
 use super::library::{Held, scan};
-use super::title::{ContentType, TitleId, version_in};
+use super::title::version_in;
 use super::{Facts, Job, Plan};
+use crate::adapters::{SwitchContentType, SwitchTitleId};
 use crate::import::pass::Found;
 
 /// What an incoming update or DLC means for the content folder.
@@ -23,7 +24,7 @@ pub(super) enum Verdict {
 
 /// Judges an incoming file against the files of its title that the folder holds.
 pub(super) fn judge(
-    content: ContentType,
+    content: SwitchContentType,
     version: Option<u64>,
     name: &str,
     same_title: &[Held],
@@ -31,7 +32,7 @@ pub(super) fn judge(
 ) -> Verdict {
     let already =
         |held: &Held| Verdict::Already(format!("{name} (already in the library as {})", held.name));
-    if content == ContentType::Dlc {
+    if content == SwitchContentType::Dlc {
         return same_title
             .iter()
             .find(|held| held.version == version)
@@ -97,8 +98,8 @@ impl Job<'_> {
     pub(super) fn plan_content(
         &self,
         name: &str,
-        content: ContentType,
-        title: &TitleId,
+        content: SwitchContentType,
+        title: &SwitchTitleId,
         facts: &Facts,
     ) -> Result<Plan, Vec<Found>> {
         let folder = self.content_folder(facts).map_err(|why| self.fail(why))?;

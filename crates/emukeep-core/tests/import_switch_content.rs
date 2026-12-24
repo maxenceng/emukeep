@@ -365,3 +365,21 @@ fn a_content_folder_with_a_part_that_cannot_be_read_fails_the_update_rather_than
     assert!(update.exists(), "the source stays where it was");
     assert_eq!(home.names("eden-content"), ["locked"]);
 }
+
+#[test]
+fn a_title_id_outside_brackets_tells_an_update_as_launch_reads_it() {
+    let home = SwitchHome::new();
+    let update = home.download("Game 0100AAAA00000800 v131072.xci", &switch::xci_game(true));
+
+    let found = home.import(options(), &update);
+
+    assert!(
+        matches!(found.as_slice(), [Found::Imported(_)]),
+        "{found:?}"
+    );
+    assert_eq!(
+        home.names("eden-content"),
+        ["Game 0100AAAA00000800 v131072.xci"]
+    );
+    assert!(home.names("roms/switch").is_empty());
+}

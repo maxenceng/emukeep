@@ -6,28 +6,14 @@ use std::io::Read;
 use std::path::Path;
 
 use super::AdapterError;
+use super::switch_title::SwitchTitleId;
 
-/// The base Switch title id (sixteen hex digits, `01` first, ending in `000`) that `text` holds
-/// as a run of digits of exactly that length, in upper case. An update id (`...800`) is read as
-/// its game's base id; a DLC id names no game and is passed over for the next one.
+/// The base Switch title id in `text`, in upper case: the first title id that names a game, an
+/// update id (`...800`) read as its game's base id and a DLC id passed over for the next one.
 pub(super) fn switch_title_id(text: &str) -> Option<String> {
-    let mut run = String::new();
-    let mut found = None;
-    for ch in text.chars().chain(std::iter::once('\0')) {
-        if ch.is_ascii_hexdigit() {
-            run.push(ch.to_ascii_uppercase());
-            continue;
-        }
-        if found.is_none() && run.len() == 16 && run.starts_with("01") {
-            found = match &run[13..] {
-                "000" => Some(run.clone()),
-                "800" => Some(format!("{}000", &run[..13])),
-                _ => None,
-            };
-        }
-        run.clear();
-    }
-    found
+    SwitchTitleId::all_in(text)
+        .find_map(|id| id.base())
+        .map(|id| id.as_str().to_owned())
 }
 
 /// The base Switch title id of the game started with `rom` and `args`: the ROM's file name is

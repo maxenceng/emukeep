@@ -6,7 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::container;
-use super::title::{TitleId, title_id_in, version_in};
+use super::title::{title_id_in, version_in};
+use crate::adapters::SwitchTitleId;
 
 /// The extensions of the files a library holds.
 pub(super) const EXTENSIONS: [&str; 4] = ["nsp", "xci", "nsz", "xcz"];
@@ -22,7 +23,7 @@ pub(super) fn extension_of(path: &Path) -> Option<String> {
 pub(super) struct Held {
     pub path: PathBuf,
     pub name: String,
-    pub title: Option<TitleId>,
+    pub title: Option<SwitchTitleId>,
     pub version: Option<u64>,
     pub size: u64,
 }

@@ -107,9 +107,10 @@ emukeep never touches a unit it did not write.
 ## Switch
 
 `.nsp`, `.xci`, `.nsz` and `.xcz` files, loose or from an archive, are told apart by their title id:
-the `[01...]` of 16 hex digits in the name, else the `.tik` name inside the NSP. A last three digits
-of `000` is a base game, `800` an update, anything else DLC; a file with no readable title id is a
-base game.
+the first run of exactly 16 hex digits starting `01` in the name, bracketed (`[0100…800]`) or not
+(`Game 0100…800 v131072.xci`), the same as `launch` reads it, else the `.tik` name inside the NSP.
+A last three digits of `000` is a base game, `800` an update, anything else DLC; a file with no
+readable title id is a base game.
 
 - A base game goes to ES-DE's `switch` folder. An update or DLC goes to the first
   `Paths\external_content_dirs\N\path` of Eden's `qt-config.ini` (`[UI]`), for the Eden install
