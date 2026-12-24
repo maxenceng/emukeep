@@ -1,5 +1,6 @@
 //! The checks of `import`: each watch folder there or makeable, ES-DE's ROM folder of each watched
-//! system writable, `7z` and `notify-send` found, and the systems nothing imports yet.
+//! system writable, `7z` and `notify-send` found, what Switch files need (`nsz`, Eden's keys and
+//! content folder), and the systems nothing imports yet.
 
 use std::path::{Path, PathBuf};
 
@@ -17,6 +18,9 @@ pub trait ImportTools {
     fn seven_zip(&self) -> Result<(), String>;
     /// Whether `notify-send` is installed; the reason when it is not.
     fn notify_send(&self) -> Result<(), String>;
+    /// Where `nsz` is: the program the intent names (`[import.tools] nsz`) when it does, else
+    /// the one on `PATH`. The reason when there is none.
+    fn nsz(&self, configured: Option<&Path>) -> Result<PathBuf, String>;
 }
 
 /// `None` when nothing says the feature is used: the intent lists no `[import.watch]` and none of
@@ -48,6 +52,9 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check
         }
         checks.push(watch_folder(system, folder));
         checks.push(rom_folder(system, library.as_ref()));
+        if system == "switch" {
+            checks.extend(super::import_switch::checks(machine, intent, &home));
+        }
     }
     checks.push(match machine.import.seven_zip() {
         Ok(()) => Check::new("7z", Status::Ready, "found"),

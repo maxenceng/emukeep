@@ -21,6 +21,7 @@ pub use update::{FLATPAK_MINIMUM, RuntimeNeed, UpdateTools, tip_runtime};
 
 mod display;
 mod import;
+mod import_switch;
 mod merge_discs;
 mod pads;
 mod render;
@@ -67,6 +68,12 @@ pub trait AdapterSource: TargetCatalog {
     fn esde(&self) -> Option<EsDeAdapter> {
         None
     }
+
+    /// The Eden adapter of the machine, whether or not the intent names it: `import` places
+    /// Switch updates and DLC where Eden looks. A source with none has no Eden to check.
+    fn eden(&self) -> Option<crate::adapters::EdenAdapter> {
+        None
+    }
 }
 
 impl AdapterSource for AdapterRegistry {
@@ -76,6 +83,10 @@ impl AdapterSource for AdapterRegistry {
 
     fn esde(&self) -> Option<EsDeAdapter> {
         Some(AdapterRegistry::esde(self))
+    }
+
+    fn eden(&self) -> Option<crate::adapters::EdenAdapter> {
+        Some(AdapterRegistry::eden(self))
     }
 }
 

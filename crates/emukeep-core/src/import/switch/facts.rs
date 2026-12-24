@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use crate::adapters::{AdapterError, AdapterRegistry};
+use crate::adapters::{AdapterError, AdapterRegistry, EdenAdapter, EsDeAdapter};
 
 /// The system ES-DE keeps Switch games under.
 const SYSTEM: &str = "switch";
@@ -16,6 +16,8 @@ pub struct EdenFacts {
     pub content_folder: Option<PathBuf>,
     /// The folder of Eden's keys, which `nsz` is told to read.
     pub keys: PathBuf,
+    /// The installed Eden's version as written, when it can be read.
+    pub version: Option<String>,
     /// Whether the installed Eden reads `.nsz` and `.xcz` as they are.
     pub reads_compressed: bool,
 }
@@ -38,9 +40,22 @@ impl Facts {
     }
 }
 
-/// Asks the adapters. Nothing is written.
+/// Asks the adapters of `registry`. Nothing is written.
 pub fn facts(registry: &AdapterRegistry) -> Facts {
-    let (roms, extensions) = match registry.esde().library() {
+    facts_of(Some(&registry.esde()), Some(&registry.eden()))
+}
+
+/// Asks these adapters, none meaning the machine has no way to tell.
+pub fn facts_of(esde: Option<&EsDeAdapter>, eden: Option<&EdenAdapter>) -> Facts {
+    let library = esde.map_or_else(
+        || {
+            Err(AdapterError::NoInstall {
+                target: "esde".to_owned(),
+            })
+        },
+        EsDeAdapter::library,
+    );
+    let (roms, extensions) = match library {
         Ok(library) => match library.systems.iter().find(|system| system.name == SYSTEM) {
             Some(system) => (Ok(library.folder_of(system)), system.extensions.clone()),
             None => (Err("ES-DE has no `switch` system".to_owned()), Vec::new()),
@@ -54,10 +69,21 @@ pub fn facts(registry: &AdapterRegistry) -> Facts {
             Vec::new(),
         ),
     };
-    let eden = match registry.eden().switch_content() {
+    let content = eden.map_or_else(
+        || {
+            Err(AdapterError::NoInstall {
+                target: "eden".to_owned(),
+            })
+        },
+        EdenAdapter::switch_content,
+    );
+    let eden = match content {
         Ok(content) => Ok(EdenFacts {
             content_folder: content.content_folders.into_iter().next(),
             keys: content.keys,
+            version: content
+                .version
+                .map(|version| crate::adapters::version::eden().scheme().format(&version)),
             reads_compressed: content.reads_compressed,
         }),
         Err(AdapterError::NoInstall { .. }) => Err("Eden was not found".to_owned()),

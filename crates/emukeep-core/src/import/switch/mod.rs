@@ -13,7 +13,7 @@ mod nsz;
 mod place;
 mod title;
 
-pub use facts::{EdenFacts, Facts, facts};
+pub use facts::{EdenFacts, Facts, facts, facts_of};
 pub use title::{ContentType, TitleId, title_id_in, version_in};
 
 use std::cell::OnceCell;
