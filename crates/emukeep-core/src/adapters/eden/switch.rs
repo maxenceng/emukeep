@@ -6,9 +6,9 @@ use std::fs;
 use std::path::PathBuf;
 
 use super::{CONFIG, EdenAdapter, installs};
+use crate::adapters::AdapterError;
 use crate::adapters::codec::{self, Format};
 use crate::adapters::version::{self, Version};
-use crate::adapters::{Adapter as _, AdapterError};
 use crate::intent::{NativeKey, Value};
 
 /// Eden's side of a Switch import, for the install the adapter finds.

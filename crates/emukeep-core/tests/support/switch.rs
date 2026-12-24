@@ -100,3 +100,53 @@ impl SwitchHome {
         })
     }
 }
+
+use emukeep_core::import::pass::{Found, Importer};
+use emukeep_core::import::switch::{Options, SwitchImporter};
+
+impl SwitchHome {
+    /// A file in the switch watch folder.
+    pub fn download(&self, name: &str, bytes: &[u8]) -> PathBuf {
+        let path = self.path(&format!("Downloads/switch/{name}"));
+        fs::create_dir_all(path.parent().expect("a parent")).expect("create dirs");
+        fs::write(&path, bytes).expect("write a download");
+        path
+    }
+
+    /// The importer with `options`.
+    pub fn importer(&self, options: Options) -> SwitchImporter {
+        SwitchImporter::new(self.registry(), options)
+    }
+
+    /// Imports `path` as the pass would: the file, with its cleaned name.
+    pub fn import(&self, options: Options, path: &Path) -> Vec<Found> {
+        self.importer(options).import(path, "title", &|| false)
+    }
+
+    /// The names in a folder of the home, sorted; empty when it is not there.
+    pub fn names(&self, relative: &str) -> Vec<String> {
+        let mut found: Vec<String> = fs::read_dir(self.path(relative))
+            .map(|entries| {
+                entries
+                    .map(|entry| {
+                        entry
+                            .expect("entry")
+                            .file_name()
+                            .to_string_lossy()
+                            .into_owned()
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        found.sort();
+        found
+    }
+}
+
+/// Options with no `nsz`.
+pub fn options() -> Options {
+    Options {
+        keep_old_updates: false,
+        nsz: Err("nsz is not on PATH".to_owned()),
+    }
+}

@@ -160,6 +160,15 @@ impl Intent {
         self.nsz.clone()
     }
 
+    /// The program `[import.tools] nsz` names on this machine: a leading `~/` is `home`.
+    pub fn nsz_program(&self, home: &Path) -> Option<PathBuf> {
+        let written = self.nsz.as_deref()?;
+        Some(match written.strip_prefix("~/") {
+            Some(rest) => home.join(rest),
+            None => PathBuf::from(written),
+        })
+    }
+
     /// The `[game.<id>.launch]` tables of `target`, in file order.
     pub fn game_launches(&self, target: &str) -> Vec<&GameLaunchEntries> {
         self.game_launches

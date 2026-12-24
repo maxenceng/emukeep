@@ -196,3 +196,14 @@ fn a_relative_nsz_path_is_refused() {
         "{problems:?}"
     );
 }
+
+#[test]
+fn the_nsz_program_is_the_path_with_the_home_in_place_of_a_leading_tilde() {
+    let home = std::path::Path::new("/h");
+    let under_home = load_shared("[import.tools]\nnsz = \"~/bin/nsz\"\n").expect("loads");
+    let absolute = load_shared("[import.tools]\nnsz = \"/opt/nsz\"\n").expect("loads");
+
+    assert_eq!(under_home.nsz_program(home), Some("/h/bin/nsz".into()));
+    assert_eq!(absolute.nsz_program(home), Some("/opt/nsz".into()));
+    assert_eq!(load_shared("").expect("loads").nsz_program(home), None);
+}
