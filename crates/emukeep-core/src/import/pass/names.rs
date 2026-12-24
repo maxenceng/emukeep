@@ -121,9 +121,66 @@ pub(super) fn later_volumes_of<'a>(
         .collect()
 }
 
+/// The name a download goes by, from the name of its file or folder: the extension and the volume
+/// suffix off, underscores as spaces, and nothing a file name cannot hold.
+pub(super) fn clean_title(name: &str, folder: bool) -> String {
+    let mut title = name;
+    if !folder && let Some((stem, _)) = name.rsplit_once('.') {
+        title = stem;
+    }
+    let lower = title.to_lowercase();
+    for suffix in [".7z", ".zip", ".rar"] {
+        if lower.ends_with(suffix) {
+            title = &title[..title.len() - suffix.len()];
+        }
+    }
+    if let Some((stem, digits)) = title.rsplit_once(".part")
+        && number(digits, 1) == Some(1)
+    {
+        title = stem;
+    }
+    safe_name(&title.replace('_', " "))
+}
+
+/// `text` as a file name: marks and characters a file name cannot hold gone, spaces collapsed.
+fn safe_name(text: &str) -> String {
+    let cleaned: String = text
+        .chars()
+        .filter(|c| !matches!(c, '\u{2122}' | '\u{ae}' | '\u{a9}'))
+        .map(|c| {
+            if matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c.is_control() {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect();
+    let words = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
+    let trimmed = words.trim_matches([' ', '.']);
+    if trimmed.is_empty() {
+        "Unknown".to_owned()
+    } else {
+        trimmed.to_owned()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_title_is_the_name_without_its_extension_volume_or_marks() {
+        assert_eq!(clean_title("Game_One [0100].nsp", false), "Game One [0100]");
+        assert_eq!(clean_title("Game.part1.rar", false), "Game");
+        assert_eq!(clean_title("Game.7z.001", false), "Game");
+        assert_eq!(clean_title("Game.zip", false), "Game");
+        assert_eq!(
+            clean_title("Super Game\u{2122}: Deluxe?", true),
+            "Super Game Deluxe"
+        );
+        assert_eq!(clean_title("Game v1.2", true), "Game v1.2");
+        assert_eq!(clean_title("???", true), "Unknown");
+    }
 
     #[test]
     fn a_download_in_progress_is_known_by_its_suffix_in_any_case() {
@@ -220,12 +277,18 @@ mod tests {
             ["Game.part2.rar", "Game.part3.rar"]
         );
         let names = ["Game.rar", "GAME.R00", "Game.r01", "Game 2.r00"];
-        assert_eq!(later_volumes_of("Game.rar", names), ["GAME.R00", "Game.r01"]);
+        assert_eq!(
+            later_volumes_of("Game.rar", names),
+            ["GAME.R00", "Game.r01"]
+        );
         let names = ["Game.7z.001", "Game.7z.002", "Game.002"];
         assert_eq!(
             later_volumes_of("Game.7z.001", names),
             ["Game.7z.002", "Game.002"]
         );
-        assert_eq!(later_volumes_of("Game.nsp", ["Game.002"]), Vec::<String>::new());
+        assert_eq!(
+            later_volumes_of("Game.nsp", ["Game.002"]),
+            Vec::<String>::new()
+        );
     }
 }

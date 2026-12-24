@@ -60,7 +60,10 @@ fn sibling_aria2(path: &Path) -> bool {
 }
 
 fn visit(path: &Path, found: &mut Look) {
-    if path.file_name().is_some_and(|name| is_partial(&name.to_string_lossy())) {
+    if path
+        .file_name()
+        .is_some_and(|name| is_partial(&name.to_string_lossy()))
+    {
         found.partial = true;
     }
     let Ok(meta) = path.symlink_metadata() else {
@@ -114,9 +117,15 @@ mod tests {
         let found = look(&file);
 
         assert!(!found.settled(at(19)));
-        assert!(!found.settled(at(20)), "exactly the settle time is not enough");
+        assert!(
+            !found.settled(at(20)),
+            "exactly the settle time is not enough"
+        );
         assert!(found.settled(at(21)));
-        assert!(!found.settled(at(0) - Duration::from_secs(5)), "a time in the future is no rest");
+        assert!(
+            !found.settled(at(0) - Duration::from_secs(5)),
+            "a time in the future is no rest"
+        );
     }
 
     #[test]

@@ -49,7 +49,9 @@ impl<'a> Trash<'a> {
         let at = absolute(path)?;
         let device = (self.device_of)(&at)
             .ok_or_else(|| format!("{}: its filesystem cannot be told", path.display()))?;
-        let home_device = self.nearest_existing(&self.home).and_then(|near| (self.device_of)(&near));
+        let home_device = self
+            .nearest_existing(&self.home)
+            .and_then(|near| (self.device_of)(&near));
         if home_device == Some(device) {
             return self
                 .place(&self.home, &at, &at.to_string_lossy())
@@ -112,7 +114,10 @@ impl<'a> Trash<'a> {
                 }
                 // The trashinfo is made first, and only if it is new: it is what claims the name.
                 let claim = info.join(format!("{candidate}.trashinfo"));
-                let made = fs::OpenOptions::new().write(true).create_new(true).open(&claim);
+                let made = fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(&claim);
                 match made {
                     Ok(mut file) => Some(
                         file.write_all(text.as_bytes())
@@ -151,7 +156,11 @@ fn absolute(path: &Path) -> Result<PathBuf, String> {
 
 /// A folder only its owner reads, as the specification asks of a trash; one that is there is kept.
 fn make_private(folder: &Path) -> std::io::Result<()> {
-    match fs::DirBuilder::new().recursive(true).mode(0o700).create(folder) {
+    match fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(folder)
+    {
         Err(_) if folder.is_dir() => Ok(()),
         done => done,
     }
@@ -172,5 +181,9 @@ fn encoded(path: &str) -> String {
 
 /// `2026-12-24T10:00:00`: the time in UTC, which is the one clock the standard library has.
 fn stamp(time: SystemTime) -> String {
-    Civil::of(time.duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs())).iso()
+    Civil::of(
+        time.duration_since(UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs()),
+    )
+    .iso()
 }

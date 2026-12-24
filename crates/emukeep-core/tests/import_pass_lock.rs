@@ -11,9 +11,14 @@ fn a_second_attempt_fails_while_the_first_is_held_and_succeeds_once_it_is_droppe
     let state = tempfile::tempdir().expect("state");
     let path = state.path().join("emukeep/import.lock");
 
-    let first = Lock::try_acquire(&path).expect("no error").expect("the first is held");
+    let first = Lock::try_acquire(&path)
+        .expect("no error")
+        .expect("the first is held");
     let second = Lock::try_acquire(&path).expect("no error");
-    assert!(second.is_none(), "the lock is held: a second attempt does not get it");
+    assert!(
+        second.is_none(),
+        "the lock is held: a second attempt does not get it"
+    );
     drop(first);
 
     assert!(
@@ -43,7 +48,10 @@ fn a_lock_held_by_another_process_is_refused_and_released_when_that_process_ends
     // Wait until the holder has the lock.
     let began = std::time::Instant::now();
     while Lock::try_acquire(&path).expect("no error").is_some() {
-        assert!(began.elapsed().as_secs() < 5, "the holder never took the lock");
+        assert!(
+            began.elapsed().as_secs() < 5,
+            "the holder never took the lock"
+        );
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
 

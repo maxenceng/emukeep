@@ -53,7 +53,13 @@ impl Rig {
 fn names(folder: &Path) -> Vec<String> {
     let mut found: Vec<String> = fs::read_dir(folder)
         .expect("list")
-        .map(|entry| entry.expect("entry").file_name().to_string_lossy().into_owned())
+        .map(|entry| {
+            entry
+                .expect("entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
         .collect();
     found.sort();
     found
@@ -69,7 +75,8 @@ fn a_file_on_the_homes_filesystem_goes_to_the_home_trash_with_its_trashinfo() {
     assert!(!file.exists(), "moved, not copied");
     assert_eq!(kept, rig.trash().join("files/Game [0100].nsp"));
     assert_eq!(fs::read_to_string(&kept).expect("kept"), "bytes");
-    let info = fs::read_to_string(rig.trash().join("info/Game [0100].nsp.trashinfo")).expect("info");
+    let info =
+        fs::read_to_string(rig.trash().join("info/Game [0100].nsp.trashinfo")).expect("info");
     let home = fs::canonicalize(rig.path("home")).expect("home");
     assert_eq!(
         info,
@@ -90,7 +97,9 @@ fn a_name_that_is_taken_gets_a_number_and_its_own_trashinfo() {
     fs::rename(&third, rig.path("home/Downloads/a.nsp")).expect("a third of that name");
 
     let kept_second = rig.trashing(&second).expect("second");
-    let kept_third = rig.trashing(&rig.path("home/Downloads/a.nsp")).expect("third");
+    let kept_third = rig
+        .trashing(&rig.path("home/Downloads/a.nsp"))
+        .expect("third");
 
     assert_eq!(kept_first.file_name().expect("name"), "a.nsp");
     assert_eq!(kept_second.file_name().expect("name"), "a (2).nsp");
@@ -99,7 +108,11 @@ fn a_name_that_is_taken_gets_a_number_and_its_own_trashinfo() {
     assert_eq!(fs::read_to_string(&kept_second).expect("kept"), "two");
     assert_eq!(
         names(&rig.trash().join("info")),
-        ["a (2).nsp.trashinfo", "a (3).nsp.trashinfo", "a.nsp.trashinfo"]
+        [
+            "a (2).nsp.trashinfo",
+            "a (3).nsp.trashinfo",
+            "a.nsp.trashinfo"
+        ]
     );
 }
 
@@ -116,9 +129,15 @@ fn a_folder_goes_whole_and_a_link_goes_as_a_link() {
     let kept_folder = rig.trashing(&folder).expect("folder");
     let kept_link = rig.trashing(&link).expect("link");
 
-    assert_eq!(fs::read_to_string(kept_folder.join("data/pack.bin")).expect("kept"), "x");
+    assert_eq!(
+        fs::read_to_string(kept_folder.join("data/pack.bin")).expect("kept"),
+        "x"
+    );
     assert!(fs::symlink_metadata(&kept_link).expect("kept").is_symlink());
-    assert_eq!(fs::read_to_string(&target).expect("the target is untouched"), "real");
+    assert_eq!(
+        fs::read_to_string(&target).expect("the target is untouched"),
+        "real"
+    );
 }
 
 #[test]
@@ -130,7 +149,10 @@ fn a_file_on_another_mount_goes_to_that_mounts_own_trash_with_a_path_relative_to
 
     let topdir = fs::canonicalize(rig.path("mnt/disk")).expect("topdir");
     assert_eq!(kept, topdir.join(".Trash-1000/files/a.nsp"));
-    assert!(!rig.trash().join("files/a.nsp").exists(), "not in the home trash");
+    assert!(
+        !rig.trash().join("files/a.nsp").exists(),
+        "not in the home trash"
+    );
     let info = fs::read_to_string(topdir.join(".Trash-1000/info/a.nsp.trashinfo")).expect("info");
     assert!(info.contains("\nPath=Downloads/switch/a.nsp\n"), "{info}");
 }
