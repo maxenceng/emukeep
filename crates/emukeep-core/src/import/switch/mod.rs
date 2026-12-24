@@ -6,6 +6,7 @@
 //! user's `nsz` when not.
 
 mod container;
+mod content;
 mod facts;
 mod library;
 mod place;
@@ -125,9 +126,10 @@ impl Job<'_> {
         let facts = self.importer.facts();
         match content {
             ContentType::Base => self.base(&name, title.as_ref(), facts),
-            ContentType::Update | ContentType::Dlc => {
-                self.fail("updates and DLC are not placed yet")
-            }
+            ContentType::Update | ContentType::Dlc => match title.as_ref() {
+                Some(title) => self.content(&name, content, title, facts),
+                None => self.base(&name, None, facts),
+            },
         }
     }
 
