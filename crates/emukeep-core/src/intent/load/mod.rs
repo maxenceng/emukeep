@@ -12,7 +12,7 @@ use toml::de::{DeTable, DeValue};
 
 use super::catalog::TargetCatalog;
 use super::model::{
-    ContentRef, DisplayProfile, GameLaunchEntries, HotkeyEntry, Intent, Layout, NativeEntry,
+    ContentRef, DiscGroup, DisplayProfile, GameLaunchEntries, HotkeyEntry, Intent, Layout, NativeEntry,
     Target, TargetKind, UpdateChannel,
 };
 use super::problem::{Place, Problem};
@@ -23,6 +23,7 @@ mod fields;
 mod generic;
 mod launch;
 mod layouts;
+mod multidisc;
 mod shared;
 mod update;
 
@@ -47,6 +48,7 @@ pub fn load(dir: &Path, catalog: &dyn TargetCatalog) -> Result<Intent, Vec<Probl
         content: Vec::new(),
         game_launches: Vec::new(),
         updates: BTreeMap::new(),
+        disc_groups: Vec::new(),
     };
     // Emulator files first: they declare the generic targets profiles may name.
     loader.load_emulators();
@@ -73,6 +75,7 @@ pub fn load(dir: &Path, catalog: &dyn TargetCatalog) -> Result<Intent, Vec<Probl
             content: loader.content,
             game_launches: loader.game_launches,
             updates: loader.updates,
+            disc_groups: loader.disc_groups,
         })
     } else {
         let mut problems = loader.problems;
@@ -130,6 +133,7 @@ struct Loader<'a> {
     content: Vec<ContentRef>,
     game_launches: Vec<GameLaunchEntries>,
     updates: BTreeMap<String, UpdateChannel>,
+    disc_groups: Vec<DiscGroup>,
 }
 
 impl Loader<'_> {

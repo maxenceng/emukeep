@@ -46,7 +46,10 @@ mod layout;
 mod names;
 mod paths;
 mod refuse;
+mod saves;
 mod shadow;
+
+pub use saves::{ContentFolder, ContentKind};
 
 use names::{CONFIG, Logical};
 use paths::Setup;

@@ -25,6 +25,7 @@ pub struct Intent {
     pub(super) content: Vec<ContentRef>,
     pub(super) game_launches: Vec<GameLaunchEntries>,
     pub(super) updates: BTreeMap<String, UpdateChannel>,
+    pub(super) disc_groups: Vec<DiscGroup>,
 }
 
 impl Intent {
@@ -102,6 +103,14 @@ impl Intent {
             .unwrap_or_else(UpdateChannel::default)
     }
 
+    /// The sets the intent lists under `[multidisc.groups.<system>]` for `system`, in file order.
+    pub fn disc_groups(&self, system: &str) -> Vec<&DiscGroup> {
+        self.disc_groups
+            .iter()
+            .filter(|group| group.system == system)
+            .collect()
+    }
+
     /// The `[game.<id>.launch]` tables of `target`, in file order.
     pub fn game_launches(&self, target: &str) -> Vec<&GameLaunchEntries> {
         self.game_launches
@@ -109,6 +118,17 @@ impl Intent {
             .filter(|game| game.target == target)
             .collect()
     }
+}
+
+/// A set of discs the user lists as one game: `[multidisc.groups.<system>]`, set name → files.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiscGroup {
+    pub system: String,
+    /// What the merged `Game.m3u/` is called.
+    pub name: String,
+    /// The disc files as they are named in the system's folder, in the order the playlist lists them.
+    pub discs: Vec<String>,
+    pub at: Place,
 }
 
 /// The channel an emulator updates from, as `[update.<emulator>]` sets it.
@@ -210,6 +230,12 @@ pub struct Target {
 }
 
 impl Target {
+    /// A target of `kind` that the intent says nothing more of: what an adapter is built from when
+    /// no intent names the target.
+    pub fn bare(kind: TargetKind) -> Self {
+        Self::new(kind)
+    }
+
     pub(super) fn new(kind: TargetKind) -> Self {
         Self {
             kind,

@@ -6,14 +6,24 @@
 
 use std::path::{Path, PathBuf};
 
-use super::adapter::{
+use crate::adapters::adapter::{
     Adapter, AdapterError, IdRules, Install, InstallKind, OpenFile, ProbeRecipe, RunState,
     Unsupported,
 };
-use super::content;
-use super::host::Host;
-use super::process::{ProcessList, run_state, worse};
-use super::version::VersionTables;
+use crate::adapters::content;
+use crate::adapters::host::Host;
+use crate::adapters::process::{ProcessList, run_state, worse};
+use crate::adapters::version::VersionTables;
+
+mod emulator;
+mod gamelist;
+mod library;
+mod systems;
+
+pub use emulator::Emulator;
+pub use gamelist::{GameEntry, Gamelist};
+pub use library::{Active, EsDeLibrary};
+pub use systems::{EsCommand, EsSystem};
 
 /// ES-DE's folder in the user's home.
 const FOLDER: &str = "ES-DE";

@@ -13,7 +13,7 @@ pub use catalog::{AdapterKind, SemanticEntry, TargetCatalog};
 pub use load::load;
 pub use locate::{IntentDir, IntentDirSource, LocateError, locate};
 pub use model::{
-    Aspect, Content, ContentRef, DEFAULT_PROFILE, Device, DisplayProfile, Element, Enabling,
+    Aspect, Content, ContentRef, DEFAULT_PROFILE, DiscGroup, Device, DisplayProfile, Element, Enabling,
     FileFormat, GameLaunchEntries, GenericFile, GpuClass, Hotkey, HotkeyEntry, Intent,
     LaunchEntries, Layout, Motion, NativeEntry, NativeKey, Nintendo, ProcessSpec, ProfileMatch,
     RenderTarget, Scope, Setting, Target, TargetKind, UpdateChannel, Value,

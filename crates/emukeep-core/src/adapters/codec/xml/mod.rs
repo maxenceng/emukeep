@@ -14,6 +14,7 @@
 //! A number one past the last same-named sibling (`Entry/2` when there are two) names the one a
 //! `set` adds after them, so a list grows without a key for its length.
 
+mod elements;
 mod tree;
 
 use std::ops::Range;

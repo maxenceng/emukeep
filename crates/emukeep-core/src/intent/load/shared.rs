@@ -40,9 +40,10 @@ impl Loader<'_> {
                 "hotkeys" => self.hotkeys(&source, key, value),
                 "players" => self.players(&source, key, value),
                 "update" => self.updates(&source, value),
+                "multidisc" => self.multidisc(&source, value),
                 other => self.problem(
                     source.place(key.span()),
-                    format!("unknown table `{other}` in {SHARED_FILE}: expected frontend, profile, layout, hotkeys or update, or the key players"),
+                    format!("unknown table `{other}` in {SHARED_FILE}: expected frontend, profile, layout, hotkeys, update or multidisc, or the key players"),
                 ),
             }
         }
