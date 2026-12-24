@@ -54,6 +54,31 @@ fn saves_states_and_overrides_of_disc_1_take_the_playlists_name_after_a_backup()
 }
 
 #[test]
+fn saves_kept_beside_the_content_are_renamed_and_the_discs_are_never_taken_for_saves() {
+    let rig = with_retroarch(
+        "savefiles_in_content_dir = \"true\"\nsavestates_in_content_dir = \"true\"\n",
+    );
+    rig.write("roms/psx/Game (USA) (Disc 1).srm", "save");
+
+    let report = rig.run("", false);
+
+    assert!(report.succeeded(), "{report:?}");
+    assert_eq!(
+        rig.read("roms/psx/Game (USA).m3u/Game (USA) (Disc 1).chd"),
+        "Game (USA) (Disc 1).chd",
+        "the disc is in the set's folder under its own name"
+    );
+    assert_eq!(rig.read("roms/psx/Game (USA).m3u/Game (USA).srm"), "save");
+    assert!(!rig.exists("roms/psx/Game (USA).m3u/Game (USA).chd"));
+    assert!(!rig.exists("backups/psx/saves/Game (USA) (Disc 1).chd"));
+    let merged: Vec<_> = report.of(Kind::Merged).collect();
+    assert!(
+        !merged[0].notes.iter().any(|n| n.contains("other discs")),
+        "the other discs are no saves: {merged:?}"
+    );
+}
+
+#[test]
 fn a_save_whose_new_name_is_taken_is_never_overwritten_and_is_reported() {
     let rig = with_retroarch("");
     rig.write("saves/Game (USA) (Disc 1).srm", "old save");

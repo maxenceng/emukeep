@@ -2,9 +2,11 @@
 //! (`Game (Disc 1).srm`) become those of the playlist (`Game.srm`), after a backup copy, and one
 //! whose new name is taken is never overwritten.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use super::set::{Disc, DiscSet};
 use super::steps::Step;
 use crate::adapters::{ContentFolder, RetroArchAdapter};
 
@@ -25,16 +27,14 @@ pub(super) struct Renames {
 }
 
 impl Source<'_> {
-    /// The renames for the set `name`, whose first disc is `first_stem`, moving from `old_dir` to
-    /// `new_dir`; the other discs' stems are told apart only to say their files stay.
-    pub fn renames(
-        &self,
-        name: &str,
-        first_stem: &str,
-        other_stems: &[String],
-        old_dir: &Path,
-        new_dir: &Path,
-    ) -> Renames {
+    /// The renames for `set`, whose discs move from `old_dir` to `new_dir`. The files named after
+    /// the other discs are told apart only to say they stay; the set's own files are never taken
+    /// for saves, as RetroArch may keep saves beside the content.
+    pub fn renames(&self, set: &DiscSet, old_dir: &Path, new_dir: &Path) -> Renames {
+        let name = set.name();
+        let first_stem = &set.first().stem();
+        let other_stems: Vec<String> = set.discs().iter().skip(1).map(Disc::stem).collect();
+        let own: BTreeSet<&str> = set.discs().iter().flat_map(Disc::files).collect();
         let mut renames = Renames::default();
         let folders = match self.retroarch.content_folders(self.core, old_dir, new_dir) {
             Ok(folders) => folders,
@@ -56,7 +56,7 @@ impl Source<'_> {
                 continue;
             }
             seen.push((folder.from.clone(), folder.to.clone()));
-            let (found, others) = files_named(&folder, first_stem, other_stems);
+            let (found, others) = files_named(&folder, first_stem, &other_stems, &own);
             left += others;
             for file in found {
                 let renamed = format!("{name}{}", &file[first_stem.len()..]);
@@ -92,8 +92,13 @@ impl Source<'_> {
 }
 
 /// The files of the folder named after the first disc (`<stem>.<anything>`), and how many are
-/// named after another disc.
-fn files_named(folder: &ContentFolder, stem: &str, others: &[String]) -> (Vec<String>, usize) {
+/// named after another disc, leaving out the set's `own` files.
+fn files_named(
+    folder: &ContentFolder,
+    stem: &str,
+    others: &[String],
+    own: &BTreeSet<&str>,
+) -> (Vec<String>, usize) {
     let Ok(entries) = fs::read_dir(&folder.from) else {
         return (Vec::new(), 0);
     };
@@ -103,7 +108,7 @@ fn files_named(folder: &ContentFolder, stem: &str, others: &[String]) -> (Vec<St
         let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
             continue;
         };
-        if !entry.file_type().is_ok_and(|kind| kind.is_file()) {
+        if !entry.file_type().is_ok_and(|kind| kind.is_file()) || own.contains(name.as_str()) {
             continue;
         }
         if name.starts_with(&format!("{stem}.")) {

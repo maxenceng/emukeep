@@ -445,3 +445,56 @@ fn another_systems_game_list_stays_byte_identical() {
 
     assert_eq!(rig.read("ES-DE/gamelists/snes/gamelist.xml"), before);
 }
+
+#[test]
+fn an_intent_group_of_archives_is_skipped_and_never_merged() {
+    let rig = Rig::new();
+    rig.gamelist("psx", DUCKSTATION, &[]);
+    rig.rom("psx", "Zipped (USA) (Disc 1).zip");
+    rig.rom("psx", "Zipped (USA) (Disc 2).zip");
+    let intent = "[multidisc.groups.psx]\n\"Zipped (USA)\" = [\"Zipped (USA) (Disc 1).zip\", \"Zipped (USA) (Disc 2).zip\"]\n";
+
+    let report = rig.run(intent, false);
+
+    assert_eq!(report.of(Kind::Merged).count(), 0, "{report:?}");
+    assert!(
+        report
+            .of(Kind::Skipped)
+            .any(|o| o.title == "Zipped (USA)" && o.notes[0].contains("an archive")),
+        "{report:?}"
+    );
+    assert!(rig.exists("roms/psx/Zipped (USA) (Disc 1).zip"));
+    assert!(!rig.exists("roms/psx/Zipped (USA).m3u"));
+}
+
+#[test]
+fn an_intent_group_naming_a_sheets_track_is_skipped_so_the_track_stays_with_its_sheet() {
+    let rig = Rig::new();
+    rig.gamelist("psx", DUCKSTATION, &[]);
+    for disc in 1..=2 {
+        rig.write(
+            &format!("roms/psx/G (Disc {disc}).cue"),
+            &format!("FILE \"G (Disc {disc}).bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n"),
+        );
+        rig.rom("psx", &format!("G (Disc {disc}).bin"));
+    }
+    let intent = "[multidisc.groups.psx]\nG = [\"G (Disc 1).bin\", \"G (Disc 2).bin\"]\n";
+
+    let report = rig.run(intent, false);
+
+    assert!(
+        report
+            .of(Kind::Skipped)
+            .any(|o| o.title == "G" && o.notes[0].contains("a track of G (Disc 1).cue")),
+        "{report:?}"
+    );
+    // The sheets are a set by their own names, so they merge, each with its track.
+    for disc in 1..=2 {
+        assert!(rig.exists(&format!("roms/psx/G.m3u/G (Disc {disc}).cue")));
+        assert!(rig.exists(&format!("roms/psx/G.m3u/G (Disc {disc}).bin")));
+    }
+    assert_eq!(
+        rig.read("roms/psx/G.m3u/G.m3u"),
+        "G (Disc 1).cue\nG (Disc 2).cue\n"
+    );
+}

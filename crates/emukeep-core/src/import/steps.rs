@@ -84,7 +84,10 @@ impl Step {
                 if let Some(parent) = to.parent() {
                     fs::create_dir_all(parent)?;
                 }
-                fs::copy(from, to).map(|_| ())
+                // The path was free: a copy that fails partway leaves nothing behind.
+                fs::copy(from, to).map(|_| ()).inspect_err(|_| {
+                    let _ = fs::remove_file(to);
+                })
             }
         }
     }
@@ -113,13 +116,18 @@ fn refuse_taken(path: &Path) -> io::Result<()> {
     }
 }
 
+/// Writes a new file; one that fails partway is removed, as nothing was there before it.
 fn create(path: &Path, bytes: &[u8]) -> io::Result<()> {
     use std::io::Write;
-    fs::OpenOptions::new()
+    let mut file = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
-        .open(path)?
-        .write_all(bytes)
+        .open(path)?;
+    file.write_all(bytes)
+        .and_then(|()| file.sync_all())
+        .inspect_err(|_| {
+            let _ = fs::remove_file(path);
+        })
 }
 
 /// Why a run of steps stopped, and what it left.

@@ -224,3 +224,54 @@ fn a_split_whose_media_would_land_on_a_name_in_use_reports_it_and_leaves_both() 
         "Game (USA).png"
     );
 }
+
+#[test]
+fn every_folder_of_a_system_without_m3u_is_split_each_from_the_list_the_one_before_left() {
+    let rig = Rig::new();
+    for game in ["A", "B"] {
+        for disc in 1..=2 {
+            rig.write(
+                &format!("roms/3do/{game}.m3u/{game} (Disc {disc}).chd"),
+                &format!("{game} {disc}"),
+            );
+        }
+        rig.write(
+            &format!("roms/3do/{game}.m3u/{game}.m3u"),
+            &format!("{game} (Disc 1).chd\n{game} (Disc 2).chd\n"),
+        );
+    }
+    rig.gamelist("3do", None, &[("A.m3u", "A"), ("B.m3u", "B")]);
+
+    let report = rig.run("", false);
+
+    assert!(report.succeeded(), "{report:?}");
+    assert_eq!(report.of(Kind::Repaired).count(), 2, "{report:?}");
+    assert!(!rig.exists("roms/3do/A.m3u") && !rig.exists("roms/3do/B.m3u"));
+    assert_eq!(
+        rig.read("ES-DE/gamelists/3do/gamelist.xml"),
+        gamelist(None, &[("A (Disc 1).chd", "A"), ("B (Disc 1).chd", "B")]),
+        "the second split keeps the first one's edit"
+    );
+}
+
+#[test]
+fn a_split_waits_while_the_systems_emulator_runs() {
+    let rig = merged_3do();
+
+    let report = rig.run_with(
+        "",
+        false,
+        false,
+        &support::esde::Running(Some(vec!["retroarch"])),
+        &|| false,
+    );
+
+    let skipped: Vec<_> = report.of(Kind::Skipped).collect();
+    assert_eq!(skipped.len(), 1, "{report:?}");
+    assert!(
+        skipped[0].notes[0].contains("retroarch is running"),
+        "{skipped:?}"
+    );
+    assert!(rig.exists("roms/3do/Game (USA).m3u/Game (USA).m3u"));
+    assert!(!rig.exists("roms/3do/Game (USA) (Disc 1).chd"));
+}

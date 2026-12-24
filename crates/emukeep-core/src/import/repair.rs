@@ -24,7 +24,7 @@ pub(super) struct Repair {
 }
 
 /// The `Game` of each `Game.m3u` folder of the listing.
-fn set_folders(listing: &Listing) -> impl Iterator<Item = &str> {
+pub(super) fn set_folders(listing: &Listing) -> impl Iterator<Item = &str> {
     listing
         .dirs
         .iter()
@@ -63,118 +63,108 @@ pub(super) fn media(place: &Place<'_>, listing: &Listing) -> Vec<Repair> {
     repairs
 }
 
-/// Each `Game.m3u/` folder of a system whose list has no `.m3u`, split: the discs back in the
+/// The `Game.m3u/` folder `name` of a system whose list has no `.m3u`, split: the discs back in the
 /// system's folder, the playlist deleted, the folder removed, and the game and media back to disc 1.
-pub(super) fn splits(place: &Place<'_>, listing: &Listing, gamelist: Option<&str>) -> Vec<Repair> {
-    let mut repairs = Vec::new();
-    for name in set_folders(listing) {
-        let title = format!("{name}.m3u");
-        let folder = place.folder.join(&title);
-        let Ok(inside) = Listing::of(&folder) else {
-            continue;
-        };
-        let Ok(listed) = scan::playlist(&folder, name) else {
-            // Not a folder this tool made: no playlist to go by.
-            continue;
-        };
-        let skip = |why: String| Repair {
+/// `None` for a folder this tool did not make. Planned from the game list as `place` holds it now,
+/// so each split is planned after the one before it is done.
+pub(super) fn split(place: &Place<'_>, name: &str) -> Option<Repair> {
+    let gamelist = place.gamelist.map(|(_, text)| text);
+    let title = format!("{name}.m3u");
+    let folder = place.folder.join(&title);
+    let inside = Listing::of(&folder).ok()?;
+    // Not a folder this tool made when it has no playlist to go by.
+    let listed = scan::playlist(&folder, name).ok()?;
+    let skip = |why: String| {
+        Some(Repair {
             outcome: Outcome::new(Kind::Skipped, format!("splitting {title}")).note(why),
             steps: Vec::new(),
             gamelist: None,
-        };
-        let Some(first) = listed.first() else {
-            continue;
-        };
-        let mut files: Vec<String> = Vec::new();
-        let mut problem = None;
-        for file in &listed {
-            files.push(file.clone());
-            if super::sheets::is_sheet(file) {
-                match scan::sheet_tracks(&folder, file, &inside) {
-                    Ok(tracks) => files.extend(tracks),
-                    Err(why) => problem = Some(why),
-                }
-            }
-            if !inside.files.contains(file) {
-                problem = Some(format!(
-                    "the playlist lists {file}, which is not in the folder"
-                ));
+        })
+    };
+    let first = listed.first()?;
+    let mut files: Vec<String> = Vec::new();
+    let mut problem = None;
+    for file in &listed {
+        files.push(file.clone());
+        if super::sheets::is_sheet(file) {
+            match scan::sheet_tracks(&folder, file, &inside) {
+                Ok(tracks) => files.extend(tracks),
+                Err(why) => problem = Some(why),
             }
         }
-        if let Some(why) = problem {
-            repairs.push(skip(why));
-            continue;
-        }
-        if let Some(taken) = files
-            .iter()
-            .find(|file| place.folder.join(file).symlink_metadata().is_ok())
-        {
-            repairs.push(skip(format!("{taken} is already in the system's folder")));
-            continue;
-        }
-        let mut steps: Vec<Step> = files
-            .iter()
-            .map(|file| Step::Move {
-                from: folder.join(file),
-                to: place.folder.join(file),
-            })
-            .collect();
-        let playlist = folder.join(&title);
-        let Ok(original) = fs::read(&playlist) else {
-            continue;
-        };
-        steps.push(Step::Delete {
-            path: playlist,
-            original,
-        });
-        let moved: BTreeSet<&str> = files
-            .iter()
-            .map(String::as_str)
-            .chain([title.as_str()])
-            .collect();
-        let left: Vec<&String> = inside
-            .files
-            .iter()
-            .chain(&inside.dirs)
-            .filter(|entry| !moved.contains(entry.as_str()))
-            .collect();
-        let mut outcome = Outcome::new(Kind::Repaired, format!("{title} split back into discs"));
-        if left.is_empty() {
-            steps.push(Step::RemoveDir(folder));
-        } else {
-            outcome.notes.push(format!(
-                "{title}/ keeps {} file(s) the playlist does not list, so the folder stays",
-                left.len()
+        if !inside.files.contains(file) {
+            problem = Some(format!(
+                "the playlist lists {file}, which is not in the folder"
             ));
         }
-        let mut new_gamelist = None;
-        if let Some(text) = gamelist {
-            match entries::split(text, &title, first) {
-                Ok(Some(edited)) => {
-                    if let Some((path, _)) = place.gamelist {
-                        steps.push(Step::Replace {
-                            path: path.to_owned(),
-                            bytes: edited.clone().into_bytes(),
-                            original: text.as_bytes().to_vec(),
-                        });
-                        new_gamelist = Some(edited);
-                    }
-                }
-                Ok(None) => {}
-                Err(why) => {
-                    repairs.push(skip(format!("the game list cannot be edited: {why}")));
-                    continue;
+    }
+    if let Some(why) = problem {
+        return skip(why);
+    }
+    if let Some(taken) = files
+        .iter()
+        .find(|file| place.folder.join(file).symlink_metadata().is_ok())
+    {
+        return skip(format!("{taken} is already in the system's folder"));
+    }
+    let mut steps: Vec<Step> = files
+        .iter()
+        .map(|file| Step::Move {
+            from: folder.join(file),
+            to: place.folder.join(file),
+        })
+        .collect();
+    let playlist = folder.join(&title);
+    let original = fs::read(&playlist).ok()?;
+    steps.push(Step::Delete {
+        path: playlist,
+        original,
+    });
+    let moved: BTreeSet<&str> = files
+        .iter()
+        .map(String::as_str)
+        .chain([title.as_str()])
+        .collect();
+    let left: Vec<&String> = inside
+        .files
+        .iter()
+        .chain(&inside.dirs)
+        .filter(|entry| !moved.contains(entry.as_str()))
+        .collect();
+    let mut outcome = Outcome::new(Kind::Repaired, format!("{title} split back into discs"));
+    if left.is_empty() {
+        steps.push(Step::RemoveDir(folder));
+    } else {
+        outcome.notes.push(format!(
+            "{title}/ keeps {} file(s) the playlist does not list, so the folder stays",
+            left.len()
+        ));
+    }
+    let mut new_gamelist = None;
+    if let Some(text) = gamelist {
+        match entries::split(text, &title, first) {
+            Ok(Some(edited)) => {
+                if let Some((path, _)) = place.gamelist {
+                    steps.push(Step::Replace {
+                        path: path.to_owned(),
+                        bytes: edited.clone().into_bytes(),
+                        original: text.as_bytes().to_vec(),
+                    });
+                    new_gamelist = Some(edited);
                 }
             }
+            Ok(None) => {}
+            Err(why) => {
+                return skip(format!("the game list cannot be edited: {why}"));
+            }
         }
-        steps.extend(media_back(place.media, name, &stem_of(first), &mut outcome));
-        repairs.push(Repair {
-            outcome,
-            steps,
-            gamelist: new_gamelist,
-        });
     }
-    repairs
+    steps.extend(media_back(place.media, name, &stem_of(first), &mut outcome));
+    Some(Repair {
+        outcome,
+        steps,
+        gamelist: new_gamelist,
+    })
 }
 
 /// The media of the folder game back to disc 1's name: `Game.m3u.<ext>`, else the `Game.<ext>`

@@ -34,9 +34,10 @@ merged. To merge one, list it in the intent, in play order:
 "Armored Core - Nexus" = ["Armored Core - Nexus (Japan) (Disc 1) (Evolution).chd", "Armored Core - Nexus (Japan) (Disc 2) (Revolution).chd"]
 ```
 
-A listed file found nowhere is a warning. Archives (`.zip`, `.7z`) are never merged. A `.cue` or
-`.gdi` moves with its track files and the playlist lists the sheet; a sheet naming a track that is
-missing skips its set.
+A listed file found nowhere is a warning. Archives (`.zip`, `.7z`) are never merged, listed or
+not: a group that lists one is skipped, as is a group that lists a sheet's track rather than the
+sheet. A `.cue` or `.gdi` moves with its track files and the playlist lists the sheet; a sheet
+naming a track that is missing skips its set.
 
 ## What a merge does
 
@@ -47,7 +48,8 @@ missing skips its set.
 - A disc added later beside an existing `Game.m3u/` is moved in and the playlist rewritten.
 - For RetroArch, its saves, states and per-content overrides `Game (Disc 1).*` become `Game.*`
   after a copy to `$XDG_STATE_HOME/emukeep/backups/merge-discs/<time>/`, in the folders
-  `retroarch.cfg` names (sorting by core and by content folder included). A `Game.*` that exists
+  `retroarch.cfg` names (sorting by core and by content folder, and saves kept beside the content,
+  included; the discs themselves are never taken for saves). A `Game.*` that exists
   is never overwritten: it is skipped and reported. DuckStation's and Dolphin's saves are not
   touched.
 - For a GameCube set with Dolphin, it warns when the intent does not set `AutoDiscChange` under
@@ -58,7 +60,8 @@ missing skips its set.
 - `Game.<ext>` media beside a `Game.m3u/` with no `Game.m3u.<ext>` is renamed. When both exist,
   neither is touched and the pair is reported.
 - A `Game.m3u/` on a system whose list has no `.m3u` is split: the discs go back, the playlist
-  and the empty folder are removed, and the game list entry and media go back to disc 1.
+  and the empty folder are removed, and the game list entry and media go back to disc 1. It waits
+  while the system's emulator runs, as a set does.
 
 ## Safety
 
