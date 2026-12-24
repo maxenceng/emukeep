@@ -201,6 +201,16 @@ from = "0.2.2-rc0"
 major = 3
 hints = ["SDL_JOYSTICK_HIDAPI_STEAM=1", "SDL_JOYSTICK_HIDAPI_JOY_CONS=0", "SDL_JOYSTICK_HIDAPI_SWITCH=1", "SDL_JOYSTICK_HIDAPI_XBOX=0"]
 
+# Whether Eden reads `.nsz` and `.xcz` (NSP and XCI compressed with nsz) as they are. Read from
+# source only, not run: Eden master at 58968bd12, which is after v0.2.1, reads block-compressed
+# NCZ in its content provider and file system code; v0.2.1 and every release before it do not.
+# No release is tagged beyond v0.2.1 (checked 2026-12-24), so the row starts where Eden's SDL
+# row does, at the first build of the next release. A solid NCZ is not read by it, which the
+# importer tells from the file.
+
+[[compressed]]
+from = "0.2.2-rc0"
+
 # `aspect_ratio` is the index of `enum AspectRatio` (`src/common/settings_enums.h`: R16_9, R4_3,
 # R21_9, R16_10, Stretch), the same at v0.0.3-rc1 and v0.2.1. A name is the enum's without the `R`.
 [[enum]]
