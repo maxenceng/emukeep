@@ -7,6 +7,7 @@ mod check;
 mod flatpak;
 mod judge;
 mod ports;
+mod promote;
 mod report;
 mod run;
 mod runtime;
@@ -22,11 +23,18 @@ pub use check::{Request, check};
 pub use flatpak::{Flatpak, Lookup, REMOTE, Remote};
 pub use judge::{Class, Facts, ReadBack, judge};
 pub use ports::{Clock, Display, Exit, Launch, Launcher, Running, Watch, Watcher};
+pub use promote::{
+    Age, BACKUPS_KEPT, Backup, Done, Followed, Installed, InstalledBuild, Notify, Outcome,
+    Promotable, SCHEDULE_DAYS, Schedule, Store, UNKNOWN, UpdateMachine, UpdateReport,
+    UpdateRequest, UpdateSteps, Urgency, age, followed, install_timer, promote_program,
+    restore_program, rollback, update_all,
+};
 pub use report::{Added, Builds, Judged, Report, SCHEMA_VERSION, Verdict};
 pub use run::{Ports, Ran, execute};
 pub use runtime::size_text;
 pub use scratch::{Copy, Layout, Prepared, Snapshot, prepare};
 pub use system::{
-    Interrupt, SystemClock, SystemFlatpak, SystemHttp, SystemLauncher, SystemWatcher, Waits,
-    flatpak_version, free_space, gamescope_headless, ostree_available,
+    Interrupt, PolkitAnswer, SystemClock, SystemFlatpak, SystemHttp, SystemLauncher,
+    SystemNotifier, SystemWatcher, Waits, flatpak_version, free_space, gamescope_headless,
+    notify_send_available, ostree_available, polkit_context,
 };

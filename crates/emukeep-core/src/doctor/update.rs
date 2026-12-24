@@ -11,7 +11,7 @@ use std::path::Path;
 
 use crate::adapters::{Deployment, Install, InstallKind, Installation, StartMode};
 use crate::intent::{Intent, TargetKind};
-use crate::update::Budget;
+use crate::update::{Budget, PolkitAnswer};
 
 /// The oldest Flatpak that runs an app folder with `--app-path` and `--nofilesystem`.
 pub const FLATPAK_MINIMUM: [u64; 3] = [1, 14, 10];
@@ -45,6 +45,11 @@ pub trait UpdateTools {
     ) -> Result<Option<RuntimeNeed>, String>;
     /// The bytes free where `path` is; the reason when that cannot be told.
     fn free_space_at(&self, path: &Path) -> Result<u64, String>;
+    /// What polkit answers for an update of a system Flatpak from this process, in this context
+    /// (an active local session, SSH, an inactive session, a systemd user service).
+    fn polkit(&self) -> Result<PolkitAnswer, String>;
+    /// Whether `notify-send` is installed; the reason when it is not.
+    fn notify_send(&self) -> Result<(), String>;
 }
 
 /// A runtime that is not installed, and what installing it takes.
@@ -82,6 +87,7 @@ pub fn tip_runtime(
 pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check>> {
     let mut checks = Vec::new();
     let mut any = false;
+    let mut system_flatpaks = Vec::new();
     let mut gamescope = None;
     let mut flatpak = None;
     for (name, target) in intent.targets() {
@@ -151,12 +157,21 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check
         {
             checks.extend(runtime_check(name, install, machine));
         }
+        if flatpak_followed
+            .is_some_and(|deployment| deployment.installation == Installation::System)
+        {
+            system_flatpaks.push(name.as_str());
+        }
     }
     if !any {
         return None;
     }
     checks.push(github_check(&machine.update.github()));
     checks.push(space_check(&machine.update.free_space()));
+    if !system_flatpaks.is_empty() {
+        checks.push(polkit_check(&system_flatpaks, &machine.update.polkit()));
+    }
+    checks.push(notify_check(&machine.update.notify_send()));
     Some(checks)
 }
 
@@ -330,5 +345,65 @@ fn space_check(found: &Result<u64, String>) -> Check {
         .fix("free some room: a candidate is about 150 MB and is kept"),
         Err(why) => Check::new(name, Status::Warning, why.clone())
             .fix("make sure ~/.cache/emukeep can be created"),
+    }
+}
+
+/// Whether `update` may deploy a commit of the system-installation Flatpaks `names` from here
+/// without a prompt: polkit allows it in an active local session and for that user's processes
+/// while the session is active (a systemd user timer included), and asks for a password otherwise.
+fn polkit_check(names: &[&str], found: &Result<PolkitAnswer, String>) -> Check {
+    let check = "polkit for system Flatpak updates";
+    let which = names.join(", ");
+    let fix = "run emukeep update from your desktop session, or reinstall the app in the user \
+               installation (flatpak install --user flathub <app>)";
+    match found {
+        Ok(PolkitAnswer::Authorised) => Check::new(
+            check,
+            Status::Ready,
+            format!("an update of {which} (system installation) is allowed here with no prompt"),
+        ),
+        Ok(PolkitAnswer::NeedsPassword) => Check::new(
+            check,
+            Status::Warning,
+            format!(
+                "polkit asks for a password to update {which} (system installation) from here, \
+                 which an unattended update cannot give: their update fails in this context"
+            ),
+        )
+        .fix(fix),
+        Ok(PolkitAnswer::Refused) => Check::new(
+            check,
+            Status::Warning,
+            format!(
+                "polkit does not allow an update of {which} (system installation) from here: \
+                 their update fails in this context"
+            ),
+        )
+        .fix(fix),
+        Err(why) => Check::new(
+            check,
+            Status::Warning,
+            format!(
+                "whether {which} (system installation) can be updated from here cannot be told: {why}"
+            ),
+        )
+        .fix("install polkit's pkcheck, or run emukeep update from your desktop session"),
+    }
+}
+
+fn notify_check(found: &Result<(), String>) -> Check {
+    let check = "notify-send for update notifications";
+    match found {
+        Ok(()) => Check::new(
+            check,
+            Status::Ready,
+            "update shows desktop notifications through notify-send",
+        ),
+        Err(why) => Check::new(
+            check,
+            Status::Warning,
+            format!("{why}: update runs, and shows no desktop notification"),
+        )
+        .fix("install notify-send (the libnotify package, often libnotify-bin or libnotify)"),
     }
 }

@@ -234,6 +234,26 @@ impl Flatpak for SystemFlatpak<'_> {
         .map(drop)
     }
 
+    fn deploy(
+        &self,
+        installation: Installation,
+        app_ref: &str,
+        commit: &str,
+    ) -> Result<(), String> {
+        self.flatpak(
+            &[
+                "update",
+                installation.flag(),
+                "--noninteractive",
+                "--assumeyes",
+                &format!("--commit={commit}"),
+                app_ref,
+            ],
+            self.waits.pull,
+        )
+        .map(drop)
+    }
+
     fn install_runtime(
         &self,
         installation: Installation,

@@ -106,6 +106,11 @@ pub fn of(emulator: &str) -> Option<Source> {
     })
 }
 
+/// Whether `emulator` publishes releases a program install is updated from.
+pub fn has_release(emulator: &str) -> bool {
+    of(emulator).is_some()
+}
+
 /// Why the intent's channel `name` for `emulator` cannot be fetched: it is not one the emulator's
 /// releases have. `None` for an emulator with no download of its own, whose channel is another
 /// source's to judge.

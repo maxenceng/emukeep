@@ -144,6 +144,19 @@ impl Flatpak for FakeFlatpak {
         Ok(())
     }
 
+    fn deploy(
+        &self,
+        installation: Installation,
+        app_ref: &str,
+        commit: &str,
+    ) -> Result<(), String> {
+        self.record("deploy", Some(installation), &format!("{app_ref} {commit}"));
+        match self.fail("deploy") {
+            Some(why) => Err(why),
+            None => Ok(()),
+        }
+    }
+
     fn install_runtime(
         &self,
         installation: Installation,

@@ -62,6 +62,12 @@ pub trait Flatpak {
     /// `flatpak update --no-deploy --commit=<commit> --noninteractive`.
     fn pull(&self, installation: Installation, app_ref: &str, commit: &str) -> Result<(), String>;
 
+    /// Deploys `commit` of `app_ref` in the installation, pulling it first if the repo lacks it,
+    /// with no prompt: `flatpak update --commit=<commit> --noninteractive --assumeyes`. A system
+    /// installation asks polkit, and a refusal is the error.
+    fn deploy(&self, installation: Installation, app_ref: &str, commit: &str)
+    -> Result<(), String>;
+
     /// Installs `runtime` for real in the installation, with no prompt.
     fn install_runtime(
         &self,

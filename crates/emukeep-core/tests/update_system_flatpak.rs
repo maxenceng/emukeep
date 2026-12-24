@@ -63,6 +63,7 @@ fn system<'a>(
 #[test]
 fn the_remote_is_asked_for_the_ref_in_the_installation_in_the_c_locale_and_its_commit_and_runtime_are_read()
  {
+    let _turn = one_at_a_time();
     let dir = tempfile::tempdir().expect("dir");
     let (flatpak, log) = logging(dir.path(), INFO);
     let port = system(&flatpak, Waits::default(), &|| false);
@@ -126,6 +127,40 @@ fn a_pull_is_an_update_that_does_not_deploy_and_asks_nothing() {
             "C|update --user --noninteractive --no-deploy --commit={TIP} {REF}"
         )]
     );
+}
+
+#[test]
+fn a_deploy_updates_the_installation_to_the_probed_commit_and_asks_nothing() {
+    let _turn = one_at_a_time();
+    let dir = tempfile::tempdir().expect("dir");
+    let (flatpak, log) = logging(dir.path(), "");
+
+    system(&flatpak, Waits::default(), &|| false)
+        .deploy(Installation::System, REF, TIP)
+        .expect("deployed");
+
+    assert_eq!(
+        logged(&log),
+        [format!(
+            "C|update --system --noninteractive --assumeyes --commit={TIP} {REF}"
+        )]
+    );
+}
+
+#[test]
+fn a_deploy_polkit_refuses_is_the_error_with_what_flatpak_said() {
+    let _turn = one_at_a_time();
+    let dir = tempfile::tempdir().expect("dir");
+    let (flatpak, _) = logging(
+        dir.path(),
+        "echo 'error: Flatpak system operation Deploy not allowed for user' >&2; exit 1",
+    );
+
+    let why = system(&flatpak, Waits::default(), &|| false)
+        .deploy(Installation::System, REF, TIP)
+        .expect_err("refused");
+
+    assert!(why.contains("not allowed for user"), "{why}");
 }
 
 #[test]
