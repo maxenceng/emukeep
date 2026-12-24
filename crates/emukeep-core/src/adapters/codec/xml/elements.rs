@@ -2,8 +2,8 @@
 //! `gamelist.xml` is a list of `<game>` elements, and a merge drops some and moves others.
 
 use super::{CodecError, Located, Plan, XmlDocument, escape, indent_unit, path, valid_name};
-use crate::intent::NativeKey;
 use super::{eol_of, line_next, line_start, only_blank_before, splice};
+use crate::intent::NativeKey;
 
 impl XmlDocument {
     /// The text of the element a section path names, as the file has it with entities resolved;
@@ -174,7 +174,10 @@ mod tests {
         assert_eq!(
             games,
             [
-                vec![Some("./A (Disc 1).chd".to_owned()), Some("A & B".to_owned())],
+                vec![
+                    Some("./A (Disc 1).chd".to_owned()),
+                    Some("A & B".to_owned())
+                ],
                 vec![Some("./A (Disc 2).chd".to_owned()), None],
             ]
         );
@@ -191,7 +194,10 @@ mod tests {
 
         doc.remove_element(Some("gameList"), "game", 1).unwrap();
 
-        let expected = LIST.replace("\t<game>\n\t\t<path>./A (Disc 2).chd</path>\n\t</game>\n", "");
+        let expected = LIST.replace(
+            "\t<game>\n\t\t<path>./A (Disc 2).chd</path>\n\t</game>\n",
+            "",
+        );
         assert_eq!(doc.render(), expected);
     }
 
@@ -237,7 +243,8 @@ mod tests {
 
     #[test]
     fn crlf_files_keep_their_line_endings() {
-        let text = "<gameList>\r\n  <game>\r\n    <path>./A.chd</path>\r\n  </game>\r\n</gameList>\r\n";
+        let text =
+            "<gameList>\r\n  <game>\r\n    <path>./A.chd</path>\r\n  </game>\r\n</gameList>\r\n";
         let mut doc = XmlDocument::open("gamelist.xml", text).unwrap();
         doc.insert_element(Some("gameList"), "game", &[("path", "./B.chd")])
             .unwrap();

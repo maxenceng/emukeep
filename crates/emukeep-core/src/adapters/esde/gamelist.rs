@@ -43,7 +43,10 @@ impl Gamelist {
     /// the list names one.
     pub fn system_emulator(&self) -> Result<Option<String>, AdapterError> {
         let key = NativeKey::new(FILE, Some("alternativeEmulator"), "label");
-        Ok(self.doc.text(&key)?.filter(|label| !label.trim().is_empty()))
+        Ok(self
+            .doc
+            .text(&key)?
+            .filter(|label| !label.trim().is_empty()))
     }
 
     /// Every game, in list order.

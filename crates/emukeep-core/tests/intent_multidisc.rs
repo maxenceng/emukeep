@@ -43,7 +43,10 @@ fn a_group_lists_its_discs_in_order_under_its_system() {
     assert_eq!(psx[0].name, "Armored Core - Nexus");
     assert_eq!(
         psx[0].discs,
-        ["AC (Disc 1) (Evolution).chd", "AC (Disc 2) (Revolution).chd"]
+        [
+            "AC (Disc 1) (Evolution).chd",
+            "AC (Disc 2) (Revolution).chd"
+        ]
     );
     assert_eq!(intent.disc_groups("saturn")[0].discs, ["b.cue", "a.cue"]);
     assert!(intent.disc_groups("3do").is_empty());
@@ -56,9 +59,15 @@ fn a_file_in_two_groups_of_a_system_is_refused_naming_both() {
     );
 
     assert_eq!(problems.len(), 1, "{problems:?}");
-    assert!(problems[0].contains("`y.chd` is listed in two groups of psx"), "{problems:?}");
+    assert!(
+        problems[0].contains("`y.chd` is listed in two groups of psx"),
+        "{problems:?}"
+    );
     assert!(problems[0].contains("emukeep.toml:3"), "{problems:?}");
-    assert!(problems[0].contains("also at emukeep.toml:2"), "{problems:?}");
+    assert!(
+        problems[0].contains("also at emukeep.toml:2"),
+        "{problems:?}"
+    );
 }
 
 #[test]
@@ -72,7 +81,10 @@ fn the_same_file_in_groups_of_two_systems_is_fine() {
 #[test]
 fn a_group_needs_two_distinct_plain_file_names() {
     for (body, expected) in [
-        ("\"A\" = [\"x.chd\"]", "lists one disc: a set has at least two"),
+        (
+            "\"A\" = [\"x.chd\"]",
+            "lists one disc: a set has at least two",
+        ),
         ("\"A\" = [\"x.chd\", \"x.chd\"]", "lists `x.chd` twice"),
         ("\"A\" = [\"d/x.chd\", \"y.chd\"]", "is not a file name"),
         ("\"A\" = \"x.chd\"", "must be a list of file names"),
@@ -90,5 +102,8 @@ fn a_group_needs_two_distinct_plain_file_names() {
 #[test]
 fn unknown_keys_of_multidisc_are_refused() {
     let problems = refused("[multidisc]\nmerge = true\n");
-    assert!(problems[0].contains("unknown key `merge` in [multidisc]: expected groups"), "{problems:?}");
+    assert!(
+        problems[0].contains("unknown key `merge` in [multidisc]: expected groups"),
+        "{problems:?}"
+    );
 }

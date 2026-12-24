@@ -14,7 +14,9 @@ pub enum Emulator {
     Pcsx2,
     Flycast,
     /// RetroArch with the core named by its `-L` file, without `.so`: `mednafen_psx_libretro`.
-    RetroArch { core: Option<String> },
+    RetroArch {
+        core: Option<String>,
+    },
     /// Any other emulator, by the name the command gives it (`MAME`, `yabasanshiro`).
     Other(String),
     /// A command that starts no emulator emukeep can name (a script).
@@ -142,7 +144,10 @@ mod tests {
             Emulator::of("%STARTDIR%=~/.mame %EMULATOR_MAME% -rompath x"),
             Emulator::Other("mame".to_owned())
         );
-        assert_eq!(Emulator::of("/bin/bash /x/cemu.sh %ROM%"), Emulator::Unknown);
+        assert_eq!(
+            Emulator::of("/bin/bash /x/cemu.sh %ROM%"),
+            Emulator::Unknown
+        );
     }
 
     #[test]
@@ -155,8 +160,10 @@ mod tests {
             assert_eq!(Emulator::of(command), Emulator::Dolphin, "{command}");
         }
         assert_eq!(
-            Emulator::of("emukeep launch retroarch -- -L %CORE_RETROARCH%/flycast_libretro.so %ROM%")
-                .core(),
+            Emulator::of(
+                "emukeep launch retroarch -- -L %CORE_RETROARCH%/flycast_libretro.so %ROM%"
+            )
+            .core(),
             Some("flycast_libretro")
         );
         assert_eq!(
@@ -173,7 +180,11 @@ mod tests {
         assert_eq!(cmd("%EMULATOR_DUCKSTATION% %ROM%"), Some(true));
         assert_eq!(cmd("%EMULATOR_PCSX2% %ROM%"), Some(false));
         assert_eq!(cmd("%EMULATOR_FLYCAST% %ROM%"), Some(false));
-        let core = |name: &str| cmd(&format!("%EMULATOR_RETROARCH% -L %CORE_RETROARCH%/{name}.so %ROM%"));
+        let core = |name: &str| {
+            cmd(&format!(
+                "%EMULATOR_RETROARCH% -L %CORE_RETROARCH%/{name}.so %ROM%"
+            ))
+        };
         assert_eq!(core("flycast_libretro"), Some(true));
         assert_eq!(core("yabasanshiro_libretro"), Some(false));
         assert_eq!(core("some_new_libretro"), None);

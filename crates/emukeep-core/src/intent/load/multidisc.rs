@@ -54,7 +54,9 @@ impl Loader<'_> {
         if !plain(&name_text) {
             self.problem(
                 at,
-                format!("`{name_text}` is not a folder name: it names `Game.m3u`, so it holds no `/`"),
+                format!(
+                    "`{name_text}` is not a folder name: it names `Game.m3u`, so it holds no `/`"
+                ),
             );
             return None;
         }

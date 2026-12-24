@@ -12,8 +12,8 @@ use toml::de::{DeTable, DeValue};
 
 use super::catalog::TargetCatalog;
 use super::model::{
-    ContentRef, DiscGroup, DisplayProfile, GameLaunchEntries, HotkeyEntry, Intent, Layout, NativeEntry,
-    Target, TargetKind, UpdateChannel,
+    ContentRef, DiscGroup, DisplayProfile, GameLaunchEntries, HotkeyEntry, Intent, Layout,
+    NativeEntry, Target, TargetKind, UpdateChannel,
 };
 use super::problem::{Place, Problem};
 

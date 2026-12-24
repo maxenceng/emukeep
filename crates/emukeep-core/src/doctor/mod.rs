@@ -8,7 +8,7 @@
 use std::ffi::OsString;
 use std::path::Path;
 
-use crate::adapters::{Adapter, AdapterRegistry, ProcessList};
+use crate::adapters::{Adapter, AdapterRegistry, EsDeAdapter, ProcessList};
 use crate::apply::Admission;
 use crate::display::Matched;
 use crate::intent::{self, Intent, Target, TargetCatalog};
@@ -19,6 +19,7 @@ pub use sdl::{SdlFinding, SdlInstall, SdlResult};
 pub use update::{FLATPAK_MINIMUM, RuntimeNeed, UpdateTools, tip_runtime};
 
 mod display;
+mod merge_discs;
 mod pads;
 mod render;
 mod sdl;
@@ -55,11 +56,21 @@ pub struct Machine<'a> {
 /// each target. The [`AdapterRegistry`] is the one there is; a test hands in its own.
 pub trait AdapterSource: TargetCatalog {
     fn adapter(&self, name: &str, target: &Target) -> Option<Box<dyn Adapter>>;
+
+    /// The ES-DE adapter of the machine, whether or not the intent names it: `merge-discs` reads
+    /// ES-DE's own folders. A source with none has no ES-DE to check.
+    fn esde(&self) -> Option<EsDeAdapter> {
+        None
+    }
 }
 
 impl AdapterSource for AdapterRegistry {
     fn adapter(&self, name: &str, target: &Target) -> Option<Box<dyn Adapter>> {
         AdapterRegistry::adapter(self, name, target)
+    }
+
+    fn esde(&self) -> Option<EsDeAdapter> {
+        Some(AdapterRegistry::esde(self))
     }
 }
 
@@ -376,8 +387,11 @@ pub fn examine(machine: &Machine<'_>) -> Report {
                 (Some(intent), Feature::Update) => {
                     update::checks(machine, intent).map_or(Usage::NotUsed, Usage::Used)
                 }
-                // Their checks arrive with the features; until then nothing uses them.
-                (Some(_), Feature::Import | Feature::MergeDiscs) => Usage::NotUsed,
+                (Some(intent), Feature::MergeDiscs) => {
+                    merge_discs::checks(machine, intent).map_or(Usage::NotUsed, Usage::Used)
+                }
+                // Its checks arrive with the feature; until then nothing uses it.
+                (Some(_), Feature::Import) => Usage::NotUsed,
             };
             (feature, usage)
         })

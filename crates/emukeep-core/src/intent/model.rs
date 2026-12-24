@@ -111,6 +111,11 @@ impl Intent {
             .collect()
     }
 
+    /// Whether the intent lists any set under `[multidisc.groups]`.
+    pub fn has_disc_groups(&self) -> bool {
+        !self.disc_groups.is_empty()
+    }
+
     /// The `[game.<id>.launch]` tables of `target`, in file order.
     pub fn game_launches(&self, target: &str) -> Vec<&GameLaunchEntries> {
         self.game_launches

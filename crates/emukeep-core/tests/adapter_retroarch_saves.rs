@@ -21,7 +21,11 @@ fn with_cfg(home: &Home, lines: &str) {
 }
 
 fn folders(home: &Home) -> Result<Vec<ContentFolder>, AdapterError> {
-    native(home).content_folders(CORE, Path::new("/roms/psx"), Path::new("/roms/psx/Game.m3u"))
+    native(home).content_folders(
+        CORE,
+        Path::new("/roms/psx"),
+        Path::new("/roms/psx/Game.m3u"),
+    )
 }
 
 fn of(folders: &[ContentFolder], kind: ContentKind) -> (PathBuf, PathBuf) {
@@ -37,11 +41,17 @@ fn saves_with_no_directory_named_sit_beside_the_content_before_and_after() {
 
     assert_eq!(
         of(&found, ContentKind::Saves),
-        (PathBuf::from("/roms/psx"), PathBuf::from("/roms/psx/Game.m3u"))
+        (
+            PathBuf::from("/roms/psx"),
+            PathBuf::from("/roms/psx/Game.m3u")
+        )
     );
     assert_eq!(
         of(&found, ContentKind::States),
-        (PathBuf::from("/roms/psx"), PathBuf::from("/roms/psx/Game.m3u"))
+        (
+            PathBuf::from("/roms/psx"),
+            PathBuf::from("/roms/psx/Game.m3u")
+        )
     );
 }
 

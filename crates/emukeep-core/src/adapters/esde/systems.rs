@@ -34,7 +34,7 @@ impl EsSystem {
     /// Whether ES-DE lists `extension` (with its dot, any case) for the system.
     pub fn lists(&self, extension: &str) -> bool {
         let wanted = extension.to_lowercase();
-        self.extensions.iter().any(|listed| *listed == wanted)
+        self.extensions.contains(&wanted)
     }
 }
 

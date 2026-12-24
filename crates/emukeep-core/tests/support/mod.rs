@@ -13,6 +13,7 @@ pub mod display;
 pub mod doctor;
 pub mod duckstation;
 pub mod edits;
+pub mod esde;
 pub mod flatpak;
 pub mod homes;
 pub mod hooks;

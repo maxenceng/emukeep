@@ -67,8 +67,8 @@ impl EsDeAdapter {
                 _ => None,
             })
         };
-        let emudeck = super::super::EmuDeckAdapter::new("emudeck", self.host.clone())
-            .emulation_path()?;
+        let emudeck =
+            super::super::EmuDeckAdapter::new("emudeck", self.host.clone()).emulation_path()?;
         let roms = folder("ROMDirectory")?.unwrap_or_else(|| match &emudeck {
             Some(path) => path.join("roms"),
             None => self.host.home.join("ROMs"),
@@ -100,7 +100,9 @@ impl EsDeAdapter {
 impl EsDeLibrary {
     /// The folder the system's games are in, whether or not it is there.
     pub fn folder_of(&self, system: &EsSystem) -> PathBuf {
-        let path = system.path.replace("%ROMPATH%", &self.roms.to_string_lossy());
+        let path = system
+            .path
+            .replace("%ROMPATH%", &self.roms.to_string_lossy());
         match path.strip_prefix("~/") {
             Some(rest) => self.home.join(rest),
             None => PathBuf::from(path),
