@@ -73,6 +73,7 @@ impl Report {
                     .iter()
                     .map(|failure| format!("\u{2718} {}: {}", failure.name, failure.reason)),
             )
+            .chain(self.warnings.iter().map(|line| format!("\u{26A0} {line}")))
             .collect();
         if done > 0 {
             body.push(String::new());
