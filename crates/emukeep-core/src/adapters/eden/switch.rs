@@ -16,8 +16,8 @@ use crate::intent::{NativeKey, Value};
 pub struct SwitchContent {
     /// The version of the install, when it can be read.
     pub version: Option<Version>,
-    /// Whether this version reads `.nsz` and `.xcz` as they are. A version that cannot be read
-    /// does not.
+    /// Whether this version reads `.nsz` and `.xcz` as they are, when their NCZ are
+    /// block-compressed: no Eden reads a solid one. A version that cannot be read does not.
     pub reads_compressed: bool,
     /// The folder the user's keys are in, which `nsz` is given to decompress with.
     pub keys: PathBuf,

@@ -52,7 +52,7 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check
         }
         checks.push(watch_folder(system, folder));
         checks.push(rom_folder(system, library.as_ref()));
-        if system == "switch" {
+        if system == crate::import::switch::SYSTEM {
             checks.extend(super::import_switch::checks(machine, intent, &home));
         }
     }

@@ -48,3 +48,17 @@ fn a_row_takes_no_field_but_its_range() {
 
     assert!(err.message.contains("unknown field"), "{err}");
 }
+
+#[test]
+fn the_first_version_that_reads_them_is_the_earliest_start_of_a_row_and_none_without_one() {
+    let two_rows = VersionTables::parse(
+        SCHEME,
+        "[[compressed]]\nfrom = \"3.0\"\n\n[[compressed]]\nfrom = \"2.0\"\nuntil = \"2.5\"\n",
+    )
+    .expect("valid tables");
+    let none = VersionTables::parse(SCHEME, "").expect("valid tables");
+
+    assert_eq!(two_rows.reads_compressed_from(), Some(&v("2.0")));
+    assert_eq!(tables().reads_compressed_from(), Some(&v("2.0")));
+    assert_eq!(none.reads_compressed_from(), None);
+}

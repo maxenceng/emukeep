@@ -33,8 +33,12 @@ fn needed(facts: &Facts) -> String {
             || "Eden's version cannot be read, so it counts as not reading".to_owned(),
             |version| format!("Eden {version} does not read"),
         );
+        let from = eden
+            .reads_compressed_from
+            .as_ref()
+            .map_or_else(String::new, |from| format!(" (Eden does from {from})"));
         return format!(
-            "needed for compressed files: {which} .nsz or .xcz files as they are (Eden does from 0.2.2-rc0)"
+            "needed for compressed files: {which} .nsz or .xcz files as they are{from}"
         );
     }
     if facts.es_de_lists(".nsz") && facts.es_de_lists(".xcz") {

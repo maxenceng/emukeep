@@ -6,6 +6,7 @@ use std::process::Command;
 use std::time::Duration;
 
 use super::library::extension_of;
+use crate::import::pass::SCRATCH_PREFIX;
 use crate::import::tool::{self, Ran};
 
 /// What decompressing one file came to.
@@ -18,10 +19,6 @@ pub(super) enum Decompressed {
     Failed(String),
     Interrupted,
 }
-
-/// What marks a scratch folder as this importer's own, the same as the pass's, so a run that was
-/// killed has it removed by the next one when it is in a watch folder.
-const SCRATCH_PREFIX: &str = ".emukeep-import-";
 
 /// How long `nsz` may take on one file.
 const LIMIT: Duration = Duration::from_secs(2 * 3600);

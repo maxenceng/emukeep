@@ -69,6 +69,11 @@ fn nsz_that_is_found_is_ready_and_says_where_and_whether_eden_needs_it() {
         nsz.detail
     );
     assert!(nsz.detail.contains("0.2.1"), "{}", nsz.detail);
+    assert!(
+        nsz.detail.contains("(Eden does from 0.2.2-rc0)"),
+        "the first version that reads them, from Eden's version table: {}",
+        nsz.detail
+    );
 }
 
 #[test]

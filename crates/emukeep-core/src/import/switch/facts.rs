@@ -6,8 +6,8 @@ use std::path::PathBuf;
 
 use crate::adapters::{AdapterError, AdapterRegistry, EdenAdapter, EsDeAdapter};
 
-/// The system ES-DE keeps Switch games under.
-const SYSTEM: &str = "switch";
+/// The system ES-DE keeps Switch games under, and the watch folder system they import from.
+pub const SYSTEM: &str = "switch";
 
 /// Eden's side of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,8 +18,10 @@ pub struct EdenFacts {
     pub keys: PathBuf,
     /// The installed Eden's version as written, when it can be read.
     pub version: Option<String>,
-    /// Whether the installed Eden reads `.nsz` and `.xcz` as they are.
+    /// Whether the installed Eden reads `.nsz` and `.xcz` as they are, when block-compressed.
     pub reads_compressed: bool,
+    /// The first Eden version that reads them, as written, when the version tables know one.
+    pub reads_compressed_from: Option<String>,
 }
 
 /// What the machine says about where Switch files go. Each part is the reason it is missing when it
@@ -85,6 +87,12 @@ pub fn facts_of(esde: Option<&EsDeAdapter>, eden: Option<&EdenAdapter>) -> Facts
                 .version
                 .map(|version| crate::adapters::version::eden().scheme().format(&version)),
             reads_compressed: content.reads_compressed,
+            reads_compressed_from: {
+                let tables = crate::adapters::version::eden();
+                tables
+                    .reads_compressed_from()
+                    .map(|from| tables.scheme().format(from))
+            },
         }),
         Err(AdapterError::NoInstall { .. }) => Err("Eden was not found".to_owned()),
         Err(err) => Err(format!("Eden's settings cannot be read: {err}")),
