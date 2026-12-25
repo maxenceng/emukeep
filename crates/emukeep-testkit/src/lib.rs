@@ -1,5 +1,6 @@
 //! Test-only helpers shared by the emukeep crates' tests.
 
+pub mod ps3;
 mod scan;
 pub mod switch;
 

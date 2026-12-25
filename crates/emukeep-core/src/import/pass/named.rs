@@ -90,6 +90,9 @@ impl Run<'_> {
             let Some(importer) = self.machine.importers.get(system) else {
                 continue;
             };
+            if self.held(system, importer) {
+                continue;
+            }
             let name = path
                 .file_name()
                 .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
@@ -110,7 +113,12 @@ impl Run<'_> {
                         .collect();
                 self.archive(system, importer, path, &volumes);
             } else {
-                self.loose(system, importer, path);
+                let companions: Vec<PathBuf> = importer
+                    .companions(path)
+                    .into_iter()
+                    .filter(|companion| companion.symlink_metadata().is_ok())
+                    .collect();
+                self.loose(system, importer, path, &companions);
             }
         }
     }

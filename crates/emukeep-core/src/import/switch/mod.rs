@@ -10,7 +10,7 @@ mod content;
 mod facts;
 mod library;
 mod nsz;
-mod place;
+
 mod title;
 
 pub use facts::{EdenFacts, Facts, SYSTEM, facts, facts_of};
@@ -21,10 +21,10 @@ use std::path::{Path, PathBuf};
 
 use super::pass::{Found, Importer};
 use crate::adapters::{AdapterRegistry, SwitchContentType, SwitchTitleId};
+use crate::import::place::{Moved, free_name, move_file};
 use container::Compression;
 use library::{EXTENSIONS, Held, extension_of, scan};
 use nsz::Decompressed;
-use place::{Moved, free_name, move_file};
 
 /// What the user chose, and what the machine has.
 #[derive(Debug, Clone)]

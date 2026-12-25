@@ -6,6 +6,8 @@ mod merge;
 mod name;
 mod numbered;
 pub mod pass;
+mod place;
+pub mod ps3;
 mod repair;
 mod report;
 mod saves;

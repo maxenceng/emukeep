@@ -25,6 +25,9 @@ pub struct Report {
     /// What is not as it should be and was gone past: a file left where it is because no Trash
     /// could take it, a log that cannot be written, `notify-send` missing.
     pub warnings: Vec<String>,
+    /// The systems whose items wait for a later run, each with why: their items are left as they
+    /// are.
+    pub waiting: Vec<String>,
     /// The systems with a watch folder and no importer: their folders are left as they are.
     pub unsupported: Vec<String>,
     /// What `merge-discs` said after the pass, when it said anything.
@@ -111,6 +114,9 @@ pub fn text(report: &Report) -> String {
     for line in &report.warnings {
         let _ = writeln!(out, "warning  {line}");
     }
+    for line in &report.waiting {
+        let _ = writeln!(out, "waiting  {line}");
+    }
     for system in &report.unsupported {
         let _ = writeln!(
             out,
@@ -123,7 +129,7 @@ pub fn text(report: &Report) -> String {
     if report.interrupted {
         out.push_str("interrupted: what was not reached is where it was\n");
     }
-    if !report.happened() && report.warnings.is_empty() {
+    if !report.happened() && report.warnings.is_empty() && report.waiting.is_empty() {
         out.push_str("nothing to import\n");
     }
     out

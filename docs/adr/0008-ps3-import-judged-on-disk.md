@@ -1,0 +1,50 @@
+# 8. The PS3 importer judges RPCS3 by the disk, and its doctor checks are warnings
+
+Status: accepted
+
+## Context
+
+The PS3 importer (#61) installs PSN packages with `rpcs3 --headless --installpkg`. The research
+for #56 read RPCS3's source and expected it to exit 0. Run on build `0.0.42-19759` against a
+decoy home, it exits **134** on success and on failure alike: it aborts in a teardown assertion
+(`Verification failed ... ~manual_typemap`) after the install. What went wrong is written only as
+`·E` lines in `RPCS3.log` in its cache folder, which it rewrites each run. `rpcs3 --version` also
+writes `games.yml` and rewrites that log in the config and cache folders it runs with, and it
+needs a display.
+
+An update installed over a base game rewrites `game/<id>/PARAM.SFO`, so the installed `CATEGORY`
+can no longer tell whether the package was the game or its update.
+
+Before this, only Switch had an importer, and every check of it that does not stop `import` as a
+whole was a warning.
+
+## Decision
+
+- **RPCS3's exit status is ignored.** An install has happened when `game/<title id>/PARAM.SFO`
+  was written during the run (and `USRDIR/EBOOT.BIN` is there for a base game). Otherwise the item
+  fails with RPCS3's last `·E` line and the path of its log, and what the run made is removed.
+- **A package is a base game by its header's content type** (`5`, game executable, or no content
+  type), read before RPCS3 runs, not by the `PARAM.SFO` it leaves.
+- **The version is read with `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` in scratch,** so asking it
+  never touches the user's RPCS3 folders, **else from the first line of RPCS3's log**
+  (`RPCS3 v0.0.42-19759-ffc50905 Alpha | master`). `--version` builds RPCS3's Qt window code first
+  and aborts with no display (the watch unit, a remote shell), `--headless` or not; the headless
+  package install needs none. The log names the build that last ran, which every install rewrites.
+  RPCS3 also aborts ("should never be run from a temporary location") when its config folder is
+  under `/tmp`, after printing the version: the scratch is fine for `--version`, and an install
+  uses the user's own folders.
+- **The doctor's RPCS3, `dev_hdd0` and PS3Dec checks are warnings.** Without them each PS3 item
+  fails and goes to the failed folder; Switch and the other systems still import. The ES-DE ROM
+  folder of a watched system stays missing, as before: ES-DE and EmuDeck make every system's
+  folder, so its absence is a broken setup.
+- **An importer can hold its system's items** for the next run (ES-DE or RPCS3 running) and
+  **name an item's companions** (an image's `.dkey`), which the pass settles, consumes and fails
+  with the item.
+- **A licence goes to user `00000001`,** the one user RPCS3 creates and the one every guide names.
+
+## Consequences
+
+A future RPCS3 that exits 0 changes nothing. One that writes nothing new into an already-installed
+game's folder when it reinstalls the same package would fail that reinstall; a base game already
+installed with its `EBOOT.BIN` is never handed to RPCS3, so only a repeated update or DLC can meet
+it. Reading the version costs one RPCS3 start (well under a second) per `import` and `doctor`.

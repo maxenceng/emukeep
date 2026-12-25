@@ -8,6 +8,7 @@
 
 mod archive;
 pub(in crate::import) use archive::SCRATCH_PREFIX;
+pub(in crate::import) use names::safe_name;
 mod clock;
 mod extract;
 mod failed;

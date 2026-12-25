@@ -1,0 +1,21 @@
+# RPCS3 (https://github.com/RPCS3/rpcs3). A build is named `<release>-<build>-<commit>`
+# (`0.0.42-19759-ffc50905`), where the build is the number of commits on master, so it alone
+# orders builds. Each boundary is the last commit of the pull request that brought the ability,
+# and its build number is the one RPCS3 released that commit under
+# (github.com/RPCS3/rpcs3-binaries-linux, release `build-<commit>`), checked 2026-12-25.
+#
+# RPCS3 is a generic file target for `apply`: these rows are only what `import` asks of it.
+
+# Booting a decrypted disc image (`.iso`) as it is: pull request 17855 "Full decrypted ISO
+# support", merged 2026-01-09, whose last commit 49bcc9307 "ISO: Move load_icon" is build
+# 0.0.39-18648. Before it, an ISO is extracted into a disc folder.
+[[ability]]
+name = "boots_iso"
+from = "0.0.39-18648"
+
+# Booting an encrypted Redump image with the `.dkey` (or `.key`) of its own name beside it, or in
+# `<config>/data/redump/`: pull request 18498, commit 110c786d8 "Add support to encrypted ISO",
+# 2026-04-10, which is build 0.0.40-19185. Before it, an encrypted image is decrypted with PS3Dec.
+[[ability]]
+name = "boots_encrypted_iso"
+from = "0.0.40-19185"

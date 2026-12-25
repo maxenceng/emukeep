@@ -7,10 +7,10 @@ mod tests;
 
 pub use shipped::{
     SHIPPED, ShippedTable, azahar, cemu, dolphin, duckstation, eden, emudeck, pcsx2, retroarch,
-    ryubing,
+    rpcs3, ryubing,
 };
 pub use tables::{
-    DroppedKey, EnumTable, IdForm, KeyRename, Lookup, Mirror, Named, ScaleTable, SdlTable,
+    Ability, DroppedKey, EnumTable, IdForm, KeyRename, Lookup, Mirror, Named, ScaleTable, SdlTable,
     TableError, Translation, TranslationGap, VersionTables, WordTable,
 };
 
@@ -43,6 +43,10 @@ pub enum VersionScheme {
     /// as dotted numbers, a dash and the count, with the tag's leading `v` and the `-g<hash>` of
     /// a build between tags both left out of what is compared. The count orders builds.
     CommitsSinceTag,
+    /// A release and the build's number, as RPCS3 names a build (`0.0.42-19759-ffc50905`): the
+    /// dotted release, a dash, the number of commits on master, and the commit's short hash, which
+    /// is left out of what is compared. The number counts every commit, so it alone orders builds.
+    NumberedBuild,
 }
 
 impl VersionScheme {
@@ -114,6 +118,22 @@ impl VersionScheme {
                 parts.push(plain_number(count)?);
                 Some(Version(parts))
             }
+            Self::NumberedBuild => {
+                let (release, rest) = text.split_once('-')?;
+                let (number, commit) = match rest.split_once('-') {
+                    Some((number, commit)) => (number, Some(commit)),
+                    None => (rest, None),
+                };
+                let is_commit = |commit: &str| {
+                    !commit.is_empty() && commit.bytes().all(|b| b.is_ascii_hexdigit())
+                };
+                if !commit.is_none_or(is_commit) {
+                    return None;
+                }
+                let mut parts = vec![plain_number(number)?];
+                parts.extend(numbers(release)?);
+                Some(Version(parts))
+            }
             Self::Dotted | Self::DottedTag => {
                 let text = match self {
                     Self::DottedTag => text.strip_prefix('v').unwrap_or(text),
@@ -172,6 +192,9 @@ impl VersionScheme {
                 )
             }
             (Self::CommitsSinceTag, [tag @ .., count]) => format!("{}-{count}", dotted(tag)),
+            (Self::NumberedBuild, [number, release @ ..]) => {
+                format!("{}-{number}", dotted(release))
+            }
             (_, parts) => dotted(parts),
         }
     }

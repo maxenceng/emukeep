@@ -57,19 +57,19 @@ fn a_pass_with_no_importer_leaves_every_watch_folder_alone_and_exits_0() {
     write(
         home.path(),
         ".config/emukeep/emukeep.toml",
-        "[import.watch]\nps3 = \"~/Downloads/ps3\"\n",
+        "[import.watch]\nps4 = \"~/Downloads/ps4\"\n",
     );
-    write(home.path(), "Downloads/ps3/Game.pkg", "bytes");
+    write(home.path(), "Downloads/ps4/Game.pkg", "bytes");
 
     let output = emukeep(home.path(), &["import"]);
 
     assert_eq!(output.status.code(), Some(0), "{}", out(&output));
     assert!(
-        out(&output).contains("ps3: not supported yet"),
+        out(&output).contains("ps4: not supported yet"),
         "{}",
         out(&output)
     );
-    assert!(home.path().join("Downloads/ps3/Game.pkg").exists());
+    assert!(home.path().join("Downloads/ps4/Game.pkg").exists());
     assert!(!home.path().join("Downloads/emu-import-failed").exists());
     assert!(!home.path().join(".local/share/Trash").exists());
 }
@@ -99,12 +99,12 @@ fn a_system_with_no_importer_is_refused_for_a_named_path_too() {
 
     let output = emukeep(
         home.path(),
-        &["import", "--system", "ps3", path.to_str().expect("utf-8")],
+        &["import", "--system", "ps4", path.to_str().expect("utf-8")],
     );
 
     assert_eq!(output.status.code(), Some(1), "{}", out(&output));
     assert!(
-        out(&output).contains("ps3 is not supported yet"),
+        out(&output).contains("ps4 is not supported yet"),
         "{}",
         out(&output)
     );
@@ -231,7 +231,9 @@ fn a_switch_base_game_in_the_watch_folder_is_imported_into_es_des_folder() {
             h.display()
         ),
     );
+    // Every watched system with an importer needs its ROM folder, as ES-DE and EmuDeck make them.
     fs::create_dir_all(h.join("roms/switch")).expect("roms");
+    fs::create_dir_all(h.join("roms/ps3")).expect("roms");
     let game = h.join("Downloads/switch/Game [0100AAAA00000000].nsp");
     fs::create_dir_all(game.parent().expect("a parent")).expect("folder");
     fs::write(&game, emukeep_testkit::switch::nsp(None)).expect("write");

@@ -108,6 +108,10 @@ mod tests {
         fn nsz(&self, _: Option<&Path>) -> Result<std::path::PathBuf, String> {
             Err("no nsz in a test".to_owned())
         }
+
+        fn ps3dec(&self) -> Result<std::path::PathBuf, String> {
+            Err("no PS3Dec in a test".to_owned())
+        }
     }
 
     struct NothingRuns;

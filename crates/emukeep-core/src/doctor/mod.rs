@@ -21,6 +21,7 @@ pub use update::{FLATPAK_MINIMUM, RuntimeNeed, UpdateTools, tip_runtime};
 
 mod display;
 mod import;
+mod import_ps3;
 mod import_switch;
 mod merge_discs;
 mod pads;
@@ -74,6 +75,12 @@ pub trait AdapterSource: TargetCatalog {
     fn eden(&self) -> Option<crate::adapters::EdenAdapter> {
         None
     }
+
+    /// RPCS3 on the machine: `import` installs PS3 packages with it. A source with none has no
+    /// RPCS3 to check.
+    fn rpcs3(&self) -> Option<crate::adapters::Rpcs3> {
+        None
+    }
 }
 
 impl AdapterSource for AdapterRegistry {
@@ -87,6 +94,10 @@ impl AdapterSource for AdapterRegistry {
 
     fn eden(&self) -> Option<crate::adapters::EdenAdapter> {
         Some(AdapterRegistry::eden(self))
+    }
+
+    fn rpcs3(&self) -> Option<crate::adapters::Rpcs3> {
+        Some(AdapterRegistry::rpcs3(self))
     }
 }
 

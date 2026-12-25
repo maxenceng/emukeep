@@ -62,6 +62,7 @@ pub fn run(intent: &Intent, machine: &Machine<'_>, request: &Request<'_>) -> Rep
         log: Log::at(request.paths.log, machine.clock),
         report: Report::default(),
         handled: BTreeSet::new(),
+        waited: BTreeSet::new(),
     };
     match named {
         None => {
@@ -145,12 +146,38 @@ impl Run<'_> {
                 .filter(|name| !is_later_volume(name))
                 .cloned()
                 .collect();
-            for name in names {
+            let companions: Vec<(String, Vec<PathBuf>)> = names
+                .iter()
+                .map(|name| (name.clone(), importer.companions(&watch.folder.join(name))))
+                .collect();
+            let taken: BTreeSet<PathBuf> = companions
+                .iter()
+                .flat_map(|(_, of)| of.iter().cloned())
+                .collect();
+            let names: Vec<(String, Vec<PathBuf>)> = companions
+                .into_iter()
+                .filter(|(name, _)| !taken.contains(&watch.folder.join(name)))
+                .collect();
+            let now = self.machine.clock.now();
+            let has_work = names.iter().any(|(name, _)| {
+                let path = watch.folder.join(name);
+                !self.handled.contains(&path) && look(&path).settled(now)
+            });
+            if !has_work || self.held(&watch.system, importer) {
+                continue;
+            }
+            for (name, companions) in names {
                 if self.interrupted() {
                     return did;
                 }
                 let path = watch.folder.join(&name);
-                if self.handled.contains(&path) || !look(&path).settled(self.machine.clock.now()) {
+                let now = self.machine.clock.now();
+                if self.handled.contains(&path)
+                    || !look(&path).settled(now)
+                    || !companions
+                        .iter()
+                        .all(|companion| look(companion).settled(now))
+                {
                     continue;
                 }
                 let volumes: Vec<PathBuf> = later_volumes_of(&name, all.iter().map(String::as_str))
@@ -164,7 +191,7 @@ impl Run<'_> {
                     }
                     self.archive(&watch.system, importer, &path, &volumes);
                 } else {
-                    self.loose(&watch.system, importer, &path);
+                    self.loose(&watch.system, importer, &path, &companions);
                 }
                 self.handled.insert(path);
                 did = true;

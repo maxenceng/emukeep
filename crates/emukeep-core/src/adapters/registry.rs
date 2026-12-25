@@ -128,6 +128,13 @@ impl AdapterRegistry {
         EdenAdapter::with_runtime("eden", self.host.clone(), self.appimages.clone())
     }
 
+    /// RPCS3 on this machine, whether or not the intent names it: `import` installs PS3 packages
+    /// with it and asks which disc images it boots. It is no adapter of its own: `apply` treats
+    /// RPCS3 as a generic file target.
+    pub fn rpcs3(&self) -> super::Rpcs3 {
+        super::Rpcs3::new(self.host.clone())
+    }
+
     /// The RetroArch adapter of this machine, whether or not the intent names it.
     pub fn retroarch(&self) -> RetroArchAdapter {
         RetroArchAdapter::with_runtime("retroarch", self.host.clone(), self.appimages.clone())

@@ -12,6 +12,7 @@ use emukeep_core::doctor::{Feature, Report, Targets};
 use emukeep_core::import::pass::{
     self, Importers, Limits, Merge, Paths, Request, Selection, SystemClock,
 };
+use emukeep_core::import::ps3::{self, Ps3Importer, Waits};
 use emukeep_core::import::switch::{self, Options, SwitchImporter};
 use emukeep_core::import::trash::{self, Trash};
 use emukeep_core::import::{self, install_watch};
@@ -31,7 +32,7 @@ pub struct Args<'a> {
 
 /// The systems [`importers`] has one for: what the doctor lists as supported. A test holds the
 /// two to the same systems.
-const IMPORT_SYSTEMS_WITH_IMPORTERS: [&str; 1] = [switch::SYSTEM];
+const IMPORT_SYSTEMS_WITH_IMPORTERS: [&str; 2] = [switch::SYSTEM, ps3::SYSTEM];
 
 /// The tools `import` uses, as the doctor asks about them.
 pub struct SystemTools;
@@ -65,6 +66,15 @@ impl emukeep_core::doctor::ImportTools for SystemTools {
     fn nsz(&self, configured: Option<&Path>) -> Result<PathBuf, String> {
         find_nsz(configured)
     }
+
+    fn ps3dec(&self) -> Result<PathBuf, String> {
+        find_ps3dec()
+    }
+}
+
+/// PS3Dec on `PATH`, under the name its package installs it as.
+fn find_ps3dec() -> Result<PathBuf, String> {
+    on_path("PS3Dec").ok_or_else(|| "PS3Dec is not on PATH".to_owned())
 }
 
 /// The `nsz` program: the one the intent names, which must be there, else the one on `PATH`.
@@ -79,24 +89,37 @@ fn find_nsz(configured: Option<&Path>) -> Result<PathBuf, String> {
     }
 }
 
-/// The importers there are: one for each system, as each arrives. The Switch one is asked, as it
-/// imports, where ES-DE and Eden keep their folders.
+/// The importers there are: one for each system, as each arrives. Each is asked, as it imports,
+/// where ES-DE and its emulator keep their folders.
 fn importers(
     intent: &emukeep_core::intent::Intent,
     registry: &AdapterRegistry,
     home: &Path,
 ) -> Importers {
     let nsz = find_nsz(intent.nsz_program(home).as_deref());
-    Importers::none().with(
-        switch::SYSTEM,
-        SwitchImporter::new(
-            registry.clone(),
-            Options {
-                keep_old_updates: intent.keep_old_updates(),
-                nsz,
-            },
-        ),
-    )
+    Importers::none()
+        .with(
+            switch::SYSTEM,
+            SwitchImporter::new(
+                registry.clone(),
+                Options {
+                    keep_old_updates: intent.keep_old_updates(),
+                    nsz,
+                },
+            ),
+        )
+        .with(
+            ps3::SYSTEM,
+            Ps3Importer::new(
+                registry.clone(),
+                Box::new(SystemProcesses::new()),
+                ps3::Options {
+                    ps3dec: find_ps3dec(),
+                    seven_zip: on_path("7z"),
+                    waits: Waits::default(),
+                },
+            ),
+        )
 }
 
 pub fn run(report: &Report, registry: &AdapterRegistry, host: &Host, args: &Args<'_>) -> ExitCode {

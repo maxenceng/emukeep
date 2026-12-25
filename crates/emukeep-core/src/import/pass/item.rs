@@ -18,6 +18,8 @@ pub(super) struct Run<'a> {
     pub(super) log: Log<'a>,
     pub(super) report: Report,
     pub(super) handled: BTreeSet<PathBuf>,
+    /// The systems whose items were found waiting in this run, said once each.
+    pub(super) waited: BTreeSet<String>,
 }
 
 /// What the importer's answers add up to.
@@ -42,36 +44,77 @@ impl Run<'_> {
         self.report.warnings.push(message);
     }
 
+    /// Whether the items of `system` must wait for a later run: when they must, it is logged and
+    /// reported the first time in the run.
+    pub(super) fn held(&mut self, system: &str, importer: &dyn Importer) -> bool {
+        let Some(why) = importer.waiting() else {
+            return false;
+        };
+        if self.waited.insert(system.to_owned()) {
+            let line = format!("{system}: {why}; its items are left for the next run");
+            self.log.note(Level::Skip, &line);
+            self.report.waiting.push(line);
+        }
+        true
+    }
+
     pub(super) fn interrupted(&mut self) -> bool {
         let came = (self.machine.interrupted)();
         self.report.interrupted |= came;
         came
     }
 
-    /// Imports a file or a folder as it was downloaded.
-    pub(super) fn loose(&mut self, system: &str, importer: &dyn Importer, path: &Path) {
+    /// Imports a file or a folder as it was downloaded, with the files beside it that belong to it.
+    pub(super) fn loose(
+        &mut self,
+        system: &str,
+        importer: &dyn Importer,
+        path: &Path,
+        companions: &[PathBuf],
+    ) {
         let name = display_name(path);
         let title = clean_title(&name, path.is_dir());
         let found = importer.import(path, &title, self.machine.interrupted);
-        match self.apply(system, path, &found) {
+        match self.apply(system, path, companions, &found) {
             Handled::Nothing => {
                 self.fail(
                     system,
                     path,
                     &format!("not a recognised {system} file or folder"),
                 );
+                for companion in companions {
+                    self.send_to_failed(system, companion);
+                }
             }
             Handled::Interrupted => self.report.interrupted = true,
-            Handled::Failed => self.send_to_failed(system, path),
-            Handled::Done => self.consume(path),
+            Handled::Failed => {
+                self.send_to_failed(system, path);
+                for companion in companions {
+                    self.send_to_failed(system, companion);
+                }
+            }
+            Handled::Done => {
+                self.consume(path);
+                for companion in companions {
+                    self.consume(companion);
+                }
+            }
         }
     }
 
-    /// Records what the importer found in `tree`, and moves to the failed folder what it failed.
+    /// Records what the importer found in `tree` (with the `companions` beside it), and moves to the
+    /// failed folder what it failed.
     /// When everything found failed, nothing is moved here: the caller sends the whole item to the
     /// failed folder, since that is what a retry starts from. A failed path outside `tree` is
     /// reported and left where it is: the pass moves nothing it did not hand over.
-    pub(super) fn apply(&mut self, system: &str, tree: &Path, found: &[Found]) -> Handled {
+    pub(super) fn apply(
+        &mut self,
+        system: &str,
+        tree: &Path,
+        companions: &[PathBuf],
+        found: &[Found],
+    ) -> Handled {
+        let ours = |path: &Path| within(path, tree) || companions.iter().any(|c| c == path);
         if found.is_empty() {
             return Handled::Nothing;
         }
@@ -94,10 +137,10 @@ impl Run<'_> {
                     self.log.note(Level::Skip, what);
                     self.report.skipped.push(what.clone());
                 }
-                Found::Failed { path, reason } if all_failed && within(path, tree) => {
+                Found::Failed { path, reason } if all_failed && ours(path) => {
                     self.record_failure(path, reason);
                 }
-                Found::Failed { path, reason } if within(path, tree) => {
+                Found::Failed { path, reason } if ours(path) => {
                     self.fail(system, path, reason);
                 }
                 Found::Failed { path, reason } => {

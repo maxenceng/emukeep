@@ -171,6 +171,7 @@ pub struct ImportKit {
     pub seven_zip: Result<(), String>,
     pub notify_send: Result<(), String>,
     pub nsz: Result<std::path::PathBuf, String>,
+    pub ps3dec: Result<std::path::PathBuf, String>,
 }
 
 impl Default for ImportKit {
@@ -186,6 +187,7 @@ impl ImportKit {
             seven_zip: Ok(()),
             notify_send: Ok(()),
             nsz: Ok(std::path::PathBuf::from("/usr/bin/nsz")),
+            ps3dec: Ok(std::path::PathBuf::from("/usr/bin/PS3Dec")),
         }
     }
 }
@@ -205,6 +207,10 @@ impl emukeep_core::doctor::ImportTools for ImportKit {
 
     fn nsz(&self, _: Option<&std::path::Path>) -> Result<std::path::PathBuf, String> {
         self.nsz.clone()
+    }
+
+    fn ps3dec(&self) -> Result<std::path::PathBuf, String> {
+        self.ps3dec.clone()
     }
 }
 
