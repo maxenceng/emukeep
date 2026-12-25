@@ -94,8 +94,8 @@ fn installed_dump(
             |err: std::io::Error| format!("{} cannot be read: {err}", folder.display());
         let tmd = folder.join("title.tmd");
         if tmd.is_file() {
-            let bytes = fs::read(&tmd)
-                .map_err(|err| format!("{} cannot be read: {err}", tmd.display()))?;
+            let bytes =
+                fs::read(&tmd).map_err(|err| format!("{} cannot be read: {err}", tmd.display()))?;
             match from_tmd(&bytes) {
                 Ok(title) if &title.id == id => return Ok(Some((folder, Ok(title.version)))),
                 _ => {}

@@ -21,7 +21,8 @@ fn failed(found: &[Found]) -> &str {
 }
 
 #[test]
-fn a_dump_goes_whole_to_the_first_game_path_and_a_base_game_gets_an_entry_named_from_the_download() {
+fn a_dump_goes_whole_to_the_first_game_path_and_a_base_game_gets_an_entry_named_from_the_download()
+{
     let home = WiiuHome::new();
     let dump = home.dump_download("Some Dump", GAME, 32, true);
 
@@ -29,11 +30,17 @@ fn a_dump_goes_whole_to_the_first_game_path_and_a_base_game_gets_an_entry_named_
 
     assert!(imported(&found).contains("Clean Name.wiiu"), "{found:?}");
     for file in ["title.tmd", "00000000.app", "title.tik"] {
-        assert!(home.path(&format!("wiiu-games/Some Dump/{file}")).is_file(), "{file}");
+        assert!(
+            home.path(&format!("wiiu-games/Some Dump/{file}")).is_file(),
+            "{file}"
+        );
     }
     assert!(!dump.exists(), "it was moved");
     assert_eq!(home.read("roms/wiiu/Clean Name.wiiu"), GAME);
-    assert!(!home.path("mlc01/usr").exists(), "an encrypted dump cannot live in the MLC");
+    assert!(
+        !home.path("mlc01/usr").exists(),
+        "an encrypted dump cannot live in the MLC"
+    );
 }
 
 #[test]

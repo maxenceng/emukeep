@@ -17,8 +17,14 @@ fn nothing_running_holds_nothing_and_cemu_running_holds_the_items() {
     let home = WiiuHome::new();
 
     assert_eq!(held(&home, Vec::new()), None);
-    assert_eq!(held(&home, vec!["Cemu"]).as_deref(), Some("Cemu is running"));
-    assert_eq!(held(&home, vec!["cemu"]).as_deref(), Some("Cemu is running"));
+    assert_eq!(
+        held(&home, vec!["Cemu"]).as_deref(),
+        Some("Cemu is running")
+    );
+    assert_eq!(
+        held(&home, vec!["cemu"]).as_deref(),
+        Some("Cemu is running")
+    );
 }
 
 #[test]

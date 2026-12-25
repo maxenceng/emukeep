@@ -24,6 +24,7 @@ mod import;
 mod import_ps3;
 mod import_ps4;
 mod import_switch;
+mod import_wiiu;
 mod merge_discs;
 mod pads;
 mod render;
@@ -88,6 +89,12 @@ pub trait AdapterSource: TargetCatalog {
     fn shadps4(&self) -> Option<crate::adapters::Shadps4> {
         None
     }
+
+    /// Cemu on the machine: `import` installs Wii U titles where its settings say. A source with
+    /// none has no Cemu to check.
+    fn cemu(&self) -> Option<crate::adapters::CemuAdapter> {
+        None
+    }
 }
 
 impl AdapterSource for AdapterRegistry {
@@ -109,6 +116,10 @@ impl AdapterSource for AdapterRegistry {
 
     fn shadps4(&self) -> Option<crate::adapters::Shadps4> {
         Some(AdapterRegistry::shadps4(self))
+    }
+
+    fn cemu(&self) -> Option<crate::adapters::CemuAdapter> {
+        Some(AdapterRegistry::cemu(self))
     }
 }
 

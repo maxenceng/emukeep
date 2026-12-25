@@ -29,8 +29,14 @@ fn a_watched_folder_of_each_kind_is_imported_what_failed_is_kept_and_the_sources
 
     assert_eq!(report.done.len(), 4, "{report:?}");
     assert_eq!(report.failed.len(), 1, "{report:?}");
-    assert!(home.path("mlc01/usr/title/00050000/10101c00/code/Game.rpx").is_file());
-    assert!(home.path("mlc01/usr/title/0005000e/10101c00/code/Game.rpx").is_file());
+    assert!(
+        home.path("mlc01/usr/title/00050000/10101c00/code/Game.rpx")
+            .is_file()
+    );
+    assert!(
+        home.path("mlc01/usr/title/0005000e/10101c00/code/Game.rpx")
+            .is_file()
+    );
     assert!(home.path("wiiu-games/Dlc Dump/title.tmd").is_file());
     assert_eq!(home.names("roms/wiiu"), ["Other.wua", "Super Game.wiiu"]);
     assert_eq!(rig.failed("wiiu"), ["Bad"]);

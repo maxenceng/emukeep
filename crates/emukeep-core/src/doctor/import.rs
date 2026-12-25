@@ -1,7 +1,7 @@
 //! The checks of `import`: each watch folder there or makeable, ES-DE's ROM folder of each watched
 //! system writable, `7z` and `notify-send` found, what Switch files need (`nsz`, Eden's keys and
 //! content folder), what PS3 files need (RPCS3, PS3Dec), what PS4 files need (shadPS4,
-//! `ps4-pkg-tool`), and the systems nothing imports yet.
+//! `ps4-pkg-tool`), what Wii U files need (Cemu's MLC and game path), and the systems nothing imports yet.
 
 use std::path::{Path, PathBuf};
 
@@ -72,6 +72,9 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check
         }
         if system == crate::import::ps4::SYSTEM {
             checks.extend(super::import_ps4::checks(machine, intent, &home));
+        }
+        if system == crate::import::wiiu::SYSTEM {
+            checks.extend(super::import_wiiu::checks(machine));
         }
     }
     checks.push(match machine.import.seven_zip() {
