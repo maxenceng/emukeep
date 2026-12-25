@@ -41,6 +41,21 @@ whole was a warning.
   **name an item's companions** (an image's `.dkey`), which the pass settles, consumes and fails
   with the item.
 - **A licence goes to user `00000001`,** the one user RPCS3 creates and the one every guide names.
+- **RPCS3 is handed the package file, and emukeep copies the licences and `.edat` files itself.**
+  Handed a folder, RPCS3 installs every package in it and copies its `.rap` (16 bytes or more) and
+  `.edat` files into `exdata`; isolating one package meant a folder beside it holding a link to it,
+  and a full copy wherever hard links are not to be had (exFAT, the usual SD card format, has
+  neither hard links nor symlinks): a 20 GB package doubled in space and time, uninterruptibly.
+  Observed on build 19759 against a decoy home: `--installpkg <file.pkg>` installs that package
+  alone, leaving another `.pkg` and a `.rap` beside it untouched; handed the folder, it logs
+  "Successfully copied rap file" and "edat file" into `dev_hdd0/home/00000001/exdata/`. A
+  different file of the same name already in `exdata` fails the package, as nothing would put it
+  back. The Flatpak is given its folder read-only.
+- **Import finds RPCS3 as the AppImage in `~/Applications` or the Flatpak `net.rpcs3.RPCS3` only.**
+  A `start` or `process` that the intent's generic `rpcs3` target declares for `launch` and `apply`
+  is not read: those are the two installs EmuDeck makes and #61 named, and a declared command line
+  does not say where its `dev_hdd0` or log is. With a portable RPCS3 declared there, import still
+  installs into the AppImage's or the Flatpak's; `docs/import.md` says so.
 
 ## Consequences
 

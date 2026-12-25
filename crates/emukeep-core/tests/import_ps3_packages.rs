@@ -32,7 +32,8 @@ fn imported(found: &[Found]) -> &str {
 }
 
 #[test]
-fn a_package_and_its_licence_are_installed_headless_from_one_folder_whatever_rpcs3_exits_with() {
+fn a_package_is_installed_headless_alone_with_its_licence_and_edat_copied_whatever_rpcs3_exits_with()
+ {
     let home = Ps3Home::new();
     installs_game(&home);
     let folder = home.path("Downloads/ps3/Game");
@@ -52,20 +53,68 @@ fn a_package_and_its_licence_are_installed_headless_from_one_folder_whatever_rpc
         calls[0].starts_with("--headless --installpkg "),
         "{calls:?}"
     );
-    let mut handed = home.handed();
-    handed.sort();
-    assert_eq!(handed, ["Game.edat", "Game.pkg", &format!("{ID}.rap")]);
-    assert!(
-        home.path(&format!("hdd0/home/00000001/exdata/{ID}.rap"))
-            .is_file()
+    assert_eq!(home.handed(), ["Game.pkg"]);
+    assert_eq!(
+        std::fs::read(home.path(&format!("hdd0/home/00000001/exdata/{ID}.rap"))).expect("rap"),
+        [7u8; 16]
     );
-    assert!(
-        home.names("Downloads/ps3/Game")
-            .iter()
-            .all(|name| !name.starts_with('.')),
-        "the scratch folder is gone: {:?}",
-        home.names("Downloads/ps3/Game")
+    assert_eq!(home.read("hdd0/home/00000001/exdata/Game.edat"), "edat");
+    let mut left = home.names("Downloads/ps3/Game");
+    left.sort();
+    assert_eq!(
+        left,
+        ["Game.edat", "Game.pkg", &format!("{ID}.rap")],
+        "nothing is staged beside the package"
     );
+}
+
+#[test]
+fn a_different_licence_of_the_same_name_in_rpcs3_fails_the_package_before_rpcs3_runs() {
+    let home = Ps3Home::new();
+    installs_game(&home);
+    home.write_bytes(&format!("hdd0/home/00000001/exdata/{ID}.rap"), &[1u8; 16]);
+    let folder = home.path("Downloads/ps3/Game");
+    home.write_bytes(
+        "Downloads/ps3/Game/Game.pkg",
+        &pkg(ID, Some(GAME_EXEC), false),
+    );
+    home.write_bytes(&format!("Downloads/ps3/Game/{ID}.rap"), &[7u8; 16]);
+
+    let found = home.import(options(), &folder, "Game");
+
+    match found.as_slice() {
+        [Found::Failed { reason, .. }] => {
+            assert!(reason.contains("a different file of that name"), "{reason}");
+        }
+        other => panic!("not one failure: {other:?}"),
+    }
+    assert!(home.rpcs3_calls().is_empty());
+    assert_eq!(
+        std::fs::read(home.path(&format!("hdd0/home/00000001/exdata/{ID}.rap"))).expect("kept"),
+        [1u8; 16]
+    );
+}
+
+#[test]
+fn a_failed_install_takes_back_the_licence_and_edat_it_copied_and_leaves_a_short_licence() {
+    let home = Ps3Home::new();
+    let folder = home.path("Downloads/ps3/Game");
+    home.write_bytes(
+        "Downloads/ps3/Game/Game.pkg",
+        &pkg(ID, Some(GAME_EXEC), false),
+    );
+    home.write_bytes(&format!("Downloads/ps3/Game/{ID}.rap"), &[7u8; 16]);
+    home.write_bytes("Downloads/ps3/Game/Short.rap", &[7u8; 15]);
+    home.write_bytes("Downloads/ps3/Game/Game.edat", b"edat");
+
+    let found = home.import(options(), &folder, "Game");
+
+    assert!(
+        matches!(found.as_slice(), [Found::Failed { .. }]),
+        "{found:?}"
+    );
+    assert_eq!(home.rpcs3_calls().len(), 1);
+    assert!(home.names("hdd0/home/00000001/exdata").is_empty());
 }
 
 #[test]

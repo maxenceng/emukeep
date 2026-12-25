@@ -237,28 +237,30 @@ fn the_flatpak_prints_its_version_with_its_folders_in_the_sandbox_s_tmp() {
 }
 
 #[test]
-fn a_package_folder_is_installed_headless_and_the_flatpak_is_let_into_it() {
+fn a_package_is_installed_headless_and_the_flatpak_is_let_read_its_folder() {
     let home = Home::new();
     home.appimage();
-    let appimage = home.install().install_command(Path::new("/w/.pkg"));
+    let appimage = home.install().install_command(Path::new("/w/Game.pkg"));
     assert_eq!(
         appimage.get_args().collect::<Vec<_>>(),
-        ["--headless", "--installpkg", "/w/.pkg"]
+        ["--headless", "--installpkg", "/w/Game.pkg"]
     );
 
     let flatpak_home = Home::new();
     flatpak_home.flatpak();
-    let flatpak = flatpak_home.install().install_command(Path::new("/w/.pkg"));
+    let flatpak = flatpak_home
+        .install()
+        .install_command(Path::new("/w/Game.pkg"));
 
     assert_eq!(
         flatpak.get_args().collect::<Vec<_>>(),
         [
             "run",
-            "--filesystem=/w/.pkg",
+            "--filesystem=/w:ro",
             "net.rpcs3.RPCS3",
             "--headless",
             "--installpkg",
-            "/w/.pkg"
+            "/w/Game.pkg"
         ]
     );
 }

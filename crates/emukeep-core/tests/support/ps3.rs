@@ -3,9 +3,9 @@
 //! reads or writes a real home.
 //!
 //! The stand-in RPCS3 answers `--version` with what [`Ps3Home::rpcs3_version`] set, and an install
-//! (`--headless --installpkg <folder>`) by copying each licence of 16 bytes or more in the folder
-//! into `exdata`, noting what the folder held, doing what [`Install`] says and exiting 134, as
-//! build 19759 does whether or not it installed anything.
+//! (`--headless --installpkg <package>`) by noting the package it was handed, doing what
+//! [`Install`] says and exiting 134, as build 19759 does whether or not it installed anything.
+//! Handed a file, RPCS3 copies no licence: emukeep does.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -139,25 +139,19 @@ impl Ps3Home {
     fn write_rpcs3(&self) {
         fs::create_dir_all(self.path(".cache/rpcs3")).expect("cache");
         fs::create_dir_all(self.path("Applications")).expect("Applications");
-        let exdata = self.path("hdd0/home/00000001/exdata");
         emukeep_testkit::write_executable(
             &self.path("Applications/rpcs3-v0.0.42.AppImage"),
             format!(
                 "#!/bin/sh\n\
                  if [ \"$1\" = --version ]; then /bin/cat '{version}'; [ -f '{complaint}' ] && /bin/cat '{complaint}' >&2; exit 0; fi\n\
                  printf '%s\\n' \"$*\" >> '{calls}'\n\
-                 dir=\"$3\"\n\
-                 /bin/ls \"$dir\" >> '{handed}'\n\
-                 for file in \"$dir\"/*.rap; do\n\
-                   [ -f \"$file\" ] && [ \"$(/usr/bin/wc -c < \"$file\")\" -ge 16 ] && /bin/cp \"$file\" '{exdata}/'\n\
-                 done\n\
+                 [ -f \"$3\" ] && /usr/bin/basename \"$3\" >> '{handed}'\n\
                  . '{plan}'\n\
                  exit 134\n",
                 version = self.path("fake/version").display(),
                 complaint = self.path("fake/complaint").display(),
                 calls = self.path("fake/calls").display(),
                 handed = self.path("fake/handed").display(),
-                exdata = exdata.display(),
                 plan = self.path("fake/plan").display(),
             ),
         );

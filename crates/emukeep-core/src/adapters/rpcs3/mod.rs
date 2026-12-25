@@ -269,16 +269,17 @@ impl Rpcs3Install {
         command
     }
 
-    /// What installs every package, licence and `.edat` in `folder` without a window:
-    /// `rpcs3 --headless --installpkg <folder>`. The Flatpak is let into the folder.
-    pub fn install_command(&self, folder: &Path) -> Command {
+    /// What installs `package` without a window: `rpcs3 --headless --installpkg <package>`, which
+    /// installs that package and nothing else beside it. The Flatpak is let read its folder.
+    pub fn install_command(&self, package: &Path) -> Command {
         let mut command = Command::new(&self.program);
         if let Some(app_id) = &self.app_id {
             let mut access = OsString::from("--filesystem=");
-            access.push(folder);
+            access.push(package.parent().unwrap_or(Path::new("/")));
+            access.push(":ro");
             command.arg("run").arg(access).arg(app_id);
         }
-        command.arg("--headless").arg("--installpkg").arg(folder);
+        command.arg("--headless").arg("--installpkg").arg(package);
         command
     }
 }

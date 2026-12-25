@@ -1,10 +1,13 @@
-//! PSN packages, installed by the user's RPCS3 with `--headless --installpkg <folder>`, and
+//! PSN packages, installed by the user's RPCS3 with `--headless --installpkg <package>`, and
 //! licences on their own.
 //!
-//! RPCS3 copies each `.rap` and `.edat` in the folder into `dev_hdd0/home/00000001/exdata/`, then
-//! installs each package into `dev_hdd0/game/<title id>/`. Its exit says nothing: build 19759 aborts
-//! as it closes (exit 134) whether or not the install worked, so what it did is judged on disk, and
-//! what went wrong is read from its log.
+//! The licences (`.rap`) and `.edat` files of a package's item are copied into
+//! `dev_hdd0/home/00000001/exdata/` first, as RPCS3 does with those of a folder it is handed.
+//! RPCS3 is then handed the package itself: handed a folder it installs every package in it, and
+//! a folder of only this one would mean a copy of the package wherever hard links are not to be had
+//! (an exFAT SD card). It installs into `dev_hdd0/game/<title id>/`. Its exit says nothing: build
+//! 19759 aborts as it closes (exit 134) whether or not the install worked, so what it did is judged
+//! on disk, and what went wrong is read from its log.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -15,7 +18,7 @@ use super::pkg::{self, Content};
 use super::sfo::Sfo;
 use super::undo::Journal;
 use super::{Job, fail, name_of};
-use crate::import::pass::{Found, SCRATCH_PREFIX};
+use crate::import::pass::Found;
 use crate::import::tool::{self, Ran};
 
 /// The smallest licence RPCS3 copies: it refuses files under 16 bytes.
@@ -42,43 +45,16 @@ impl Job<'_> {
             Ok(hdd0) => hdd0.join(EXDATA),
             Err(why) => return vec![fail(licence, why)],
         };
-        let target = exdata.join(&name);
-        let bytes = match fs::read(licence) {
-            Ok(bytes) => bytes,
-            Err(err) => return vec![fail(licence, format!("it cannot be read: {err}"))],
-        };
-        match fs::read(&target) {
-            Ok(held) if held == bytes => {
-                return vec![Found::AlreadyInLibrary(format!(
-                    "{name} (already in RPCS3's licences)"
-                ))];
-            }
-            Ok(_) => {
-                return vec![fail(
-                    licence,
-                    format!(
-                        "a different licence of that name is at {}",
-                        target.display()
-                    ),
-                )];
-            }
-            Err(_) => {}
+        match to_exdata(licence, &exdata) {
+            Ok(Copied::New) => vec![Found::Imported(format!(
+                "licence {name} copied to {}",
+                exdata.display()
+            ))],
+            Ok(Copied::Held) => vec![Found::AlreadyInLibrary(format!(
+                "{name} (already in RPCS3's licences)"
+            ))],
+            Err(why) => vec![fail(licence, why)],
         }
-        let partial = exdata.join(format!(".{name}.emukeep-partial"));
-        let copied = fs::create_dir_all(&exdata)
-            .and_then(|()| fs::write(&partial, &bytes))
-            .and_then(|()| fs::rename(&partial, &target));
-        if let Err(err) = copied {
-            let _ = fs::remove_file(&partial);
-            return vec![fail(
-                licence,
-                format!("it cannot be copied to {}: {err}", exdata.display()),
-            )];
-        }
-        vec![Found::Imported(format!(
-            "licence {name} copied to {}",
-            exdata.display()
-        ))]
     }
 
     /// A package, with every licence and `.edat` of the tree.
@@ -110,17 +86,6 @@ impl Job<'_> {
         let exdata = hdd0.join(EXDATA);
         let licences_before = listing(&exdata);
         let started = SystemTime::now();
-        let scratch = match self.staged(package, licences, edats) {
-            Ok(scratch) => scratch,
-            Err(why) => return vec![fail(package, why)],
-        };
-        let ran = tool::output(
-            rpcs3.install.install_command(scratch.path()),
-            "RPCS3",
-            self.importer.options.waits.install,
-            self.interrupted,
-        );
-        drop(scratch);
         let take_back = || {
             if !existed {
                 let _ = fs::remove_dir_all(&game);
@@ -131,6 +96,16 @@ impl Job<'_> {
                 }
             }
         };
+        if let Err((file, why)) = handed_files(licences, edats, &exdata) {
+            take_back();
+            return vec![fail(file, why)];
+        }
+        let ran = tool::output(
+            rpcs3.install.install_command(package),
+            "RPCS3",
+            self.importer.options.waits.install,
+            self.interrupted,
+        );
         match ran {
             Ok(_) | Err(Ran::Done) => {}
             Err(Ran::Interrupted) => {
@@ -235,36 +210,64 @@ impl Job<'_> {
             }
         }
     }
+}
 
-    /// A hidden folder beside `package` holding it and the licences and `.edat` files, linked: what
-    /// RPCS3 is pointed at, so it installs this package and nothing else of the tree.
-    fn staged(
-        &self,
-        package: &Path,
-        licences: &[PathBuf],
-        edats: &[PathBuf],
-    ) -> Result<tempfile::TempDir, String> {
-        let folder = package.parent().unwrap_or(self.tree);
-        let scratch = tempfile::Builder::new()
-            .prefix(SCRATCH_PREFIX)
-            .tempdir_in(folder)
-            .map_err(|err| {
-                format!(
-                    "a scratch folder cannot be made in {}: {err}",
-                    folder.display()
-                )
-            })?;
-        for file in std::iter::once(package)
-            .chain(licences.iter().map(PathBuf::as_path))
-            .chain(edats.iter().map(PathBuf::as_path))
-        {
-            let into = scratch.path().join(name_of(file));
-            fs::hard_link(file, &into)
-                .or_else(|_| fs::copy(file, &into).map(|_| ()))
-                .map_err(|err| format!("{} cannot be handed to RPCS3: {err}", file.display()))?;
+/// How a file came to be in `exdata`.
+enum Copied {
+    New,
+    /// The same bytes were there already.
+    Held,
+}
+
+/// Copies `file` into `exdata` under its own name, whole or not at all. A different file of that
+/// name there is refused, as nothing would put it back.
+fn to_exdata(file: &Path, exdata: &Path) -> Result<Copied, String> {
+    let name = name_of(file);
+    let target = exdata.join(&name);
+    let bytes = fs::read(file).map_err(|err| format!("{name} cannot be read: {err}"))?;
+    match fs::read(&target) {
+        Ok(held) if held == bytes => return Ok(Copied::Held),
+        Ok(_) => {
+            return Err(format!(
+                "a different file of that name is at {}",
+                target.display()
+            ));
         }
-        Ok(scratch)
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+        Err(err) => return Err(format!("{} cannot be read: {err}", target.display())),
     }
+    let partial = exdata.join(format!(".{name}.emukeep-partial"));
+    let copied = fs::create_dir_all(exdata)
+        .and_then(|()| fs::write(&partial, &bytes))
+        .and_then(|()| fs::rename(&partial, &target));
+    if let Err(err) = copied {
+        let _ = fs::remove_file(&partial);
+        return Err(format!(
+            "{name} cannot be copied to {}: {err}",
+            exdata.display()
+        ));
+    }
+    Ok(Copied::New)
+}
+
+/// Copies a package's licences and `.edat` files into `exdata`, as RPCS3 does with those of a
+/// folder it is handed: a licence under 16 bytes is left, as RPCS3 leaves it. The file that could
+/// not be copied, and why.
+fn handed_files<'a>(
+    licences: &'a [PathBuf],
+    edats: &'a [PathBuf],
+    exdata: &Path,
+) -> Result<(), (&'a Path, String)> {
+    for licence in licences {
+        if fs::metadata(licence).is_ok_and(|meta| meta.len() < LICENCE_SIZE) {
+            continue;
+        }
+        to_exdata(licence, exdata).map_err(|why| (licence.as_path(), why))?;
+    }
+    for edat in edats {
+        to_exdata(edat, exdata).map_err(|why| (edat.as_path(), why))?;
+    }
+    Ok(())
 }
 
 /// The files in `folder`, none when it cannot be read.

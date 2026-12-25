@@ -150,15 +150,21 @@ An unknown key under either table, a `keep_old_updates` that is not true or fals
 ## PS3
 
 PS3 games go through RPCS3, the AppImage in `~/Applications` or the Flatpak `net.rpcs3.RPCS3`, and
-its `dev_hdd0` is the one RPCS3's `vfs.yml` names. While ES-DE or RPCS3 runs, PS3 items are left
-for the next run and the log says which program is running; other systems still import. Each item
-is imported whole or left as it was, including when the run is interrupted.
+its `dev_hdd0` is the one RPCS3's `vfs.yml` names. Import looks for those two only: a `start` or
+`process` that `emulators/rpcs3.toml` declares for `launch` and `apply` (a portable RPCS3
+elsewhere) is not read here, so with one declared, import still installs into the AppImage's or
+the Flatpak's `dev_hdd0`. While ES-DE or RPCS3 runs, PS3 items are left for the next run and the log
+says which program is running; other systems still import. Each item is imported whole or left as it
+was, including when the run is interrupted.
 
-- **Packages.** A `.pkg`, with the `.rap` licences and `.edat` files of the same item, is installed by
-  `rpcs3 --headless --installpkg` in its own process group, stopped with its group after an hour or
-  on interruption. RPCS3's exit status says nothing (it aborts as it closes whether or not it
-  installed), so the result is read from the disk: `game/<title id>/PARAM.SFO` written by the run,
-  and `USRDIR/EBOOT.BIN` for a base game. A base game gets a serial file `<Title>.ps3` holding its
+- **Packages.** The `.rap` licences (16 bytes or more) and `.edat` files of the item are copied into
+  `dev_hdd0/home/00000001/exdata/`, where RPCS3 reads them; a different file of the same name
+  already there fails the package. The `.pkg` itself is then installed by
+  `rpcs3 --headless --installpkg <package>`, handed to RPCS3 where it lies, never copied (on an
+  exFAT SD card a copy would double the space and time), in its own process group, stopped with its
+  group after an hour or on interruption. RPCS3's exit status says nothing (it aborts as it closes
+  whether or not it installed), so the result is read from the disk: `game/<title id>/PARAM.SFO`
+  written by the run, and `USRDIR/EBOOT.BIN` for a base game. A base game gets a serial file `<Title>.ps3` holding its
   title id and a game list entry with `RPCS3 Game Serial (Standalone)`; one with no licence is
   logged "no licence (.rap) was found", which a free game does not need. An update or DLC gets no
   entry and is logged with its version or content id. A PS4 package (`\x7FCNT`), a file that is no
