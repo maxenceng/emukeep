@@ -1,0 +1,105 @@
+//! Wii U downloads: image files, decrypted folders and NUS dumps.
+//!
+//! An image (`.wua`, `.wud`, `.wux`, `.wuhb`) goes to ES-DE's `wiiu` folder. A decrypted folder
+//! (`code/app.xml` and `meta/meta.xml`) is installed into Cemu's MLC, where Cemu's own install
+//! puts it, and a base game gets a `.wiiu` file holding its title id in ES-DE's `wiiu` folder,
+//! which `cemu -t` starts. A NUS dump (`title.tmd` and `.app` files) cannot live in the MLC: it
+//! goes whole to Cemu's first game path. emukeep never writes Cemu's settings or ES-DE's systems.
+
+mod facts;
+mod found;
+mod image;
+mod title;
+
+pub use facts::{CemuFacts, ENTRY_EXTENSION, Facts, SYSTEM, facts_of};
+
+use std::cell::OnceCell;
+use std::path::Path;
+
+use super::pass::{Found, Importer};
+use crate::adapters::{Adapter, AdapterRegistry, ProcessList, RunState};
+
+/// The importer of the `wiiu` system.
+pub struct WiiuImporter {
+    registry: AdapterRegistry,
+    processes: Box<dyn ProcessList>,
+    /// Asked of the adapters once, when the first thing needs it.
+    facts: OnceCell<Facts>,
+}
+
+impl WiiuImporter {
+    pub fn new(registry: AdapterRegistry, processes: Box<dyn ProcessList>) -> Self {
+        Self {
+            registry,
+            processes,
+            facts: OnceCell::new(),
+        }
+    }
+
+    fn facts(&self) -> &Facts {
+        self.facts
+            .get_or_init(|| facts_of(Some(&self.registry.esde()), Some(&self.registry.cemu())))
+    }
+}
+
+impl Importer for WiiuImporter {
+    fn import(&self, tree: &Path, _title: &str, interrupted: &dyn Fn() -> bool) -> Vec<Found> {
+        let contents = match found::contents(tree) {
+            Ok(contents) => contents,
+            Err(reason) => return vec![fail(tree, reason)],
+        };
+        let job = Job {
+            importer: self,
+            interrupted,
+        };
+        let mut found = Vec::new();
+        for image in &contents.images {
+            if interrupted() {
+                found.push(Found::Interrupted);
+                break;
+            }
+            found.extend(job.image(image));
+        }
+        found
+    }
+
+    /// Cemu is running: replacing a title it has open would break it.
+    fn held(&self) -> Option<String> {
+        match self.registry.cemu().is_running(self.processes.as_ref()) {
+            RunState::Running => Some("Cemu is running".to_owned()),
+            RunState::CannotList => Some(
+                "the running programs cannot be listed, so whether Cemu is running is not known"
+                    .to_owned(),
+            ),
+            RunState::NotRunning | RunState::Undeclared => None,
+        }
+    }
+}
+
+/// One tree being imported.
+struct Job<'a> {
+    importer: &'a WiiuImporter,
+    interrupted: &'a dyn Fn() -> bool,
+}
+
+impl Job<'_> {
+    fn facts(&self) -> &Facts {
+        self.importer.facts()
+    }
+}
+
+/// `path` failed, for `reason`.
+fn fail(path: &Path, reason: impl Into<String>) -> Found {
+    Found::Failed {
+        path: path.to_owned(),
+        reason: reason.into(),
+    }
+}
+
+/// The name of `path` as a person reads it.
+fn name_of(path: &Path) -> String {
+    path.file_name().map_or_else(
+        || path.display().to_string(),
+        |name| name.to_string_lossy().into_owned(),
+    )
+}

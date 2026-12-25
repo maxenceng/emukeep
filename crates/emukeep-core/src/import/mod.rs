@@ -25,6 +25,7 @@ pub mod trash;
 mod undo;
 mod verdict;
 mod watch_units;
+pub mod wiiu;
 
 pub use name::{DiscName, DiscTag, without_disc_tag};
 pub use report::{Kind, Outcome, Report, SystemReport, text};

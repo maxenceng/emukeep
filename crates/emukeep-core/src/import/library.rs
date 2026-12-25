@@ -21,6 +21,8 @@ pub struct RomFacts {
     /// The labels of the system's commands: an entry names one as its `<altemulator>`, which
     /// ES-DE can start only when the system has it (a `custom_systems/` one may not).
     pub commands: Vec<String>,
+    /// The extensions the system lists, lowercase with their dots; none when it has no system.
+    pub extensions: Vec<String>,
 }
 
 /// Asks `esde`, `None` meaning the machine has no way to tell, about `system`.
@@ -33,38 +35,40 @@ pub fn rom_facts(esde: Option<&EsDeAdapter>, system: &str) -> RomFacts {
         },
         EsDeAdapter::library,
     );
-    let (roms, gamelist, commands) = match library {
+    let (roms, gamelist, commands, extensions) = match library {
         Ok(library) => match library.systems.iter().find(|known| known.name == system) {
             Some(known) => (
                 Ok(library.folder_of(known)),
                 Ok(library.gamelist_of(known)),
                 known.commands.iter().map(|c| c.label.clone()).collect(),
+                known.extensions.clone(),
             ),
             None => {
                 let why = format!("ES-DE has no `{system}` system");
-                (Err(why.clone()), Err(why), Vec::new())
+                (Err(why.clone()), Err(why), Vec::new(), Vec::new())
             }
         },
         Err(AdapterError::NoInstall { .. }) => {
             let why = "ES-DE was not found: it has no folder in the home".to_owned();
-            (Err(why.clone()), Err(why), Vec::new())
+            (Err(why.clone()), Err(why), Vec::new(), Vec::new())
         }
         Err(err) => {
             let why = format!("ES-DE's settings cannot be read: {err}");
-            (Err(why.clone()), Err(why), Vec::new())
+            (Err(why.clone()), Err(why), Vec::new(), Vec::new())
         }
     };
     RomFacts {
         roms,
         gamelist,
         commands,
+        extensions,
     }
 }
 
 /// ES-DE's folder of `system` and its game list.
 pub(in crate::import) struct Library {
-    /// The system's name, which is also the extension of its serial files: true of `ps3` and
-    /// `ps4`, the only systems that write them. A system whose two differ needs its own field.
+    /// The system's name, which is also the extension of its serial files: true of `ps3`,
+    /// `ps4` and `wiiu`, the only systems that write them. A system whose two differ needs its own field.
     pub system: &'static str,
     pub roms: PathBuf,
     pub gamelist: PathBuf,
