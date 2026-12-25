@@ -38,6 +38,22 @@ pub trait Importer {
     /// `interrupted` says whether the run was asked to stop; an importer that sees it undoes what
     /// it has half done and answers [`Found::Interrupted`].
     fn import(&self, tree: &Path, title: &str, interrupted: &dyn Fn() -> bool) -> Vec<Found>;
+
+    /// Why the system's items are held for a later run, when they are: a program that reads or
+    /// writes what importing changes is running (ES-DE, or the emulator). The pass then touches
+    /// none of them, archives included. Asked before each pass that has an item to hand over.
+    fn held(&self) -> Option<String> {
+        None
+    }
+
+    /// The files beside `item` that belong to it, as a disc key belongs beside its disc image. The
+    /// pass never hands one over alone while its item is there: it waits until they have all
+    /// settled, hands over the item, and consumes them or sends them to the failed folder with it.
+    /// The importer may name one as failed.
+    fn companions(&self, item: &Path) -> Vec<PathBuf> {
+        let _ = item;
+        Vec::new()
+    }
 }
 
 /// The importers there are, by system. A system with none is not handled: its watch folder is

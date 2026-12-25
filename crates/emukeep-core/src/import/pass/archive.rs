@@ -101,7 +101,7 @@ impl Run<'_> {
             Extraction::Done => {
                 let title = clean_title(&name, false);
                 let found = importer.import(scratch.path(), &title, self.machine.interrupted);
-                match self.apply(system, scratch.path(), &found) {
+                match self.apply(system, scratch.path(), &[], &found) {
                     Handled::Nothing => self.fail_archive(
                         system,
                         first,

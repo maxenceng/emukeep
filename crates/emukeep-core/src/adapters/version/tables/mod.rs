@@ -146,6 +146,34 @@ pub struct VersionTables {
     mirrors: Vec<Mirror>,
     sdl: Vec<SdlTable>,
     compressed: Vec<VersionRange>,
+    abilities: Vec<(Ability, VersionRange)>,
+}
+
+/// Something a build of an emulator does that an import step would otherwise do for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ability {
+    /// It boots a decrypted disc image (`.iso`) as it is, so it need not be extracted.
+    BootsIso,
+    /// It boots an encrypted Redump disc image with the disc key (`.dkey`) of its name beside it,
+    /// so it need not be decrypted.
+    BootsEncryptedIso,
+}
+
+impl Ability {
+    /// Every ability, in the order an error lists them.
+    pub const ALL: [Self; 2] = [Self::BootsIso, Self::BootsEncryptedIso];
+
+    /// The name a table row gives it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::BootsIso => "boots_iso",
+            Self::BootsEncryptedIso => "boots_encrypted_iso",
+        }
+    }
+
+    fn named(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|ability| ability.name() == name)
+    }
 }
 
 /// Why a table is refused: the file it is compiled from, the line, and what is wrong.
@@ -386,6 +414,25 @@ impl VersionTables {
             .min()
     }
 
+    /// Whether the target has `ability` at `version`. A version that cannot be read has none: the
+    /// step it makes needless is then done, which works on every build.
+    pub fn has(&self, ability: Ability, version: Option<&Version>) -> bool {
+        version.is_some_and(|version| {
+            self.abilities
+                .iter()
+                .any(|(named, range)| *named == ability && range.contains(version))
+        })
+    }
+
+    /// The first version that has `ability`, when one does.
+    pub fn has_from(&self, ability: Ability) -> Option<&Version> {
+        self.abilities
+            .iter()
+            .filter(|(named, _)| *named == ability)
+            .filter_map(|(_, range)| range.from.as_ref())
+            .min()
+    }
+
     /// The form the ids called `id` take in `version`.
     pub fn id_form(&self, id: &str, version: &Version) -> Lookup<&IdForm> {
         lookup(&self.id_forms, |f| (f.id == id, &f.range), version)
@@ -425,6 +472,8 @@ fn lookup<'a, T>(
     }
 }
 
+#[cfg(test)]
+mod ability_tests;
 #[cfg(test)]
 mod compressed_tests;
 #[cfg(test)]

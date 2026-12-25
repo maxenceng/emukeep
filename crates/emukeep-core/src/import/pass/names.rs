@@ -184,7 +184,7 @@ pub(super) fn clean_title(name: &str, folder: bool) -> String {
 }
 
 /// `text` as a file name: marks and characters a file name cannot hold gone, spaces collapsed.
-fn safe_name(text: &str) -> String {
+pub(in crate::import) fn safe_name(text: &str) -> String {
     let cleaned: String = text
         .chars()
         .filter(|c| !matches!(c, '\u{2122}' | '\u{ae}' | '\u{a9}'))

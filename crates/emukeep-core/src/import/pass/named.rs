@@ -1,6 +1,7 @@
 //! The paths `import <path>…` names: which system each is for, and the refusals that come before
 //! anything is touched.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -83,13 +84,28 @@ pub(super) fn resolve(
 impl Run<'_> {
     /// Imports each named item now, without waiting for it to settle.
     pub(super) fn named(&mut self, items: &[(String, PathBuf)]) {
+        // A companion named beside its item (`a.iso a.dkey`) goes with that item, never alone.
+        let taken: BTreeSet<PathBuf> = items
+            .iter()
+            .filter_map(|(system, path)| {
+                let importer = self.machine.importers.get(system)?;
+                Some(importer.companions(path))
+            })
+            .flatten()
+            .collect();
         for (system, path) in items {
             if self.interrupted() {
                 return;
             }
+            if taken.contains(path) {
+                continue;
+            }
             let Some(importer) = self.machine.importers.get(system) else {
                 continue;
             };
+            if self.holds(system, importer) {
+                continue;
+            }
             let name = path
                 .file_name()
                 .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
@@ -110,7 +126,12 @@ impl Run<'_> {
                         .collect();
                 self.archive(system, importer, path, &volumes);
             } else {
-                self.loose(system, importer, path);
+                let companions: Vec<PathBuf> = importer
+                    .companions(path)
+                    .into_iter()
+                    .filter(|companion| companion.symlink_metadata().is_ok())
+                    .collect();
+                self.loose(system, importer, path, &companions);
             }
         }
     }

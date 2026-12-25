@@ -81,6 +81,21 @@ impl Gamelist {
         self.set(index, "name", name)
     }
 
+    /// A list with no game in it, for a system that has none yet.
+    pub fn empty() -> Self {
+        Self::parse("<?xml version=\"1.0\"?>\n<gameList>\n</gameList>\n")
+            .expect("an empty list parses")
+    }
+
+    /// Adds a game after the others: its `path` (`./Game.ps3`), its name, and the label of the
+    /// command ES-DE starts it with, whatever the system's own emulator is.
+    pub fn add(&mut self, path: &str, name: &str, emulator: &str) -> Result<(), AdapterError> {
+        let index = self.doc.count(Some(GAMES), "game")?;
+        self.set(index, "path", path)?;
+        self.set(index, "name", name)?;
+        self.set(index, "altemulator", emulator)
+    }
+
     /// Removes the game at `index` whole.
     pub fn remove(&mut self, index: usize) -> Result<(), AdapterError> {
         Ok(self.doc.remove_element(Some(GAMES), "game", index)?)
@@ -124,6 +139,54 @@ mod tests {
         let list = Gamelist::parse("<?xml version=\"1.0\"?>\n<gameList />\n").unwrap();
         assert_eq!(list.system_emulator().unwrap(), None);
         assert!(list.games().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_game_is_added_after_the_others_with_its_own_emulator_and_nothing_else_changes() {
+        let mut list = Gamelist::parse(LIST).unwrap();
+
+        list.add(
+            "./Game & Co.ps3",
+            "Game & Co",
+            "RPCS3 Game Serial (Standalone)",
+        )
+        .unwrap();
+
+        let games = list.games().unwrap();
+        assert_eq!(games.len(), 3);
+        assert_eq!(games[2].file(), Some("Game & Co.ps3"));
+        assert_eq!(games[2].name.as_deref(), Some("Game & Co"));
+        assert_eq!(
+            games[2].emulator.as_deref(),
+            Some("RPCS3 Game Serial (Standalone)")
+        );
+        assert!(
+            list.text()
+                .starts_with(&LIST[..LIST.len() - "</gameList>\n".len()])
+        );
+        assert_eq!(
+            list.system_emulator().unwrap().as_deref(),
+            Some("DuckStation (Standalone)")
+        );
+    }
+
+    #[test]
+    fn a_game_is_added_to_an_empty_list_and_to_a_list_that_is_not_there_yet() {
+        for start in [
+            Gamelist::parse("<?xml version=\"1.0\"?>\n<gameList />\n").unwrap(),
+            Gamelist::parse("<?xml version=\"1.0\"?>\n<gameList>\n</gameList>\n").unwrap(),
+            Gamelist::empty(),
+        ] {
+            let mut list = start;
+
+            list.add("./Game.iso", "Game", "RPCS3 ISO (Standalone)")
+                .unwrap();
+
+            let games = list.games().unwrap();
+            assert_eq!(games.len(), 1, "{}", list.text());
+            assert_eq!(games[0].file(), Some("Game.iso"));
+            assert_eq!(games[0].emulator.as_deref(), Some("RPCS3 ISO (Standalone)"));
+        }
     }
 
     #[test]

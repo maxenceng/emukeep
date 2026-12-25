@@ -10,9 +10,10 @@ emukeep import --system ps3 ~/x.pkg # a path that is in no watch folder
 emukeep import --install-watch      # run it when a watch folder changes
 ```
 
-Each system has its own importer, and only `switch` has one so far (see [Switch](#switch)): a system
-with no importer is listed as not supported yet and its watch folder is left completely untouched.
-Nothing in it is extracted, moved to the failed folder or trashed. `emukeep doctor` lists the same.
+Each system has its own importer, and `switch` and `ps3` have one so far (see [Switch](#switch) and
+[PS3](#ps3)): a system with no importer is listed as not supported yet and its watch folder is left
+completely untouched. Nothing in it is extracted, moved to the failed folder or trashed.
+`emukeep doctor` lists the same.
 
 ## Watch folders
 
@@ -146,6 +147,56 @@ nsz = "/opt/nsz/nsz"        # absolute, or under ~/; default: nsz on PATH
 An unknown key under either table, a `keep_old_updates` that is not true or false and a relative
 `nsz` path are refused when the intent loads.
 
+## PS3
+
+PS3 games go through RPCS3, the AppImage in `~/Applications` or the Flatpak `net.rpcs3.RPCS3`, and
+its `dev_hdd0` is the one RPCS3's `vfs.yml` names. Import looks for those two only: a `start` or
+`process` that `emulators/rpcs3.toml` declares for `launch` and `apply` (a portable RPCS3
+elsewhere) is not read here, so with one declared, import still installs into the AppImage's or
+the Flatpak's `dev_hdd0`. While ES-DE or RPCS3 runs, PS3 items are left for the next run and the log
+says which program is running; other systems still import. Each item is imported whole or left as it
+was, including when the run is interrupted.
+
+- **Packages.** The `.rap` licences (16 bytes or more) and `.edat` files of the item are copied into
+  `dev_hdd0/home/00000001/exdata/`, where RPCS3 reads them; a different file of the same name
+  already there fails the package. The `.pkg` itself is then installed by
+  `rpcs3 --headless --installpkg <package>`, handed to RPCS3 where it lies, never copied (on an
+  exFAT SD card a copy would double the space and time), in its own process group, stopped with its
+  group after an hour or on interruption. RPCS3's exit status says nothing (it aborts as it closes
+  whether or not it installed), so the result is read from the disk: `game/<title id>/PARAM.SFO`
+  written by the run, and `USRDIR/EBOOT.BIN` for a base game. A base game gets a serial file `<Title>.ps3` holding its
+  title id and a game list entry with `RPCS3 Game Serial (Standalone)`; one with no licence is
+  logged "no licence (.rap) was found", which a free game does not need. An update or DLC gets no
+  entry and is logged with its version or content id. A PS4 package (`\x7FCNT`), a file that is no
+  PS3 package or a truncated one fails without RPCS3. When nothing is on disk the item fails with
+  RPCS3's last error and the path of its install log, and what the run wrote is taken back.
+- **Licences alone.** A `.rap` of at least 16 bytes is copied into
+  `dev_hdd0/home/00000001/exdata/`; a shorter one fails.
+- **Game folders.** A folder with `PARAM.SFO` and `USRDIR/` is moved to `dev_hdd0/game/<title id>/`,
+  with a serial file when it is a base game; a different folder already there fails, naming it. A
+  disc folder (`PS3_GAME/PARAM.SFO`) is moved to `<Title>.ps3/` with `RPCS3 Directory (Standalone)`;
+  one whose `EBOOT.BIN` is still encrypted fails.
+- **Disc images.** A decrypted `.iso` is placed as `<Title>.iso` with `RPCS3 ISO (Standalone)` when
+  the installed RPCS3 boots images (from `0.0.39-18648`), else extracted with `7z` into a
+  `<Title>.ps3/` disc folder. An encrypted one takes the `.dkey` of its own name, else the only
+  `.dkey` of the item. When RPCS3 boots encrypted images (from `0.0.40-19185`) the image is placed
+  with its key beside it, renamed after it, and PS3Dec is not run; otherwise the user's PS3Dec
+  (`PS3Dec d key <key> <image> <out>`) decrypts it in scratch first. No key, a key that is neither
+  16 bytes nor 32 hex digits, or no PS3Dec fails; PS3Dec failing or leaving the image encrypted
+  sends the image and its key to the failed folder with "decryption with <key> failed". An RPCS3
+  whose version cannot be read, or that no range of its version table holds, counts as booting
+  neither, and the log says why.
+
+`<Title>` is the item's cleaned name for an item of one game, else the game's `TITLE` from
+`PARAM.SFO`, with ` (2)`, ` (3)` added when the name is taken. A base game already installed with an
+entry (a serial file holding its id, or a `.ps3` link to its folder) is already in the library; one
+installed with no entry gets only the entry. A disc game is already in the library when an entry
+has its title id. An entry of the `ps3` folder that is there but cannot be read fails the item rather
+than risk listing the game twice, and an entry is written only with a command the `ps3` system has
+(a `custom_systems/` one may lack it), else the item fails and is put back. Existing `.ps3` links
+and the system's `<alternativeEmulator>` are never changed.
+emukeep never downloads, bundles or links PS3Dec or `7z`.
+
 ## Checks
 
 `emukeep doctor` reports, for each watched system that has an importer, the watch folder (there and
@@ -155,4 +206,7 @@ missing; and the systems with no importer yet. When `switch` is watched it also 
 `keys/prod.keys` (a warning when absent) and Eden's external content folder (a warning when none is
 set, it is not there or Eden is not found). That last check is a warning rather than missing
 because it does not stop `import`: updates and DLC fail one by one, and base games and other
-systems still go.
+systems still go. When `ps3` is watched it reports RPCS3 and its version, RPCS3's `dev_hdd0` (there
+and writable) and PS3Dec: not needed when RPCS3 boots encrypted images, ready when found, a warning
+when it is missing and needed. Each is a warning rather than missing for the same reason: without
+RPCS3 each PS3 item fails, and other systems still go.

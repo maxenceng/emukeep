@@ -227,3 +227,45 @@ fn a_build_is_written_as_its_tag_and_count_without_the_hash_or_the_v() {
     assert_eq!(format("0.1-13119-g77844bb79"), "0.1-13119");
     assert_eq!(format("v0.1-12640"), "0.1-12640");
 }
+
+fn numbered(text: &str) -> Version {
+    VersionScheme::NumberedBuild
+        .parse(text)
+        .expect("an RPCS3 version")
+}
+
+#[test]
+fn a_numbered_build_parses_with_or_without_its_commit() {
+    assert_eq!(numbered("0.0.42-19759-ffc50905"), numbered("0.0.42-19759"));
+}
+
+#[test]
+fn numbered_builds_order_by_their_build_number_whatever_the_release_says() {
+    assert!(numbered("0.0.39-18648") < numbered("0.0.40-19185"));
+    assert!(numbered("0.0.40-19184") < numbered("0.0.40-19185"));
+    assert!(numbered("0.0.40-999") < numbered("0.0.39-18648"));
+}
+
+#[test]
+fn a_numbered_build_that_is_not_a_release_a_number_and_an_optional_commit_is_not_a_version() {
+    for text in [
+        "",
+        "0.0.42",
+        "0.0.42-",
+        "0.0.42-x",
+        "0.0.42-19759-",
+        "0.0.42-19759-xyz",
+        "0.0.42-19759-ffc50905-dirty",
+        "v0.0.42-19759",
+        "-19759",
+        " 0.0.42-1",
+    ] {
+        assert_eq!(VersionScheme::NumberedBuild.parse(text), None, "{text:?}");
+    }
+}
+
+#[test]
+fn a_numbered_build_is_written_as_its_release_and_number_without_the_commit() {
+    let format = |text: &str| VersionScheme::NumberedBuild.format(&numbered(text));
+    assert_eq!(format("0.0.42-19759-ffc50905"), "0.0.42-19759");
+}

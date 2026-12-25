@@ -49,6 +49,11 @@ pub const SHIPPED: &[ShippedTable] = &[
         text: include_str!("data/retroarch.toml"),
     },
     ShippedTable {
+        name: "rpcs3",
+        scheme: VersionScheme::NumberedBuild,
+        text: include_str!("data/rpcs3.toml"),
+    },
+    ShippedTable {
         name: "ryubing",
         scheme: VersionScheme::Dotted,
         text: include_str!("data/ryubing.toml"),
@@ -108,6 +113,12 @@ pub fn retroarch() -> &'static VersionTables {
     RETROARCH.get_or_init(|| shipped("retroarch"))
 }
 
+/// RPCS3's tables, which hold only what `import` asks: the disc images it boots as they are.
+pub fn rpcs3() -> &'static VersionTables {
+    static RPCS3: OnceLock<VersionTables> = OnceLock::new();
+    RPCS3.get_or_init(|| shipped("rpcs3"))
+}
+
 /// Ryubing's tables.
 pub fn ryubing() -> &'static VersionTables {
     static RYUBING: OnceLock<VersionTables> = OnceLock::new();
@@ -135,6 +146,8 @@ mod eden_tests;
 mod pcsx2_tests;
 #[cfg(test)]
 mod retroarch_tests;
+#[cfg(test)]
+mod rpcs3_tests;
 #[cfg(test)]
 mod ryubing_tests;
 #[cfg(test)]

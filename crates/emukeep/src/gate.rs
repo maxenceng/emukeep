@@ -108,6 +108,17 @@ mod tests {
         fn nsz(&self, _: Option<&Path>) -> Result<std::path::PathBuf, String> {
             Err("no nsz in a test".to_owned())
         }
+
+        fn ps3dec(&self) -> Result<std::path::PathBuf, String> {
+            Err("no PS3Dec in a test".to_owned())
+        }
+
+        fn rpcs3_version(
+            &self,
+            _: &emukeep_core::adapters::Rpcs3Install,
+        ) -> Result<emukeep_core::adapters::version::Version, String> {
+            Err("no RPCS3 in a test".to_owned())
+        }
     }
 
     struct NothingRuns;

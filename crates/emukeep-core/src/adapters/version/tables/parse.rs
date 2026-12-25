@@ -6,7 +6,7 @@ use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
 use super::{
-    DroppedKey, EnumTable, IdForm, KeyRename, Mirror, ScaleTable, SdlTable, TableError,
+    Ability, DroppedKey, EnumTable, IdForm, KeyRename, Mirror, ScaleTable, SdlTable, TableError,
     VersionTables, WordTable,
 };
 use crate::adapters::version::{Version, VersionRange, VersionScheme};
@@ -31,6 +31,7 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
         mirrors: Vec::new(),
         sdl: Vec::new(),
         compressed: Vec::new(),
+        abilities: Vec::new(),
     };
     // Each kind of table with the line its entries start on, to name them in an overlap.
     let mut enums = Vec::new();
@@ -40,6 +41,7 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
     let mut id_forms = Vec::new();
     let mut sdl = Vec::new();
     let mut compressed = Vec::new();
+    let mut abilities = Vec::new();
     for (name, value) in root.get_ref().iter() {
         match name.get_ref().as_ref() {
             "enum" => {
@@ -122,17 +124,26 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
                     tables.compressed.push(range);
                 }
             }
+            "ability" => {
+                for entry in reader.entries(value)? {
+                    let (ability, range) = reader.ability(&entry)?;
+                    abilities.push((ability.name().to_owned(), range.clone(), entry.line));
+                    tables.abilities.push((ability, range));
+                }
+            }
             other => {
                 return Err(reader.error(
                     name.span().start,
                     format!(
-                        "unknown table `{other}`: expected enum, scale, word, rename, dropped, id_form, mirror, sdl or compressed"
+                        "unknown table `{other}`: expected enum, scale, word, rename, dropped, id_form, mirror, sdl, compressed or ability"
                     ),
                 ));
             }
         }
     }
-    for ranges in [enums, scales, words, renames, id_forms, sdl, compressed] {
+    for ranges in [
+        enums, scales, words, renames, id_forms, sdl, compressed, abilities,
+    ] {
         check_overlaps(&ranges)?;
     }
     Ok(tables)
@@ -178,6 +189,7 @@ struct Fields {
     major: Option<i64>,
     max: Option<i64>,
     hints: Option<Vec<(String, String)>>,
+    name: Option<String>,
     from: Option<Version>,
     until: Option<Version>,
 }
@@ -251,6 +263,7 @@ impl Reader<'_> {
                 "major" => out.major = Some(self.integer(name_text, value)?),
                 "max" => out.max = Some(self.integer(name_text, value)?),
                 "hints" => out.hints = Some(self.hints(value)?),
+                "name" => out.name = Some(self.string(name_text, value)?),
                 "from" => out.from = Some(self.version(name_text, value)?),
                 _ => out.until = Some(self.version(name_text, value)?),
             }
@@ -402,6 +415,21 @@ impl Reader<'_> {
             major,
             hints: fields.hints.unwrap_or_default(),
         })
+    }
+
+    fn ability(&self, entry: &Entry<'_>) -> Result<(Ability, VersionRange), TableError> {
+        let kind = "an ability";
+        let fields = self.fields(kind, &["name", "from", "until"], entry)?;
+        let range = self.range(&fields, entry)?;
+        let name = self.need(kind, "name", fields.name, entry)?;
+        let ability = Ability::named(&name).ok_or_else(|| TableError {
+            line: entry.line,
+            message: format!(
+                "unknown ability `{name}`: expected {}",
+                Ability::ALL.map(Ability::name).join(" or ")
+            ),
+        })?;
+        Ok((ability, range))
     }
 
     fn id_form(&self, entry: &Entry<'_>) -> Result<IdForm, TableError> {
