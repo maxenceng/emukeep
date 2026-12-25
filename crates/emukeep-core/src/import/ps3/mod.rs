@@ -16,8 +16,6 @@ mod iso;
 mod library;
 mod package;
 mod pkg;
-mod sfo;
-mod undo;
 
 pub use facts::{Facts, Rpcs3Facts, SYSTEM, facts_of, read_version};
 
@@ -27,8 +25,8 @@ use std::time::Duration;
 
 use super::pass::{Found, Importer, safe_name};
 use crate::adapters::{Adapter, AdapterRegistry, ProcessList, RunState};
+use crate::import::library::Library;
 use found::{Contents, extension_of};
-use library::Library;
 
 /// The tools the importer may run, as the machine has them, and how long each may take.
 #[derive(Debug, Clone)]
@@ -220,19 +218,7 @@ impl Job<'_> {
 
     /// ES-DE's `ps3` folder and list, or why a game cannot be given an entry.
     fn library(&self) -> Result<Library, String> {
-        let facts = self.facts();
-        let roms = facts.roms.clone()?;
-        if !roms.is_dir() {
-            return Err(format!(
-                "ES-DE's ps3 folder {} was not found",
-                roms.display()
-            ));
-        }
-        Ok(Library {
-            roms,
-            gamelist: facts.gamelist.clone()?,
-            commands: facts.commands.clone(),
-        })
+        Library::of(SYSTEM, &self.facts().rom)
     }
 
     /// RPCS3's facts, or why there are none.

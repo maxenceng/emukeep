@@ -53,6 +53,7 @@ pub fn load(dir: &Path, catalog: &dyn TargetCatalog) -> Result<Intent, Vec<Probl
         watch: None,
         keep_old_updates: false,
         nsz: None,
+        ps4_pkg_tool: None,
     };
     // Emulator files first: they declare the generic targets profiles may name.
     loader.load_emulators();
@@ -83,6 +84,7 @@ pub fn load(dir: &Path, catalog: &dyn TargetCatalog) -> Result<Intent, Vec<Probl
             watch: loader.watch,
             keep_old_updates: loader.keep_old_updates,
             nsz: loader.nsz,
+            ps4_pkg_tool: loader.ps4_pkg_tool,
         })
     } else {
         let mut problems = loader.problems;
@@ -144,6 +146,7 @@ struct Loader<'a> {
     watch: Option<BTreeMap<String, String>>,
     keep_old_updates: bool,
     nsz: Option<String>,
+    ps4_pkg_tool: Option<String>,
 }
 
 impl Loader<'_> {

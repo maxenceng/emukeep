@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use crate::adapters::version::{self, Ability, Version};
 use crate::adapters::{AdapterError, EsDeAdapter, Rpcs3, Rpcs3Install, RunOutput};
+use crate::import::library::{RomFacts, rom_facts};
 use crate::import::tool;
 
 /// The system ES-DE keeps PS3 games under, and the watch folder system they import from.
@@ -61,13 +62,8 @@ impl Rpcs3Facts {
 /// is: a part that is missing fails only what needs it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Facts {
-    /// ES-DE's folder of the `ps3` system, where disc games and serial files go.
-    pub roms: Result<PathBuf, String>,
-    /// Where the `ps3` system's `gamelist.xml` is, whether or not it is there.
-    pub gamelist: Result<PathBuf, String>,
-    /// The labels of the `ps3` system's commands: an entry names one as its `<altemulator>`,
-    /// which ES-DE can start only when the system has it (a `custom_systems/` one may not).
-    pub commands: Vec<String>,
+    /// ES-DE's `ps3` system: its folder, game list and commands.
+    pub rom: RomFacts,
     pub rpcs3: Result<Rpcs3Facts, String>,
 }
 
@@ -78,35 +74,6 @@ pub fn facts_of(
     rpcs3: Option<&Rpcs3>,
     version_of: &dyn Fn(&Rpcs3Install) -> Result<Version, String>,
 ) -> Facts {
-    let library = esde.map_or_else(
-        || {
-            Err(AdapterError::NoInstall {
-                target: "esde".to_owned(),
-            })
-        },
-        EsDeAdapter::library,
-    );
-    let (roms, gamelist, commands) = match library {
-        Ok(library) => match library.systems.iter().find(|system| system.name == SYSTEM) {
-            Some(system) => (
-                Ok(library.folder_of(system)),
-                Ok(library.gamelist_of(system)),
-                system.commands.iter().map(|c| c.label.clone()).collect(),
-            ),
-            None => {
-                let why = "ES-DE has no `ps3` system".to_owned();
-                (Err(why.clone()), Err(why), Vec::new())
-            }
-        },
-        Err(AdapterError::NoInstall { .. }) => {
-            let why = "ES-DE was not found: it has no folder in the home".to_owned();
-            (Err(why.clone()), Err(why), Vec::new())
-        }
-        Err(err) => {
-            let why = format!("ES-DE's settings cannot be read: {err}");
-            (Err(why.clone()), Err(why), Vec::new())
-        }
-    };
     let rpcs3 = match rpcs3.map(Rpcs3::install) {
         Some(Ok(install)) => Ok(Rpcs3Facts {
             dev_hdd0: install.dev_hdd0().map_err(|err| {
@@ -125,9 +92,7 @@ pub fn facts_of(
         Some(Err(err)) => Err(format!("RPCS3 cannot be read: {err}")),
     };
     Facts {
-        roms,
-        gamelist,
-        commands,
+        rom: rom_facts(esde, SYSTEM),
         rpcs3,
     }
 }

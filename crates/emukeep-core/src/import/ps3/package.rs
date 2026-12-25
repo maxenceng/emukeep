@@ -15,11 +15,11 @@ use std::time::{Duration, SystemTime};
 
 use super::library::BY_SERIAL;
 use super::pkg::{self, Content};
-use super::sfo::Sfo;
-use super::undo::Journal;
 use super::{Job, fail, name_of};
 use crate::import::pass::Found;
+use crate::import::sfo::Sfo;
 use crate::import::tool::{self, Ran};
+use crate::import::undo::Journal;
 
 /// The smallest licence RPCS3 copies: it refuses files under 16 bytes.
 const LICENCE_SIZE: u64 = 0x10;

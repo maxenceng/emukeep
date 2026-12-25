@@ -46,6 +46,14 @@ pub trait Importer {
         None
     }
 
+    /// Where `item` goes in the pass's order: items are handed over by name, those of a lower
+    /// number first. An importer whose items depend on one another (an update on its game) puts
+    /// the dependent ones last. Items the importer cannot tell apart before it opens them are 0.
+    fn order(&self, item: &Path) -> u8 {
+        let _ = item;
+        0
+    }
+
     /// The files beside `item` that belong to it, as a disc key belongs beside its disc image. The
     /// pass never hands one over alone while its item is there: it waits until they have all
     /// settled, hands over the item, and consumes them or sends them to the failed folder with it.

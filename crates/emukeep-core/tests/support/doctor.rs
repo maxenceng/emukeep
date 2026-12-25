@@ -172,6 +172,7 @@ pub struct ImportKit {
     pub notify_send: Result<(), String>,
     pub nsz: Result<std::path::PathBuf, String>,
     pub ps3dec: Result<std::path::PathBuf, String>,
+    pub ps4_pkg_tool: Result<std::path::PathBuf, String>,
 }
 
 impl Default for ImportKit {
@@ -188,6 +189,7 @@ impl ImportKit {
             notify_send: Ok(()),
             nsz: Ok(std::path::PathBuf::from("/usr/bin/nsz")),
             ps3dec: Ok(std::path::PathBuf::from("/usr/bin/PS3Dec")),
+            ps4_pkg_tool: Ok(std::path::PathBuf::from("/usr/bin/ps4-pkg-tool")),
         }
     }
 }
@@ -211,6 +213,17 @@ impl emukeep_core::doctor::ImportTools for ImportKit {
 
     fn ps3dec(&self) -> Result<std::path::PathBuf, String> {
         self.ps3dec.clone()
+    }
+
+    /// The program the intent names, as the command finds it; else the machine's own.
+    fn ps4_pkg_tool(
+        &self,
+        configured: Option<&std::path::Path>,
+    ) -> Result<std::path::PathBuf, String> {
+        match configured {
+            Some(path) => Ok(path.to_owned()),
+            None => self.ps4_pkg_tool.clone(),
+        }
     }
 
     /// Runs the fixture home's fake RPCS3, never a real one: the doctor tests put it there.

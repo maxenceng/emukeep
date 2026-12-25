@@ -10,6 +10,8 @@ use crate::import::place::{Moved, move_file, move_folder};
 enum Step {
     /// A file this import made: removed.
     Made(PathBuf),
+    /// A folder this import made: removed when it is empty again.
+    MadeDir(PathBuf),
     /// Something this import moved from `was` to `now`: moved back.
     Moved { now: PathBuf, was: PathBuf },
     /// A file this import rewrote: its bytes put back, or removed when it was not there before.
@@ -18,29 +20,34 @@ enum Step {
 
 /// The changes of one thing, in the order they were made.
 #[derive(Default)]
-pub(super) struct Journal {
+pub(in crate::import) struct Journal {
     steps: Vec<Step>,
 }
 
 impl Journal {
-    pub(super) fn made(&mut self, path: PathBuf) {
+    pub(in crate::import) fn made(&mut self, path: PathBuf) {
         self.steps.push(Step::Made(path));
     }
 
-    pub(super) fn moved(&mut self, was: PathBuf, now: PathBuf) {
+    pub(in crate::import) fn made_dir(&mut self, path: PathBuf) {
+        self.steps.push(Step::MadeDir(path));
+    }
+
+    pub(in crate::import) fn moved(&mut self, was: PathBuf, now: PathBuf) {
         self.steps.push(Step::Moved { now, was });
     }
 
-    pub(super) fn rewrote(&mut self, path: PathBuf, was: Option<Vec<u8>>) {
+    pub(in crate::import) fn rewrote(&mut self, path: PathBuf, was: Option<Vec<u8>>) {
         self.steps.push(Step::Rewrote { path, was });
     }
 
     /// Puts every change back, the last first. What cannot be put back is said, one sentence each.
-    pub(super) fn undo(self) -> Vec<String> {
+    pub(in crate::import) fn undo(self) -> Vec<String> {
         let mut problems = Vec::new();
         for step in self.steps.into_iter().rev() {
             let (done, what) = match &step {
                 Step::Made(path) => (fs::remove_file(path), path),
+                Step::MadeDir(path) => (fs::remove_dir(path), path),
                 Step::Moved { now, was } => (move_back(now, was), now),
                 Step::Rewrote {
                     path,
@@ -100,6 +107,25 @@ mod tests {
         assert!(at("moved").exists() && !at("placed").exists());
         assert_eq!(fs::read_to_string(at("list.xml")).unwrap(), "before");
         assert!(!at("new.xml").exists());
+    }
+
+    #[test]
+    fn a_folder_this_import_made_goes_when_it_is_empty_again_and_stays_when_it_is_not() {
+        let dir = tempfile::tempdir().unwrap();
+        let (empty, kept) = (dir.path().join("empty"), dir.path().join("kept"));
+        let mut journal = Journal::default();
+        for made in [&empty, &kept] {
+            fs::create_dir(made).unwrap();
+            journal.made_dir(made.clone());
+        }
+        fs::write(kept.join("theirs"), "x").unwrap();
+
+        let problems = journal.undo();
+
+        assert!(!empty.exists());
+        assert!(kept.join("theirs").exists());
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("kept"), "{problems:?}");
     }
 
     #[test]

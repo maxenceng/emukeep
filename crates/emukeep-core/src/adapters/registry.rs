@@ -135,6 +135,13 @@ impl AdapterRegistry {
         super::Rpcs3::new(self.host.clone())
     }
 
+    /// shadPS4 on this machine, whether or not the intent names it: `import` places PS4 games,
+    /// updates and DLC where its settings say. It is no adapter of its own: `apply` treats
+    /// shadPS4 as a generic file target.
+    pub fn shadps4(&self) -> super::Shadps4 {
+        super::Shadps4::new(self.host.clone())
+    }
+
     /// The RetroArch adapter of this machine, whether or not the intent names it.
     pub fn retroarch(&self) -> RetroArchAdapter {
         RetroArchAdapter::with_runtime("retroarch", self.host.clone(), self.appimages.clone())

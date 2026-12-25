@@ -22,6 +22,7 @@ pub mod pads;
 pub mod pass;
 pub mod probe;
 pub mod ps3;
+pub mod ps4;
 pub mod retroarch;
 pub mod rig;
 pub mod ryubing;

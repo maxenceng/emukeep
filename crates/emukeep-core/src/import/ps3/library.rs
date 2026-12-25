@@ -1,17 +1,12 @@
 //! ES-DE's `ps3` folder as the importer sees it: the title id of each entry already there (a serial
-//! file, a `.ps3` folder or link, a disc image), the names still free, and the entries it writes: a
-//! **serial file** (`<Title>.ps3` holding the serial, for a game installed into RPCS3) and a game
-//! list entry with its own `<altemulator>`, so the system's `<alternativeEmulator>` is never
-//! touched.
+//! file, a `.ps3` folder or link, a disc image), and the commands the entries it writes start with.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::iso::Iso;
-use super::sfo::Sfo;
-use super::undo::Journal;
-use crate::adapters::Gamelist;
-use crate::import::numbered::numbered;
+use crate::import::library::Library;
+use crate::import::sfo::Sfo;
 
 /// The command ES-DE starts a game installed into RPCS3 with: by the serial its file holds.
 pub(super) const BY_SERIAL: &str = "RPCS3 Game Serial (Standalone)";
@@ -19,14 +14,6 @@ pub(super) const BY_SERIAL: &str = "RPCS3 Game Serial (Standalone)";
 pub(super) const BY_FOLDER: &str = "RPCS3 Directory (Standalone)";
 /// The command ES-DE starts a disc image with.
 pub(super) const BY_IMAGE: &str = "RPCS3 ISO (Standalone)";
-
-/// ES-DE's `ps3` folder and its game list.
-pub(super) struct Library {
-    pub roms: PathBuf,
-    pub gamelist: PathBuf,
-    /// The labels of the system's commands.
-    pub commands: Vec<String>,
-}
 
 /// An entry of the folder and the title id it is for.
 #[derive(Debug)]
@@ -113,78 +100,6 @@ impl Library {
                 Some(to) => same(to),
                 None => entry.title_id == id,
             }))
-    }
-
-    /// The first of `<title>.<extension>`, `<title> (2).<extension>`... that is free for every one
-    /// of `extensions`, as its stem.
-    pub(super) fn free_stem(&self, title: &str, extensions: &[&str]) -> String {
-        (1..)
-            .map(|attempt| numbered(&format!("{title}.x"), attempt))
-            .map(|name| name.trim_end_matches(".x").to_owned())
-            .find(|stem| {
-                extensions.iter().all(|extension| {
-                    self.roms
-                        .join(format!("{stem}.{extension}"))
-                        .symlink_metadata()
-                        .is_err()
-                })
-            })
-            .unwrap_or_else(|| title.to_owned())
-    }
-
-    /// Writes the serial file `<stem>.ps3` holding `id`.
-    pub(super) fn write_serial(
-        &self,
-        stem: &str,
-        id: &str,
-        journal: &mut Journal,
-    ) -> Result<String, String> {
-        let name = format!("{stem}.ps3");
-        let path = self.roms.join(&name);
-        fs::write(&path, id)
-            .map_err(|err| format!("{} cannot be written: {err}", path.display()))?;
-        journal.made(path);
-        Ok(name)
-    }
-
-    /// Adds `file`, called `title`, to the game list, started with `emulator`.
-    pub(super) fn add_entry(
-        &self,
-        file: &str,
-        title: &str,
-        emulator: &str,
-        journal: &mut Journal,
-    ) -> Result<(), String> {
-        if !self.commands.iter().any(|label| label == emulator) {
-            return Err(format!(
-                "ES-DE's ps3 system has no command \"{emulator}\" to start it with"
-            ));
-        }
-        let path = &self.gamelist;
-        let was = match fs::read(path) {
-            Ok(bytes) => Some(bytes),
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
-            Err(err) => return Err(format!("{} cannot be read: {err}", path.display())),
-        };
-        let mut list = match &was {
-            Some(bytes) => Gamelist::parse(&String::from_utf8_lossy(bytes))
-                .map_err(|err| format!("{} cannot be read: {err}", path.display()))?,
-            None => Gamelist::empty(),
-        };
-        list.add(&format!("./{file}"), title, emulator)
-            .map_err(|err| format!("{} cannot be edited: {err}", path.display()))?;
-        let folder = path.parent().unwrap_or(Path::new("."));
-        fs::create_dir_all(folder)
-            .map_err(|err| format!("{} cannot be made: {err}", folder.display()))?;
-        let partial = folder.join(".gamelist.xml.emukeep-partial");
-        fs::write(&partial, list.text())
-            .and_then(|()| fs::rename(&partial, path))
-            .map_err(|err| {
-                let _ = fs::remove_file(&partial);
-                format!("{} cannot be written: {err}", path.display())
-            })?;
-        journal.rewrote(path.clone(), was);
-        Ok(())
     }
 }
 

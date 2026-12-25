@@ -11,13 +11,13 @@ use std::process::Command;
 use super::found::extension_of;
 use super::iso::Iso;
 use super::library::BY_IMAGE;
-use super::sfo::Sfo;
-use super::undo::Journal;
 use super::{Job, dkey, fail, folder::DECRYPTED, name_of};
 use crate::adapters::version::Ability;
 use crate::import::pass::{Found, SCRATCH_PREFIX};
 use crate::import::place::{Moved, move_file};
+use crate::import::sfo::Sfo;
 use crate::import::tool::{self, Ran};
+use crate::import::undo::Journal;
 
 /// The `.dkey` of `image`'s own name beside it, in any case.
 pub(super) fn key_beside(image: &Path) -> Option<PathBuf> {

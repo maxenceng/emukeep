@@ -5,11 +5,11 @@
 use std::path::Path;
 
 use super::library::BY_FOLDER;
-use super::sfo::Sfo;
-use super::undo::Journal;
 use super::{Job, fail, name_of};
 use crate::import::pass::Found;
 use crate::import::place::{Moved, move_folder};
+use crate::import::sfo::Sfo;
+use crate::import::undo::Journal;
 
 /// What a decrypted `EBOOT.BIN` starts with.
 pub(super) const DECRYPTED: &[u8; 4] = b"SCE\0";

@@ -33,6 +33,8 @@ pub struct Intent {
     pub(super) keep_old_updates: bool,
     /// `[import.tools] nsz` as written.
     pub(super) nsz: Option<String>,
+    /// `[import.tools] ps4-pkg-tool` as written.
+    pub(super) ps4_pkg_tool: Option<String>,
 }
 
 impl Intent {
@@ -162,11 +164,13 @@ impl Intent {
 
     /// The program `[import.tools] nsz` names on this machine: a leading `~/` is `home`.
     pub fn nsz_program(&self, home: &Path) -> Option<PathBuf> {
-        let written = self.nsz.as_deref()?;
-        Some(match written.strip_prefix("~/") {
-            Some(rest) => home.join(rest),
-            None => PathBuf::from(written),
-        })
+        program_at(self.nsz.as_deref()?, home)
+    }
+
+    /// The program `[import.tools] ps4-pkg-tool` names on this machine: a leading `~/` is `home`.
+    /// `None` when the intent names none, which is `ps4-pkg-tool` on `PATH`.
+    pub fn ps4_pkg_tool_program(&self, home: &Path) -> Option<PathBuf> {
+        program_at(self.ps4_pkg_tool.as_deref()?, home)
     }
 
     /// The `[game.<id>.launch]` tables of `target`, in file order.
@@ -579,4 +583,12 @@ impl From<String> for Enabling {
             presets: BTreeMap::new(),
         }
     }
+}
+
+/// `written`, a path as `[import.tools]` has it, on a machine whose home is `home`.
+fn program_at(written: &str, home: &Path) -> Option<PathBuf> {
+    Some(match written.strip_prefix("~/") {
+        Some(rest) => home.join(rest),
+        None => PathBuf::from(written),
+    })
 }
