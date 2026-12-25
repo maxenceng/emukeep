@@ -7,8 +7,9 @@ use std::fs;
 use std::path::Path;
 
 use super::place::{Described, Installed, Target};
-use super::title::{Kind, TitleId, from_tmd};
+use super::title::{from_tmd, installable};
 use super::{Job, fail};
+use crate::adapters::WiiuTitleId;
 use crate::import::pass::Found;
 use crate::import::place::free_name;
 
@@ -32,7 +33,7 @@ impl Job<'_> {
         }
         Ok(Described {
             folder: folder.to_owned(),
-            kind: Kind::of(&title.id),
+            kind: installable(&title.id),
             long_name: None,
             title,
         })
@@ -69,7 +70,7 @@ impl Job<'_> {
 }
 
 /// Where the dump of the title `id` goes under the game path, and what is installed there.
-fn target(game_path: &Path, folder: &Path, id: &TitleId) -> Result<Target, String> {
+fn target(game_path: &Path, folder: &Path, id: &WiiuTitleId) -> Result<Target, String> {
     let installed = installed_dump(game_path, id)?;
     let name = folder
         .file_name()
@@ -84,7 +85,7 @@ fn target(game_path: &Path, folder: &Path, id: &TitleId) -> Result<Target, Strin
 /// The dump of `id` that is anywhere under `game_path`, as Cemu scans it, and its version. A
 /// folder that cannot be read is the reason: the dump could be in it. A `title.tmd` that is
 /// no title's (it is too short, or another kind of file) is not looked at again.
-fn installed_dump(game_path: &Path, id: &TitleId) -> Result<Option<Installed>, String> {
+fn installed_dump(game_path: &Path, id: &WiiuTitleId) -> Result<Option<Installed>, String> {
     let mut pending = vec![game_path.to_owned()];
     while let Some(folder) = pending.pop() {
         let unreadable =

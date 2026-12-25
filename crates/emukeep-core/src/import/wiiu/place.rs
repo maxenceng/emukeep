@@ -7,9 +7,10 @@ use std::path::PathBuf;
 
 use super::entry;
 use super::put::{Stopped, make_folders, put_new, put_over};
-use super::title::{Kind, Title};
+use super::title::Title;
 use super::version::{Against, against};
 use super::{Job, fail, name_of};
+use crate::adapters::WiiuContentType;
 use crate::import::library::Library;
 use crate::import::pass::{Found, safe_name};
 use crate::import::undo::Journal;
@@ -19,7 +20,7 @@ pub(super) struct Described {
     /// The folder in the tree, which fails when the title cannot be placed.
     pub folder: PathBuf,
     pub title: Title,
-    pub kind: Option<Kind>,
+    pub kind: Option<WiiuContentType>,
     /// The name its entry is given: `meta.xml`'s long name, when it has one.
     pub long_name: Option<String>,
 }
@@ -51,7 +52,7 @@ impl Job<'_> {
 
     /// Places `one` at `target`, and gives a base game its entry.
     pub(super) fn place(&self, one: &Described, target: &Target) -> Vec<Found> {
-        let wants_entry = one.kind == Some(Kind::Base);
+        let wants_entry = one.kind == Some(WiiuContentType::Base);
         let library = if wants_entry {
             match self.entry_library() {
                 Ok(library) => Some(library),

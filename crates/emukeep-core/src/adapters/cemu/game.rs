@@ -3,10 +3,7 @@
 //! An update (`0005000e...`) and a DLC id (`0005000c...`) name content of a game, not the game:
 //! Cemu reads no profile of that name, and a game's update and DLC use the profile of its base.
 
-/// The title types of the high word of an id that are not a game's own: Cemu's installed updates
-/// and add-on content.
-const UPDATE: &str = "0005000e";
-const DLC: &str = "0005000c";
+use crate::adapters::{WiiuContentType, WiiuTitleId};
 
 /// Whether `id` is a base title id. Anything else is refused with the reason, which names `id`.
 pub(super) fn check(id: &str) -> Result<(), String> {
@@ -15,23 +12,19 @@ pub(super) fn check(id: &str) -> Result<(), String> {
             "`{id}` {reason}: Cemu names a game's profile after its base title id, sixteen lower-case hex digits, such as 00050000101c9500"
         ))
     };
-    let lower_hex = |text: &str| {
-        text.bytes()
-            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-    };
     if id.len() != 16 {
         return refuse("is not sixteen digits long");
     }
-    if id.bytes().all(|b| b.is_ascii_hexdigit()) && !lower_hex(id) {
+    let Some(parsed) = WiiuTitleId::parse(id) else {
+        return refuse("is not a title id");
+    };
+    if parsed.as_str() != id {
         return refuse("has upper-case digits");
     }
-    if !lower_hex(id) {
-        return refuse("is not a title id");
-    }
-    match &id[..8] {
-        UPDATE => refuse("is an update id"),
-        DLC => refuse("is a DLC id"),
-        _ => Ok(()),
+    match parsed.content_type() {
+        WiiuContentType::Update => refuse("is an update id"),
+        WiiuContentType::Dlc => refuse("is a DLC id"),
+        WiiuContentType::Base | WiiuContentType::Demo | WiiuContentType::Other => Ok(()),
     }
 }
 

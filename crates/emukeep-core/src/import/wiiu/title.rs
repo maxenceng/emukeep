@@ -2,59 +2,25 @@
 //! or the header of `title.tmd` (a NUS dump), and its name from `meta/meta.xml`.
 
 use crate::adapters::codec::XmlDocument;
+use crate::adapters::{WiiuContentType, WiiuTitleId};
 use crate::import::pass::safe_name;
 use crate::intent::NativeKey;
 
-/// A Wii U title id: sixteen hex digits, kept in lower case as Cemu names its folders and
-/// profiles (`{:08x}`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct TitleId(String);
-
-impl TitleId {
-    /// `text` (any case, no spaces) when it is sixteen hex digits.
-    pub(super) fn parse(text: &str) -> Option<Self> {
-        (text.len() == 16 && text.bytes().all(|b| b.is_ascii_hexdigit()))
-            .then(|| Self(text.to_ascii_lowercase()))
-    }
-
-    pub(super) fn as_str(&self) -> &str {
-        &self.0
-    }
-
-    /// The type word, the first eight digits: `00050000` for a base game.
-    pub(super) fn high(&self) -> &str {
-        &self.0[..8]
-    }
-
-    /// The last eight digits, which with [`Self::high`] name its folder in the MLC.
-    pub(super) fn low(&self) -> &str {
-        &self.0[8..]
-    }
-}
-
-/// What a title is, by the type word of its id.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Kind {
-    Base,
-    Update,
-    Dlc,
-}
-
-impl Kind {
-    pub(super) fn of(id: &TitleId) -> Option<Self> {
-        match id.high() {
-            "00050000" => Some(Self::Base),
-            "0005000e" => Some(Self::Update),
-            "0005000c" => Some(Self::Dlc),
-            _ => None,
-        }
-    }
+/// What a decrypted folder may be installed as: a base game, an update or DLC. A demo or a title
+/// of the system is none of them.
+pub(super) fn installable(id: &WiiuTitleId) -> Option<WiiuContentType> {
+    let kind = id.content_type();
+    matches!(
+        kind,
+        WiiuContentType::Base | WiiuContentType::Update | WiiuContentType::Dlc
+    )
+    .then_some(kind)
 }
 
 /// A title as its `app.xml` or `title.tmd` tells it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Title {
-    pub id: TitleId,
+    pub id: WiiuTitleId,
     pub version: u32,
 }
 
@@ -69,7 +35,7 @@ pub(super) fn from_app_xml(text: &str) -> Result<Title, String> {
             .map_err(|err| format!("its app.xml cannot be read: {err}"))
     };
     let id = field("title_id")?.unwrap_or_default();
-    let id = TitleId::parse(&id)
+    let id = WiiuTitleId::parse(&id)
         .ok_or_else(|| format!("its app.xml has no valid title id (sixteen hex digits): `{id}`"))?;
     let version = field("title_version")?.unwrap_or_default();
     let version = version
@@ -105,7 +71,7 @@ pub(super) fn from_tmd(bytes: &[u8]) -> Result<Title, String> {
     let id = id
         .iter()
         .fold(String::new(), |text, byte| format!("{text}{byte:02x}"));
-    let id = TitleId::parse(&id).filter(|id| id.as_str() != "0000000000000000");
+    let id = WiiuTitleId::parse(&id).filter(|id| id.as_str() != "0000000000000000");
     let id = id.ok_or("its title.tmd has no valid title id")?;
     Ok(Title {
         id,
@@ -162,11 +128,11 @@ mod tests {
     }
 
     #[test]
-    fn the_type_word_tells_a_base_game_an_update_and_dlc_from_the_rest() {
-        let kind = |id: &str| Kind::of(&TitleId::parse(id).expect("an id"));
-        assert_eq!(kind("0005000010101C00"), Some(Kind::Base));
-        assert_eq!(kind("0005000E10101C00"), Some(Kind::Update));
-        assert_eq!(kind("0005000c10101c00"), Some(Kind::Dlc));
+    fn a_base_game_an_update_and_dlc_are_installable_and_a_demo_or_system_title_is_not() {
+        let kind = |id: &str| installable(&WiiuTitleId::parse(id).expect("an id"));
+        assert_eq!(kind("0005000010101C00"), Some(WiiuContentType::Base));
+        assert_eq!(kind("0005000E10101C00"), Some(WiiuContentType::Update));
+        assert_eq!(kind("0005000c10101c00"), Some(WiiuContentType::Dlc));
         assert_eq!(kind("0005001010004000"), None);
         assert_eq!(kind("0005000210101C00"), None, "a demo");
     }

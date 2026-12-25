@@ -7,8 +7,9 @@ use std::path::Path;
 
 use super::place::{Described, Installed, Target};
 use super::put::entry_named;
-use super::title::{Kind, TitleId, from_app_xml, long_name};
+use super::title::{from_app_xml, installable, long_name};
 use super::{Job, fail};
+use crate::adapters::{WiiuContentType, WiiuTitleId};
 use crate::import::pass::Found;
 
 impl Job<'_> {
@@ -19,7 +20,7 @@ impl Job<'_> {
                 .map_err(|err| fail(folder, format!("its {relative} cannot be read: {err}")))
         };
         let title = from_app_xml(&read("code/app.xml")?).map_err(|why| fail(folder, why))?;
-        let kind = Kind::of(&title.id);
+        let kind = installable(&title.id);
         let Some(kind) = kind else {
             return Err(fail(
                 folder,
@@ -30,7 +31,7 @@ impl Job<'_> {
                 ),
             ));
         };
-        if kind != Kind::Dlc && !has_rpx(&folder.join("code")) {
+        if kind != WiiuContentType::Dlc && !has_rpx(&folder.join("code")) {
             return Err(fail(
                 folder,
                 "its code folder holds no .rpx: encrypted or incomplete dump?",
@@ -72,7 +73,7 @@ impl Job<'_> {
 }
 
 /// Where the title with `id` goes in the MLC, and what is installed there.
-fn target(mlc: &Path, id: &TitleId) -> Result<Target, String> {
+fn target(mlc: &Path, id: &WiiuTitleId) -> Result<Target, String> {
     let titles = mlc.join("usr/title");
     let installed_in = |high: &Path| entry_named(high, id.low());
     let high = entry_named(&titles, id.high())?;

@@ -7,6 +7,7 @@ use std::path::Path;
 
 use super::AdapterError;
 use super::switch_title::SwitchTitleId;
+use super::wiiu_title::WiiuTitleId;
 
 /// The base Switch title id in `text`, in upper case: the first title id that names a game, an
 /// update id (`...800`) read as its game's base id and a DLC id passed over for the next one.
@@ -25,21 +26,9 @@ pub(super) fn switch_title_id_of(rom: Option<&Path>, args: &[String]) -> Option<
 }
 
 /// The Wii U title id in `text`: its first sixteen hex digits, whatever separates them, in lower
-/// case, with an update (`0005000e`) or add-on (`0005000c`) id read as its game's (`00050000`).
+/// case, with an update or DLC id read as its game's.
 pub(super) fn wiiu_title_id(text: &str) -> Option<String> {
-    let digits: String = text
-        .chars()
-        .filter(char::is_ascii_hexdigit)
-        .take(16)
-        .map(|ch| ch.to_ascii_lowercase())
-        .collect();
-    if digits.len() != 16 {
-        return None;
-    }
-    match &digits[..8] {
-        "0005000e" | "0005000c" => Some(format!("00050000{}", &digits[8..])),
-        _ => Some(digits),
-    }
+    WiiuTitleId::first_in(text).map(|id| id.game().as_str().to_owned())
 }
 
 /// The first `count` bytes of the file at `path`, fewer when it is shorter.

@@ -4,12 +4,12 @@
 use std::fs;
 use std::path::Path;
 
-use super::title::TitleId;
+use crate::adapters::WiiuTitleId;
 use crate::import::library::Library;
 
 /// The name of the `.wiiu` file in the folder that holds `id`. One that is there but cannot be
 /// opened is refused, as it may be the game's: taking it for no entry would list the game twice.
-pub(super) fn holding(library: &Library, id: &TitleId) -> Result<Option<String>, String> {
+pub(super) fn holding(library: &Library, id: &WiiuTitleId) -> Result<Option<String>, String> {
     let unreadable =
         |path: &Path, err: std::io::Error| format!("{} cannot be read: {err}", path.display());
     for entry in fs::read_dir(&library.roms).map_err(|err| unreadable(&library.roms, err))? {
