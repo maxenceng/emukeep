@@ -6,12 +6,12 @@ library, then runs [merge-discs](merge-discs.md). It replaces `emu_import.py` an
 ```
 emukeep import                      # a pass over every watch folder
 emukeep import Game.nsp Pack.zip    # these now, without waiting for them to settle
-emukeep import --system ps3 ~/x.pkg # a path that is in no watch folder
+emukeep import --system ps4 ~/x.pkg # a path that is in no watch folder
 emukeep import --install-watch      # run it when a watch folder changes
 ```
 
-Each system has its own importer, and `switch` and `ps3` have one so far (see [Switch](#switch) and
-[PS3](#ps3)): a system with no importer is listed as not supported yet and its watch folder is left
+Each system has its own importer, and `switch`, `ps3` and `ps4` have one so far (see
+[Switch](#switch), [PS3](#ps3) and [PS4](#ps4)): a system with no importer is listed as not supported yet and its watch folder is left
 completely untouched. Nothing in it is extracted, moved to the failed folder or trashed.
 `emukeep doctor` lists the same.
 
@@ -153,8 +153,8 @@ PS3 games go through RPCS3, the AppImage in `~/Applications` or the Flatpak `net
 its `dev_hdd0` is the one RPCS3's `vfs.yml` names. Import looks for those two only: a `start` or
 `process` that `emulators/rpcs3.toml` declares for `launch` and `apply` (a portable RPCS3
 elsewhere) is not read here, so with one declared, import still installs into the AppImage's or
-the Flatpak's `dev_hdd0`. While ES-DE or RPCS3 runs, PS3 items are left for the next run and the log
-says which program is running; other systems still import. Each item is imported whole or left as it
+the Flatpak's `dev_hdd0`. While ES-DE or RPCS3 runs, or when RPCS3 is not found or cannot be read, PS3 items are left in the
+watch folder for the next run and the log says why; other systems still import. Each item is imported whole or left as it
 was, including when the run is interrupted.
 
 - **Packages.** The `.rap` licences (16 bytes or more) and `.edat` files of the item are copied into
@@ -197,6 +197,78 @@ than risk listing the game twice, and an entry is written only with a command th
 and the system's `<alternativeEmulator>` are never changed.
 emukeep never downloads, bundles or links PS3Dec or `7z`.
 
+## PS4
+
+PS4 games go through shadPS4, the AppImage in `~/Applications` or the Flatpak
+`net.shadps4.shadPS4`. Import reads its settings from its user dir (`$XDG_DATA_HOME/shadPS4`, else
+`~/.local/share/shadPS4`; the Flatpak's is under `~/.var/app`): the enabled entries of
+`General.install_dirs` and `General.addon_install_dir` of `config.json`, or, when there is no
+`config.json`, `installDirs` and `addonInstallDir` of `config.toml`. emukeep reads these and never
+writes them, and never writes ES-DE's `custom_systems` either. It takes extracted folders (a folder
+holding `sce_sys/param.sfo`) and `.pkg` packages, loose or from an archive; what a folder is comes
+from its `param.sfo`.
+
+- **Packages.** A `.pkg` is extracted with `ps4-pkg-tool <package> <scratch>` into a hidden scratch
+  folder beside it, in its own process group, stopped with its group after two hours or on
+  interruption. The tool is the one `[import.tools] ps4-pkg-tool` names, else the one on `PATH`; it
+  is never downloaded, bundled or linked. Before it runs, the scratch folder's filesystem must have
+  1.1 times the package's size plus 1 GiB free, else the package fails saying so. The tool's exit
+  is not trusted: a file with no PKG header exits 1 printing an empty `Failed to open PKG:`, and a
+  truncated `\x7FCNT` package exits 0, prints `Extraction complete` and leaves a folder named with
+  spaces. A package was extracted only when the tool exited 0 and exactly one folder holding
+  `sce_sys/param.sfo` is left under the scratch folder; otherwise it fails with the tool's last
+  line (or its exit code), and the scratch folder is removed. A file that starts `\x7FPKG` fails as
+  a PS3 package, and any other file without `\x7FCNT` as no PS4 package. With the tool missing a
+  package fails naming `ps4-pkg-tool`; extracted folders still import.
+- **Games.** A folder with `CATEGORY gd` and an `eboot.bin` is moved to
+  `<first enabled install dir>/<TITLE_ID>` and given a serial file `<Title>.ps4` holding the
+  `TITLE_ID` in ES-DE's `ps4` folder and a game list entry whose `<altemulator>` is
+  `shadPS4 Game Serial (Standalone)`. `<Title>` is the item's cleaned name for an item of one
+  thing, else the game's `TITLE`, with ` (2)`, ` (3)` added when the name is taken.
+- **Updates.** A `gp` folder is moved to `<TITLE_ID>-UPDATE` beside the installed game's folder,
+  in whichever enabled install dir holds the game. Within an item, and across the items of a pass
+  that are extracted folders, packages or folders holding only those, games are handled before
+  updates (a package's category is read from the `param.sfo` in its entry table, without
+  extracting it); archives keep name order across items, as they cannot be looked into unopened; an update whose game is not
+  installed goes to the first enabled install dir and the log says its game is not installed. An
+  update gets no entry.
+- **DLC.** An `ac` folder is moved to `<addon dir>/<TITLE_ID>/<label>`, the label being
+  `CONTENT_ID` from its 21st character on, else the folder's name.
+- **Fails**, with the reason: a `param.sfo` that cannot be read or has no `TITLE_ID` (which must be
+  letters and digits, as it names a folder), a `gd` folder with no `eboot.bin`, no `CATEGORY` or
+  any category but `gd`, `gp` and `ac` (named in the reason).
+
+**Already in the library.** A game whose `TITLE_ID` folder is in any enabled install dir and that
+has an ES-DE entry (a serial file holding the id, or a `.ps4` link that resolves to the folder) is
+already in the library; one installed with no entry gets only the entry. A game that is not
+installed but has a serial file holding its id is installed without a second entry. A DLC whose
+folder for the same `TITLE_ID` and label exists is already in the library. An update newer than the
+installed one (`APP_VER`, compared as numbers part by part, so `01.10` is newer than `01.09`)
+replaces it: the new one is brought beside the old, the old is renamed
+`<TITLE_ID>-UPDATE (replaced <version>)` and sent to the Trash once the item is done; the same or an
+older version is already in the library. An `APP_VER` that cannot be read on either side keeps the
+installed update, fails the incoming one with the reason, and the log says why. An entry of the
+`ps4` folder that is there but cannot be read fails the item rather than risk listing the game
+twice, and an entry is written only with a command the `ps4` system has.
+
+**Left in the watch folder.** No item is at fault when the machine cannot take PS4 items: they are
+left whole, in the watch folder, and the log and `doctor` say why; the next run imports them once
+that changes. That is when the `ps4` system ES-DE uses (`custom_systems` over the shipped list) has
+no `shadPS4 Game Serial (Standalone)` command, when shadPS4 is not found or its settings cannot be
+read or name no enabled install dir or no addon dir, when ES-DE has no `ps4` folder, and while ES-DE
+or shadPS4 runs (the log names the program). Existing `.ps4` links and the system's
+`<alternativeEmulator>` are never changed. Each item is imported whole or left as it was, including
+when the run is interrupted: a moved folder is moved back, a written serial file and entry are
+removed, a replaced update is put back, and the scratch folder is removed.
+
+```toml
+[import.tools]
+ps4-pkg-tool = "/opt/ps4/ps4-pkg-tool"   # absolute, or under ~/; default: ps4-pkg-tool on PATH
+```
+
+emukeep never downloads, bundles or links `ps4-pkg-tool` or `7z`. It only extracts fake-signed
+packages (fPKG); a retail package fails with the tool's own message.
+
 ## Checks
 
 `emukeep doctor` reports, for each watched system that has an importer, the watch folder (there and
@@ -209,4 +281,10 @@ because it does not stop `import`: updates and DLC fail one by one, and base gam
 systems still go. When `ps3` is watched it reports RPCS3 and its version, RPCS3's `dev_hdd0` (there
 and writable) and PS3Dec: not needed when RPCS3 boots encrypted images, ready when found, a warning
 when it is missing and needed. Each is a warning rather than missing for the same reason: without
-RPCS3 each PS3 item fails, and other systems still go.
+RPCS3 PS3 items wait, without its `dev_hdd0` each item installed there fails, and other systems
+still go. When `ps4` is watched it reports shadPS4,
+its install dirs and its addon dir (each set, there and writable), whether ES-DE's `ps4` system has
+the `shadPS4 Game Serial (Standalone)` command (the check names
+`~/ES-DE/custom_systems/es_systems.xml`, where a system is added) and `ps4-pkg-tool` (a warning
+naming it when missing: packages fail and extracted folders still import). These are warnings too:
+without one, PS4 items wait in their watch folder, and other systems still go.

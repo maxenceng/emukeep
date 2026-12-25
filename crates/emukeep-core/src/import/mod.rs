@@ -1,6 +1,7 @@
 //! The import context: `merge-discs` today, `import` later.
 
 mod entries;
+pub mod library;
 mod media;
 mod merge;
 mod name;
@@ -8,17 +9,20 @@ mod numbered;
 pub mod pass;
 mod place;
 pub mod ps3;
+pub mod ps4;
 mod repair;
 mod report;
 mod saves;
 mod scan;
 mod set;
+mod sfo;
 mod sheets;
 mod steps;
 pub mod switch;
 mod system;
 mod tool;
 pub mod trash;
+mod undo;
 mod verdict;
 mod watch_units;
 

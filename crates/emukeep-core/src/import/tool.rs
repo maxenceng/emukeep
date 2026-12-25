@@ -1,6 +1,7 @@
 //! Running an outside program to the end: with its output kept, a time limit and a way out when the
 //! run is interrupted. `7z` extracts archives with it, `nsz` decompresses Switch files, PS3Dec
-//! decrypts disc images, and RPCS3 installs packages and says its version.
+//! decrypts disc images, `ps4-pkg-tool` extracts PS4 packages, and RPCS3 installs packages and says
+//! its version.
 
 use std::fs::File;
 use std::io::{Read as _, Seek as _, SeekFrom};
@@ -54,6 +55,10 @@ pub(crate) struct Printed {
     pub(crate) out: String,
     /// Its last line of complaint, when it wrote any.
     pub(crate) complaint: Option<String>,
+    /// How it exited: `None` when a signal ended it.
+    pub(crate) code: Option<i32>,
+    /// The last line with something on it, of its complaint else of its output.
+    pub(crate) last: Option<String>,
 }
 
 /// Runs `command` as [`run`] does, and gives what it wrote, whatever it exited with: for a program
@@ -65,11 +70,18 @@ pub(crate) fn output(
     interrupted: &dyn Fn() -> bool,
 ) -> Result<Printed, Ran> {
     match ran(command, name, wait, interrupted) {
-        Ended::Exited { out, err, .. } => match tail(&out, 64 * 1024) {
-            Some(out) => Ok(Printed {
-                out,
-                complaint: last_line(&err),
-            }),
+        Ended::Exited {
+            status, out, err, ..
+        } => match tail(&out, 64 * 1024) {
+            Some(text) => {
+                let complaint = last_line(&err);
+                Ok(Printed {
+                    last: complaint.clone().or_else(|| last_line(&out)),
+                    out: text,
+                    complaint,
+                    code: status.code(),
+                })
+            }
             None => Err(Ran::Failed(format!("{name}'s output cannot be kept"))),
         },
         Ended::Stopped(ran) => Err(ran),

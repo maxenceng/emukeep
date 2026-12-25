@@ -13,6 +13,7 @@ use emukeep_core::import::pass::{
     self, Importers, Limits, Merge, Paths, Request, Selection, SystemClock,
 };
 use emukeep_core::import::ps3::{self, Ps3Importer, Waits};
+use emukeep_core::import::ps4::{self, Ps4Importer};
 use emukeep_core::import::switch::{self, Options, SwitchImporter};
 use emukeep_core::import::trash::{self, Trash};
 use emukeep_core::import::{self, install_watch};
@@ -32,7 +33,7 @@ pub struct Args<'a> {
 
 /// The systems [`importers`] has one for: what the doctor lists as supported. A test holds the
 /// two to the same systems.
-const IMPORT_SYSTEMS_WITH_IMPORTERS: [&str; 2] = [switch::SYSTEM, ps3::SYSTEM];
+const IMPORT_SYSTEMS_WITH_IMPORTERS: [&str; 3] = [switch::SYSTEM, ps3::SYSTEM, ps4::SYSTEM];
 
 /// The tools `import` uses, as the doctor asks about them.
 pub struct SystemTools;
@@ -64,7 +65,11 @@ impl emukeep_core::doctor::ImportTools for SystemTools {
     }
 
     fn nsz(&self, configured: Option<&Path>) -> Result<PathBuf, String> {
-        find_nsz(configured)
+        find_tool("nsz", configured)
+    }
+
+    fn ps4_pkg_tool(&self, configured: Option<&Path>) -> Result<PathBuf, String> {
+        find_tool("ps4-pkg-tool", configured)
     }
 
     fn ps3dec(&self) -> Result<PathBuf, String> {
@@ -84,15 +89,16 @@ fn find_ps3dec() -> Result<PathBuf, String> {
     on_path("PS3Dec").ok_or_else(|| "PS3Dec is not on PATH".to_owned())
 }
 
-/// The `nsz` program: the one the intent names, which must be there, else the one on `PATH`.
-fn find_nsz(configured: Option<&Path>) -> Result<PathBuf, String> {
+/// The program `name`: the one the intent names (`[import.tools] <name>`), which must be there,
+/// else the one on `PATH`.
+fn find_tool(name: &str, configured: Option<&Path>) -> Result<PathBuf, String> {
     match configured {
         Some(path) if path.is_file() => Ok(path.to_owned()),
         Some(path) => Err(format!(
-            "nsz was not found at {} ([import.tools] nsz)",
+            "{name} was not found at {} ([import.tools] {name})",
             path.display()
         )),
-        None => on_path("nsz").ok_or_else(|| "nsz is not on PATH".to_owned()),
+        None => on_path(name).ok_or_else(|| format!("{name} is not on PATH")),
     }
 }
 
@@ -103,7 +109,8 @@ fn importers(
     registry: &AdapterRegistry,
     home: &Path,
 ) -> Importers {
-    let nsz = find_nsz(intent.nsz_program(home).as_deref());
+    let nsz = find_tool("nsz", intent.nsz_program(home).as_deref());
+    let ps4_pkg_tool = find_tool("ps4-pkg-tool", intent.ps4_pkg_tool_program(home).as_deref());
     Importers::none()
         .with(
             switch::SYSTEM,
@@ -125,6 +132,14 @@ fn importers(
                     seven_zip: on_path("7z"),
                     waits: Waits::default(),
                 },
+            ),
+        )
+        .with(
+            ps4::SYSTEM,
+            Ps4Importer::new(
+                registry.clone(),
+                Box::new(SystemProcesses::new()),
+                ps4::Options::new(ps4_pkg_tool, emukeep_core::update::free_space),
             ),
         )
 }
@@ -267,6 +282,20 @@ fn pass_over(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tool_the_intent_names_must_be_there_and_none_named_is_looked_for_on_path() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let tool = dir.path().join("ps4-pkg-tool");
+        std::fs::write(&tool, "").expect("a file");
+
+        assert_eq!(find_tool("ps4-pkg-tool", Some(&tool)), Ok(tool.clone()));
+        let why =
+            find_tool("ps4-pkg-tool", Some(&dir.path().join("nowhere"))).expect_err("not there");
+        assert!(why.contains("[import.tools] ps4-pkg-tool"), "{why}");
+        let why = find_tool("a-tool-nobody-installs", None).expect_err("not on PATH");
+        assert_eq!(why, "a-tool-nobody-installs is not on PATH");
+    }
 
     #[test]
     fn the_doctor_lists_exactly_the_systems_an_importer_is_registered_for() {

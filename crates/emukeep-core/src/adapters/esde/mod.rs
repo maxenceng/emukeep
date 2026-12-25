@@ -29,6 +29,9 @@ pub use systems::{EsCommand, EsSystem};
 const FOLDER: &str = "ES-DE";
 /// Where ES-DE reads the systems and find rules of the user, under its folder.
 const CUSTOM_SYSTEMS: &str = "custom_systems";
+/// The file of systems a user adds or changes, as the user's home spells it, for messages that
+/// tell them where to add a command.
+pub const CUSTOM_SYSTEMS_FILE: &str = "~/ES-DE/custom_systems/es_systems.xml";
 
 /// What ES-DE is called in the process list: its executable, and its AppImage.
 const PROCESSES: [&str; 3] = ["es-de", "ES-DE", "ES-DE.AppImage"];
@@ -108,5 +111,18 @@ impl Adapter for EsDeAdapter {
             .join(FOLDER)
             .join(CUSTOM_SYSTEMS)
             .join(relative))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CUSTOM_SYSTEMS, CUSTOM_SYSTEMS_FILE, FOLDER};
+
+    #[test]
+    fn the_custom_systems_file_shown_to_the_user_is_the_one_read() {
+        assert_eq!(
+            CUSTOM_SYSTEMS_FILE,
+            format!("~/{FOLDER}/{CUSTOM_SYSTEMS}/es_systems.xml")
+        );
     }
 }

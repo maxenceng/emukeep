@@ -113,6 +113,10 @@ mod tests {
             Err("no PS3Dec in a test".to_owned())
         }
 
+        fn ps4_pkg_tool(&self, _: Option<&Path>) -> Result<std::path::PathBuf, String> {
+            Err("no ps4-pkg-tool in a test".to_owned())
+        }
+
         fn rpcs3_version(
             &self,
             _: &emukeep_core::adapters::Rpcs3Install,

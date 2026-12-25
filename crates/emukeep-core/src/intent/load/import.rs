@@ -52,24 +52,42 @@ impl Loader<'_> {
         };
         for (key, setting) in table.iter() {
             match key.get_ref().as_ref() {
-                "nsz" => {
-                    let Some(path) = self.string(source, "nsz", setting) else {
-                        continue;
-                    };
-                    if path.starts_with('/') || path.starts_with("~/") {
-                        self.nsz = Some(path);
-                    } else {
-                        self.problem(
-                            source.place(setting.span()),
-                            format!("`nsz` names `{path}`: a path must start with / or ~/"),
-                        );
-                    }
+                "nsz" => self.tool_path(source, "nsz", setting, |loader, path| {
+                    loader.nsz = Some(path);
+                }),
+                "ps4-pkg-tool" => {
+                    self.tool_path(source, "ps4-pkg-tool", setting, |loader, path| {
+                        loader.ps4_pkg_tool = Some(path);
+                    });
                 }
                 other => self.problem(
                     source.place(key.span()),
-                    format!("unknown key `{other}` in [import.tools]: expected nsz"),
+                    format!(
+                        "unknown key `{other}` in [import.tools]: expected nsz or ps4-pkg-tool"
+                    ),
                 ),
             }
+        }
+    }
+
+    /// A tool's path: absolute or under `~/`, handed to `keep`.
+    fn tool_path(
+        &mut self,
+        source: &Source,
+        name: &str,
+        setting: &Spanned<DeValue<'_>>,
+        keep: impl FnOnce(&mut Self, String),
+    ) {
+        let Some(path) = self.string(source, name, setting) else {
+            return;
+        };
+        if path.starts_with('/') || path.starts_with("~/") {
+            keep(self, path);
+        } else {
+            self.problem(
+                source.place(setting.span()),
+                format!("`{name}` names `{path}`: a path must start with / or ~/"),
+            );
         }
     }
 

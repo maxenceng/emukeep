@@ -93,6 +93,14 @@ impl Run<'_> {
             })
             .flatten()
             .collect();
+        // In the order the importer asks for, the order named within each rank.
+        let mut items: Vec<&(String, PathBuf)> = items.iter().collect();
+        items.sort_by_key(|(system, path)| {
+            self.machine
+                .importers
+                .get(system)
+                .map_or(0, |importer| importer.order(path))
+        });
         for (system, path) in items {
             if self.interrupted() {
                 return;

@@ -22,6 +22,7 @@ pub use update::{FLATPAK_MINIMUM, RuntimeNeed, UpdateTools, tip_runtime};
 mod display;
 mod import;
 mod import_ps3;
+mod import_ps4;
 mod import_switch;
 mod merge_discs;
 mod pads;
@@ -81,6 +82,12 @@ pub trait AdapterSource: TargetCatalog {
     fn rpcs3(&self) -> Option<crate::adapters::Rpcs3> {
         None
     }
+
+    /// shadPS4 on the machine: `import` places PS4 games where its settings say. A source with
+    /// none has no shadPS4 to check.
+    fn shadps4(&self) -> Option<crate::adapters::Shadps4> {
+        None
+    }
 }
 
 impl AdapterSource for AdapterRegistry {
@@ -98,6 +105,10 @@ impl AdapterSource for AdapterRegistry {
 
     fn rpcs3(&self) -> Option<crate::adapters::Rpcs3> {
         Some(AdapterRegistry::rpcs3(self))
+    }
+
+    fn shadps4(&self) -> Option<crate::adapters::Shadps4> {
+        Some(AdapterRegistry::shadps4(self))
     }
 }
 

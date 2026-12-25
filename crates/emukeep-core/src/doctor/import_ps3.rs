@@ -6,8 +6,8 @@ use crate::adapters::version::Ability;
 use crate::import::ps3::{Rpcs3Facts, facts_of};
 use rustix::fs::{Access, access};
 
-/// The PS3 checks, all warnings: without RPCS3 or its drive each PS3 item fails and is kept in the
-/// failed folder, and the import of every other system goes on.
+/// The PS3 checks, all warnings: without RPCS3 every PS3 item waits in the watch folder, without its
+/// drive each item that installs into it fails, and the import of every other system goes on.
 pub(super) fn checks(machine: &Machine<'_>) -> Vec<Check> {
     let version_of =
         |install: &crate::adapters::Rpcs3Install| machine.import.rpcs3_version(install);
@@ -20,7 +20,7 @@ pub(super) fn checks(machine: &Machine<'_>) -> Vec<Check> {
         Ok(rpcs3) => rpcs3,
         Err(why) => {
             return vec![
-                Check::new("RPCS3", Status::Warning, format!("{why}: every PS3 item fails"))
+                Check::new("RPCS3", Status::Warning, format!("{why}: PS3 items wait in the watch folder"))
                     .fix("install RPCS3 (an AppImage in ~/Applications, or the Flatpak net.rpcs3.RPCS3) and run it once"),
             ];
         }

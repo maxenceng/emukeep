@@ -1,19 +1,19 @@
-//! A `PARAM.SFO`: the keys and values the PS3 keeps of a game, little endian. `TITLE_ID`,
-//! `TITLE`, `CATEGORY` (`HG` a game installed on the drive, `DG` a disc game, `GD` game data
-//! such as an update) and `APP_VER` are what `import` reads.
+//! A `PARAM.SFO` (PSF): the keys and values a PlayStation keeps of a game, little endian. `TITLE_ID`,
+//! `TITLE`, `CATEGORY` (PS3: `HG`, `DG`, `GD`; PS4: `gd` a game, `gp` an update, `ac` DLC), `APP_VER`
+//! and `CONTENT_ID` are what `import` reads.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
 /// The text values of a `PARAM.SFO`, by key. Numbers are not kept: nothing reads them.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Sfo {
+pub(in crate::import) struct Sfo {
     texts: BTreeMap<String, String>,
 }
 
 impl Sfo {
     /// Reads `bytes`; why not when they are no `PARAM.SFO`.
-    pub(super) fn parse(bytes: &[u8]) -> Result<Self, String> {
+    pub(in crate::import) fn parse(bytes: &[u8]) -> Result<Self, String> {
         if bytes.get(..4) != Some(b"\0PSF") {
             return Err("not a PARAM.SFO".to_owned());
         }
@@ -51,34 +51,38 @@ impl Sfo {
     }
 
     /// Reads the file at `path`.
-    pub(super) fn read(path: &Path) -> Result<Self, String> {
+    pub(in crate::import) fn read(path: &Path) -> Result<Self, String> {
         let bytes = std::fs::read(path)
             .map_err(|err| format!("{} cannot be read: {err}", path.display()))?;
         Self::parse(&bytes).map_err(|why| format!("{}: {why}", path.display()))
     }
 
     /// The text of `key`, when it has one that is not empty.
-    pub(super) fn text(&self, key: &str) -> Option<&str> {
+    pub(in crate::import) fn text(&self, key: &str) -> Option<&str> {
         self.texts
             .get(key)
             .map(String::as_str)
             .filter(|t| !t.is_empty())
     }
 
-    pub(super) fn title_id(&self) -> Option<&str> {
+    pub(in crate::import) fn title_id(&self) -> Option<&str> {
         self.text("TITLE_ID")
     }
 
-    pub(super) fn title(&self) -> Option<&str> {
+    pub(in crate::import) fn title(&self) -> Option<&str> {
         self.text("TITLE")
     }
 
-    pub(super) fn category(&self) -> Option<&str> {
+    pub(in crate::import) fn category(&self) -> Option<&str> {
         self.text("CATEGORY")
     }
 
-    pub(super) fn version(&self) -> Option<&str> {
+    pub(in crate::import) fn version(&self) -> Option<&str> {
         self.text("APP_VER")
+    }
+
+    pub(in crate::import) fn content_id(&self) -> Option<&str> {
+        self.text("CONTENT_ID")
     }
 }
 
@@ -95,6 +99,25 @@ mod tests {
         assert_eq!(sfo.title(), Some("Game: Name"));
         assert_eq!(sfo.category(), Some("HG"));
         assert_eq!(sfo.version(), Some("01.02"));
+    }
+
+    #[test]
+    fn a_ps4_dlc_has_a_content_id_and_no_version() {
+        let sfo = Sfo::parse(&emukeep_testkit::ps4::param_sfo(
+            "CUSA00004",
+            "ac",
+            "Cole's Jacket",
+            Some("EP9000-CUSA00004_00-UNLOCKCOLEJACKET"),
+            None,
+        ))
+        .unwrap();
+
+        assert_eq!(
+            sfo.content_id(),
+            Some("EP9000-CUSA00004_00-UNLOCKCOLEJACKET")
+        );
+        assert_eq!(sfo.version(), None);
+        assert_eq!(sfo.category(), Some("ac"));
     }
 
     #[test]

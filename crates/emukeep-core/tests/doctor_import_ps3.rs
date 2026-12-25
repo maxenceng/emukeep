@@ -85,13 +85,18 @@ fn an_rpcs3_whose_version_cannot_be_read_is_a_warning() {
 }
 
 #[test]
-fn no_rpcs3_is_a_warning_as_only_ps3_items_fail_without_it() {
+fn no_rpcs3_is_a_warning_as_only_ps3_items_wait_without_it() {
     let (fixture, home) = setup();
     home.without_rpcs3();
 
     let report = examine(&fixture, &home, &kit());
 
     assert_eq!(named(&report, "RPCS3").status, Status::Warning);
+    assert!(
+        named(&report, "RPCS3").detail.contains("PS3 items wait"),
+        "{:?}",
+        named(&report, "RPCS3")
+    );
     assert!(matches!(
         report.gate(Feature::Import, Targets::All),
         Gate::Go { .. }

@@ -154,10 +154,12 @@ impl Run<'_> {
                 .iter()
                 .flat_map(|(_, of)| of.iter().cloned())
                 .collect();
-            let names: Vec<(String, Vec<PathBuf>)> = companions
+            let mut names: Vec<(String, Vec<PathBuf>)> = companions
                 .into_iter()
                 .filter(|(name, _)| !taken.contains(&watch.folder.join(name)))
                 .collect();
+            // Stable: by name within each rank.
+            names.sort_by_key(|(name, _)| importer.order(&watch.folder.join(name)));
             let now = self.machine.clock.now();
             let has_work = names.iter().any(|(name, _)| {
                 let path = watch.folder.join(name);

@@ -5,11 +5,11 @@
 use std::path::Path;
 
 use super::library::BY_FOLDER;
-use super::sfo::Sfo;
-use super::undo::Journal;
 use super::{Job, fail, name_of};
 use crate::import::pass::Found;
 use crate::import::place::{Moved, move_folder};
+use crate::import::sfo::Sfo;
+use crate::import::undo::Journal;
 
 /// What a decrypted `EBOOT.BIN` starts with.
 pub(super) const DECRYPTED: &[u8; 4] = b"SCE\0";
@@ -39,7 +39,7 @@ impl Job<'_> {
                 Ok(library) => library,
                 Err(why) => return vec![fail(folder, why)],
             };
-            return match library.entry_for_installed(&id, &game) {
+            return match super::library::entry_for_installed(&library, &id, &game) {
                 Ok(Some(entry)) => vec![Found::AlreadyInLibrary(format!(
                     "{} (already in the library as {})",
                     name_of(folder),
@@ -132,7 +132,7 @@ impl Job<'_> {
         }
         let library = self.library().map_err(|why| vec![fail(blamed, why)])?;
         if let Some(id) = sfo.title_id() {
-            match library.entry_for(id) {
+            match super::library::entry_for(&library, id) {
                 Ok(Some(entry)) => {
                     return Ok(vec![Found::AlreadyInLibrary(format!(
                         "{} ({id}, already in the library as {})",

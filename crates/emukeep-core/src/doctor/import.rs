@@ -1,6 +1,7 @@
 //! The checks of `import`: each watch folder there or makeable, ES-DE's ROM folder of each watched
 //! system writable, `7z` and `notify-send` found, what Switch files need (`nsz`, Eden's keys and
-//! content folder), and the systems nothing imports yet.
+//! content folder), what PS3 files need (RPCS3, PS3Dec), what PS4 files need (shadPS4,
+//! `ps4-pkg-tool`), and the systems nothing imports yet.
 
 use std::path::{Path, PathBuf};
 
@@ -23,6 +24,9 @@ pub trait ImportTools {
     fn nsz(&self, configured: Option<&Path>) -> Result<PathBuf, String>;
     /// Where PS3Dec is on `PATH`; the reason when it is not.
     fn ps3dec(&self) -> Result<PathBuf, String>;
+    /// Where `ps4-pkg-tool` is: the program the intent names (`[import.tools] ps4-pkg-tool`) when
+    /// it does, else the one on `PATH`. The reason when there is none.
+    fn ps4_pkg_tool(&self, configured: Option<&Path>) -> Result<PathBuf, String>;
     /// The version of an RPCS3 install, read by running it as `import` does. No default: a
     /// test double that forgot it would start the program.
     fn rpcs3_version(
@@ -65,6 +69,9 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check
         }
         if system == crate::import::ps3::SYSTEM {
             checks.extend(super::import_ps3::checks(machine));
+        }
+        if system == crate::import::ps4::SYSTEM {
+            checks.extend(super::import_ps4::checks(machine, intent, &home));
         }
     }
     checks.push(match machine.import.seven_zip() {

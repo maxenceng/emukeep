@@ -169,7 +169,7 @@ fn an_unknown_key_under_switch_or_tools_is_refused_with_its_place() {
         "{problems:?}"
     );
     assert!(
-        problems[1].contains("unknown key `nsp` in [import.tools]: expected nsz"),
+        problems[1].contains("unknown key `nsp` in [import.tools]: expected nsz or ps4-pkg-tool"),
         "{problems:?}"
     );
 }
@@ -206,4 +206,36 @@ fn the_nsz_program_is_the_path_with_the_home_in_place_of_a_leading_tilde() {
     assert_eq!(under_home.nsz_program(home), Some("/h/bin/nsz".into()));
     assert_eq!(absolute.nsz_program(home), Some("/opt/nsz".into()));
     assert_eq!(load_shared("").expect("loads").nsz_program(home), None);
+}
+
+#[test]
+fn the_ps4_pkg_tool_defaults_to_path_and_is_read_from_the_tools_table() {
+    let home = std::path::Path::new("/h");
+    let none = load_shared("").expect("loads");
+    let under_home =
+        load_shared("[import.tools]\nps4-pkg-tool = \"~/bin/ps4-pkg-tool\"\n").expect("loads");
+    let absolute =
+        load_shared("[import.tools]\nps4-pkg-tool = \"/opt/p/ps4-pkg-tool\"\n").expect("loads");
+
+    assert_eq!(none.ps4_pkg_tool_program(home), None);
+    assert_eq!(
+        under_home.ps4_pkg_tool_program(home),
+        Some("/h/bin/ps4-pkg-tool".into())
+    );
+    assert_eq!(
+        absolute.ps4_pkg_tool_program(home),
+        Some("/opt/p/ps4-pkg-tool".into())
+    );
+}
+
+#[test]
+fn a_relative_ps4_pkg_tool_path_is_refused_with_its_place() {
+    let problems = refused("[import.tools]\nps4-pkg-tool = \"bin/tool\"\n");
+
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(problems[0].contains("emukeep.toml:2"), "{problems:?}");
+    assert!(
+        problems[0].contains("`ps4-pkg-tool` names `bin/tool`: a path must start with / or ~/"),
+        "{problems:?}"
+    );
 }
