@@ -19,6 +19,12 @@ pub(super) struct Contents {
     pub dumps: Vec<PathBuf>,
 }
 
+impl Contents {
+    pub(super) fn count(&self) -> usize {
+        self.images.len() + self.folders.len() + self.dumps.len()
+    }
+}
+
 fn is_image(path: &Path) -> bool {
     path.extension().is_some_and(|extension| {
         IMAGES

@@ -6,10 +6,15 @@
 //! which `cemu -t` starts. A NUS dump (`title.tmd` and `.app` files) cannot live in the MLC: it
 //! goes whole to Cemu's first game path. emukeep never writes Cemu's settings or ES-DE's systems.
 
+mod entry;
 mod facts;
+mod folder;
 mod found;
 mod image;
+mod place;
+mod put;
 mod title;
+mod version;
 
 pub use facts::{CemuFacts, ENTRY_EXTENSION, Facts, SYSTEM, facts_of};
 
@@ -43,22 +48,32 @@ impl WiiuImporter {
 }
 
 impl Importer for WiiuImporter {
-    fn import(&self, tree: &Path, _title: &str, interrupted: &dyn Fn() -> bool) -> Vec<Found> {
+    fn import(&self, tree: &Path, title: &str, interrupted: &dyn Fn() -> bool) -> Vec<Found> {
         let contents = match found::contents(tree) {
             Ok(contents) => contents,
             Err(reason) => return vec![fail(tree, reason)],
         };
         let job = Job {
             importer: self,
+            title,
+            single: contents.count() == 1,
             interrupted,
         };
         let mut found = Vec::new();
-        for image in &contents.images {
+        let units = contents
+            .folders
+            .iter()
+            .map(|folder| (folder, Kind::Folder))
+            .chain(contents.images.iter().map(|image| (image, Kind::Image)));
+        for (path, kind) in units {
             if interrupted() {
                 found.push(Found::Interrupted);
                 break;
             }
-            found.extend(job.image(image));
+            found.extend(match kind {
+                Kind::Folder => job.folder(path),
+                Kind::Image => job.image(path),
+            });
         }
         found
     }
@@ -76,9 +91,19 @@ impl Importer for WiiuImporter {
     }
 }
 
+/// What a unit of the tree is.
+enum Kind {
+    Folder,
+    Image,
+}
+
 /// One tree being imported.
 struct Job<'a> {
     importer: &'a WiiuImporter,
+    /// The name the download goes by, cleaned.
+    title: &'a str,
+    /// Whether the tree holds one thing, which then names a game that has no name of its own.
+    single: bool,
     interrupted: &'a dyn Fn() -> bool,
 }
 
