@@ -200,6 +200,22 @@ fn a_wiiu_system_that_does_not_list_wiiu_is_a_warning_naming_the_custom_system_f
 }
 
 #[test]
+fn a_wiiu_system_with_no_title_id_command_is_a_warning_naming_the_command() {
+    let (fixture, home) = setup();
+    home.without_the_title_id_command();
+
+    let report = examine(&fixture, &home);
+
+    let check = named(&report, "ES-DE extension: .wiiu");
+    assert_eq!(check.status, Status::Warning, "{check:?}");
+    assert!(
+        check.detail.contains("\"Cemu title id (emukeep)\""),
+        "{check:?}"
+    );
+    assert!(goes(&report));
+}
+
+#[test]
 fn without_es_de_the_extension_check_is_a_warning_with_the_reason() {
     let (fixture, home) = setup();
     std::fs::remove_dir_all(home.path("ES-DE")).expect("remove");

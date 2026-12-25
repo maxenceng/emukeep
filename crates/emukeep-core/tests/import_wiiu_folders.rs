@@ -284,6 +284,45 @@ fn when_es_des_wiiu_system_does_not_list_wiiu_a_base_game_fails_whole_and_update
 }
 
 #[test]
+fn a_base_games_entry_names_the_title_id_command_in_the_game_list_and_an_update_adds_nothing() {
+    let home = WiiuHome::new();
+    let game = home.folder_download("game", GAME, 32, "G", true);
+    let update = home.folder_download("update", UPDATE, 48, "G", true);
+
+    imported(&home.import(&game, "game"));
+    let list = home.gamelist();
+    assert!(list.contains("<path>./G.wiiu</path>"), "{list}");
+    assert!(list.contains("<name>G</name>"), "{list}");
+    assert!(
+        list.contains("<altemulator>Cemu title id (emukeep)</altemulator>"),
+        "{list}"
+    );
+    assert!(
+        !list.contains("<alternativeEmulator>"),
+        "the system's own default is left as it is: {list}"
+    );
+
+    imported(&home.import(&update, "update"));
+    assert_eq!(home.gamelist(), list);
+}
+
+#[test]
+fn a_wiiu_system_with_no_title_id_command_fails_a_base_game_whole_and_updates_still_install() {
+    let home = WiiuHome::new();
+    home.without_the_title_id_command();
+    let game = home.folder_download("game", GAME, 32, "G", true);
+    let update = home.folder_download("update", UPDATE, 16, "G", true);
+
+    let found = home.import(&game, "game");
+    let reason = failed(&found);
+    assert!(reason.contains("\"Cemu title id (emukeep)\""), "{reason}");
+    assert!(game.exists());
+    assert!(!home.path("mlc01/usr/title/00050000").exists());
+    assert!(home.names("roms/wiiu").is_empty(), "no entry written");
+    imported(&home.import(&update, "update"));
+}
+
+#[test]
 fn without_cemu_or_with_unreadable_settings_a_folder_fails_with_the_reason_and_an_image_still_imports()
  {
     let home = WiiuHome::new();

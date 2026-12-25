@@ -6,6 +6,7 @@
 use std::path::PathBuf;
 
 use super::entry;
+use super::facts::BY_TITLE_ID;
 use super::put::{Stopped, make_folders, put_new, put_over};
 use super::title::Title;
 use super::version::{Against, against};
@@ -47,7 +48,7 @@ pub(super) struct Target {
 impl Job<'_> {
     /// The reason a base game cannot be given an entry, or the folder and list it is written in.
     pub(super) fn entry_library(&self) -> Result<Library, String> {
-        if let Some(why) = self.facts().missing_entry_extension() {
+        if let Some(why) = self.facts().missing_entry_support() {
             return Err(why);
         }
         Library::of(super::SYSTEM, &self.facts().rom)
@@ -195,6 +196,7 @@ impl Job<'_> {
         };
         let stem = library.free_stem(&name, &[super::SYSTEM]);
         let file = library.write_serial(&stem, one.title.id.as_str(), journal)?;
+        library.add_entry(&file, &stem, BY_TITLE_ID, journal)?;
         Ok(Entry::Written(file))
     }
 

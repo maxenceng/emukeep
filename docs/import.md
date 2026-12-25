@@ -294,21 +294,27 @@ without it.
 - **NUS dumps.** A folder holding `title.tmd` and `.app` files is encrypted and cannot live in the
   MLC: it is moved whole to Cemu's first game path, under its own name. Its title id is the
   big-endian `u64` at `0x18C` of `title.tmd` and its version the `u16` at `0x1DC`. A dump with no
-  `title.tik` fails (Cemu cannot read it without), as does Cemu with no game path. The installed
-  dump of the title is looked for anywhere under the game path, as Cemu scans it.
+  `title.tik` fails (Cemu cannot read it without), as does Cemu with no game path.
 - **Base games get an entry.** A base game, from the MLC or a dump, is given `<Title>.wiiu` in
-  ES-DE's `wiiu` folder holding its title id, which `cemu -t` starts. `<Title>` is `longname_en` of
+  ES-DE's `wiiu` folder holding its title id, and a game list entry naming the command
+  `Cemu title id (emukeep)`, which starts it with `cemu -t`; the system's default command is left
+  as it is, so images keep starting with it. `<Title>` is `longname_en` of
   `meta/meta.xml` (lines joined with a space, characters a file name cannot hold removed), else the
   cleaned name of the item, with ` (2)`, ` (3)` added when the name is taken. No entry is written
   when a `.wiiu` file there already holds the title id. ES-DE's own `wiiu` system does not list
   `.wiiu`, so the entry shows only under a custom system that does: [the example
   pair](examples/es-de/files/es_systems.xml) has one, placed with `[frontend.esde] place`
-  ([launch](launch.md#es-de)). When the active `wiiu` system does not list `.wiiu`, a base game
-  fails whole, nothing installed, and the reason names `.wiiu` and `~/ES-DE/custom_systems/es_systems.xml`;
-  updates, DLC and images still import.
+  ([launch](launch.md#es-de)). When the active `wiiu` system does not list `.wiiu`, or has no
+  `Cemu title id (emukeep)` command, a base game fails whole, nothing installed, and the reason
+  names what is missing and `~/ES-DE/custom_systems/es_systems.xml`; updates, DLC and images still
+  import.
 
-**Already in the library.** Updates, DLC and base games are judged by version against the title
-installed in the MLC (or the dump in the game path): a newer version replaces it, the new folder
+**Already in the library.** Updates, DLC and base games are judged by version against every
+storage Cemu reads, since Cemu uses the highest version it finds: the MLC and each game path,
+searched below for NUS dumps and decrypted folders. A title no newer than a copy in any of them is
+already in the library, the log naming where it is installed. Otherwise it goes where it belongs
+and a copy in another storage is left alone. Where it goes, the title installed there (in the MLC,
+or a dump under the first game path; a dump replaces only a dump) is replaced by a newer version, the new folder
 brought beside the old, the old renamed `<last 8 hex> (replaced v<N>)` and sent to the Trash once
 the item is done (for a dump, in the folder it was in); the same version is already in the library,
 and so is an older one, the log saying `v<N> is installed`. Both send their source to the Trash.
@@ -316,8 +322,9 @@ Nothing is deleted. An installed title whose version cannot be read keeps it, an
 fails with the reason. A base game installed with no entry gets only the entry. Two versions of a
 title in one item are judged one after the other, each from what the one before left on disk.
 
-**Held.** While Cemu runs the items stay in the watch folder: replacing a title it has open would
-break it. A machine with no Cemu holds nothing.
+**Held.** While Cemu or ES-DE runs the items stay in the watch folder: replacing a title Cemu has
+open would break it, and ES-DE writes its game lists when it quits, over the entry a base game is
+given. A machine with no Cemu holds nothing.
 
 Each item is imported whole or left as it was, including when the run is interrupted: a moved
 folder is moved back, a written entry is removed, a replaced title is put back, and folders made
@@ -346,5 +353,6 @@ naming it when missing: packages fail and extracted folders still import). These
 without one, PS4 items wait in their watch folder, and other systems still go. When `wiiu` is
 watched it reports Cemu's MLC (there and writable: decrypted folders fail without it), Cemu's game
 path (set, there and writable: NUS dumps fail without it) and whether ES-DE's `wiiu` system lists
-`.wiiu` (base games fail without it, the check names `~/ES-DE/custom_systems/es_systems.xml`). Each
+`.wiiu` and has a `Cemu title id (emukeep)` command (base games fail without them, the check names
+`~/ES-DE/custom_systems/es_systems.xml`). Each
 is a warning, never missing: image files and every other system still import.

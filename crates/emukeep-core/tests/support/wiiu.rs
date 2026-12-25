@@ -19,7 +19,7 @@ pub struct WiiuHome {
 }
 
 /// A custom `wiiu` system as the example ships it, listing `.wiiu` and not `.tmd`.
-const CUSTOM_SYSTEM: &str = "<systemList><system><name>wiiu</name><fullname>Nintendo Wii U</fullname><path>%ROMPATH%/wiiu</path><extension>.rpx .RPX .wua .WUA .wud .WUD .wuhb .WUHB .wux .WUX .wiiu .WIIU</extension><command label=\"Cemu (emukeep)\">emukeep launch cemu -- -f -g %ROM%</command><platform>wiiu</platform><theme>wiiu</theme></system></systemList>";
+const CUSTOM_SYSTEM: &str = "<systemList><system><name>wiiu</name><fullname>Nintendo Wii U</fullname><path>%ROMPATH%/wiiu</path><extension>.rpx .RPX .wua .WUA .wud .WUD .wuhb .WUHB .wux .WUX .wiiu .WIIU</extension><command label=\"Cemu (emukeep)\">emukeep launch cemu -- -f -g %ROM%</command><command label=\"Cemu title id (emukeep)\">emukeep launch cemu -- -f -t %INJECT%=%BASENAME%.wiiu</command><platform>wiiu</platform><theme>wiiu</theme></system></systemList>";
 
 /// The title id of the base game the fixtures use, and the folders it and its update live in.
 pub const GAME: &str = "0005000010101c00";
@@ -104,6 +104,17 @@ impl WiiuHome {
     /// ES-DE's `wiiu` system is the one it ships, which does not list `.wiiu`.
     pub fn without_the_custom_system(&self) {
         fs::remove_file(self.path("ES-DE/custom_systems/es_systems.xml")).expect("remove");
+    }
+
+    /// ES-DE's custom `wiiu` system lists `.wiiu` but has no command to start one by its title id.
+    pub fn without_the_title_id_command(&self) {
+        let system = CUSTOM_SYSTEM.replace("label=\"Cemu title id (emukeep)\"", "label=\"Other\"");
+        self.write("ES-DE/custom_systems/es_systems.xml", &system);
+    }
+
+    /// ES-DE's game list of the `wiiu` system.
+    pub fn gamelist(&self) -> String {
+        self.read("ES-DE/gamelists/wiiu/gamelist.xml")
     }
 
     pub fn registry(&self) -> AdapterRegistry {

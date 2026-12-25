@@ -10,7 +10,7 @@ use std::path::Path;
 use rustix::fs::{Access, access};
 
 use super::{Check, Machine, Status};
-use crate::import::wiiu::{ENTRY_EXTENSION, Facts, facts_of};
+use crate::import::wiiu::{BY_TITLE_ID, ENTRY_EXTENSION, Facts, facts_of};
 
 pub(super) fn checks(machine: &Machine<'_>) -> Vec<Check> {
     let facts = facts_of(
@@ -71,20 +71,20 @@ fn game_path(facts: &Facts) -> Check {
 
 fn entry_extension(facts: &Facts) -> Check {
     let name = format!("ES-DE extension: {ENTRY_EXTENSION}");
-    match facts.missing_entry_extension() {
+    match facts.missing_entry_support() {
         Some(why) => Check::new(
             name,
             Status::Warning,
             format!("{why}: base games will fail, and updates, DLC and images still import"),
         )
         .fix(format!(
-            "place a wiiu system that lists {ENTRY_EXTENSION} in {}: docs/examples/es-de has one",
+            "place a wiiu system that lists {ENTRY_EXTENSION} and has a \"{BY_TITLE_ID}\" command in {}: docs/examples/es-de has one",
             crate::adapters::CUSTOM_SYSTEMS_FILE
         )),
         None => Check::new(
             name,
             Status::Ready,
-            format!("ES-DE's wiiu system lists {ENTRY_EXTENSION}"),
+            format!("ES-DE's wiiu system lists {ENTRY_EXTENSION} and has \"{BY_TITLE_ID}\""),
         ),
     }
 }

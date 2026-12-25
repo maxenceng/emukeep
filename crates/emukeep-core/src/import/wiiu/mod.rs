@@ -18,7 +18,7 @@ mod put;
 mod title;
 mod version;
 
-pub use facts::{CemuFacts, ENTRY_EXTENSION, Facts, SYSTEM, facts_of};
+pub use facts::{BY_TITLE_ID, CemuFacts, ENTRY_EXTENSION, Facts, SYSTEM, facts_of};
 
 use std::cell::OnceCell;
 use std::path::Path;
@@ -82,16 +82,24 @@ impl Importer for WiiuImporter {
         found
     }
 
-    /// Cemu is running: replacing a title it has open would break it.
+    /// Cemu is running, and replacing a title it has open would break it; or ES-DE is, which
+    /// writes its game lists when it quits over the entry a base game is given.
     fn held(&self) -> Option<String> {
-        match self.registry.cemu().is_running(self.processes.as_ref()) {
-            RunState::Running => Some("Cemu is running".to_owned()),
-            RunState::CannotList => Some(
-                "the running programs cannot be listed, so whether Cemu is running is not known"
-                    .to_owned(),
+        let esde = self.registry.esde();
+        let checks = [
+            ("ES-DE", Adapter::is_running(&esde, self.processes.as_ref())),
+            (
+                "Cemu",
+                self.registry.cemu().is_running(self.processes.as_ref()),
             ),
+        ];
+        checks.into_iter().find_map(|(name, state)| match state {
+            RunState::Running => Some(format!("{name} is running")),
+            RunState::CannotList => Some(format!(
+                "the running programs cannot be listed, so whether {name} is running is not known"
+            )),
             RunState::NotRunning | RunState::Undeclared => None,
-        }
+        })
     }
 }
 

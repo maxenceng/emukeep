@@ -12,6 +12,11 @@ pub const SYSTEM: &str = "wiiu";
 /// The extension of the `.wiiu` entries a base game gets, which only a custom ES-DE system lists.
 pub const ENTRY_EXTENSION: &str = ".wiiu";
 
+/// The command a `.wiiu` entry is started with, which the game list names for each entry, so the
+/// system's own default (an image, by `%ROM%`) is left as it is. It is the label of the example
+/// system in `docs/examples/es-de`.
+pub const BY_TITLE_ID: &str = "Cemu title id (emukeep)";
+
 /// Cemu's side of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CemuFacts {
@@ -60,16 +65,21 @@ pub fn facts_of(esde: Option<&EsDeAdapter>, cemu: Option<&CemuAdapter>) -> Facts
 
 impl Facts {
     /// Why a base game cannot be given its `.wiiu` entry, when it cannot: ES-DE has no `wiiu`
-    /// system, or the system does not list `.wiiu`.
-    pub fn missing_entry_extension(&self) -> Option<String> {
+    /// system, or the system does not list `.wiiu` or has no command to start one by its title id.
+    pub fn missing_entry_support(&self) -> Option<String> {
         if let Err(why) = &self.rom.roms {
             return Some(why.clone());
         }
-        if self.rom.extensions.iter().any(|e| e == ENTRY_EXTENSION) {
-            return None;
+        if !self.rom.extensions.iter().any(|e| e == ENTRY_EXTENSION) {
+            return Some(format!(
+                "ES-DE's wiiu system does not list {ENTRY_EXTENSION}: place a custom wiiu system that does with a file in {CUSTOM_SYSTEMS_FILE}"
+            ));
         }
-        Some(format!(
-            "ES-DE's wiiu system does not list {ENTRY_EXTENSION}: place a custom wiiu system that does with a file in {CUSTOM_SYSTEMS_FILE}"
-        ))
+        if !self.rom.commands.iter().any(|label| label == BY_TITLE_ID) {
+            return Some(format!(
+                "ES-DE's wiiu system has no \"{BY_TITLE_ID}\" command to start a {ENTRY_EXTENSION} entry with: add it with a system in {CUSTOM_SYSTEMS_FILE}"
+            ));
+        }
+        None
     }
 }

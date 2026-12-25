@@ -1,5 +1,5 @@
 //! A Cemu that runs holds Wii U items in the watch folder, whole: a title it has open must not be
-//! replaced under it. A machine with no Cemu holds nothing: an image still imports, and a folder
+//! replaced under it. So does ES-DE, which writes its game lists over a new entry when it quits. A machine with no Cemu holds nothing: an image still imports, and a folder
 //! fails with the reason.
 
 mod support;
@@ -24,6 +24,16 @@ fn nothing_running_holds_nothing_and_cemu_running_holds_the_items() {
     assert_eq!(
         held(&home, vec!["cemu"]).as_deref(),
         Some("Cemu is running")
+    );
+}
+
+#[test]
+fn es_de_running_holds_the_items() {
+    let home = WiiuHome::new();
+
+    assert_eq!(
+        held(&home, vec!["es-de"]).as_deref(),
+        Some("ES-DE is running")
     );
 }
 
