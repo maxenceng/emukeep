@@ -64,18 +64,18 @@ impl Importer for WiiuImporter {
         let units = contents
             .folders
             .iter()
-            .map(|folder| (folder, Kind::Folder))
-            .chain(contents.dumps.iter().map(|dump| (dump, Kind::Dump)))
-            .chain(contents.images.iter().map(|image| (image, Kind::Image)));
-        for (path, kind) in units {
+            .map(|folder| (folder, Unit::Folder))
+            .chain(contents.dumps.iter().map(|dump| (dump, Unit::Dump)))
+            .chain(contents.images.iter().map(|image| (image, Unit::Image)));
+        for (path, unit) in units {
             if interrupted() {
                 found.push(Found::Interrupted);
                 break;
             }
-            found.extend(match kind {
-                Kind::Folder => job.folder(path),
-                Kind::Dump => job.dump(path),
-                Kind::Image => job.image(path),
+            found.extend(match unit {
+                Unit::Folder => job.folder(path),
+                Unit::Dump => job.dump(path),
+                Unit::Image => job.image(path),
             });
         }
         found
@@ -95,7 +95,7 @@ impl Importer for WiiuImporter {
 }
 
 /// What a unit of the tree is.
-enum Kind {
+enum Unit {
     Folder,
     Dump,
     Image,

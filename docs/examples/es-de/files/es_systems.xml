@@ -27,11 +27,21 @@
     <platform>wii</platform>
     <theme>wii</theme>
   </system>
+  <!--
+    Wii U. `emukeep import` gives each base game it installs a `<Title>.wiiu` file holding the
+    game's title id; the first command starts it with `cemu -t <that id>` (ES-DE injects the file's
+    content for %INJECT%). ES-DE's own wiiu system does not list `.wiiu`, so this system is what
+    makes those games show. `.tmd` is left out on purpose: a NUS dump kept in a
+    folder ES-DE lists has a title.tmd, which would list the dump once more beside its `.wiiu`.
+    Images (.wua, .wud, .wux, .wuhb) and unpacked .rpx files are started with the second command:
+    pick it for those games in ES-DE (alternative emulator). emukeep never writes this file.
+  -->
   <system>
     <name>wiiu</name>
     <fullname>Nintendo Wii U</fullname>
     <path>%ROMPATH%/wiiu</path>
-    <extension>.elf .ELF .rpx .RPX .tmd .TMD .wua .WUA .wud .WUD .wuhb .WUHB .wux .WUX</extension>
+    <extension>.elf .ELF .rpx .RPX .wiiu .WIIU .wua .WUA .wud .WUD .wuhb .WUHB .wux .WUX</extension>
+    <command label="Cemu title id (emukeep)">%EMULATOR_EMUKEEP% launch cemu -- -f -t %INJECT%=%BASENAME%.wiiu</command>
     <command label="Cemu (emukeep)">%EMULATOR_EMUKEEP% launch cemu -- -f -g %ROM%</command>
     <platform>wiiu</platform>
     <theme>wiiu</theme>

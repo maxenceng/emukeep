@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::Path;
 
-use super::place::{Described, Target};
+use super::place::{Described, Installed, Target};
 use super::put::entry_named;
 use super::title::{Kind, TitleId, from_app_xml, long_name};
 use super::{Job, fail};
@@ -93,7 +93,7 @@ fn target(mlc: &Path, id: &TitleId) -> Result<Target, String> {
                 })
                 .and_then(|text| from_app_xml(&text))
                 .map(|title| title.version);
-            (path, version)
+            Installed { path, version }
         }),
         parent,
     })

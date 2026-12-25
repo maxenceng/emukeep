@@ -145,6 +145,12 @@ system a command that goes through it. They are intent content files: copy the f
 intent dir (or merge its `emukeep.toml`) and `emukeep apply esde` places them in
 `~/ES-DE/custom_systems/`.
 
+The example's `wiiu` system lists `.wiiu`, the title id files `emukeep import` writes for Wii U base
+games, and starts them with `cemu -t` through ES-DE's `%INJECT%`; its second command starts an
+image (`.wua`, `.wud`, `.wux`, `.wuhb`) or an unpacked `.rpx` with `-g`, so pick it for those games
+in ES-DE (alternative emulator). `.tmd` is not listed, so a NUS dump kept in a folder ES-DE lists
+is not shown once for each of its files.
+
 ES-DE takes a system defined in `custom_systems/` whole in place of the one it ships, so the pair
 lists the systems it defines in full: change the extensions, paths and commands to the ES-DE you run
 and keep the systems you use. Steam shortcuts (Steam ROM Manager's) and `.desktop` entries are not

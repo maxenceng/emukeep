@@ -4,9 +4,9 @@
 //! with its `title.tik`.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use super::place::{Described, Target};
+use super::place::{Described, Installed, Target};
 use super::title::{Kind, TitleId, from_tmd};
 use super::{Job, fail};
 use crate::import::pass::Found;
@@ -84,10 +84,7 @@ fn target(game_path: &Path, folder: &Path, id: &TitleId) -> Result<Target, Strin
 /// The dump of `id` that is anywhere under `game_path`, as Cemu scans it, and its version. A
 /// folder that cannot be read is the reason: the dump could be in it. A `title.tmd` that is
 /// no title's (it is too short, or another kind of file) is not looked at again.
-fn installed_dump(
-    game_path: &Path,
-    id: &TitleId,
-) -> Result<Option<(PathBuf, Result<u32, String>)>, String> {
+fn installed_dump(game_path: &Path, id: &TitleId) -> Result<Option<Installed>, String> {
     let mut pending = vec![game_path.to_owned()];
     while let Some(folder) = pending.pop() {
         let unreadable =
@@ -97,7 +94,12 @@ fn installed_dump(
             let bytes =
                 fs::read(&tmd).map_err(|err| format!("{} cannot be read: {err}", tmd.display()))?;
             match from_tmd(&bytes) {
-                Ok(title) if &title.id == id => return Ok(Some((folder, Ok(title.version)))),
+                Ok(title) if &title.id == id => {
+                    return Ok(Some(Installed {
+                        path: folder,
+                        version: Ok(title.version),
+                    }));
+                }
                 _ => {}
             }
             continue;

@@ -101,3 +101,43 @@ fn no_command_goes_through_emudecks_launchers_and_every_one_goes_through_emukeep
     }
     assert!(example("files/es_find_rules.xml").contains("<emulator name=\"EMUKEEP\">"));
 }
+
+/// The `<system>` of `name` in the example, as text.
+fn system(name: &str) -> String {
+    let systems = example("files/es_systems.xml");
+    let from = systems
+        .find(&format!("<name>{name}</name>"))
+        .expect("the system is there");
+    let start = systems[..from].rfind("<system>").expect("its start");
+    let end = from + systems[from..].find("</system>").expect("its end");
+    systems[start..end].to_owned()
+}
+
+#[test]
+fn the_wiiu_system_lists_wiiu_files_and_not_tmd_and_starts_one_by_the_title_id_it_holds() {
+    let wiiu = system("wiiu");
+
+    let extensions = wiiu
+        .split("<extension>")
+        .nth(1)
+        .and_then(|rest| rest.split("</extension>").next())
+        .expect("its extensions")
+        .to_lowercase();
+    let listed: Vec<&str> = extensions.split_whitespace().collect();
+    assert!(listed.contains(&".wiiu"), "{extensions}");
+    assert!(
+        !listed.contains(&".tmd"),
+        "a NUS dump in ES-DE's folder would be listed once for each of its files: {extensions}"
+    );
+    for image in [".wua", ".wud", ".wux", ".wuhb"] {
+        assert!(listed.contains(&image), "{image}");
+    }
+    assert!(
+        wiiu.contains("%EMULATOR_EMUKEEP% launch cemu -- -f -t %INJECT%=%BASENAME%.wiiu</command>"),
+        "{wiiu}"
+    );
+    assert!(
+        wiiu.contains("%EMULATOR_EMUKEEP% launch cemu -- -f -g %ROM%</command>"),
+        "an image is started by its path: {wiiu}"
+    );
+}

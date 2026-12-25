@@ -24,14 +24,20 @@ pub(super) struct Described {
     pub long_name: Option<String>,
 }
 
+/// The title as it is installed.
+pub(super) struct Installed {
+    pub path: PathBuf,
+    /// Its version, or why that cannot be read.
+    pub version: Result<u32, String>,
+}
+
 /// Where a title goes, and what is there already.
 pub(super) struct Target {
     /// The folder the title's own folder is made in.
     pub parent: PathBuf,
     /// Where a title not installed goes.
     pub destination: PathBuf,
-    /// The installed folder of the title, and its version or why that cannot be read.
-    pub installed: Option<(PathBuf, Result<u32, String>)>,
+    pub installed: Option<Installed>,
 }
 
 impl Job<'_> {
@@ -61,7 +67,7 @@ impl Job<'_> {
         let installed = target
             .installed
             .as_ref()
-            .map(|(path, version)| version.clone().map(|version| (path, version)));
+            .map(|one| one.version.clone().map(|version| (&one.path, version)));
         let mut already = false;
         let (how, superseded) = match installed {
             None => {
