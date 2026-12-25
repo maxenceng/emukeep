@@ -35,6 +35,7 @@ mod game;
 mod ini;
 mod installs;
 mod keys;
+mod prune;
 mod layout;
 mod pnach;
 
@@ -131,6 +132,10 @@ impl Adapter for Pcsx2Adapter {
 
     fn game_settings(&self) -> GameSettings {
         GameSettings::One(GAME_FILE)
+    }
+
+    fn per_game_files(&self, install: &Install) -> Result<Option<super::PerGame>, AdapterError> {
+        self.prune_files(install)
     }
 
     fn open_game(

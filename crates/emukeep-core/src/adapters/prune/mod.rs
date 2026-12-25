@@ -106,6 +106,9 @@ pub enum Whole {
 
 use std::path::Path;
 
+mod ini;
+pub(super) use ini::{IniGames, ini_games};
+
 use super::adapter::{AdapterError, read_file};
 
 /// The text of a file, `None` when it is not there. A file that is there and cannot be read is an
