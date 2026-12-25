@@ -124,6 +124,14 @@ impl Codec for GameProfile {
     fn render(&self) -> &str {
         self.inner.render()
     }
+
+    fn keys(&self) -> Vec<NativeKey> {
+        self.inner.keys()
+    }
+
+    fn holds_settings(&self) -> bool {
+        self.inner.holds_settings()
+    }
 }
 
 #[cfg(test)]
