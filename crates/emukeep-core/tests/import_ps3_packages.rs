@@ -499,17 +499,20 @@ fn a_licence_alone_is_copied_where_rpcs3_reads_it_and_a_short_one_fails() {
 }
 
 #[test]
-fn without_rpcs3_a_package_fails_naming_it() {
+fn without_rpcs3_the_items_wait_and_the_reason_names_it() {
     let home = Ps3Home::new();
     home.without_rpcs3();
-    let path = home.download("Game.pkg", &pkg(ID, Some(GAME_EXEC), false));
 
-    let found = home.import(options(), &path, "Game");
+    let why = home.importer(options()).held().expect("held");
 
-    assert!(
-        matches!(found.as_slice(), [Found::Failed { reason, .. }] if reason.contains("RPCS3 was not found")),
-        "{found:?}"
-    );
+    assert!(why.contains("RPCS3 was not found"), "{why}");
+}
+
+#[test]
+fn with_rpcs3_and_nothing_running_nothing_waits() {
+    let home = Ps3Home::new();
+
+    assert_eq!(home.importer(options()).held(), None);
 }
 
 #[test]

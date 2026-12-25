@@ -120,9 +120,10 @@ impl Importer for Ps4Importer {
         })
     }
 
-    /// A base game before an update: an item that is an extracted update comes after the rest.
+    /// A base game before an update: an item holding only updates, extracted or packaged, comes
+    /// after the rest.
     fn order(&self, item: &Path) -> u8 {
-        u8::from(place::is_update_folder(item))
+        u8::from(found::is_update_item(item))
     }
 }
 

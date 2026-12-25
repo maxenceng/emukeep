@@ -8,7 +8,7 @@
 //! the tool's last line, and the scratch folder goes.
 
 use std::fs::{self, File};
-use std::io::Read as _;
+use std::io::{Read as _, Seek as _, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -16,6 +16,7 @@ use super::found::is_extracted;
 use super::place::Unit;
 use super::{Job, fail};
 use crate::import::pass::{Found, SCRATCH_PREFIX};
+use crate::import::sfo::Sfo;
 use crate::import::tool::{self, Ran};
 
 /// Free space an extraction needs on top of 1.1 times the package: a gibibyte.
@@ -41,6 +42,45 @@ fn check_header(path: &Path) -> Result<(), String> {
         Some(b"\x7FPKG") if read == 4 => Err("this is a PS3 package, not PS4".to_owned()),
         _ => Err("not a PS4 package (no \\x7FCNT header)".to_owned()),
     }
+}
+
+/// The entry id of `param.sfo` in a package's entry table.
+const SFO_ENTRY: u32 = 0x1000;
+/// More entries than a package has, so a damaged count is not read for long.
+const MOST_ENTRIES: u32 = 4096;
+/// More than a `param.sfo` holds.
+const MOST_SFO: u32 = 64 * 1024;
+
+/// The `CATEGORY` of the `param.sfo` a package carries in its entry table, read without
+/// extracting it (as shadPS4's own reader did, before it dropped packages): the entry count at
+/// `0x10` and the table's offset at `0x18`, big-endian; each entry 32 bytes of id, name offset,
+/// two flags, offset and size; `param.sfo` is entry `0x1000`, stored as it is. Only orders items:
+/// a package whose category cannot be read keeps its place by name.
+pub(super) fn category(path: &Path) -> Option<String> {
+    check_header(path).ok()?;
+    let mut file = File::open(path).ok()?;
+    let mut word = |at: u64| -> Option<u32> {
+        let mut bytes = [0u8; 4];
+        file.seek(SeekFrom::Start(at)).ok()?;
+        file.read_exact(&mut bytes).ok()?;
+        Some(u32::from_be_bytes(bytes))
+    };
+    let count = word(0x10)?;
+    let table = u64::from(word(0x18)?);
+    if count > MOST_ENTRIES {
+        return None;
+    }
+    let (offset, size) = (0..u64::from(count)).find_map(|i| {
+        let entry = table + i * 32;
+        (word(entry)? == SFO_ENTRY).then(|| Some((word(entry + 16)?, word(entry + 20)?)))?
+    })?;
+    if size > MOST_SFO {
+        return None;
+    }
+    let mut bytes = vec![0u8; usize::try_from(size).ok()?];
+    file.seek(SeekFrom::Start(u64::from(offset))).ok()?;
+    file.read_exact(&mut bytes).ok()?;
+    Sfo::parse(&bytes).ok()?.category().map(str::to_owned)
 }
 
 impl Job<'_> {
@@ -164,4 +204,51 @@ fn extracted_in(scratch: &Path) -> Result<Vec<PathBuf>, String> {
     }
     found.sort();
     Ok(found)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use emukeep_testkit::ps4::{GAME, UPDATE, param_sfo, pkg, pkg_holding, ps3_pkg};
+
+    use super::category;
+
+    fn written(bytes: &[u8]) -> (tempfile::TempDir, std::path::PathBuf) {
+        let dir = tempfile::tempdir().expect("dir");
+        let path = dir.path().join("x.pkg");
+        fs::write(&path, bytes).expect("write");
+        (dir, path)
+    }
+
+    #[test]
+    fn the_category_is_read_from_the_param_sfo_in_the_entry_table() {
+        for kind in [GAME, UPDATE] {
+            let sfo = param_sfo("CUSA03173", kind, "T", None, Some("01.00"));
+            let (_dir, path) = written(&pkg_holding(&sfo, 0x8000));
+            assert_eq!(category(&path).as_deref(), Some(kind));
+        }
+    }
+
+    #[test]
+    fn a_damaged_count_a_cut_table_and_a_ps3_package_give_no_category() {
+        // 0xAB everywhere after the magic: a count far past any package's.
+        let (_d1, damaged) = written(&pkg(0x4000));
+        assert_eq!(category(&damaged), None);
+        let sfo = param_sfo("CUSA03173", UPDATE, "T", None, Some("01.00"));
+        let (_d2, cut) = written(&pkg_holding(&sfo, 0)[..0x1010]);
+        assert_eq!(category(&cut), None);
+        let (_d3, ps3) = written(&ps3_pkg());
+        assert_eq!(category(&ps3), None);
+    }
+
+    #[test]
+    fn a_table_with_no_param_sfo_entry_gives_no_category() {
+        let sfo = param_sfo("CUSA03173", UPDATE, "T", None, Some("01.00"));
+        let mut bytes = pkg_holding(&sfo, 0);
+        // The one entry's id is no longer 0x1000.
+        bytes[0x1000..0x1004].copy_from_slice(&0x1001u32.to_be_bytes());
+        let (_dir, path) = written(&bytes);
+        assert_eq!(category(&path), None);
+    }
 }

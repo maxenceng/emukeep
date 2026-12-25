@@ -26,8 +26,9 @@ importer has returned.
   or name no enabled install dir or no addon dir, no ES-DE `ps4` folder, and ES-DE or shadPS4
   running all hold every PS4 item for the next run: no item is at fault, and a failed item goes to
   the failed folder where the user would have to put it back. The PS3 importer, built earlier,
-  fails each item when RPCS3 is missing instead; the same reasoning would hold there, and the
-  next importer should follow this rule, not that one.
+  failed each item when RPCS3 was missing; the same reasoning holds there, so it now holds its
+  items too when RPCS3 is not found or cannot be read. A missing `dev_hdd0` still fails only the
+  PS3 items installed into it, as disc folders and images do not need it.
 - **The doctor's PS4 checks are warnings,** for the same reason the PS3 ones are: a `missing` check
   stops `import` for every system, and here only PS4 items wait.
 - **shadPS4's settings are read from `config.json`, else `config.toml`,** by the adapter, which
@@ -39,12 +40,16 @@ importer has returned.
   and the old one is returned as `Superseded`, so the pass trashes it once the item is done. An
   interruption before that puts the old one back and trashes nothing, so no interruption can leave
   an install with no update, and no window is longer than two renames.
-- **An importer says in what order its items go** (`Importer::order`), so that a game that is an
-  extracted folder goes before an update that is (or a folder holding only extracted updates),
-  whatever their names, in a watched folder and on
-  the command line. Packages, and archives, cannot be told apart before they are opened: they keep
-  name order across items, and within one item the importer opens every package and extracted
-  folder and places the updates last.
+- **An importer says in what order its items go** (`Importer::order`), so that an item holding
+  only updates goes after the games, whatever their names, in a watched folder and on the command
+  line. An extracted folder's category is read from its `param.sfo`; a package's from the
+  `param.sfo` in its entry table, without extracting it, as shadPS4's own reader did before it
+  dropped packages (the entry count at `0x10`, the table's offset at `0x18`, entry `0x1000`, stored
+  as it is). That layout was read from shadPS4's source, not from a real package; a package whose
+  category cannot be read keeps its place by name, which costs a false "not installed" line at
+  worst. An archive cannot be looked into before it is extracted and keeps name order across items;
+  within one item the importer opens every package and extracted folder and places the updates
+  last.
 - **`TITLE_ID` must be letters and digits,** as it becomes a folder name inside the user's install
   dirs; a `param.sfo` is not trusted to hold no path.
 - **The free space is asked of the filesystem by the command that composes the importer**

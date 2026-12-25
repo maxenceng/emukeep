@@ -56,23 +56,6 @@ pub(super) struct Described {
     pub kind: Kind,
 }
 
-/// Whether `item` is a folder of extracted updates and nothing else (one, or a download folder
-/// holding them), which goes after the games. A package cannot be told before it is opened.
-pub(super) fn is_update_folder(item: &Path) -> bool {
-    if !item.is_dir() {
-        return false;
-    }
-    let Ok(found) = super::found::contents(item) else {
-        return false;
-    };
-    found.packages.is_empty()
-        && !found.folders.is_empty()
-        && found.folders.iter().all(|folder| {
-            Sfo::read(&folder.join("sce_sys/param.sfo"))
-                .is_ok_and(|sfo| sfo.category() == Some("gp"))
-        })
-}
-
 impl Job<'_> {
     /// Reads the folder's `param.sfo`: what it is, or why it cannot be placed.
     pub(super) fn describe(&self, unit: Unit) -> Result<Described, Found> {

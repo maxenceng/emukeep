@@ -33,8 +33,9 @@ whole was a warning.
   RPCS3 also aborts ("should never be run from a temporary location") when its config folder is
   under `/tmp`, after printing the version: the scratch is fine for `--version`, and an install
   uses the user's own folders.
-- **The doctor's RPCS3, `dev_hdd0` and PS3Dec checks are warnings.** Without them each PS3 item
-  fails and goes to the failed folder; Switch and the other systems still import. The ES-DE ROM
+- **The doctor's RPCS3, `dev_hdd0` and PS3Dec checks are warnings.** Without RPCS3 every PS3 item
+  waits in the watch folder (changed with the PS4 importer, ADR 0009); without the others the items
+  needing them fail and go to the failed folder; Switch and the other systems still import. The ES-DE ROM
   folder of a watched system stays missing, as before: ES-DE and EmuDeck make every system's
   folder, so its absence is a broken setup.
 - **An importer can hold its system's items** for the next run (ES-DE or RPCS3 running) and

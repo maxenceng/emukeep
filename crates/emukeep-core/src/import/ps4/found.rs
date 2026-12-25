@@ -5,6 +5,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::import::sfo::Sfo;
+
 /// What is in a tree.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Contents {
@@ -27,6 +29,28 @@ pub(super) fn is_extracted(folder: &Path) -> bool {
 fn is_package(path: &Path) -> bool {
     path.extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("pkg"))
+}
+
+/// Whether `item` holds updates and nothing else: an extracted update, an update package, or a
+/// folder of them. It goes after the games. A package whose category cannot be read, and an
+/// archive, which cannot be looked into before it is extracted, count as no update.
+pub(super) fn is_update_item(item: &Path) -> bool {
+    let Ok(found) = contents(item) else {
+        return false;
+    };
+    let update = |category: Option<String>| category.as_deref() == Some("gp");
+    found.count() > 0
+        && found.folders.iter().all(|folder| {
+            update(
+                Sfo::read(&folder.join("sce_sys/param.sfo"))
+                    .ok()
+                    .and_then(|sfo| sfo.category().map(str::to_owned)),
+            )
+        })
+        && found
+            .packages
+            .iter()
+            .all(|package| update(super::package::category(package)))
 }
 
 /// What `tree` holds. A folder that cannot be read is the reason, so nothing in it is passed over

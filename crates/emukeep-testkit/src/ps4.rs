@@ -47,3 +47,36 @@ pub fn ps3_pkg() -> Vec<u8> {
     out.resize(0x100, 0);
     out
 }
+
+/// Where `pkg_holding` puts its entry table and its `param.sfo`.
+const TABLE: usize = 0x1000;
+const SFO_AT: usize = 0x2000;
+
+/// A PS4 package of `size` bytes (at least enough for what it holds) whose entry table lists one
+/// entry, `param.sfo` (id `0x1000`) holding `sfo`, as shadPS4's reader laid it out: the entry
+/// count at `0x10` and the table's offset at `0x18`, big-endian; each entry 32 bytes of id, name
+/// offset, two flags, offset and size.
+#[must_use]
+pub fn pkg_holding(sfo: &[u8], size: usize) -> Vec<u8> {
+    let mut out = pkg(SFO_AT + sfo.len());
+    out.fill(0);
+    out[..4].copy_from_slice(b"\x7FCNT");
+    out[0x10..0x14].copy_from_slice(&1u32.to_be_bytes());
+    out[0x18..0x1C].copy_from_slice(&u32::try_from(TABLE).expect("fits").to_be_bytes());
+    let entry = [
+        0x1000u32,
+        0,
+        0,
+        0,
+        u32::try_from(SFO_AT).expect("fits"),
+        u32::try_from(sfo.len()).expect("an sfo fits"),
+    ];
+    for (i, word) in entry.iter().enumerate() {
+        out[TABLE + i * 4..TABLE + i * 4 + 4].copy_from_slice(&word.to_be_bytes());
+    }
+    out[SFO_AT..SFO_AT + sfo.len()].copy_from_slice(sfo);
+    if out.len() < size {
+        out.resize(size, 0);
+    }
+    out
+}

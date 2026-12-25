@@ -5,7 +5,7 @@
 mod support;
 
 use emukeep_core::import::pass::Importers;
-use emukeep_testkit::ps4::pkg;
+use emukeep_testkit::ps4::{GAME, UPDATE, param_sfo, pkg, pkg_holding};
 use support::pass::{Rig, fake_7z};
 use support::ps4::{Ps4Home, Tool, settled};
 
@@ -62,6 +62,38 @@ fn a_download_folder_holding_an_extracted_update_is_handed_over_after_the_game()
     home.update_download("A Patch/CUSA03173-patch", ID, "Bloodborne", "01.09");
     let update = home.path("Downloads/ps4/A Patch");
     for item in [&game, &update] {
+        settled(item);
+    }
+
+    let report = rig.go().importers(importers(&home)).run();
+
+    assert_eq!(report.done.len(), 2, "{report:?}");
+    assert!(
+        !report
+            .done
+            .iter()
+            .any(|what| what.contains("not installed")),
+        "{report:?}"
+    );
+    assert!(home.path("games/CUSA03173-UPDATE/eboot.bin").is_file());
+}
+
+#[test]
+fn an_update_package_is_handed_over_after_a_game_package_whatever_the_names() {
+    let rig = Rig::new();
+    let home = Ps4Home::in_home(&rig.home());
+    let game_sfo = param_sfo(ID, GAME, "Bloodborne", None, Some("01.00"));
+    let update_sfo = param_sfo(ID, UPDATE, "Bloodborne", None, Some("01.09"));
+    let game: [(&str, &[u8]); 2] = [("sce_sys/param.sfo", &game_sfo), ("eboot.bin", b"g")];
+    let update: [(&str, &[u8]); 2] = [("sce_sys/param.sfo", &update_sfo), ("eboot.bin", b"u")];
+    home.tool(&Tool::PerPackage(&[
+        ("Bloodborne Patch 1.09.pkg", "Patch", &update),
+        ("Bloodborne.pkg", "Game", &game),
+    ]));
+    // A space sorts before a dot: the patch's name comes first.
+    let patch = home.download("Bloodborne Patch 1.09.pkg", &pkg_holding(&update_sfo, 0));
+    let base = home.download("Bloodborne.pkg", &pkg_holding(&game_sfo, 0));
+    for item in [&patch, &base] {
         settled(item);
     }
 

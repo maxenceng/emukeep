@@ -153,8 +153,8 @@ PS3 games go through RPCS3, the AppImage in `~/Applications` or the Flatpak `net
 its `dev_hdd0` is the one RPCS3's `vfs.yml` names. Import looks for those two only: a `start` or
 `process` that `emulators/rpcs3.toml` declares for `launch` and `apply` (a portable RPCS3
 elsewhere) is not read here, so with one declared, import still installs into the AppImage's or
-the Flatpak's `dev_hdd0`. While ES-DE or RPCS3 runs, PS3 items are left for the next run and the log
-says which program is running; other systems still import. Each item is imported whole or left as it
+the Flatpak's `dev_hdd0`. While ES-DE or RPCS3 runs, or when RPCS3 is not found or cannot be read, PS3 items are left in the
+watch folder for the next run and the log says why; other systems still import. Each item is imported whole or left as it
 was, including when the run is interrupted.
 
 - **Packages.** The `.rap` licences (16 bytes or more) and `.edat` files of the item are copied into
@@ -227,8 +227,9 @@ from its `param.sfo`.
   thing, else the game's `TITLE`, with ` (2)`, ` (3)` added when the name is taken.
 - **Updates.** A `gp` folder is moved to `<TITLE_ID>-UPDATE` beside the installed game's folder,
   in whichever enabled install dir holds the game. Within an item, and across the items of a pass
-  that are extracted folders (or folders holding them), games are handled before updates;
-  packages and archives keep name order across items, as they cannot be told apart unopened; an update whose game is not
+  that are extracted folders, packages or folders holding only those, games are handled before
+  updates (a package's category is read from the `param.sfo` in its entry table, without
+  extracting it); archives keep name order across items, as they cannot be looked into unopened; an update whose game is not
   installed goes to the first enabled install dir and the log says its game is not installed. An
   update gets no entry.
 - **DLC.** An `ac` folder is moved to `<addon dir>/<TITLE_ID>/<label>`, the label being
@@ -280,7 +281,8 @@ because it does not stop `import`: updates and DLC fail one by one, and base gam
 systems still go. When `ps3` is watched it reports RPCS3 and its version, RPCS3's `dev_hdd0` (there
 and writable) and PS3Dec: not needed when RPCS3 boots encrypted images, ready when found, a warning
 when it is missing and needed. Each is a warning rather than missing for the same reason: without
-RPCS3 each PS3 item fails, and other systems still go. When `ps4` is watched it reports shadPS4,
+RPCS3 PS3 items wait, without its `dev_hdd0` each item installed there fails, and other systems
+still go. When `ps4` is watched it reports shadPS4,
 its install dirs and its addon dir (each set, there and writable), whether ES-DE's `ps4` system has
 the `shadPS4 Game Serial (Standalone)` command (the check names
 `~/ES-DE/custom_systems/es_systems.xml`, where a system is added) and `ps4-pkg-tool` (a warning

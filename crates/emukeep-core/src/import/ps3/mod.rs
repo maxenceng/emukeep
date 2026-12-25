@@ -123,13 +123,16 @@ impl Importer for Ps3Importer {
                 self.registry.rpcs3().is_running(self.processes.as_ref()),
             ),
         ];
-        checks.into_iter().find_map(|(name, state)| match state {
+        let running = checks.into_iter().find_map(|(name, state)| match state {
             RunState::Running => Some(format!("{name} is running")),
             RunState::CannotList => Some(format!(
                 "the running programs cannot be listed, so whether {name} is running is not known"
             )),
             RunState::NotRunning | RunState::Undeclared => None,
-        })
+        });
+        // Asked after the running programs: reading RPCS3 starts it once for its version. Without
+        // it no item is at fault, so every item waits rather than going to the failed folder.
+        running.or_else(|| self.facts().rpcs3.as_ref().err().cloned())
     }
 
     /// A disc image's key: the `.dkey` of its own name beside it.
