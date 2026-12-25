@@ -1,0 +1,11 @@
+The Dolphin Flatpak home of ../dolphin-flatpak, with the GameSettings and Profiles folders replaced
+by the ones EmuDeck ships, copied verbatim, unedited, from EmuDeck (GPL-3.0).
+Repository: https://github.com/dragoonDorise/EmuDeck
+Commit: d181675eb9ab43b270daf8b459d178b829258c5c (2026-11-26)
+
+Folder -> original path in the repository
+home/.var/app/org.DolphinEmu.dolphin-emu/data/dolphin-emu/GameSettings -> configs/org.DolphinEmu.dolphin-emu/config/dolphin-emu/GameSettings
+home/.var/app/org.DolphinEmu.dolphin-emu/config/dolphin-emu/Profiles -> configs/org.DolphinEmu.dolphin-emu/config/dolphin-emu/Profiles
+
+EmuDeck's GameSettings hold 15 `WiimoteProfile1` references to Wiimote profiles it does not ship
+(`classic`, `galaxy`, `paper`, ...); it ships `Wii_*` profiles only.
