@@ -6,6 +6,7 @@
 //! which `cemu -t` starts. A NUS dump (`title.tmd` and `.app` files) cannot live in the MLC: it
 //! goes whole to Cemu's first game path. emukeep never writes Cemu's settings or ES-DE's systems.
 
+mod dump;
 mod entry;
 mod facts;
 mod folder;
@@ -64,6 +65,7 @@ impl Importer for WiiuImporter {
             .folders
             .iter()
             .map(|folder| (folder, Kind::Folder))
+            .chain(contents.dumps.iter().map(|dump| (dump, Kind::Dump)))
             .chain(contents.images.iter().map(|image| (image, Kind::Image)));
         for (path, kind) in units {
             if interrupted() {
@@ -72,6 +74,7 @@ impl Importer for WiiuImporter {
             }
             found.extend(match kind {
                 Kind::Folder => job.folder(path),
+                Kind::Dump => job.dump(path),
                 Kind::Image => job.image(path),
             });
         }
@@ -94,6 +97,7 @@ impl Importer for WiiuImporter {
 /// What a unit of the tree is.
 enum Kind {
     Folder,
+    Dump,
     Image,
 }
 

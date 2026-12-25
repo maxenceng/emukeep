@@ -198,3 +198,16 @@ impl WiiuHome {
         found
     }
 }
+
+/// Makes `path` and all in it last changed an hour before the start of a fake-clock run, as a
+/// download that has long settled.
+pub fn settled(path: &Path) {
+    use super::pass::{changed_at, start};
+    let at = start() - std::time::Duration::from_secs(3600);
+    if path.is_dir() {
+        for entry in fs::read_dir(path).expect("list") {
+            settled(&entry.expect("entry").path());
+        }
+    }
+    changed_at(path, at);
+}
