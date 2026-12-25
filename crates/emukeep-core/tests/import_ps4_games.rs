@@ -156,15 +156,27 @@ fn a_game_installed_with_no_entry_gets_only_the_entry() {
 }
 
 #[test]
-fn a_link_in_the_ps4_folder_is_never_changed() {
+fn a_link_the_system_s_alternative_emulator_and_the_configs_are_never_changed() {
     let home = Ps4Home::new();
     home.installed_game("CUSA00001", "01.00");
     let link = home.path("roms/ps4/Old.ps4");
     symlink(home.path("games/CUSA00001"), &link).expect("link");
     let config = home.read(".local/share/shadPS4/config.json");
+    home.write(
+        "ES-DE/gamelists/ps4/gamelist.xml",
+        "<?xml version=\"1.0\"?>\n<alternativeEmulator>\n\t<label>Mine</label>\n</alternativeEmulator>\n<gameList>\n</gameList>\n",
+    );
     let folder = home.game_download("Bloodborne", ID, "Bloodborne", "01.00");
 
     imported(&home.import(home.options(), &folder, "Bloodborne"));
+
+    assert!(home.gamelist().contains("<altemulator>shadPS4 Game Serial"));
+    assert!(
+        home.gamelist()
+            .contains("<alternativeEmulator>\n\t<label>Mine</label>\n</alternativeEmulator>"),
+        "{}",
+        home.gamelist()
+    );
 
     assert_eq!(
         fs::read_link(&link).expect("still a link"),
