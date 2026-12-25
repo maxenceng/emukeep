@@ -51,6 +51,8 @@ pub fn load(dir: &Path, catalog: &dyn TargetCatalog) -> Result<Intent, Vec<Probl
         updates: BTreeMap::new(),
         disc_groups: Vec::new(),
         watch: None,
+        keep_old_updates: false,
+        nsz: None,
     };
     // Emulator files first: they declare the generic targets profiles may name.
     loader.load_emulators();
@@ -79,6 +81,8 @@ pub fn load(dir: &Path, catalog: &dyn TargetCatalog) -> Result<Intent, Vec<Probl
             updates: loader.updates,
             disc_groups: loader.disc_groups,
             watch: loader.watch,
+            keep_old_updates: loader.keep_old_updates,
+            nsz: loader.nsz,
         })
     } else {
         let mut problems = loader.problems;
@@ -138,6 +142,8 @@ struct Loader<'a> {
     updates: BTreeMap<String, UpdateChannel>,
     disc_groups: Vec<DiscGroup>,
     watch: Option<BTreeMap<String, String>>,
+    keep_old_updates: bool,
+    nsz: Option<String>,
 }
 
 impl Loader<'_> {

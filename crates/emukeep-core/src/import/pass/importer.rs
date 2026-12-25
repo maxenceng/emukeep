@@ -16,6 +16,12 @@ pub enum Found {
     /// Recognised and could not be imported. `path` is the file or folder at fault, inside the
     /// tree: it goes to the failed folder, or the whole item does when everything found failed.
     Failed { path: PathBuf, reason: String },
+    /// Something worth saying that is not a failure: it goes to the log, the report and the
+    /// notification. It does not count as something found.
+    Warning(String),
+    /// A file of the library that importing something else made redundant: the pass sends it to
+    /// the Trash. `by` names what replaced it.
+    Superseded { path: PathBuf, by: String },
     /// The run was interrupted before this was done. Whatever the importer had started is undone,
     /// and what it was working on is where it was.
     Interrupted,

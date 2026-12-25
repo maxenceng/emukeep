@@ -145,6 +145,7 @@ pub struct VersionTables {
     id_forms: Vec<IdForm>,
     mirrors: Vec<Mirror>,
     sdl: Vec<SdlTable>,
+    compressed: Vec<VersionRange>,
 }
 
 /// Why a table is refused: the file it is compiled from, the line, and what is wrong.
@@ -369,6 +370,22 @@ impl VersionTables {
             })
     }
 
+    /// Whether the target reads its compressed game files (`.nsz`, `.xcz`) as they are at
+    /// `version`, when their NCZ are block-compressed: a solid NCZ is read by no version, and the
+    /// caller tells it from the file. A version that cannot be read does not: a build that may
+    /// not read them would be handed a file it cannot open.
+    pub fn reads_compressed(&self, version: Option<&Version>) -> bool {
+        version.is_some_and(|version| self.compressed.iter().any(|range| range.contains(version)))
+    }
+
+    /// The first version that reads compressed game files as they are, when one does.
+    pub fn reads_compressed_from(&self) -> Option<&Version> {
+        self.compressed
+            .iter()
+            .filter_map(|range| range.from.as_ref())
+            .min()
+    }
+
     /// The form the ids called `id` take in `version`.
     pub fn id_form(&self, id: &str, version: &Version) -> Lookup<&IdForm> {
         lookup(&self.id_forms, |f| (f.id == id, &f.range), version)
@@ -408,6 +425,8 @@ fn lookup<'a, T>(
     }
 }
 
+#[cfg(test)]
+mod compressed_tests;
 #[cfg(test)]
 mod sdl_tests;
 #[cfg(test)]

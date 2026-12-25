@@ -87,3 +87,14 @@ fn eden_reads_sdl2_in_every_release_checked_and_sdl3_after_0_2_1() {
     assert_eq!(major("0.2.2-rc1"), Some(3));
     assert_eq!(eden().sdl(None).map(|row| row.major), Some(3));
 }
+
+#[test]
+fn eden_reads_compressed_files_from_0_2_2_rc0_and_not_in_any_release_before() {
+    let reads = |at: &str| eden().reads_compressed(Some(&version(at)));
+
+    assert!(!reads("0.0.3-rc1"));
+    assert!(!reads("0.2.1"));
+    assert!(reads("0.2.2-rc0"));
+    assert!(reads("0.2.2"));
+    assert!(!eden().reads_compressed(None));
+}

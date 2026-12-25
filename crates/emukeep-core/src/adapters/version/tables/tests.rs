@@ -122,7 +122,7 @@ fn a_bad_version_or_field_is_refused_with_its_line() {
     );
     assert_eq!(
         refused("[[nope]]\n"),
-        "line 1: unknown table `nope`: expected enum, scale, word, rename, dropped, id_form, mirror or sdl"
+        "line 1: unknown table `nope`: expected enum, scale, word, rename, dropped, id_form, mirror, sdl or compressed"
     );
     assert!(refused("[[enum\n").starts_with("line 1: not TOML"));
 }

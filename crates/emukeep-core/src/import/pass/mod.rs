@@ -7,6 +7,7 @@
 //! importer has its watch folder left completely untouched.
 
 mod archive;
+pub(in crate::import) use archive::SCRATCH_PREFIX;
 mod clock;
 mod extract;
 mod failed;

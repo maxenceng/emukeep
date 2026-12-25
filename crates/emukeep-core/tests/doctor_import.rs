@@ -174,7 +174,7 @@ fn a_missing_7z_or_notify_send_is_a_warning_and_never_stops_the_command() {
     );
     assert_eq!(named(&report, "notify-send").status, Status::Warning);
     assert!(matches!(
-        report.gate(Feature::Import, Targets::All),
+        report.gate(Feature::Import, Targets::Each),
         Gate::Go { .. }
     ));
     let found = fixture.examine_import(&ImportKit::importing(&["switch"]));

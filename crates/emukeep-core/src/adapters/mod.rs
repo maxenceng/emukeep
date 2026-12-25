@@ -48,6 +48,7 @@ mod retroarch;
 mod ryubing;
 mod sdl;
 mod stage;
+mod switch_title;
 mod translate;
 pub mod version;
 mod zip;
@@ -73,7 +74,7 @@ pub use cemu::{
 pub use content::{Placed, PlacedFolder};
 pub use dolphin::DolphinAdapter;
 pub use duckstation::DuckstationAdapter;
-pub use eden::EdenAdapter;
+pub use eden::{EdenAdapter, SwitchContent};
 pub use emudeck::{AutoMap, AutoMapEmulator, EmuDeckAdapter};
 pub use esde::{
     Active, Emulator, EsCommand, EsDeAdapter, EsDeLibrary, EsSystem, GameEntry, Gamelist,
@@ -92,4 +93,5 @@ pub use ryubing::RyubingAdapter;
 pub use sdl::{SandboxSource, SdlSource, Shipped};
 pub use stage::stage_entries;
 pub(crate) use stage::write_file;
+pub use switch_title::{SwitchContentType, SwitchTitleId};
 pub use translate::{Translated, translate_entries};

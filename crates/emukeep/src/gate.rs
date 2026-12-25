@@ -104,6 +104,10 @@ mod tests {
         fn notify_send(&self) -> Result<(), String> {
             Ok(())
         }
+
+        fn nsz(&self, _: Option<&Path>) -> Result<std::path::PathBuf, String> {
+            Err("no nsz in a test".to_owned())
+        }
     }
 
     struct NothingRuns;

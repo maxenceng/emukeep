@@ -30,6 +30,7 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
         id_forms: Vec::new(),
         mirrors: Vec::new(),
         sdl: Vec::new(),
+        compressed: Vec::new(),
     };
     // Each kind of table with the line its entries start on, to name them in an overlap.
     let mut enums = Vec::new();
@@ -38,6 +39,7 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
     let mut renames = Vec::new();
     let mut id_forms = Vec::new();
     let mut sdl = Vec::new();
+    let mut compressed = Vec::new();
     for (name, value) in root.get_ref().iter() {
         match name.get_ref().as_ref() {
             "enum" => {
@@ -112,17 +114,25 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
                     tables.sdl.push(row);
                 }
             }
+            "compressed" => {
+                for entry in reader.entries(value)? {
+                    let fields = reader.fields("a compressed", &["from", "until"], &entry)?;
+                    let range = reader.range(&fields, &entry)?;
+                    compressed.push(("compressed".to_owned(), range.clone(), entry.line));
+                    tables.compressed.push(range);
+                }
+            }
             other => {
                 return Err(reader.error(
                     name.span().start,
                     format!(
-                        "unknown table `{other}`: expected enum, scale, word, rename, dropped, id_form, mirror or sdl"
+                        "unknown table `{other}`: expected enum, scale, word, rename, dropped, id_form, mirror, sdl or compressed"
                     ),
                 ));
             }
         }
     }
-    for ranges in [enums, scales, words, renames, id_forms, sdl] {
+    for ranges in [enums, scales, words, renames, id_forms, sdl, compressed] {
         check_overlaps(&ranges)?;
     }
     Ok(tables)

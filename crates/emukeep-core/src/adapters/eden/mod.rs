@@ -40,6 +40,7 @@ mod layout;
 mod mapping;
 mod mods;
 mod sections;
+mod switch;
 
 /// The logical file of a game's own settings, which is `custom/<TITLEID>.ini` of the game.
 const GAME_FILE: &str = "custom.ini";
@@ -66,6 +67,8 @@ pub(super) fn game_key_problem(key: &NativeKey) -> Option<String> {
 pub(super) fn enabling_owns(key: &NativeKey) -> bool {
     key.file == CONFIG && key.section.as_deref() == Some(addons::SECTION)
 }
+
+pub use switch::SwitchContent;
 
 /// The adapter of the target called `name` in the intent.
 #[derive(Debug, Clone)]

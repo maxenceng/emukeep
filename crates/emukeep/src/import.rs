@@ -12,6 +12,7 @@ use emukeep_core::doctor::{Feature, Report, Targets};
 use emukeep_core::import::pass::{
     self, Importers, Limits, Merge, Paths, Request, Selection, SystemClock,
 };
+use emukeep_core::import::switch::{self, Options, SwitchImporter};
 use emukeep_core::import::trash::{self, Trash};
 use emukeep_core::import::{self, install_watch};
 use emukeep_core::notify::{self, SystemNotifier};
@@ -28,6 +29,10 @@ pub struct Args<'a> {
     pub install_watch: bool,
 }
 
+/// The systems [`importers`] has one for: what the doctor lists as supported. A test holds the
+/// two to the same systems.
+const IMPORT_SYSTEMS_WITH_IMPORTERS: [&str; 1] = [switch::SYSTEM];
+
 /// The tools `import` uses, as the doctor asks about them.
 pub struct SystemTools;
 
@@ -41,7 +46,10 @@ pub fn on_path(name: &str) -> Option<PathBuf> {
 
 impl emukeep_core::doctor::ImportTools for SystemTools {
     fn importers(&self) -> Vec<String> {
-        importers().systems().map(str::to_owned).collect()
+        IMPORT_SYSTEMS_WITH_IMPORTERS
+            .iter()
+            .map(|system| (*system).to_owned())
+            .collect()
     }
 
     fn seven_zip(&self) -> Result<(), String> {
@@ -53,11 +61,42 @@ impl emukeep_core::doctor::ImportTools for SystemTools {
     fn notify_send(&self) -> Result<(), String> {
         notify::notify_send_available()
     }
+
+    fn nsz(&self, configured: Option<&Path>) -> Result<PathBuf, String> {
+        find_nsz(configured)
+    }
 }
 
-/// The importers there are: one for each system, as each arrives.
-fn importers() -> Importers {
-    Importers::none()
+/// The `nsz` program: the one the intent names, which must be there, else the one on `PATH`.
+fn find_nsz(configured: Option<&Path>) -> Result<PathBuf, String> {
+    match configured {
+        Some(path) if path.is_file() => Ok(path.to_owned()),
+        Some(path) => Err(format!(
+            "nsz was not found at {} ([import.tools] nsz)",
+            path.display()
+        )),
+        None => on_path("nsz").ok_or_else(|| "nsz is not on PATH".to_owned()),
+    }
+}
+
+/// The importers there are: one for each system, as each arrives. The Switch one is asked, as it
+/// imports, where ES-DE and Eden keep their folders.
+fn importers(
+    intent: &emukeep_core::intent::Intent,
+    registry: &AdapterRegistry,
+    home: &Path,
+) -> Importers {
+    let nsz = find_nsz(intent.nsz_program(home).as_deref());
+    Importers::none().with(
+        switch::SYSTEM,
+        SwitchImporter::new(
+            registry.clone(),
+            Options {
+                keep_old_updates: intent.keep_old_updates(),
+                nsz,
+            },
+        ),
+    )
 }
 
 pub fn run(report: &Report, registry: &AdapterRegistry, host: &Host, args: &Args<'_>) -> ExitCode {
@@ -130,7 +169,7 @@ fn pass_over(
         &trash::device_of_path,
         &now,
     );
-    let importers = importers();
+    let importers = importers(intent, registry, home);
     let extractor = on_path("7z");
     let notifier = notify::notify_send_available()
         .ok()
@@ -192,5 +231,28 @@ fn pass_over(
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_doctor_lists_exactly_the_systems_an_importer_is_registered_for() {
+        let home = tempfile::tempdir().expect("temp home");
+        let dir = home.path().join("intent");
+        std::fs::create_dir(&dir).expect("intent dir");
+        std::fs::write(dir.join("emukeep.toml"), "").expect("emukeep.toml");
+        let registry = AdapterRegistry::new(home.path());
+        let intent = emukeep_core::intent::load(&dir, &registry).expect("an empty intent loads");
+
+        let registration = importers(&intent, &registry, home.path());
+        let mut registered: Vec<&str> = registration.systems().collect();
+        registered.sort_unstable();
+        let mut listed = IMPORT_SYSTEMS_WITH_IMPORTERS.to_vec();
+        listed.sort_unstable();
+
+        assert_eq!(registered, listed);
     }
 }

@@ -17,9 +17,57 @@ impl Loader<'_> {
         for (key, watch) in table.iter() {
             match key.get_ref().as_ref() {
                 "watch" => self.watch(source, watch),
+                "switch" => self.switch(source, watch),
+                "tools" => self.tools(source, watch),
                 other => self.problem(
                     source.place(key.span()),
-                    format!("unknown key `{other}` in [import]: expected watch"),
+                    format!("unknown key `{other}` in [import]: expected watch, switch or tools"),
+                ),
+            }
+        }
+    }
+
+    fn switch(&mut self, source: &Source, value: &Spanned<DeValue<'_>>) {
+        let Some(table) = self.table(source, "import.switch", value) else {
+            return;
+        };
+        for (key, setting) in table.iter() {
+            match key.get_ref().as_ref() {
+                "keep_old_updates" => {
+                    if let Some(keep) = self.boolean(source, "keep_old_updates", setting) {
+                        self.keep_old_updates = keep;
+                    }
+                }
+                other => self.problem(
+                    source.place(key.span()),
+                    format!("unknown key `{other}` in [import.switch]: expected keep_old_updates"),
+                ),
+            }
+        }
+    }
+
+    fn tools(&mut self, source: &Source, value: &Spanned<DeValue<'_>>) {
+        let Some(table) = self.table(source, "import.tools", value) else {
+            return;
+        };
+        for (key, setting) in table.iter() {
+            match key.get_ref().as_ref() {
+                "nsz" => {
+                    let Some(path) = self.string(source, "nsz", setting) else {
+                        continue;
+                    };
+                    if path.starts_with('/') || path.starts_with("~/") {
+                        self.nsz = Some(path);
+                    } else {
+                        self.problem(
+                            source.place(setting.span()),
+                            format!("`nsz` names `{path}`: a path must start with / or ~/"),
+                        );
+                    }
+                }
+                other => self.problem(
+                    source.place(key.span()),
+                    format!("unknown key `{other}` in [import.tools]: expected nsz"),
                 ),
             }
         }

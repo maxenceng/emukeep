@@ -127,7 +127,83 @@ fn an_unknown_key_in_the_import_table_is_refused() {
 
     assert_eq!(problems.len(), 1, "{problems:?}");
     assert!(
-        problems[0].contains("unknown key `watchers` in [import]: expected watch"),
+        problems[0].contains("unknown key `watchers` in [import]: expected watch, switch or tools"),
         "{problems:?}"
     );
+}
+
+#[test]
+fn the_switch_and_tool_settings_default_to_keeping_only_the_newest_update_and_nsz_on_path() {
+    let intent = load_shared("").expect("loads");
+
+    assert!(!intent.keep_old_updates());
+    assert_eq!(intent.nsz_path(), None);
+}
+
+#[test]
+fn keep_old_updates_and_the_nsz_path_are_read_from_their_tables() {
+    let intent = load_shared(
+        "[import.switch]\nkeep_old_updates = true\n[import.tools]\nnsz = \"/opt/nsz/nsz\"\n",
+    )
+    .expect("loads");
+
+    assert!(intent.keep_old_updates());
+    assert_eq!(intent.nsz_path().as_deref(), Some("/opt/nsz/nsz"));
+}
+
+#[test]
+fn an_nsz_path_under_the_home_is_kept_as_written() {
+    let intent = load_shared("[import.tools]\nnsz = \"~/.local/bin/nsz\"\n").expect("loads");
+
+    assert_eq!(intent.nsz_path().as_deref(), Some("~/.local/bin/nsz"));
+}
+
+#[test]
+fn an_unknown_key_under_switch_or_tools_is_refused_with_its_place() {
+    let problems = refused("[import.switch]\nkeep = true\n[import.tools]\nnsp = \"/a\"\n");
+
+    assert_eq!(problems.len(), 2, "{problems:?}");
+    assert!(problems[0].contains("emukeep.toml:2"), "{problems:?}");
+    assert!(
+        problems[0].contains("unknown key `keep` in [import.switch]: expected keep_old_updates"),
+        "{problems:?}"
+    );
+    assert!(
+        problems[1].contains("unknown key `nsp` in [import.tools]: expected nsz"),
+        "{problems:?}"
+    );
+}
+
+#[test]
+fn a_keep_old_updates_that_is_not_a_boolean_is_refused() {
+    let problems = refused("[import.switch]\nkeep_old_updates = \"yes\"\n");
+
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(
+        problems[0].contains("must be true or false"),
+        "{problems:?}"
+    );
+}
+
+#[test]
+fn a_relative_nsz_path_is_refused() {
+    let problems = refused("[import.tools]\nnsz = \"bin/nsz\"\n");
+
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(problems[0].contains("emukeep.toml:2"), "{problems:?}");
+    assert!(
+        problems[0].contains("must start with / or ~/"),
+        "{problems:?}"
+    );
+}
+
+#[test]
+fn the_nsz_program_is_the_path_with_the_home_in_place_of_a_leading_tilde() {
+    let home = std::path::Path::new("/h");
+    let under_home = load_shared("[import.tools]\nnsz = \"~/bin/nsz\"\n").expect("loads");
+    let absolute = load_shared("[import.tools]\nnsz = \"/opt/nsz\"\n").expect("loads");
+
+    assert_eq!(under_home.nsz_program(home), Some("/h/bin/nsz".into()));
+    assert_eq!(absolute.nsz_program(home), Some("/opt/nsz".into()));
+    assert_eq!(load_shared("").expect("loads").nsz_program(home), None);
 }

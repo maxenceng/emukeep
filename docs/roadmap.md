@@ -20,8 +20,8 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
   `emukeep launch`.
 - Done: phase 6, updates: #45 `check-update` probe engine, #46 Flatpak candidates, #47
   `emukeep update` and rollback.
-- Next: phase 7, the importers #60–#63 (#58 `merge-discs` and #59 `import` core are done). Build
-  tickets #48–#50, #60–#63, #70, #75 and #76 are drafts.
+- Next: phase 7, the importers #60–#63 (#58 `merge-discs`, #59 `import` core and #60 Switch are done). Build
+  tickets #48–#50, #61–#63, #70, #75 and #76 are drafts.
 
 ## Phase 0: import design (done)
 
@@ -84,7 +84,8 @@ scripts and padquit can be deleted.
 
 - [x] #58 `emukeep merge-discs`
 - [x] #59 `emukeep import` core: watch folders, archives, Trash, notifications
-- [ ] #60 Switch · #61 PS3 · #62 PS4 · #63 Wii U (any order, each after its emulator's adapter)
+- [x] #60 Switch
+- [ ] #61 PS3 · #62 PS4 · #63 Wii U (any order, each after its emulator's adapter)
 
 **Done when** emu_import.py, m3u_merge.py and ps3_install_pkgs.sh can be deleted.
 

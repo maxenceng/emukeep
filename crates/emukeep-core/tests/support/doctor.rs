@@ -144,12 +144,17 @@ impl Fixture {
 
     /// `doctor` on this machine, told by `kit` what import has on it.
     pub fn examine_import(&self, kit: &ImportKit) -> Report {
+        self.examine_import_on(&AdapterRegistry::new(self.home.path()), kit)
+    }
+
+    /// The same, reading the adapters of `registry`.
+    pub fn examine_import_on(&self, registry: &AdapterRegistry, kit: &ImportKit) -> Report {
         let home = self.home.path().to_owned();
         let env = move |name: &str| (name == "HOME").then(|| OsString::from(&home));
         doctor::examine(&Machine {
             intent_flag: None,
             env: &env,
-            adapters: &AdapterRegistry::new(self.home.path()),
+            adapters: registry,
             processes: self.processes.as_ref(),
             automap: AutoMapFinding::NotInstalled,
             sdl: &|_, _| SdlFinding::NotChecked,
@@ -165,6 +170,7 @@ pub struct ImportKit {
     pub systems: Vec<String>,
     pub seven_zip: Result<(), String>,
     pub notify_send: Result<(), String>,
+    pub nsz: Result<std::path::PathBuf, String>,
 }
 
 impl Default for ImportKit {
@@ -179,6 +185,7 @@ impl ImportKit {
             systems: systems.iter().map(|s| (*s).to_owned()).collect(),
             seven_zip: Ok(()),
             notify_send: Ok(()),
+            nsz: Ok(std::path::PathBuf::from("/usr/bin/nsz")),
         }
     }
 }
@@ -194,6 +201,10 @@ impl emukeep_core::doctor::ImportTools for ImportKit {
 
     fn notify_send(&self) -> Result<(), String> {
         self.notify_send.clone()
+    }
+
+    fn nsz(&self, _: Option<&std::path::Path>) -> Result<std::path::PathBuf, String> {
+        self.nsz.clone()
     }
 }
 

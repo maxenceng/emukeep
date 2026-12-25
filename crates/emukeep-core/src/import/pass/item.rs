@@ -75,7 +75,14 @@ impl Run<'_> {
         if found.is_empty() {
             return Handled::Nothing;
         }
-        let all_failed = found.iter().all(|one| matches!(one, Found::Failed { .. }));
+        let mut decisive = found
+            .iter()
+            .filter(|one| !matches!(one, Found::Warning(_) | Found::Superseded { .. }))
+            .peekable();
+        if decisive.peek().is_none() {
+            return Handled::Nothing;
+        }
+        let all_failed = decisive.all(|one| matches!(one, Found::Failed { .. }));
         let mut interrupted = false;
         for one in found {
             match one {
@@ -100,6 +107,14 @@ impl Run<'_> {
                         path.display(),
                         tree.display()
                     ));
+                }
+                Found::Warning(what) => self.warn(what.clone()),
+                Found::Superseded { path, by } => {
+                    self.log.note(
+                        Level::Info,
+                        &format!("{} was replaced by {by}", display_name(path)),
+                    );
+                    self.consume(path);
                 }
                 Found::Interrupted => interrupted = true,
             }

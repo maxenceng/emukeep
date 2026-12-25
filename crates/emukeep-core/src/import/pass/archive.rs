@@ -9,8 +9,9 @@ use super::item::{Handled, Run, display_name};
 use super::log::Level;
 use super::names::clean_title;
 
-/// What marks a scratch folder as this pass's own.
-pub(super) const SCRATCH_PREFIX: &str = ".emukeep-import-";
+/// What marks a scratch folder as this pass's own. An importer names its scratch folders with it
+/// too, so a run that was killed has them removed by the next one.
+pub(in crate::import) const SCRATCH_PREFIX: &str = ".emukeep-import-";
 
 impl Run<'_> {
     /// Removes the scratch folders a run that was killed left in `folder`: they hold copies of

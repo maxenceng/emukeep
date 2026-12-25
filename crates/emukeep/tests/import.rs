@@ -1,6 +1,6 @@
 //! `emukeep import` run as a binary on a temp home, with a fake `systemctl`: the pass over the
-//! watch folders, the paths it refuses, the lock, and the units `--install-watch` writes. No
-//! importer ships yet, so a pass leaves every folder as it is.
+//! watch folders, the paths it refuses, the lock, and the units `--install-watch` writes. Only the
+//! Switch importer ships, so a pass leaves every other system's folder as it is.
 
 use std::fs;
 use std::path::Path;
@@ -54,17 +54,22 @@ fn out(output: &Output) -> String {
 #[test]
 fn a_pass_with_no_importer_leaves_every_watch_folder_alone_and_exits_0() {
     let home = home(&[]);
-    write(home.path(), "Downloads/switch/Game.nsp", "bytes");
+    write(
+        home.path(),
+        ".config/emukeep/emukeep.toml",
+        "[import.watch]\nps3 = \"~/Downloads/ps3\"\n",
+    );
+    write(home.path(), "Downloads/ps3/Game.pkg", "bytes");
 
     let output = emukeep(home.path(), &["import"]);
 
     assert_eq!(output.status.code(), Some(0), "{}", out(&output));
     assert!(
-        out(&output).contains("switch: not supported yet"),
+        out(&output).contains("ps3: not supported yet"),
         "{}",
         out(&output)
     );
-    assert!(home.path().join("Downloads/switch/Game.nsp").exists());
+    assert!(home.path().join("Downloads/ps3/Game.pkg").exists());
     assert!(!home.path().join("Downloads/emu-import-failed").exists());
     assert!(!home.path().join(".local/share/Trash").exists());
 }
@@ -89,22 +94,17 @@ fn a_path_in_no_watch_folder_is_refused_with_exit_1() {
 #[test]
 fn a_system_with_no_importer_is_refused_for_a_named_path_too() {
     let home = home(&[]);
-    write(home.path(), "Elsewhere/Game.nsp", "bytes");
-    let path = home.path().join("Elsewhere/Game.nsp");
+    write(home.path(), "Elsewhere/Game.pkg", "bytes");
+    let path = home.path().join("Elsewhere/Game.pkg");
 
     let output = emukeep(
         home.path(),
-        &[
-            "import",
-            "--system",
-            "switch",
-            path.to_str().expect("utf-8"),
-        ],
+        &["import", "--system", "ps3", path.to_str().expect("utf-8")],
     );
 
     assert_eq!(output.status.code(), Some(1), "{}", out(&output));
     assert!(
-        out(&output).contains("switch is not supported yet"),
+        out(&output).contains("ps3 is not supported yet"),
         "{}",
         out(&output)
     );
@@ -217,4 +217,38 @@ fn an_intent_doctor_refuses_stops_the_import_with_exit_1_and_touches_nothing() {
     );
     assert!(home.path().join("Downloads/switch/Game.nsp").exists());
     assert!(!home.path().join(".local/state/emukeep/import.log").exists());
+}
+
+#[test]
+fn a_switch_base_game_in_the_watch_folder_is_imported_into_es_des_folder() {
+    let home = home(&[]);
+    let h = home.path();
+    write(
+        h,
+        "ES-DE/settings/es_settings.xml",
+        &format!(
+            "<?xml version=\"1.0\"?>\n<string name=\"ROMDirectory\" value=\"{}/roms\" />\n",
+            h.display()
+        ),
+    );
+    fs::create_dir_all(h.join("roms/switch")).expect("roms");
+    let game = h.join("Downloads/switch/Game [0100AAAA00000000].nsp");
+    fs::create_dir_all(game.parent().expect("a parent")).expect("folder");
+    fs::write(&game, emukeep_testkit::switch::nsp(None)).expect("write");
+    // Settled: last changed long ago.
+    fs::File::open(&game)
+        .expect("open")
+        .set_modified(std::time::SystemTime::UNIX_EPOCH)
+        .expect("time");
+
+    let output = emukeep(h, &["import"]);
+
+    assert_eq!(output.status.code(), Some(0), "{}", out(&output));
+    assert!(
+        h.join("roms/switch/Game [0100AAAA00000000].nsp").exists(),
+        "{}",
+        out(&output)
+    );
+    assert!(!game.exists());
+    assert!(!out(&output).contains("switch: not supported yet"));
 }
