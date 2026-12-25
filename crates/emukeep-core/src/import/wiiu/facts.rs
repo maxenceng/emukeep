@@ -9,7 +9,7 @@ use crate::import::library::{RomFacts, rom_facts};
 /// The system ES-DE keeps Wii U games under, and the watch folder system they import from.
 pub const SYSTEM: &str = "wiiu";
 
-/// The extension of the title id files a base game gets, which only a custom ES-DE system lists.
+/// The extension of the `.wiiu` entries a base game gets, which only a custom ES-DE system lists.
 pub const ENTRY_EXTENSION: &str = ".wiiu";
 
 /// Cemu's side of it.

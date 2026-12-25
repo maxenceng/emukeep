@@ -67,8 +67,8 @@ pub fn rom_facts(esde: Option<&EsDeAdapter>, system: &str) -> RomFacts {
 
 /// ES-DE's folder of `system` and its game list.
 pub(in crate::import) struct Library {
-    /// The system's name, which is also the extension of its serial files: true of `ps3`,
-    /// `ps4` and `wiiu`, the only systems that write them. A system whose two differ needs its own field.
+    /// The system's name, which is also the extension of the files holding an id it writes
+    /// (serial files for `ps3` and `ps4`, `.wiiu` entries for `wiiu`), the only systems that write them. A system whose two differ needs its own field.
     pub system: &'static str,
     pub roms: PathBuf,
     pub gamelist: PathBuf,
@@ -111,7 +111,7 @@ impl Library {
             .unwrap_or_else(|| title.to_owned())
     }
 
-    /// Writes the serial file `<stem>.<system>` holding `id`.
+    /// Writes the file `<stem>.<system>` holding `id`: a serial file, or a `.wiiu` entry.
     pub(in crate::import) fn write_serial(
         &self,
         stem: &str,
