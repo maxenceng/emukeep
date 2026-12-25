@@ -144,6 +144,13 @@ impl KeyValueFile {
         Ok(())
     }
 
+    fn entries(&self) -> impl Iterator<Item = &Entry> {
+        self.lines.iter().filter_map(|line| match &line.kind {
+            Kind::Entry(entry) => Some(entry),
+            _ => None,
+        })
+    }
+
     fn entry(&self, ix: usize) -> Option<&Entry> {
         match &self.lines[ix].kind {
             Kind::Entry(entry) => Some(entry),
@@ -703,6 +710,30 @@ impl Codec for KeyValueFile {
 
     fn reopen(&self, text: &str) -> Result<Box<dyn Codec>, CodecError> {
         Ok(Box::new(Self::open(self.dialect, &self.file, text)?))
+    }
+
+    fn holds_settings(&self) -> bool {
+        // A game's Qt file keeps `key\use_global=true` for every setting that follows the global
+        // one: those hold nothing, whatever value is left beside them.
+        let follows_global = |key: &str| {
+            self.dialect == Dialect::QtGame
+                && self.entries().any(|other| {
+                    other.key == format!("{key}\\use_global")
+                        && self
+                            .dialect
+                            .decode(self.raw(other))
+                            .eq_ignore_ascii_case("true")
+                })
+        };
+        let companion = |key: &str| key.ends_with("\\default") || key.ends_with("\\use_global");
+        self.lines.iter().any(|line| match &line.kind {
+            Kind::Other => true,
+            Kind::Entry(entry) => {
+                !(self.dialect == Dialect::QtGame
+                    && (companion(&entry.key) || follows_global(&entry.key)))
+            }
+            _ => false,
+        })
     }
 
     fn keys(&self) -> Vec<NativeKey> {

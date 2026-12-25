@@ -419,6 +419,16 @@ pub trait Adapter {
         GameSettings::None
     }
 
+    /// The per-game files `install` holds, opened and read for `prune`: for each, the keys it holds
+    /// with what the emulator reads without them, the controller profiles it names, or, for a file
+    /// the emulator reads whole instead of the one below, whether it equals that one. `None` for a
+    /// target with no per-game files. A file that cannot be read is left alone with a warning,
+    /// and a config the layers below are read from that cannot be read is an error naming it,
+    /// since nothing is then known of what a key would read as.
+    fn per_game_files(&self, _install: &Install) -> Result<Option<super::PerGame>, AdapterError> {
+        Ok(None)
+    }
+
     /// Puts `content` into the files of one game, in memory: places a code or a patch the game
     /// lacks, or turns one on by name. A target that keeps content in the game's settings edits
     /// [`GameFiles::settings`]; one whose content is a file of its own adds it to
