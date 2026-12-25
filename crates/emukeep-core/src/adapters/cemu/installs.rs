@@ -170,6 +170,11 @@ impl Location {
             .join(format!("{id}.ini"))
     }
 
+    /// The main config, `settings.xml`.
+    pub fn config_file(&self) -> PathBuf {
+        self.config_root.join(CONFIG)
+    }
+
     /// Cemu's data folder, which holds `graphicPacks/`.
     pub fn data_folder(&self) -> &Path {
         &self.data_folder

@@ -71,7 +71,7 @@ pub use bindings::{
 pub use build::{Build, BuildRun};
 pub use cemu::{
     AspectRatio, CemuAdapter, ChosenPresets, GraphicPackPreset, GraphicPackRules, PixelSize,
-    PresetChoice, PresetPick,
+    PresetChoice, PresetPick, WiiuStorage,
 };
 pub use content::{Placed, PlacedFolder};
 pub use dolphin::DolphinAdapter;

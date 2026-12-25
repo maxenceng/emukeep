@@ -39,9 +39,11 @@ mod layout;
 mod packs;
 mod profile;
 mod rules;
+mod wiiu;
 
 pub use choose::{AspectRatio, ChosenPresets, PixelSize, PresetChoice, PresetPick};
 pub use rules::{GraphicPackPreset, GraphicPackRules};
+pub use wiiu::WiiuStorage;
 
 /// The systems whose layouts the adapter renders.
 pub(super) const LAYOUT_SYSTEMS: &[&str] = &[layout::SYSTEM];
