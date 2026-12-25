@@ -68,7 +68,9 @@ impl Job<'_> {
             .installed
             .as_ref()
             .map(|one| one.version.clone().map(|version| (&one.path, version)));
-        let mut already = false;
+        // What the title is in the library as, when it is installed already in this version or a
+        // newer one: it is then only given its entry, if it has none.
+        let mut already = None;
         let (how, superseded) = match installed {
             None => {
                 if let Err(why) = make_folders(&target.parent, &mut journal) {
@@ -90,15 +92,14 @@ impl Job<'_> {
                     format!("{why}: the installed one is kept"),
                 )];
             }
-            Some(Ok((path, installed))) => match against(version, Some(installed)) {
-                Against::Same | Against::Fresh => {
-                    already = true;
+            Some(Ok((path, installed))) => match against(version, installed) {
+                Against::Same => {
+                    already = Some(format!("v{version} is installed already"));
                     ("was installed already".to_owned(), None)
                 }
                 Against::Older(newer) => {
-                    return vec![Found::AlreadyInLibrary(format!(
-                        "{name} ({id}, v{version} is older: v{newer} is installed)"
-                    ))];
+                    already = Some(format!("v{version} is older: v{newer} is installed"));
+                    (format!("v{newer} was installed already"), None)
                 }
                 Against::Newer(old) => {
                     let aside = format!(
@@ -126,13 +127,15 @@ impl Job<'_> {
             },
             None => Entry::None,
         };
-        if already && matches!(entry, Entry::None | Entry::Already(_)) {
+        if let Some(already) = already
+            && matches!(entry, Entry::None | Entry::Already(_))
+        {
             let held = match &entry {
                 Entry::Already(held) => format!(", and {held} is its entry"),
                 _ => String::new(),
             };
             return vec![Found::AlreadyInLibrary(format!(
-                "{name} ({id}, v{version} is installed already{held})"
+                "{name} ({id}, {already}{held})"
             ))];
         }
         let mut found = vec![Found::Imported(format!(

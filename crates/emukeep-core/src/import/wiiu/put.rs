@@ -45,8 +45,9 @@ pub(super) fn put_over(
     let file = installed
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    let staged = parent.join(format!(".{file}.emukeep-new"));
-    let _ = fs::remove_dir_all(&staged);
+    // A staging folder left by a run that was killed may hold the only copy of a download, so a
+    // free name is taken beside it rather than clearing it.
+    let staged = parent.join(free_name(parent, &format!(".{file}.emukeep-new")));
     put_new(source, &staged, interrupted, journal)?;
     let aside = parent.join(free_name(parent, aside_name));
     let swapped = fs::rename(installed, &aside)

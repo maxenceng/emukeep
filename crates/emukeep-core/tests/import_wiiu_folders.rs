@@ -369,6 +369,62 @@ fn a_game_installed_before_without_an_entry_gets_its_entry() {
 }
 
 #[test]
+fn an_older_game_whose_newer_one_has_no_entry_gives_it_its_entry() {
+    let home = WiiuHome::new();
+    home.installed_title(GAME, 32);
+    let folder = home.folder_download("dl", GAME, 16, "G", true);
+
+    let found = home.import(&folder, "dl");
+
+    assert!(
+        imported(&found).contains("v32 was installed already"),
+        "{found:?}"
+    );
+    assert_eq!(home.names("roms/wiiu"), ["G.wiiu"]);
+    assert!(
+        home.path("mlc01/usr/title/00050000/10101c00/code/old.rpx")
+            .is_file(),
+        "the newer one is kept"
+    );
+    assert!(folder.exists(), "it is not moved: the pass trashes it");
+
+    let again = home.folder_download("again", GAME, 16, "G", true);
+    let found = home.import(&again, "again");
+    assert!(
+        matches!(found.as_slice(), [Found::AlreadyInLibrary(what)]
+            if what.contains("v16 is older: v32 is installed") && what.contains("G.wiiu is its entry")),
+        "{found:?}"
+    );
+    assert_eq!(home.names("roms/wiiu"), ["G.wiiu"]);
+}
+
+#[test]
+fn a_staging_folder_a_killed_run_left_is_kept_when_a_newer_version_replaces_the_installed_one() {
+    let home = WiiuHome::new();
+    home.installed_title(UPDATE, 16);
+    home.write(
+        "mlc01/usr/title/0005000e/.10101c00.emukeep-new/code/left.rpx",
+        "left",
+    );
+    let folder = home.folder_download("dl", UPDATE, 32, "G", true);
+
+    let found = home.import(&folder, "dl");
+
+    assert!(
+        matches!(&found[0], Found::Imported(what) if what.contains("v32 replaced v16")),
+        "{found:?}"
+    );
+    assert_eq!(
+        home.read("mlc01/usr/title/0005000e/.10101c00.emukeep-new/code/left.rpx"),
+        "left"
+    );
+    assert_eq!(
+        home.read("mlc01/usr/title/0005000e/10101c00/code/Game.rpx"),
+        "rpx"
+    );
+}
+
+#[test]
 fn a_game_that_cannot_be_given_its_entry_is_not_installed() {
     let home = WiiuHome::new();
     let folder = home.folder_download("dl", GAME, 32, "G", true);
