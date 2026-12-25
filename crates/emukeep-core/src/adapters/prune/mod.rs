@@ -148,3 +148,21 @@ pub(super) fn files_named(dir: &Path, extension: &str) -> Result<Vec<PathBuf>, A
     found.sort();
     Ok(found)
 }
+
+/// Whether two files hold the same settings: the same leaves with the same values, however they
+/// are laid out. A leaf one has and the other lacks makes them differ.
+pub(super) fn same_settings(
+    one: &dyn super::codec::Codec,
+    other: &dyn super::codec::Codec,
+) -> Result<bool, AdapterError> {
+    let (mine, theirs) = (one.keys(), other.keys());
+    if mine.len() != theirs.len() {
+        return Ok(false);
+    }
+    for key in &mine {
+        if one.get(key)? != other.get(key)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
