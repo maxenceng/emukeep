@@ -20,8 +20,8 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
   `emukeep launch`.
 - Done: phase 6, updates: #45 `check-update` probe engine, #46 Flatpak candidates, #47
   `emukeep update` and rollback.
-- Next: phase 7, the importers #60–#63 (#58 `merge-discs`, #59 `import` core and #60 Switch are done). Build
-  tickets #48–#50, #61–#63, #70, #75 and #76 are drafts.
+- Next: phase 7, the importers #61–#63, refined and ready to start (#58 `merge-discs`, #59
+  `import` core and #60 Switch are done). Build tickets #48–#50, #70, #75 and #76 are drafts.
 
 ## Phase 0: import design (done)
 
