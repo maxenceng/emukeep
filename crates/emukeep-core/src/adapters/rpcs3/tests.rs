@@ -273,3 +273,46 @@ fn the_build_is_read_from_the_header_of_rpcs3_s_log_too() {
     );
     assert!(Rpcs3::version_in(header).is_some());
 }
+
+#[test]
+fn the_version_is_what_rpcs3_prints_with_its_folders_moved_aside() {
+    let home = Home::new();
+    home.appimage();
+    let install = home.install();
+
+    let version = install.version(&|command, wait| {
+        let set: Vec<_> = command.get_envs().map(|(key, _)| key.to_owned()).collect();
+        assert!(set.contains(&"XDG_CONFIG_HOME".into()), "{set:?}");
+        assert_eq!(wait, VERSION_WAIT);
+        Ok(RunOutput {
+            out: "Debugger: 0\nRPCS3 0.0.42-19759-ffc50905 Alpha\n".to_owned(),
+            complaint: None,
+        })
+    });
+
+    assert_eq!(
+        version,
+        Ok(Rpcs3::version_in("RPCS3 0.0.42-19759-ffc50905 Alpha").expect("a build"))
+    );
+}
+
+#[test]
+fn a_version_rpcs3_cannot_print_is_read_from_its_log_else_says_both_reasons() {
+    let home = Home::new();
+    home.appimage();
+    let install = home.install();
+    let no_display = |_: Command, _: Duration| -> Result<RunOutput, String> {
+        Err("cannot connect to display".to_owned())
+    };
+
+    let missing = install.version(&no_display).expect_err("no log");
+    home.write(
+        ".cache/rpcs3/RPCS3.log",
+        "RPCS3 v0.0.42-19759-ffc50905 Alpha | master\n",
+    );
+    let from_log = install.version(&no_display);
+
+    assert!(missing.contains("cannot connect to display"), "{missing}");
+    assert!(missing.contains("it has no log yet"), "{missing}");
+    assert!(from_log.is_ok(), "{from_log:?}");
+}

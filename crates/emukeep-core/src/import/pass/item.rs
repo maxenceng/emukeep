@@ -19,7 +19,7 @@ pub(super) struct Run<'a> {
     pub(super) report: Report,
     pub(super) handled: BTreeSet<PathBuf>,
     /// The systems whose items were found waiting in this run, said once each.
-    pub(super) waited: BTreeSet<String>,
+    pub(super) held: BTreeSet<String>,
 }
 
 /// What the importer's answers add up to.
@@ -44,16 +44,16 @@ impl Run<'_> {
         self.report.warnings.push(message);
     }
 
-    /// Whether the items of `system` must wait for a later run: when they must, it is logged and
+    /// Whether the items of `system` are held for a later run: when they are, it is logged and
     /// reported the first time in the run.
-    pub(super) fn held(&mut self, system: &str, importer: &dyn Importer) -> bool {
-        let Some(why) = importer.waiting() else {
+    pub(super) fn holds(&mut self, system: &str, importer: &dyn Importer) -> bool {
+        let Some(why) = importer.held() else {
             return false;
         };
-        if self.waited.insert(system.to_owned()) {
+        if self.held.insert(system.to_owned()) {
             let line = format!("{system}: {why}; its items are left for the next run");
             self.log.note(Level::Skip, &line);
-            self.report.waiting.push(line);
+            self.report.held.push(line);
         }
         true
     }

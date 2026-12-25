@@ -313,8 +313,14 @@ impl Job<'_> {
         match move_file(image, &destination, self.interrupted) {
             Moved::Done => journal.moved(image.to_owned(), destination),
             Moved::Interrupted => {
-                let _ = journal.undo();
-                return vec![Found::Interrupted];
+                let problems = journal.undo();
+                if problems.is_empty() {
+                    return vec![Found::Interrupted];
+                }
+                return vec![fail(
+                    source,
+                    format!("interrupted, and {}", problems.join("; ")),
+                )];
             }
             Moved::Failed(why) => return undo(journal, why),
         }

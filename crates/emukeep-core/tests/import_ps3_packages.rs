@@ -324,6 +324,29 @@ fn an_installed_game_listed_in_es_de_is_skipped_without_rpcs3() {
 }
 
 #[test]
+fn an_entry_that_cannot_be_read_fails_the_game_rather_than_listing_it_twice() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let home = Ps3Home::new();
+    home.write_bytes("hdd0/game/NPUB30133/PARAM.SFO", &sfo());
+    home.write("hdd0/game/NPUB30133/USRDIR/EBOOT.BIN", "SCE\0");
+    home.write("roms/ps3/Old Name.ps3", "NPUB30133\n");
+    let locked = home.path("roms/ps3/Old Name.ps3");
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).expect("lock");
+    let path = home.download("Game.pkg", &pkg(ID, Some(GAME_EXEC), false));
+
+    let found = home.import(options(), &path, "Game");
+
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o644)).expect("unlock");
+    match found.as_slice() {
+        [Found::Failed { reason, .. }] => {
+            assert!(reason.contains("Old Name.ps3 cannot be read"), "{reason}");
+        }
+        other => panic!("not one failure: {other:?}"),
+    }
+    assert_eq!(home.names("roms/ps3"), ["Old Name.ps3"]);
+}
+
+#[test]
 fn an_installed_game_with_a_link_that_leads_to_it_is_skipped_and_the_link_is_left() {
     let home = Ps3Home::new();
     home.write_bytes("hdd0/game/NPUB30133/PARAM.SFO", &sfo());
@@ -446,7 +469,7 @@ fn the_items_wait_while_es_de_or_rpcs3_runs_and_not_otherwise() {
     let home = Ps3Home::new();
     let waits = |running: Vec<&'static str>| {
         home.importer_with(options(), Box::new(Running(running)))
-            .waiting()
+            .held()
     };
 
     assert_eq!(waits(vec!["es-de"]).as_deref(), Some("ES-DE is running"));

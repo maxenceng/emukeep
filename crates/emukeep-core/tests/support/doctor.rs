@@ -212,6 +212,14 @@ impl emukeep_core::doctor::ImportTools for ImportKit {
     fn ps3dec(&self) -> Result<std::path::PathBuf, String> {
         self.ps3dec.clone()
     }
+
+    /// Runs the fixture home's fake RPCS3, never a real one: the doctor tests put it there.
+    fn rpcs3_version(
+        &self,
+        install: &emukeep_core::adapters::Rpcs3Install,
+    ) -> Result<emukeep_core::adapters::version::Version, String> {
+        emukeep_core::import::ps3::read_version(install)
+    }
 }
 
 /// What a machine has of the tools a probe needs: all of them, unless a test takes one away.

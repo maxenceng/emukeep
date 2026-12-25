@@ -90,7 +90,7 @@ pub use process::{ProcessList, SystemProcesses};
 pub use refusal::running_refusal;
 pub use registry::AdapterRegistry;
 pub use retroarch::{ContentFolder, ContentKind, RetroArchAdapter};
-pub use rpcs3::{Rpcs3, Rpcs3Install};
+pub use rpcs3::{Rpcs3, Rpcs3Install, RunOutput};
 pub use ryubing::RyubingAdapter;
 pub use sdl::{SandboxSource, SdlSource, Shipped};
 pub use stage::stage_entries;

@@ -127,6 +127,26 @@ fn a_disc_folder_is_moved_into_es_de_s_folder_and_started_as_a_folder() {
 }
 
 #[test]
+fn a_ps3_system_with_no_command_for_folders_fails_the_folder_and_moves_it_back() {
+    let home = Ps3Home::new();
+    home.write(
+        "ES-DE/custom_systems/es_systems.xml",
+        "<systemList>\n<system>\n<name>ps3</name>\n<path>%ROMPATH%/ps3</path>\n<extension>.ps3 .iso</extension>\n<command label=\"Mine\">/bin/echo %ROM%</command>\n</system>\n</systemList>\n",
+    );
+    let folder = disc_folder(&home, "Disc", true);
+
+    let found = home.import(options(), &folder, "Disc");
+
+    let reason = &failed(&found)[0].1;
+    assert!(
+        reason.contains("no command \"RPCS3 Directory (Standalone)\""),
+        "{reason}"
+    );
+    assert!(folder.exists());
+    assert!(home.names("roms/ps3").is_empty());
+}
+
+#[test]
 fn a_disc_folder_whose_eboot_is_encrypted_fails() {
     let home = Ps3Home::new();
     let folder = disc_folder(&home, "Disc", false);
@@ -239,6 +259,24 @@ fn an_rpcs3_whose_version_cannot_be_read_counts_as_booting_no_image_and_says_why
         "{reason}"
     );
     assert!(reason.contains("taken not to boot disc images"), "{reason}");
+    assert!(reason.contains("it has no log yet"), "{reason}");
+}
+
+#[test]
+fn a_version_that_cannot_be_read_says_what_rpcs3_complained_and_what_its_log_holds() {
+    let home = Ps3Home::new();
+    home.rpcs3_version("");
+    home.rpcs3_complains("qt.qpa.xcb: could not connect to display");
+    home.write(
+        ".cache/rpcs3/RPCS3.log",
+        "·! 0:00:00.0 SYS: no version here\n",
+    );
+    let image = home.download("Disc.iso", &disc_iso("BLUS30001", "Disc Game", true));
+
+    let found = home.import(options(), &image, "Disc");
+
+    let reason = &failed(&found)[0].1;
+    assert!(reason.contains("could not connect to display"), "{reason}");
     assert!(reason.contains("its log names no build"), "{reason}");
 }
 

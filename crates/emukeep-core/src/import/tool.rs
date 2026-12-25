@@ -47,17 +47,31 @@ pub(crate) fn run(
     }
 }
 
-/// Runs `command` as [`run`] does, and gives what it wrote to its output, whatever it exited with:
-/// for a program whose exit says nothing (RPCS3 aborts as it closes). Only the last 64 KiB are
-/// kept.
+/// What a program wrote, whatever it exited with.
+#[derive(Debug)]
+pub(crate) struct Printed {
+    /// The last 64 KiB of its output.
+    pub(crate) out: String,
+    /// Its last line of complaint, when it wrote any.
+    pub(crate) complaint: Option<String>,
+}
+
+/// Runs `command` as [`run`] does, and gives what it wrote, whatever it exited with: for a program
+/// whose exit says nothing (RPCS3 aborts as it closes).
 pub(crate) fn output(
     command: Command,
     name: &str,
     wait: Duration,
     interrupted: &dyn Fn() -> bool,
-) -> Result<String, Ran> {
+) -> Result<Printed, Ran> {
     match ran(command, name, wait, interrupted) {
-        Ended::Exited { out, .. } => Ok(tail(&out, 64 * 1024).unwrap_or_default()),
+        Ended::Exited { out, err, .. } => match tail(&out, 64 * 1024) {
+            Some(out) => Ok(Printed {
+                out,
+                complaint: last_line(&err),
+            }),
+            None => Err(Ran::Failed(format!("{name}'s output cannot be kept"))),
+        },
         Ended::Stopped(ran) => Err(ran),
     }
 }

@@ -62,7 +62,7 @@ pub fn run(intent: &Intent, machine: &Machine<'_>, request: &Request<'_>) -> Rep
         log: Log::at(request.paths.log, machine.clock),
         report: Report::default(),
         handled: BTreeSet::new(),
-        waited: BTreeSet::new(),
+        held: BTreeSet::new(),
     };
     match named {
         None => {
@@ -163,7 +163,7 @@ impl Run<'_> {
                 let path = watch.folder.join(name);
                 !self.handled.contains(&path) && look(&path).settled(now)
             });
-            if !has_work || self.held(&watch.system, importer) {
+            if !has_work || self.holds(&watch.system, importer) {
                 continue;
             }
             for (name, companions) in names {

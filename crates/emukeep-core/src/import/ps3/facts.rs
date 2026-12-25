@@ -2,18 +2,13 @@
 //! ES-DE's `ps3` folder and game list, and RPCS3's install, `dev_hdd0`, version and what it boots.
 
 use std::path::PathBuf;
-use std::time::Duration;
 
 use crate::adapters::version::{self, Ability, Version};
-use crate::adapters::{AdapterError, EsDeAdapter, Rpcs3, Rpcs3Install};
+use crate::adapters::{AdapterError, EsDeAdapter, Rpcs3, Rpcs3Install, RunOutput};
 use crate::import::tool;
 
 /// The system ES-DE keeps PS3 games under, and the watch folder system they import from.
 pub const SYSTEM: &str = "ps3";
-
-/// How long `rpcs3 --version` may take: it answers in well under a second (0.3 s to 0.7 s on the
-/// author's machine), so this only stops one that hangs.
-const VERSION_WAIT: Duration = Duration::from_secs(20);
 
 /// RPCS3's side of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,6 +65,9 @@ pub struct Facts {
     pub roms: Result<PathBuf, String>,
     /// Where the `ps3` system's `gamelist.xml` is, whether or not it is there.
     pub gamelist: Result<PathBuf, String>,
+    /// The labels of the `ps3` system's commands: an entry names one as its `<altemulator>`,
+    /// which ES-DE can start only when the system has it (a `custom_systems/` one may not).
+    pub commands: Vec<String>,
     pub rpcs3: Result<Rpcs3Facts, String>,
 }
 
@@ -88,24 +86,25 @@ pub fn facts_of(
         },
         EsDeAdapter::library,
     );
-    let (roms, gamelist) = match library {
+    let (roms, gamelist, commands) = match library {
         Ok(library) => match library.systems.iter().find(|system| system.name == SYSTEM) {
             Some(system) => (
                 Ok(library.folder_of(system)),
                 Ok(library.gamelist_of(system)),
+                system.commands.iter().map(|c| c.label.clone()).collect(),
             ),
             None => {
                 let why = "ES-DE has no `ps3` system".to_owned();
-                (Err(why.clone()), Err(why))
+                (Err(why.clone()), Err(why), Vec::new())
             }
         },
         Err(AdapterError::NoInstall { .. }) => {
             let why = "ES-DE was not found: it has no folder in the home".to_owned();
-            (Err(why.clone()), Err(why))
+            (Err(why.clone()), Err(why), Vec::new())
         }
         Err(err) => {
             let why = format!("ES-DE's settings cannot be read: {err}");
-            (Err(why.clone()), Err(why))
+            (Err(why.clone()), Err(why), Vec::new())
         }
     };
     let rpcs3 = match rpcs3.map(Rpcs3::install) {
@@ -128,50 +127,22 @@ pub fn facts_of(
     Facts {
         roms,
         gamelist,
+        commands,
         rpcs3,
     }
 }
 
-/// The installed build: what `rpcs3 --version` prints, run with RPCS3's own folders moved aside,
-/// else the build its log was last written by. `--version` opens RPCS3's window code and fails
-/// with no display (the watch unit, a remote shell); the log names the build that ran last, and
-/// every package install rewrites it.
+/// The installed build, as [`Rpcs3Install::version`] reads it, running `rpcs3 --version` as every
+/// outside program is run: in its own process group, stopped with it after the time limit.
 pub fn read_version(install: &Rpcs3Install) -> Result<Version, String> {
-    let printed = run_version(install);
-    if let Ok(version) = &printed {
-        return Ok(version.clone());
-    }
-    let header = std::fs::File::open(install.log()).and_then(|file| {
-        let mut first = String::new();
-        std::io::BufRead::read_line(&mut std::io::BufReader::new(file), &mut first)?;
-        Ok(first)
-    });
-    match header.ok().as_deref().and_then(Rpcs3::version_in) {
-        Some(version) => Ok(version),
-        None => printed.map_err(|why| format!("{why}, and its log names no build")),
-    }
-}
-
-/// Runs `rpcs3 --version`, with RPCS3's own folders moved aside, and reads the build it prints.
-fn run_version(install: &Rpcs3Install) -> Result<Version, String> {
-    let scratch = tempfile::tempdir()
-        .map_err(|err| format!("RPCS3's version cannot be read: no scratch folder: {err}"))?;
-    let printed = tool::output(
-        install.version_command(scratch.path()),
-        "RPCS3",
-        VERSION_WAIT,
-        &|| false,
+    install.version(
+        &|command, wait| match tool::output(command, "RPCS3", wait, &|| false) {
+            Ok(printed) => Ok(RunOutput {
+                out: printed.out,
+                complaint: printed.complaint,
+            }),
+            Err(tool::Ran::Failed(why)) => Err(why),
+            Err(tool::Ran::Interrupted | tool::Ran::Done) => Err("it was stopped".to_owned()),
+        },
     )
-    .map_err(|ran| match ran {
-        tool::Ran::Failed(why) => format!("RPCS3's version cannot be read: {why}"),
-        tool::Ran::Interrupted | tool::Ran::Done => "RPCS3's version cannot be read".to_owned(),
-    })?;
-    Rpcs3::version_in(&printed).ok_or_else(|| {
-        let line = printed
-            .lines()
-            .map(str::trim)
-            .rfind(|line| !line.is_empty())
-            .unwrap_or("nothing");
-        format!("RPCS3's version cannot be read: `rpcs3 --version` printed {line:?}")
-    })
 }

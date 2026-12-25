@@ -2,7 +2,9 @@
 //! either fully imported or left as it was.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+use crate::import::place::{Moved, move_file, move_folder};
 
 /// One change, and how it is put back.
 enum Step {
@@ -39,9 +41,7 @@ impl Journal {
         for step in self.steps.into_iter().rev() {
             let (done, what) = match &step {
                 Step::Made(path) => (fs::remove_file(path), path),
-                // A rename puts back what a rename moved; a copy across drives is never undone
-                // here, as the source of one is only removed once it is whole in place.
-                Step::Moved { now, was } => (fs::rename(now, was), now),
+                Step::Moved { now, was } => (move_back(now, was), now),
                 Step::Rewrote {
                     path,
                     was: Some(bytes),
@@ -55,6 +55,22 @@ impl Journal {
             }
         }
         problems
+    }
+}
+
+/// Moves `now` back to `was` the way it came: renamed on one drive, copied back across two (the
+/// watch folder on an SD card, the library on the internal drive), as a move across drives
+/// removed its source.
+fn move_back(now: &Path, was: &Path) -> std::io::Result<()> {
+    let back = match now.symlink_metadata() {
+        Ok(meta) if meta.is_dir() => move_folder(now, was, &|| false),
+        Ok(_) => move_file(now, was, &|| false),
+        Err(err) => return Err(err),
+    };
+    match back {
+        Moved::Done => Ok(()),
+        Moved::Failed(why) => Err(std::io::Error::other(why)),
+        Moved::Interrupted => Err(std::io::Error::other("it was interrupted")),
     }
 }
 
@@ -84,5 +100,43 @@ mod tests {
         assert!(at("moved").exists() && !at("placed").exists());
         assert_eq!(fs::read_to_string(at("list.xml")).unwrap(), "before");
         assert!(!at("new.xml").exists());
+    }
+
+    #[test]
+    fn a_move_across_drives_is_copied_back() {
+        use std::os::unix::fs::MetadataExt as _;
+        // The system's temporary folder, and one beside the build: two drives on a machine whose
+        // /tmp is a tmpfs, as on the author's and on most desktops.
+        let watch = tempfile::tempdir().unwrap();
+        let library =
+            tempfile::tempdir_in(concat!(env!("CARGO_MANIFEST_DIR"), "/../../target")).unwrap();
+        let two_drives = fs::metadata(watch.path()).unwrap().dev()
+            != fs::metadata(library.path()).unwrap().dev();
+        let key = watch.path().join("Disc.dkey");
+        let folder = watch.path().join("Game");
+        fs::write(&key, "0123456789abcdef").unwrap();
+        fs::create_dir(&folder).unwrap();
+        fs::write(folder.join("PARAM.SFO"), "sfo").unwrap();
+        let mut journal = Journal::default();
+        for (from, to) in [(&key, "Disc.dkey"), (&folder, "Game")] {
+            let to = library.path().join(to);
+            let moved = if from.is_dir() {
+                move_folder(from, &to, &|| false)
+            } else {
+                move_file(from, &to, &|| false)
+            };
+            assert_eq!(moved, Moved::Done);
+            journal.moved(from.clone(), to);
+        }
+
+        assert_eq!(
+            journal.undo(),
+            Vec::<String>::new(),
+            "two drives: {two_drives}"
+        );
+        assert_eq!(fs::read_to_string(&key).unwrap(), "0123456789abcdef");
+        assert_eq!(fs::read_to_string(folder.join("PARAM.SFO")).unwrap(), "sfo");
+        assert!(!library.path().join("Disc.dkey").exists());
+        assert!(!library.path().join("Game").exists());
     }
 }

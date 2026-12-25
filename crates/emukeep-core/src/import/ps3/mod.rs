@@ -116,7 +116,7 @@ impl Importer for Ps3Importer {
         job.run(&contents)
     }
 
-    fn waiting(&self) -> Option<String> {
+    fn held(&self) -> Option<String> {
         let esde = self.registry.esde();
         let checks = [
             ("ES-DE", Adapter::is_running(&esde, self.processes.as_ref())),
@@ -231,6 +231,7 @@ impl Job<'_> {
         Ok(Library {
             roms,
             gamelist: facts.gamelist.clone()?,
+            commands: facts.commands.clone(),
         })
     }
 

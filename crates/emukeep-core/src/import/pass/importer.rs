@@ -39,10 +39,10 @@ pub trait Importer {
     /// it has half done and answers [`Found::Interrupted`].
     fn import(&self, tree: &Path, title: &str, interrupted: &dyn Fn() -> bool) -> Vec<Found>;
 
-    /// Why the system's items must wait for a later run, when they must: a program that reads or
+    /// Why the system's items are held for a later run, when they are: a program that reads or
     /// writes what importing changes is running (ES-DE, or the emulator). The pass then touches
     /// none of them, archives included. Asked before each pass that has an item to hand over.
-    fn waiting(&self) -> Option<String> {
+    fn held(&self) -> Option<String> {
         None
     }
 

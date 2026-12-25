@@ -185,7 +185,10 @@ is imported whole or left as it was, including when the run is interrupted.
 `PARAM.SFO`, with ` (2)`, ` (3)` added when the name is taken. A base game already installed with an
 entry (a serial file holding its id, or a `.ps3` link to its folder) is already in the library; one
 installed with no entry gets only the entry. A disc game is already in the library when an entry
-has its title id. Existing `.ps3` links and the system's `<alternativeEmulator>` are never changed.
+has its title id. An entry of the `ps3` folder that is there but cannot be read fails the item rather
+than risk listing the game twice, and an entry is written only with a command the `ps3` system has
+(a `custom_systems/` one may lack it), else the item fails and is put back. Existing `.ps3` links
+and the system's `<alternativeEmulator>` are never changed.
 emukeep never downloads, bundles or links PS3Dec or `7z`.
 
 ## Checks

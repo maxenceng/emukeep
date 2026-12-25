@@ -11,6 +11,7 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
 
 use super::adapter::{AdapterError, InstallKind, RunState, read_file};
 use super::codec::{self, Format};
@@ -31,6 +32,18 @@ const VFS: &str = "vfs.yml";
 
 /// What `vfs.yml` maps `/dev_hdd0/` to when it does not say: RPCS3's own default.
 const DEFAULT_HDD0: &str = "$(EmulatorDir)dev_hdd0/";
+
+/// How long `rpcs3 --version` may take: it answers in well under a second (0.3 s to 0.7 s on the
+/// author's machine), so this only stops one that hangs.
+pub const VERSION_WAIT: Duration = Duration::from_secs(20);
+
+/// What a program run to its end wrote: its output, and its last line of complaint when it wrote
+/// any.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunOutput {
+    pub out: String,
+    pub complaint: Option<String>,
+}
 
 /// RPCS3 on this machine.
 #[derive(Debug, Clone)]
@@ -170,6 +183,66 @@ impl Rpcs3Install {
     /// RPCS3's log, which an install writes what went wrong into.
     pub fn log(&self) -> PathBuf {
         self.cache.join("RPCS3.log")
+    }
+
+    /// The installed build: what `rpcs3 --version` prints, run with RPCS3's own folders moved
+    /// aside, else the build its log was last written by. `--version` opens RPCS3's window code
+    /// and fails with no display (the watch unit, a remote shell); the log names the build that
+    /// ran last, and every package install rewrites it. `run` runs a command to its end within a
+    /// time limit, giving what it wrote or why it could not be run.
+    pub fn version(
+        &self,
+        run: &dyn Fn(Command, Duration) -> Result<RunOutput, String>,
+    ) -> Result<Version, String> {
+        let printed = match self.printed_version(run) {
+            Ok(version) => return Ok(version),
+            Err(why) => why,
+        };
+        let log = self.log();
+        let header = std::fs::File::open(&log).and_then(|file| {
+            let mut first = String::new();
+            std::io::BufRead::read_line(&mut std::io::BufReader::new(file), &mut first)?;
+            Ok(first)
+        });
+        match header {
+            Ok(first) => Rpcs3::version_in(&first)
+                .ok_or_else(|| format!("{printed}, and its log names no build")),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                Err(format!("{printed}, and it has no log yet (run RPCS3 once)"))
+            }
+            Err(err) => Err(format!(
+                "{printed}, and its log {} cannot be read: {err}",
+                log.display()
+            )),
+        }
+    }
+
+    /// Runs `rpcs3 --version`, with RPCS3's own folders moved aside, and reads the build it
+    /// prints.
+    fn printed_version(
+        &self,
+        run: &dyn Fn(Command, Duration) -> Result<RunOutput, String>,
+    ) -> Result<Version, String> {
+        let scratch = tempfile::tempdir()
+            .map_err(|err| format!("RPCS3's version cannot be read: no scratch folder: {err}"))?;
+        let printed = run(self.version_command(scratch.path()), VERSION_WAIT)
+            .map_err(|why| format!("RPCS3's version cannot be read: {why}"))?;
+        Rpcs3::version_in(&printed.out).ok_or_else(|| {
+            let line = printed
+                .out
+                .lines()
+                .map(str::trim)
+                .rfind(|line| !line.is_empty())
+                .unwrap_or("nothing");
+            match &printed.complaint {
+                Some(complaint) => format!(
+                    "RPCS3's version cannot be read: `rpcs3 --version` printed {line:?} and complained {complaint:?}"
+                ),
+                None => {
+                    format!("RPCS3's version cannot be read: `rpcs3 --version` printed {line:?}")
+                }
+            }
+        })
     }
 
     /// What prints the version: `rpcs3 --version`, with RPCS3's config and cache folders moved to

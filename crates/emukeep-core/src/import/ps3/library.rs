@@ -24,6 +24,8 @@ pub(super) const BY_IMAGE: &str = "RPCS3 ISO (Standalone)";
 pub(super) struct Library {
     pub roms: PathBuf,
     pub gamelist: PathBuf,
+    /// The labels of the system's commands.
+    pub commands: Vec<String>,
 }
 
 /// An entry of the folder and the title id it is for.
@@ -37,7 +39,8 @@ pub(super) struct Entry {
 
 impl Library {
     /// Every entry whose title id can be told. An entry whose id cannot be read (a folder with no
-    /// `PARAM.SFO`, an image that is no ISO) is no entry of a game the importer could duplicate.
+    /// `PARAM.SFO`, an image that is no ISO) is no entry of a game the importer could duplicate;
+    /// one that is there but cannot be opened is refused, as it may be that game's.
     pub(super) fn entries(&self) -> Result<Vec<Entry>, String> {
         let unreadable =
             |err: std::io::Error| format!("{} cannot be read: {err}", self.roms.display());
@@ -56,14 +59,19 @@ impl Library {
             });
             let title_id = if lower.ends_with(".ps3") {
                 if path.is_dir() {
+                    for inside in FOLDER_SFOS {
+                        readable(&path.join(inside))?;
+                    }
                     folder_title_id(&path)
                 } else {
+                    readable(&path)?;
                     fs::read_to_string(&path)
                         .ok()
                         .map(|text| text.trim().to_owned())
                         .filter(|id| is_title_id(id))
                 }
             } else if lower.ends_with(".iso") {
+                readable(&path)?;
                 image_title_id(&path)
             } else {
                 None
@@ -147,6 +155,11 @@ impl Library {
         emulator: &str,
         journal: &mut Journal,
     ) -> Result<(), String> {
+        if !self.commands.iter().any(|label| label == emulator) {
+            return Err(format!(
+                "ES-DE's ps3 system has no command \"{emulator}\" to start it with"
+            ));
+        }
         let path = &self.gamelist;
         let was = match fs::read(path) {
             Ok(bytes) => Some(bytes),
@@ -183,10 +196,24 @@ pub(super) fn is_title_id(text: &str) -> bool {
             .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
 }
 
+/// Where a game folder keeps its `PARAM.SFO`: a disc folder, then a game laid out as on the drive.
+const FOLDER_SFOS: [&str; 2] = ["PS3_GAME/PARAM.SFO", "PARAM.SFO"];
+
+/// Refuses an entry file that is there but cannot be opened: taking it for no entry would import
+/// the game a second time beside it. A missing one (a link to nothing, a folder with no
+/// `PARAM.SFO`) is simply no entry.
+fn readable(path: &Path) -> Result<(), String> {
+    match fs::File::open(path) {
+        Ok(_) => Ok(()),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(format!("{} cannot be read: {err}", path.display())),
+    }
+}
+
 /// The title id of a game folder: a disc folder's `PS3_GAME/PARAM.SFO`, or the `PARAM.SFO` of a
 /// game laid out as on the drive.
 pub(super) fn folder_title_id(folder: &Path) -> Option<String> {
-    ["PS3_GAME/PARAM.SFO", "PARAM.SFO"]
+    FOLDER_SFOS
         .iter()
         .find_map(|inside| Sfo::read(&folder.join(inside)).ok())
         .and_then(|sfo| sfo.title_id().map(str::to_owned))

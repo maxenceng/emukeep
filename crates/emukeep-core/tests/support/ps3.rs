@@ -99,6 +99,11 @@ impl Ps3Home {
         self.write_rpcs3();
     }
 
+    /// What `rpcs3 --version` writes to its error output.
+    pub fn rpcs3_complains(&self, complaint: &str) {
+        self.write("fake/complaint", &format!("{complaint}\n"));
+    }
+
     /// What the next install does.
     pub fn install(&self, install: &Install<'_>) {
         let game = |id: &str| format!("{}/hdd0/game/{id}", self.home().display());
@@ -139,7 +144,7 @@ impl Ps3Home {
             &self.path("Applications/rpcs3-v0.0.42.AppImage"),
             format!(
                 "#!/bin/sh\n\
-                 if [ \"$1\" = --version ]; then /bin/cat '{version}'; exit 0; fi\n\
+                 if [ \"$1\" = --version ]; then /bin/cat '{version}'; [ -f '{complaint}' ] && /bin/cat '{complaint}' >&2; exit 0; fi\n\
                  printf '%s\\n' \"$*\" >> '{calls}'\n\
                  dir=\"$3\"\n\
                  /bin/ls \"$dir\" >> '{handed}'\n\
@@ -149,6 +154,7 @@ impl Ps3Home {
                  . '{plan}'\n\
                  exit 134\n",
                 version = self.path("fake/version").display(),
+                complaint = self.path("fake/complaint").display(),
                 calls = self.path("fake/calls").display(),
                 handed = self.path("fake/handed").display(),
                 exdata = exdata.display(),

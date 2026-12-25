@@ -149,3 +149,28 @@ fn a_named_item_takes_its_companion_with_it() {
     assert_eq!(report.done.len(), 1);
     assert_eq!(rig.trashed(), ["Good.img", "Good.key"]);
 }
+
+#[test]
+fn a_companion_named_beside_its_item_goes_with_it_and_not_alone() {
+    let rig = Rig::new();
+    let image = rig.put("ps3", "Good.img", "x");
+    let key = rig.put("ps3", "Good.key", "k");
+    let seen = std::rc::Rc::default();
+    let importers = Importers::none().with(
+        "ps3",
+        Images {
+            seen: std::rc::Rc::clone(&seen),
+        },
+    );
+
+    let report = rig
+        .go()
+        .importers(importers)
+        .paths(&[&key, &image], None)
+        .run();
+
+    assert_eq!(*seen.borrow(), ["Good.img"]);
+    assert_eq!(report.done.len(), 1);
+    assert!(report.failed.is_empty(), "{:?}", report.failed);
+    assert_eq!(rig.trashed(), ["Good.img", "Good.key"]);
+}

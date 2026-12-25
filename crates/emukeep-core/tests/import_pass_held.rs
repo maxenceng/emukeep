@@ -16,7 +16,7 @@ impl Importer for Held {
         found_in(tree)
     }
 
-    fn waiting(&self) -> Option<String> {
+    fn held(&self) -> Option<String> {
         self.0.map(str::to_owned)
     }
 }
@@ -42,7 +42,7 @@ fn a_system_whose_items_wait_is_left_untouched_and_the_others_still_import() {
     assert_eq!(report.done.len(), 1, "{report:?}");
     assert_eq!(rig.names("Downloads/switch"), Vec::<String>::new());
     assert_eq!(
-        report.waiting,
+        report.held,
         ["ps3: RPCS3 is running; its items are left for the next run"]
     );
     assert!(
@@ -70,11 +70,11 @@ fn an_archive_of_a_system_whose_items_wait_is_not_extracted() {
 
     assert!(!seven.calls.exists(), "7z was not run");
     assert_eq!(rig.names("Downloads/ps3"), ["Pack.7z"]);
-    assert_eq!(report.waiting.len(), 1);
+    assert_eq!(report.held.len(), 1);
 }
 
 #[test]
-fn waiting_alone_sends_no_notification_and_is_not_nothing_to_import() {
+fn held_items_alone_send_no_notification_and_is_not_nothing_to_import() {
     let rig = Rig::new();
     rig.put("ps3", "Game.ok", "x");
 
@@ -100,7 +100,7 @@ fn an_empty_watch_folder_of_a_system_whose_items_wait_says_nothing() {
         .importers(importers(Some("RPCS3 is running")))
         .run();
 
-    assert!(report.waiting.is_empty(), "{report:?}");
+    assert!(report.held.is_empty(), "{report:?}");
 }
 
 #[test]
@@ -116,7 +116,7 @@ fn a_named_path_of_a_system_whose_items_wait_is_left_where_it_is() {
 
     assert!(path.exists());
     assert!(report.done.is_empty());
-    assert_eq!(report.waiting.len(), 1);
+    assert_eq!(report.held.len(), 1);
 }
 
 #[test]
@@ -130,5 +130,5 @@ fn the_next_run_imports_them_once_the_program_is_gone() {
     let report = rig.go().importers(importers(None)).run();
 
     assert_eq!(report.done.len(), 1);
-    assert!(report.waiting.is_empty());
+    assert!(report.held.is_empty());
 }

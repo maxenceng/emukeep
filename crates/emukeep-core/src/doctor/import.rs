@@ -23,13 +23,12 @@ pub trait ImportTools {
     fn nsz(&self, configured: Option<&Path>) -> Result<PathBuf, String>;
     /// Where PS3Dec is on `PATH`; the reason when it is not.
     fn ps3dec(&self) -> Result<PathBuf, String>;
-    /// The version of an RPCS3 install, read by running it as `import` does.
+    /// The version of an RPCS3 install, read by running it as `import` does. No default: a
+    /// test double that forgot it would start the program.
     fn rpcs3_version(
         &self,
         install: &crate::adapters::Rpcs3Install,
-    ) -> Result<crate::adapters::version::Version, String> {
-        crate::import::ps3::read_version(install)
-    }
+    ) -> Result<crate::adapters::version::Version, String>;
 }
 
 /// `None` when nothing says the feature is used: the intent lists no `[import.watch]` and none of

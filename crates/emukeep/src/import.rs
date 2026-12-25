@@ -70,6 +70,13 @@ impl emukeep_core::doctor::ImportTools for SystemTools {
     fn ps3dec(&self) -> Result<PathBuf, String> {
         find_ps3dec()
     }
+
+    fn rpcs3_version(
+        &self,
+        install: &emukeep_core::adapters::Rpcs3Install,
+    ) -> Result<emukeep_core::adapters::version::Version, String> {
+        emukeep_core::import::ps3::read_version(install)
+    }
 }
 
 /// PS3Dec on `PATH`, under the name its package installs it as.
