@@ -47,16 +47,28 @@ fn the_fifteen_wiimote_profiles_emudeck_does_not_ship_are_listed() {
         "SVTEXS: WiimoteProfile1 = classic",
         "RSRE8P: WiimoteProfile1 = sonsecret",
     ] {
-        assert!(found.iter().any(|f| f == expected), "{expected} in {found:#?}");
+        assert!(
+            found.iter().any(|f| f == expected),
+            "{expected} in {found:#?}"
+        );
     }
     assert!(
         found.iter().all(|f| f.contains("WiimoteProfile1")),
         "{found:#?}"
     );
     // The shipped files hold no other redundant key, and each code of them stays.
-    let redundant: usize = report.targets[0].files.iter().map(|f| f.redundant.len()).sum();
+    let redundant: usize = report.targets[0]
+        .files
+        .iter()
+        .map(|f| f.redundant.len())
+        .sum();
     assert_eq!(redundant, 0);
-    assert!(report.targets[0].files.iter().all(|f| !f.deleted || f.missing.len() == 1));
+    assert!(
+        report.targets[0]
+            .files
+            .iter()
+            .all(|f| !f.deleted || f.missing.len() == 1)
+    );
 }
 
 #[test]
@@ -76,7 +88,12 @@ fn a_key_the_intent_pins_is_reported_as_pinned_and_the_rest_are_still_listed() {
     let pinned: Vec<_> = report.targets[0]
         .files
         .iter()
-        .flat_map(|file| file.missing.iter().filter(|m| m.pinned).map(|m| (&*file.game, &*m.profile)))
+        .flat_map(|file| {
+            file.missing
+                .iter()
+                .filter(|m| m.pinned)
+                .map(|m| (&*file.game, &*m.profile))
+        })
         .collect();
     assert_eq!(pinned, [("RK5E01", "yarn")]);
 }

@@ -39,6 +39,7 @@ mod keys;
 mod layout;
 mod mapping;
 mod mods;
+mod prune;
 mod sections;
 mod switch;
 
@@ -149,6 +150,10 @@ impl Adapter for EdenAdapter {
 
     fn game_settings(&self) -> GameSettings {
         GameSettings::One(GAME_FILE)
+    }
+
+    fn per_game_files(&self, install: &Install) -> Result<Option<super::PerGame>, AdapterError> {
+        self.prune_files(install)
     }
 
     fn open_game(

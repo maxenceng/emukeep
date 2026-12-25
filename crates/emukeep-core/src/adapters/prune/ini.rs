@@ -40,7 +40,11 @@ pub(crate) fn ini_games(games: &IniGames<'_>) -> Result<PerGame, AdapterError> {
     let base = text_if_there(games.target, base_name, base_path)?;
     let mut found = PerGame::default();
     for path in files_named(&games.games, "ini")? {
-        let Some(id) = path.file_stem().and_then(|stem| stem.to_str()).map(str::to_owned) else {
+        let Some(id) = path
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .map(str::to_owned)
+        else {
             continue;
         };
         let Some(text) = text_if_there(games.target, games.logical, &path)? else {
@@ -49,9 +53,10 @@ pub(crate) fn ini_games(games: &IniGames<'_>) -> Result<PerGame, AdapterError> {
         let codec = match codec::open(Format::Ini, games.logical, &text) {
             Ok(codec) => codec,
             Err(err) => {
-                found
-                    .warnings
-                    .push(format!("{} left alone, it cannot be read: {err}", path.display()));
+                found.warnings.push(format!(
+                    "{} left alone, it cannot be read: {err}",
+                    path.display()
+                ));
                 continue;
             }
         };
@@ -153,4 +158,3 @@ fn fallback(read: Reader, section: &str, key: &str, layers: [Option<&str>; 2]) -
             .to_owned(),
     )
 }
-

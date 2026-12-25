@@ -22,14 +22,15 @@ impl Pcsx2Adapter {
             return Ok(None);
         };
         let folders = location.folders()?;
-        let config = install
-            .files
-            .get(super::CONFIG)
-            .cloned()
-            .ok_or_else(|| AdapterError::UnknownFile {
-                target: self.name.clone(),
-                file: super::CONFIG.to_owned(),
-            })?;
+        let config =
+            install
+                .files
+                .get(super::CONFIG)
+                .cloned()
+                .ok_or_else(|| AdapterError::UnknownFile {
+                    target: self.name.clone(),
+                    file: super::CONFIG.to_owned(),
+                })?;
         ini_games(&IniGames {
             target: &self.name,
             logical: GAME_FILE,

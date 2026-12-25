@@ -107,7 +107,9 @@ pub enum Whole {
 use std::path::Path;
 
 mod ini;
+mod qt;
 pub(super) use ini::{IniGames, ini_games};
+pub(super) use qt::{QtGames, qt_games};
 
 use super::adapter::{AdapterError, read_file};
 

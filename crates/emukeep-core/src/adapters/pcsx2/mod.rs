@@ -35,9 +35,9 @@ mod game;
 mod ini;
 mod installs;
 mod keys;
-mod prune;
 mod layout;
 mod pnach;
+mod prune;
 
 /// The logical file of a game's own settings.
 const GAME_FILE: &str = "GameSettings.ini";

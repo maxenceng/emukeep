@@ -13,7 +13,13 @@ const PROFILE: &str = ".local/share/duckstation/inputprofiles/Handheld.ini";
 
 fn dry(fixture: &Fixture) -> Report {
     let backups = Kept::in_dir(&fixture.home.path().join("backups"));
-    run(fixture, &registry(fixture), &["duckstation"], false, &backups)
+    run(
+        fixture,
+        &registry(fixture),
+        &["duckstation"],
+        false,
+        &backups,
+    )
 }
 
 fn redundant(report: &Report) -> Vec<String> {
@@ -49,12 +55,20 @@ fn section_and_key_names_are_compared_with_their_case() {
 #[test]
 fn a_profile_that_is_not_there_is_listed_and_one_that_is_is_not() {
     let fixture = machine("duckstation-native", "duckstation", "");
-    write(&fixture, GAME, "[ControllerPorts]\nInputProfileName = Gone\n");
+    write(
+        &fixture,
+        GAME,
+        "[ControllerPorts]\nInputProfileName = Gone\n",
+    );
     let report = dry(&fixture);
     let missing = &report.targets[0].files[0].missing;
     assert_eq!(missing[0].profile, "Gone");
 
-    write(&fixture, GAME, "[ControllerPorts]\nInputProfileName = Handheld\n");
+    write(
+        &fixture,
+        GAME,
+        "[ControllerPorts]\nInputProfileName = Handheld\n",
+    );
     let report = dry(&fixture);
     assert_eq!(report.targets[0].status, Status::Unchanged);
     assert!(report.targets[0].files.is_empty());

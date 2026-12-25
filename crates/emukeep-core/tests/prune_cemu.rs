@@ -56,7 +56,11 @@ fn the_profile_cemu_ships_is_no_layer_under_a_game_profile() {
     // Cemu ships `startWithPadView = true` for this title, and reads it only when the game has no
     // file: with one, a key it lacks is the built-in `false`, so the key is redundant.
     let fixture = machine("cemu-native", "cemu", "");
-    write(&fixture, SHIPPED_OWN, "[General]\nstartWithPadView = false\n");
+    write(
+        &fixture,
+        SHIPPED_OWN,
+        "[General]\nstartWithPadView = false\n",
+    );
 
     let report = dry(&fixture);
     let shipped = report.targets[0]
@@ -71,7 +75,11 @@ fn the_profile_cemu_ships_is_no_layer_under_a_game_profile() {
 #[test]
 fn a_file_with_nothing_left_stays_when_cemu_ships_a_profile_for_the_title() {
     let fixture = machine("cemu-native", "cemu", "");
-    write(&fixture, SHIPPED_OWN, "[General]\nstartWithPadView = false\n");
+    write(
+        &fixture,
+        SHIPPED_OWN,
+        "[General]\nstartWithPadView = false\n",
+    );
     let backups = Kept::in_dir(&fixture.home.path().join("backups"));
 
     let report = run(&fixture, &registry(&fixture), &["cemu"], true, &backups);

@@ -160,9 +160,10 @@ fn keys_of(
             });
             continue;
         }
-        let Some((_, _, builtin)) = BUILTIN.iter().find(|(s, k, _)| {
-            section.eq_ignore_ascii_case(s) && held.key.eq_ignore_ascii_case(k)
-        }) else {
+        let Some((_, _, builtin)) = BUILTIN
+            .iter()
+            .find(|(s, k, _)| section.eq_ignore_ascii_case(s) && held.key.eq_ignore_ascii_case(k))
+        else {
             continue;
         };
         let Some(read) = read_as(builtin, &value) else {
@@ -182,7 +183,8 @@ fn keys_of(
 }
 
 fn is_controller(key: &str) -> bool {
-    key.get(..10).is_some_and(|head| head.eq_ignore_ascii_case("controller"))
+    key.get(..10)
+        .is_some_and(|head| head.eq_ignore_ascii_case("controller"))
         && key[10..].len() == 1
         && matches!(key.as_bytes()[10], b'1'..=b'8')
 }
@@ -229,7 +231,9 @@ fn fallback(builtin: &Builtin, global: Option<&Value>) -> Fallback {
     match builtin {
         Builtin::Bool(default) => Fallback::Reads(Value::Boolean(*default)),
         Builtin::Int(default) => Fallback::Reads(Value::Integer(*default)),
-        Builtin::Choice(names, default) => Fallback::Reads(Value::String(names[*default].to_owned())),
+        Builtin::Choice(names, default) => {
+            Fallback::Reads(Value::String(names[*default].to_owned()))
+        }
         Builtin::Global => match global {
             Some(value) => Fallback::Reads(value.clone()),
             None => Fallback::Unknown(
@@ -259,4 +263,3 @@ fn choice(names: &[&str], value: &Value) -> Option<usize> {
         .position(|name| name.eq_ignore_ascii_case(&text))
         .or_else(|| text.parse::<usize>().ok().filter(|at| *at < names.len()))
 }
-
