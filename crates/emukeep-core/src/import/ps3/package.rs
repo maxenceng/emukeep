@@ -158,7 +158,7 @@ impl Job<'_> {
             Ok(library) => library,
             Err(why) => return vec![fail(package, why)],
         };
-        match library.entry_for_installed(id, game) {
+        match super::library::entry_for_installed(&library, id, game) {
             Ok(Some(entry)) => vec![Found::AlreadyInLibrary(format!(
                 "{} (already in the library as {})",
                 name_of(package),

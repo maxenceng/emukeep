@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use crate::adapters::{AdapterError, EsDeAdapter, Shadps4, Shadps4Install};
+use crate::adapters::{AdapterError, CUSTOM_SYSTEMS_FILE, EsDeAdapter, Shadps4, Shadps4Install};
 use crate::import::library::{RomFacts, rom_facts};
 
 /// The system ES-DE keeps PS4 games under, and the watch folder system they import from.
@@ -11,9 +11,6 @@ pub const SYSTEM: &str = "ps4";
 
 /// The command ES-DE starts a game with: by the serial its file holds.
 pub const BY_SERIAL: &str = "shadPS4 Game Serial (Standalone)";
-
-/// Where ES-DE reads the systems a user adds or changes, as the user's home spells it.
-pub const CUSTOM_SYSTEMS_FILE: &str = "~/ES-DE/custom_systems/es_systems.xml";
 
 /// shadPS4's side of it. Each part is the reason it is missing when it is.
 #[derive(Debug, Clone, PartialEq, Eq)]

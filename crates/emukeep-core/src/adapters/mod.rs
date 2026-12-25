@@ -79,7 +79,8 @@ pub use duckstation::DuckstationAdapter;
 pub use eden::{EdenAdapter, SwitchContent};
 pub use emudeck::{AutoMap, AutoMapEmulator, EmuDeckAdapter};
 pub use esde::{
-    Active, Emulator, EsCommand, EsDeAdapter, EsDeLibrary, EsSystem, GameEntry, Gamelist,
+    Active, CUSTOM_SYSTEMS_FILE, Emulator, EsCommand, EsDeAdapter, EsDeLibrary, EsSystem,
+    GameEntry, Gamelist,
 };
 pub use flatpak::{Deployed, Deployment, Installation};
 pub use generic::GenericFileAdapter;

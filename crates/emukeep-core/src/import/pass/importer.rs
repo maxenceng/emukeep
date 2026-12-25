@@ -40,8 +40,10 @@ pub trait Importer {
     fn import(&self, tree: &Path, title: &str, interrupted: &dyn Fn() -> bool) -> Vec<Found>;
 
     /// Why the system's items are held for a later run, when they are: a program that reads or
-    /// writes what importing changes is running (ES-DE, or the emulator). The pass then touches
-    /// none of them, archives included. Asked before each pass that has an item to hand over.
+    /// writes what importing changes is running (ES-DE, or the emulator), or the machine cannot
+    /// take any of them (the emulator is not found, or ES-DE has no command to start what would
+    /// be imported), so no item is at fault. The pass then touches none of them, archives
+    /// included. Asked before each pass that has an item to hand over.
     fn held(&self) -> Option<String> {
         None
     }

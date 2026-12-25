@@ -24,83 +24,79 @@ pub(super) struct Entry {
     pub leads_to: Option<PathBuf>,
 }
 
-impl Library {
-    /// Every entry whose title id can be told. An entry whose id cannot be read (a folder with no
-    /// `PARAM.SFO`, an image that is no ISO) is no entry of a game the importer could duplicate;
-    /// one that is there but cannot be opened is refused, as it may be that game's.
-    pub(super) fn entries(&self) -> Result<Vec<Entry>, String> {
-        let unreadable =
-            |err: std::io::Error| format!("{} cannot be read: {err}", self.roms.display());
-        let mut found = Vec::new();
-        for entry in fs::read_dir(&self.roms).map_err(unreadable)? {
-            let entry = entry.map_err(unreadable)?;
-            let name = entry.file_name().to_string_lossy().into_owned();
-            let lower = name.to_ascii_lowercase();
-            if name.starts_with('.') {
-                continue;
-            }
-            let path = entry.path();
-            let link = fs::read_link(&path).ok().map(|to| match to.is_absolute() {
-                true => to,
-                false => self.roms.join(to),
-            });
-            let title_id = if lower.ends_with(".ps3") {
-                if path.is_dir() {
-                    for inside in FOLDER_SFOS {
-                        readable(&path.join(inside))?;
-                    }
-                    folder_title_id(&path)
-                } else {
-                    readable(&path)?;
-                    fs::read_to_string(&path)
-                        .ok()
-                        .map(|text| text.trim().to_owned())
-                        .filter(|id| is_title_id(id))
-                }
-            } else if lower.ends_with(".iso") {
-                readable(&path)?;
-                image_title_id(&path)
-            } else {
-                None
-            };
-            if let Some(title_id) = title_id {
-                found.push(Entry {
-                    name,
-                    title_id,
-                    leads_to: link,
-                });
-            }
+/// Every entry whose title id can be told. An entry whose id cannot be read (a folder with no
+/// `PARAM.SFO`, an image that is no ISO) is no entry of a game the importer could duplicate;
+/// one that is there but cannot be opened is refused, as it may be that game's.
+pub(super) fn entries(library: &Library) -> Result<Vec<Entry>, String> {
+    let unreadable =
+        |err: std::io::Error| format!("{} cannot be read: {err}", library.roms.display());
+    let mut found = Vec::new();
+    for entry in fs::read_dir(&library.roms).map_err(unreadable)? {
+        let entry = entry.map_err(unreadable)?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let lower = name.to_ascii_lowercase();
+        if name.starts_with('.') {
+            continue;
         }
-        Ok(found)
-    }
-
-    /// The entry for the title id `id`, when there is one.
-    pub(super) fn entry_for(&self, id: &str) -> Result<Option<Entry>, String> {
-        Ok(self
-            .entries()?
-            .into_iter()
-            .find(|entry| entry.title_id == id))
-    }
-
-    /// The entry for a game installed at `game` (`dev_hdd0/game/<ID>`): a serial file holding its
-    /// id, or a `.ps3` link that leads to that folder.
-    pub(super) fn entry_for_installed(
-        &self,
-        id: &str,
-        game: &Path,
-    ) -> Result<Option<Entry>, String> {
-        let same = |to: &Path| match (fs::canonicalize(to), fs::canonicalize(game)) {
-            (Ok(a), Ok(b)) => a == b,
-            _ => false,
+        let path = entry.path();
+        let link = fs::read_link(&path).ok().map(|to| match to.is_absolute() {
+            true => to,
+            false => library.roms.join(to),
+        });
+        let title_id = if lower.ends_with(".ps3") {
+            if path.is_dir() {
+                for inside in FOLDER_SFOS {
+                    readable(&path.join(inside))?;
+                }
+                folder_title_id(&path)
+            } else {
+                readable(&path)?;
+                fs::read_to_string(&path)
+                    .ok()
+                    .map(|text| text.trim().to_owned())
+                    .filter(|id| is_title_id(id))
+            }
+        } else if lower.ends_with(".iso") {
+            readable(&path)?;
+            image_title_id(&path)
+        } else {
+            None
         };
-        Ok(self
-            .entries()?
-            .into_iter()
-            .find(|entry| match &entry.leads_to {
-                Some(to) => same(to),
-                None => entry.title_id == id,
-            }))
+        if let Some(title_id) = title_id {
+            found.push(Entry {
+                name,
+                title_id,
+                leads_to: link,
+            });
+        }
     }
+    Ok(found)
+}
+
+/// The entry for the title id `id`, when there is one.
+pub(super) fn entry_for(library: &Library, id: &str) -> Result<Option<Entry>, String> {
+    Ok(entries(library)?
+        .into_iter()
+        .find(|entry| entry.title_id == id))
+}
+
+/// The entry for a game installed at `game` (`dev_hdd0/game/<ID>`): a serial file holding its
+/// id, or a `.ps3` link that leads to that folder.
+pub(super) fn entry_for_installed(
+    library: &Library,
+    id: &str,
+    game: &Path,
+) -> Result<Option<Entry>, String> {
+    let same = |to: &Path| match (fs::canonicalize(to), fs::canonicalize(game)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    };
+    Ok(entries(library)?
+        .into_iter()
+        .find(|entry| match &entry.leads_to {
+            Some(to) => same(to),
+            None => entry.title_id == id,
+        }))
 }
 
 /// Whether `text` is a title id: nine letters and digits (`NPUB30133`, `BLUS30001`, `NP0APOLLO`).

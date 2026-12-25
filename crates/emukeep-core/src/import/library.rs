@@ -63,7 +63,8 @@ pub fn rom_facts(esde: Option<&EsDeAdapter>, system: &str) -> RomFacts {
 
 /// ES-DE's folder of `system` and its game list.
 pub(in crate::import) struct Library {
-    /// The system's name: the extension of its serial files.
+    /// The system's name, which is also the extension of its serial files: true of `ps3` and
+    /// `ps4`, the only systems that write them. A system whose two differ needs its own field.
     pub system: &'static str,
     pub roms: PathBuf,
     pub gamelist: PathBuf,

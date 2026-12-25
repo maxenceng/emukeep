@@ -54,6 +54,31 @@ fn a_watched_folder_of_a_game_an_update_a_dlc_and_a_failure_is_imported_and_the_
 }
 
 #[test]
+fn a_download_folder_holding_an_extracted_update_is_handed_over_after_the_game() {
+    let rig = Rig::new();
+    let home = Ps4Home::in_home(&rig.home());
+    let game = home.game_download("Bloodborne", ID, "Bloodborne", "01.00");
+    // The update sits one folder down, and the download's name sorts before the game's.
+    home.update_download("A Patch/CUSA03173-patch", ID, "Bloodborne", "01.09");
+    let update = home.path("Downloads/ps4/A Patch");
+    for item in [&game, &update] {
+        settled(item);
+    }
+
+    let report = rig.go().importers(importers(&home)).run();
+
+    assert_eq!(report.done.len(), 2, "{report:?}");
+    assert!(
+        !report
+            .done
+            .iter()
+            .any(|what| what.contains("not installed")),
+        "{report:?}"
+    );
+    assert!(home.path("games/CUSA03173-UPDATE/eboot.bin").is_file());
+}
+
+#[test]
 fn a_package_in_the_watch_folder_is_extracted_imported_and_trashed_with_no_scratch_left() {
     let rig = Rig::new();
     let home = Ps4Home::in_home(&rig.home());

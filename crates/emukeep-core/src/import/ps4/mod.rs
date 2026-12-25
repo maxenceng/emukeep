@@ -15,7 +15,7 @@ mod package;
 mod place;
 mod version;
 
-pub use facts::{BY_SERIAL, CUSTOM_SYSTEMS_FILE, Facts, SYSTEM, Shadps4Facts, facts_of};
+pub use facts::{BY_SERIAL, Facts, SYSTEM, Shadps4Facts, facts_of};
 
 use std::cell::OnceCell;
 use std::path::{Path, PathBuf};

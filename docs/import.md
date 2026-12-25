@@ -227,7 +227,8 @@ from its `param.sfo`.
   thing, else the game's `TITLE`, with ` (2)`, ` (3)` added when the name is taken.
 - **Updates.** A `gp` folder is moved to `<TITLE_ID>-UPDATE` beside the installed game's folder,
   in whichever enabled install dir holds the game. Within an item, and across the items of a pass
-  that are extracted folders, games are handled before updates; an update whose game is not
+  that are extracted folders (or folders holding them), games are handled before updates;
+  packages and archives keep name order across items, as they cannot be told apart unopened; an update whose game is not
   installed goes to the first enabled install dir and the log says its game is not installed. An
   update gets no entry.
 - **DLC.** An `ac` folder is moved to `<addon dir>/<TITLE_ID>/<label>`, the label being

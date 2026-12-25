@@ -25,7 +25,9 @@ importer has returned.
   `shadPS4 Game Serial` command in ES-DE's `ps4` system, no shadPS4, settings that cannot be read
   or name no enabled install dir or no addon dir, no ES-DE `ps4` folder, and ES-DE or shadPS4
   running all hold every PS4 item for the next run: no item is at fault, and a failed item goes to
-  the failed folder where the user would have to put it back.
+  the failed folder where the user would have to put it back. The PS3 importer, built earlier,
+  fails each item when RPCS3 is missing instead; the same reasoning would hold there, and the
+  next importer should follow this rule, not that one.
 - **The doctor's PS4 checks are warnings,** for the same reason the PS3 ones are: a `missing` check
   stops `import` for every system, and here only PS4 items wait.
 - **shadPS4's settings are read from `config.json`, else `config.toml`,** by the adapter, which
@@ -38,7 +40,8 @@ importer has returned.
   interruption before that puts the old one back and trashes nothing, so no interruption can leave
   an install with no update, and no window is longer than two renames.
 - **An importer says in what order its items go** (`Importer::order`), so that a game that is an
-  extracted folder goes before an update that is, whatever their names, in a watched folder and on
+  extracted folder goes before an update that is (or a folder holding only extracted updates),
+  whatever their names, in a watched folder and on
   the command line. Packages, and archives, cannot be told apart before they are opened: they keep
   name order across items, and within one item the importer opens every package and extracted
   folder and places the updates last.

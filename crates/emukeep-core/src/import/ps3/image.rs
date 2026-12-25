@@ -77,7 +77,7 @@ impl Job<'_> {
             .as_ref()
             .and_then(|sfo| sfo.title_id().map(str::to_owned));
         if let Some(id) = &id {
-            match library.entry_for(id) {
+            match super::library::entry_for(&library, id) {
                 Ok(Some(entry)) => {
                     return vec![Found::AlreadyInLibrary(format!(
                         "{} ({id}, already in the library as {})",

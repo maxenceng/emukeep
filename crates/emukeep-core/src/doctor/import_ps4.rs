@@ -95,7 +95,7 @@ fn command(facts: &Facts) -> Check {
         )
         .fix(format!(
             "add a ps4 system with a \"{BY_SERIAL}\" command to {}",
-            crate::import::ps4::CUSTOM_SYSTEMS_FILE
+            crate::adapters::CUSTOM_SYSTEMS_FILE
         )),
         None => Check::new(name, Status::Ready, BY_SERIAL),
     }
