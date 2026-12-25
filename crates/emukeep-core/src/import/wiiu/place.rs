@@ -39,6 +39,9 @@ pub(super) struct Target {
     /// Where a title not installed goes.
     pub destination: PathBuf,
     pub installed: Option<Installed>,
+    /// The newest copy in the other storages Cemu reads, which a title not newer than it is
+    /// judged already in the library against.
+    pub elsewhere: Option<Installed>,
 }
 
 impl Job<'_> {
@@ -65,6 +68,22 @@ impl Job<'_> {
         let name = name_of(&one.folder);
         let version = one.title.version;
         let mut journal = Journal::default();
+        // A copy as new in another storage Cemu reads is what the title is in the library as.
+        let elsewhere = match &target.elsewhere {
+            Some(Installed {
+                version: Err(why), ..
+            }) => {
+                return vec![fail(
+                    &one.folder,
+                    format!("{why}: the installed one is kept"),
+                )];
+            }
+            Some(Installed {
+                path,
+                version: Ok(newer),
+            }) if *newer >= version => Some((path.display().to_string(), *newer)),
+            _ => None,
+        };
         let installed = target
             .installed
             .as_ref()
@@ -72,51 +91,63 @@ impl Job<'_> {
         // What the title is in the library as, when it is installed already in this version or a
         // newer one: it is then only given its entry, if it has none.
         let mut already = None;
-        let (how, superseded) = match installed {
-            None => {
-                if let Err(why) = make_folders(&target.parent, &mut journal) {
-                    return self.undone(one, journal, why);
-                }
-                if let Err(stopped) = put_new(
-                    &one.folder,
-                    &target.destination,
-                    self.interrupted,
-                    &mut journal,
-                ) {
-                    return self.stopped(one, journal, stopped);
-                }
-                (format!("installed in {}", target.parent.display()), None)
-            }
-            Some(Err(why)) => {
-                return vec![fail(
-                    &one.folder,
-                    format!("{why}: the installed one is kept"),
-                )];
-            }
-            Some(Ok((path, installed))) => match against(version, installed) {
-                Against::Same => {
-                    already = Some(format!("v{version} is installed already"));
-                    ("was installed already".to_owned(), None)
-                }
-                Against::Older(newer) => {
-                    already = Some(format!("v{version} is older: v{newer} is installed"));
-                    (format!("v{newer} was installed already"), None)
-                }
-                Against::Newer(old) => {
-                    let aside = format!(
-                        "{} (replaced v{old})",
-                        path.file_name()
-                            .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
-                    );
-                    match put_over(&one.folder, path, &aside, self.interrupted, &mut journal) {
-                        Ok(aside) => (
-                            format!("v{version} replaced v{old} in {}", target.parent.display()),
-                            Some((aside, format!("v{version}"))),
-                        ),
-                        Err(stopped) => return self.stopped(one, journal, stopped),
+        let (how, superseded) = if let Some((at, newer)) = elsewhere {
+            already = Some(if newer == version {
+                format!("v{version} is installed already in {at}")
+            } else {
+                format!("v{version} is older: v{newer} is installed in {at}")
+            });
+            (format!("v{newer} was installed already in {at}"), None)
+        } else {
+            match installed {
+                None => {
+                    if let Err(why) = make_folders(&target.parent, &mut journal) {
+                        return self.undone(one, journal, why);
                     }
+                    if let Err(stopped) = put_new(
+                        &one.folder,
+                        &target.destination,
+                        self.interrupted,
+                        &mut journal,
+                    ) {
+                        return self.stopped(one, journal, stopped);
+                    }
+                    (format!("installed in {}", target.parent.display()), None)
                 }
-            },
+                Some(Err(why)) => {
+                    return vec![fail(
+                        &one.folder,
+                        format!("{why}: the installed one is kept"),
+                    )];
+                }
+                Some(Ok((path, installed))) => match against(version, installed) {
+                    Against::Same => {
+                        already = Some(format!("v{version} is installed already"));
+                        ("was installed already".to_owned(), None)
+                    }
+                    Against::Older(newer) => {
+                        already = Some(format!("v{version} is older: v{newer} is installed"));
+                        (format!("v{newer} was installed already"), None)
+                    }
+                    Against::Newer(old) => {
+                        let aside = format!(
+                            "{} (replaced v{old})",
+                            path.file_name()
+                                .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+                        );
+                        match put_over(&one.folder, path, &aside, self.interrupted, &mut journal) {
+                            Ok(aside) => (
+                                format!(
+                                    "v{version} replaced v{old} in {}",
+                                    target.parent.display()
+                                ),
+                                Some((aside, format!("v{version}"))),
+                            ),
+                            Err(stopped) => return self.stopped(one, journal, stopped),
+                        }
+                    }
+                },
+            }
         };
         if (self.interrupted)() {
             return self.stopped(one, journal, Stopped::Interrupted);

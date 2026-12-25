@@ -6,7 +6,9 @@
 use std::fs;
 use std::path::Path;
 
-use super::place::{Described, Installed, Target};
+use super::facts::CemuFacts;
+use super::installed::{Shape, Storage, in_game_path, newest};
+use super::place::{Described, Target};
 use super::title::{from_tmd, installable};
 use super::{Job, fail};
 use crate::adapters::WiiuTitleId;
@@ -45,9 +47,9 @@ impl Job<'_> {
             Ok(one) => one,
             Err(failure) => return vec![failure],
         };
-        let game_path = match &self.facts().cemu {
+        let (cemu, game_path) = match &self.facts().cemu {
             Ok(cemu) => match &cemu.game_path {
-                Ok(game_path) => game_path,
+                Ok(game_path) => (cemu, game_path),
                 Err(why) => return vec![fail(folder, why.clone())],
             },
             Err(why) => return vec![fail(folder, why.clone())],
@@ -61,7 +63,7 @@ impl Job<'_> {
                 ),
             )];
         }
-        let target = match target(game_path, folder, &one.title.id) {
+        let target = match target(cemu, game_path, folder, &one.title.id) {
             Ok(target) => target,
             Err(why) => return vec![fail(folder, why)],
         };
@@ -69,53 +71,29 @@ impl Job<'_> {
     }
 }
 
-/// Where the dump of the title `id` goes under the game path, and what is installed there.
-fn target(game_path: &Path, folder: &Path, id: &WiiuTitleId) -> Result<Target, String> {
-    let installed = installed_dump(game_path, id)?;
+/// Where the dump of the title `id` goes under the first game path, what is installed there, and
+/// the newest copy in the MLC and the other game paths.
+fn target(
+    cemu: &CemuFacts,
+    game_path: &Path,
+    folder: &Path,
+    id: &WiiuTitleId,
+) -> Result<Target, String> {
     let name = folder
         .file_name()
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+    let others = std::iter::once(Storage::Mlc(&cemu.mlc)).chain(
+        cemu.game_paths
+            .iter()
+            .filter(|path| path.as_path() != game_path)
+            .map(|path| Storage::GamePath(path)),
+    );
     Ok(Target {
         destination: game_path.join(free_name(game_path, &name)),
-        installed,
+        installed: in_game_path(game_path, id, Shape::Dump)?,
+        elsewhere: newest(others, id)?,
         parent: game_path.to_owned(),
     })
-}
-
-/// The dump of `id` that is anywhere under `game_path`, as Cemu scans it, and its version. A
-/// folder that cannot be read is the reason: the dump could be in it. A `title.tmd` that is
-/// no title's (it is too short, or another kind of file) is not looked at again.
-fn installed_dump(game_path: &Path, id: &WiiuTitleId) -> Result<Option<Installed>, String> {
-    let mut pending = vec![game_path.to_owned()];
-    while let Some(folder) = pending.pop() {
-        let unreadable =
-            |err: std::io::Error| format!("{} cannot be read: {err}", folder.display());
-        let tmd = folder.join("title.tmd");
-        if tmd.is_file() {
-            let bytes =
-                fs::read(&tmd).map_err(|err| format!("{} cannot be read: {err}", tmd.display()))?;
-            match from_tmd(&bytes) {
-                Ok(title) if &title.id == id => {
-                    return Ok(Some(Installed {
-                        path: folder,
-                        version: Ok(title.version),
-                    }));
-                }
-                _ => {}
-            }
-            continue;
-        }
-        for entry in fs::read_dir(&folder).map_err(unreadable)? {
-            let entry = entry.map_err(unreadable)?;
-            if entry.file_name().to_string_lossy().starts_with('.') {
-                continue;
-            }
-            if entry.file_type().map_err(unreadable)?.is_dir() {
-                pending.push(entry.path());
-            }
-        }
-    }
-    Ok(None)
 }
 
 /// Whether `folder` holds a `.app` file.

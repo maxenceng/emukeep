@@ -12,6 +12,7 @@ mod facts;
 mod folder;
 mod found;
 mod image;
+mod installed;
 mod place;
 mod put;
 mod title;

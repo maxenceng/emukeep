@@ -19,6 +19,8 @@ pub struct CemuFacts {
     pub mlc: PathBuf,
     /// The first game path, where a NUS dump goes, or why there is none.
     pub game_path: Result<PathBuf, String>,
+    /// Every game path, in `settings.xml`'s order: Cemu reads titles from each.
+    pub game_paths: Vec<PathBuf>,
 }
 
 /// What the machine says about where Wii U files go. Each part is the reason it is missing when
@@ -36,12 +38,13 @@ pub fn facts_of(esde: Option<&EsDeAdapter>, cemu: Option<&CemuAdapter>) -> Facts
     let cemu = match storage {
         Some(Ok(storage)) => Ok(CemuFacts {
             mlc: storage.mlc,
-            game_path: storage.game_paths.into_iter().next().ok_or_else(|| {
+            game_path: storage.game_paths.first().cloned().ok_or_else(|| {
                 format!(
                     "{} lists no game path: add one in Cemu (Options, General settings, Game paths)",
                     storage.settings.display()
                 )
             }),
+            game_paths: storage.game_paths,
         }),
         Some(Err(AdapterError::NoInstall { .. })) | None => Err(
             "Cemu was not found: no Cemu*.AppImage in ~/Applications, no info.cemu.Cemu Flatpak and no Cemu on PATH"

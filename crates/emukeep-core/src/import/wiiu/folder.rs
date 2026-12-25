@@ -3,9 +3,10 @@
 //! update or DLC, told by the type word of the title id in `app.xml`.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use super::place::{Described, Installed, Target};
+use super::installed::{Storage, in_mlc, newest};
+use super::place::{Described, Target};
 use super::put::entry_named;
 use super::title::{from_app_xml, installable, long_name};
 use super::{Job, fail};
@@ -51,8 +52,8 @@ impl Job<'_> {
             Ok(one) => one,
             Err(failure) => return vec![failure],
         };
-        let mlc = match &self.facts().cemu {
-            Ok(cemu) => &cemu.mlc,
+        let (mlc, game_paths) = match &self.facts().cemu {
+            Ok(cemu) => (&cemu.mlc, &cemu.game_paths),
             Err(why) => return vec![fail(folder, why.clone())],
         };
         if !mlc.is_dir() {
@@ -64,7 +65,7 @@ impl Job<'_> {
                 ),
             )];
         }
-        let target = match target(mlc, &one.title.id) {
+        let target = match target(mlc, game_paths, &one.title.id) {
             Ok(target) => target,
             Err(why) => return vec![fail(folder, why)],
         };
@@ -72,30 +73,15 @@ impl Job<'_> {
     }
 }
 
-/// Where the title with `id` goes in the MLC, and what is installed there.
-fn target(mlc: &Path, id: &WiiuTitleId) -> Result<Target, String> {
+/// Where the title with `id` goes in the MLC, what is installed there, and the newest copy in
+/// Cemu's game paths.
+fn target(mlc: &Path, game_paths: &[PathBuf], id: &WiiuTitleId) -> Result<Target, String> {
     let titles = mlc.join("usr/title");
-    let installed_in = |high: &Path| entry_named(high, id.low());
-    let high = entry_named(&titles, id.high())?;
-    let installed = match &high {
-        Some(high) => installed_in(high)?,
-        None => None,
-    };
-    let parent = high.unwrap_or_else(|| titles.join(id.high()));
+    let parent = entry_named(&titles, id.high())?.unwrap_or_else(|| titles.join(id.high()));
     Ok(Target {
         destination: parent.join(id.low()),
-        installed: installed.map(|path| {
-            let version = fs::read_to_string(path.join("code/app.xml"))
-                .map_err(|err| {
-                    format!(
-                        "the installed title {}'s app.xml cannot be read: {err}",
-                        path.display()
-                    )
-                })
-                .and_then(|text| from_app_xml(&text))
-                .map(|title| title.version);
-            Installed { path, version }
-        }),
+        installed: in_mlc(mlc, id)?,
+        elsewhere: newest(game_paths.iter().map(|path| Storage::GamePath(path)), id)?,
         parent,
     })
 }
