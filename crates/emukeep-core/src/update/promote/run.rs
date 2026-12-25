@@ -109,7 +109,7 @@ fn names(request: &UpdateRequest<'_>, machine: &UpdateMachine<'_>) -> Vec<String
 }
 
 /// `20261224T100000Z`: a run's folder name, which sorts as runs happened.
-fn run_name(now: u64) -> String {
+pub fn run_name(now: u64) -> String {
     date(now).replace(['-', ':'], "")
 }
 

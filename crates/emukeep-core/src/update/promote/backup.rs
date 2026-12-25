@@ -14,6 +14,10 @@ use crate::adapters::restore::absent;
 const MANIFEST: &str = "manifest.toml";
 const FILES: &str = "files";
 
+/// The folder of `backups/` that holds what `prune` backed up, `backups/prune/<run>`: it is no
+/// run of `update`, so keeping the newest runs never counts or deletes it.
+pub const PRUNE_BACKUPS: &str = "prune";
+
 /// One emulator's files, as one run found them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Backup {
@@ -261,7 +265,7 @@ fn runs(store: &Store) -> Result<Vec<PathBuf>, String> {
     let mut runs: Vec<PathBuf> = entries
         .filter_map(Result::ok)
         .map(|entry| entry.path())
-        .filter(|path| path.is_dir())
+        .filter(|path| path.is_dir() && path.file_name().is_none_or(|name| name != PRUNE_BACKUPS))
         .collect();
     runs.sort();
     Ok(runs)

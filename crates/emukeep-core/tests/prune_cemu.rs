@@ -156,3 +156,21 @@ fn a_key_the_intent_sets_is_pinned() {
 
     assert_eq!(redundant(&dry(&fixture)), Vec::<String>::new());
 }
+
+#[test]
+fn removing_a_key_keeps_every_other_byte_of_the_profile() {
+    let fixture = machine("cemu-native", "cemu", "");
+    write(
+        &fixture,
+        OWN,
+        "# mine\r\n[General]\r\nloadSharedLibraries = true\r\n\r\n[Graphics]\r\n  accurateShaderMul = false # why\r\n",
+    );
+    let backups = Kept::in_dir(&fixture.home.path().join("backups"));
+
+    run(&fixture, &registry(&fixture), &["cemu"], true, &backups);
+
+    assert_eq!(
+        fixture.home.read(OWN),
+        "# mine\r\n[General]\r\n\r\n[Graphics]\r\n  accurateShaderMul = false # why\r\n"
+    );
+}

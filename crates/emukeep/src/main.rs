@@ -21,6 +21,7 @@ mod merge_discs;
 mod pads;
 mod paths;
 mod promotion;
+mod prune;
 mod sdl;
 mod update;
 
@@ -64,6 +65,25 @@ enum Command {
         /// else the first profile that matches the display, else `default`.
         #[arg(long, value_name = "NAME")]
         profile: Option<String>,
+        /// Print the report as JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// List the per-game settings that change nothing and the controller profiles a game names
+    /// that are not there, for Dolphin, PCSX2, DuckStation, Cemu, Eden, Azahar, Ryubing and
+    /// RetroArch. Writes nothing unless `--apply`, which backs up each file it changes first.
+    Prune {
+        /// The targets to look at; every target of the intent when none is named.
+        #[arg(value_name = "TARGET")]
+        targets: Vec<String>,
+        /// Remove what is listed: keys that change nothing, references to missing profiles, and
+        /// files with nothing left. Each changed file is copied to the state folder first.
+        #[arg(long)]
+        apply: bool,
+        /// Write a target even when the running processes cannot be listed, so whether it runs is
+        /// not known. A target known to run is refused all the same.
+        #[arg(long)]
+        force: bool,
         /// Print the report as JSON.
         #[arg(long)]
         json: bool,
@@ -379,6 +399,20 @@ fn main() -> ExitCode {
                 fix,
                 yes,
                 force,
+            },
+        ),
+        Command::Prune {
+            targets,
+            apply,
+            force,
+            json,
+        } => prune::run(
+            &examine(cli.intent.as_deref(), Look::NOTHING, None),
+            &prune::Args {
+                targets: &targets,
+                apply,
+                force,
+                json,
             },
         ),
         Command::Apply {
