@@ -513,6 +513,26 @@ impl XmlDocument {
         })
     }
 
+    /// The text of each element called `name` the section holds, in order: a list written as
+    /// repeated elements (`<Entry>/mnt/a</Entry>`). An element that holds elements is no text.
+    pub fn texts(&self, section: Option<&str>, name: &str) -> Result<Vec<String>, CodecError> {
+        let segments = path::segments(section);
+        let Located::Found(scope) = self.locate(&segments)? else {
+            return Ok(Vec::new());
+        };
+        scope
+            .kids
+            .iter()
+            .filter(|e| e.name == name)
+            .map(|e| match Self::holder(e) {
+                Holder::Elements => {
+                    Err(self.refuse(e.start, "this element holds elements, not text"))
+                }
+                _ => self.held(&Slot::Elem(e)).map(Option::unwrap_or_default),
+            })
+            .collect()
+    }
+
     /// The text of an entry as the file has it, where [`Codec::get`] reads a number or a boolean
     /// out of it.
     pub fn text(&self, key: &NativeKey) -> Result<Option<String>, CodecError> {

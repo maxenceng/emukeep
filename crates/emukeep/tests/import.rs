@@ -1,6 +1,5 @@
 //! `emukeep import` run as a binary on a temp home, with a fake `systemctl`: the pass over the
-//! watch folders, the paths it refuses, the lock, and the units `--install-watch` writes. Wii U has no
-//! importer yet, so a pass leaves its folder as it is.
+//! watch folders, the paths it refuses, the lock, and the units `--install-watch` writes.
 
 use std::fs;
 use std::path::Path;
@@ -51,27 +50,50 @@ fn out(output: &Output) -> String {
     )
 }
 
-#[test]
-fn a_pass_with_no_importer_leaves_every_watch_folder_alone_and_exits_0() {
-    let home = home(&[]);
+/// ES-DE with a ROM folder for every system that has an importer, as ES-DE and EmuDeck make them.
+fn es_de(h: &Path) {
     write(
-        home.path(),
-        ".config/emukeep/emukeep.toml",
-        "[import.watch]\nwiiu = \"~/Downloads/wiiu\"\n",
+        h,
+        "ES-DE/settings/es_settings.xml",
+        &format!(
+            "<?xml version=\"1.0\"?>\n<string name=\"ROMDirectory\" value=\"{}/roms\" />\n",
+            h.display()
+        ),
     );
-    write(home.path(), "Downloads/wiiu/Game.wua", "bytes");
+    for system in ["switch", "ps3", "ps4", "wiiu"] {
+        fs::create_dir_all(h.join("roms").join(system)).expect("roms");
+    }
+}
 
-    let output = emukeep(home.path(), &["import"]);
+/// Settled: last changed long ago.
+fn settled(path: &Path) {
+    fs::File::open(path)
+        .expect("open")
+        .set_modified(std::time::SystemTime::UNIX_EPOCH)
+        .expect("time");
+}
+
+#[test]
+fn a_wiiu_image_in_the_watch_folder_is_imported_into_es_des_folder() {
+    let home = home(&[]);
+    let h = home.path();
+    es_de(h);
+    write(h, "Downloads/wiiu/Game.wua", "bytes");
+    settled(&h.join("Downloads/wiiu/Game.wua"));
+
+    let output = emukeep(h, &["import"]);
 
     assert_eq!(output.status.code(), Some(0), "{}", out(&output));
+    assert_eq!(
+        fs::read_to_string(h.join("roms/wiiu/Game.wua")).expect("imported"),
+        "bytes"
+    );
+    assert!(!h.join("Downloads/wiiu/Game.wua").exists());
     assert!(
-        out(&output).contains("wiiu: not supported yet"),
+        !out(&output).contains("wiiu: not supported yet"),
         "{}",
         out(&output)
     );
-    assert!(home.path().join("Downloads/wiiu/Game.wua").exists());
-    assert!(!home.path().join("Downloads/emu-import-failed").exists());
-    assert!(!home.path().join(".local/share/Trash").exists());
 }
 
 #[test]
@@ -92,22 +114,20 @@ fn a_path_in_no_watch_folder_is_refused_with_exit_1() {
 }
 
 #[test]
-fn a_system_with_no_importer_is_refused_for_a_named_path_too() {
+fn a_path_named_with_its_system_is_imported_by_that_systems_importer() {
     let home = home(&[]);
-    write(home.path(), "Elsewhere/Game.wua", "bytes");
-    let path = home.path().join("Elsewhere/Game.wua");
+    let h = home.path();
+    es_de(h);
+    write(h, "Elsewhere/Game.wua", "bytes");
+    let path = h.join("Elsewhere/Game.wua");
 
     let output = emukeep(
-        home.path(),
+        h,
         &["import", "--system", "wiiu", path.to_str().expect("utf-8")],
     );
 
-    assert_eq!(output.status.code(), Some(1), "{}", out(&output));
-    assert!(
-        out(&output).contains("wiiu is not supported yet"),
-        "{}",
-        out(&output)
-    );
+    assert_eq!(output.status.code(), Some(0), "{}", out(&output));
+    assert!(h.join("roms/wiiu/Game.wua").is_file(), "{}", out(&output));
 }
 
 #[test]
@@ -223,26 +243,11 @@ fn an_intent_doctor_refuses_stops_the_import_with_exit_1_and_touches_nothing() {
 fn a_switch_base_game_in_the_watch_folder_is_imported_into_es_des_folder() {
     let home = home(&[]);
     let h = home.path();
-    write(
-        h,
-        "ES-DE/settings/es_settings.xml",
-        &format!(
-            "<?xml version=\"1.0\"?>\n<string name=\"ROMDirectory\" value=\"{}/roms\" />\n",
-            h.display()
-        ),
-    );
-    // Every watched system with an importer needs its ROM folder, as ES-DE and EmuDeck make them.
-    fs::create_dir_all(h.join("roms/switch")).expect("roms");
-    fs::create_dir_all(h.join("roms/ps3")).expect("roms");
-    fs::create_dir_all(h.join("roms/ps4")).expect("roms");
+    es_de(h);
     let game = h.join("Downloads/switch/Game [0100AAAA00000000].nsp");
     fs::create_dir_all(game.parent().expect("a parent")).expect("folder");
     fs::write(&game, emukeep_testkit::switch::nsp(None)).expect("write");
-    // Settled: last changed long ago.
-    fs::File::open(&game)
-        .expect("open")
-        .set_modified(std::time::SystemTime::UNIX_EPOCH)
-        .expect("time");
+    settled(&game);
 
     let output = emukeep(h, &["import"]);
 

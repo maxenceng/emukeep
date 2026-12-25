@@ -4,6 +4,7 @@ pub mod ps3;
 pub mod ps4;
 mod scan;
 pub mod switch;
+pub mod wiiu;
 
 pub use scan::executable_modes;
 

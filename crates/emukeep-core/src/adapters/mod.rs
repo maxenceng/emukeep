@@ -53,6 +53,7 @@ mod stage;
 mod switch_title;
 mod translate;
 pub mod version;
+mod wiiu_title;
 mod zip;
 
 pub use adapter::{
@@ -71,7 +72,7 @@ pub use bindings::{
 pub use build::{Build, BuildRun};
 pub use cemu::{
     AspectRatio, CemuAdapter, ChosenPresets, GraphicPackPreset, GraphicPackRules, PixelSize,
-    PresetChoice, PresetPick,
+    PresetChoice, PresetPick, WiiuStorage,
 };
 pub use content::{Placed, PlacedFolder};
 pub use dolphin::DolphinAdapter;
@@ -100,3 +101,4 @@ pub use stage::stage_entries;
 pub(crate) use stage::write_file;
 pub use switch_title::{SwitchContentType, SwitchTitleId};
 pub use translate::{Translated, translate_entries};
+pub use wiiu_title::{WiiuContentType, WiiuTitleId};

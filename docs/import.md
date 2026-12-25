@@ -10,8 +10,9 @@ emukeep import --system ps4 ~/x.pkg # a path that is in no watch folder
 emukeep import --install-watch      # run it when a watch folder changes
 ```
 
-Each system has its own importer, and `switch`, `ps3` and `ps4` have one so far (see
-[Switch](#switch), [PS3](#ps3) and [PS4](#ps4)): a system with no importer is listed as not supported yet and its watch folder is left
+Each system has its own importer, and `switch`, `ps3`, `ps4` and `wiiu` have one (see
+[Switch](#switch), [PS3](#ps3), [PS4](#ps4) and [Wii U](#wii-u)): a system with no importer is
+listed as not supported yet and its watch folder is left
 completely untouched. Nothing in it is extracted, moved to the failed folder or trashed.
 `emukeep doctor` lists the same.
 
@@ -269,6 +270,68 @@ ps4-pkg-tool = "/opt/ps4/ps4-pkg-tool"   # absolute, or under ~/; default: ps4-p
 emukeep never downloads, bundles or links `ps4-pkg-tool` or `7z`. It only extracts fake-signed
 packages (fPKG); a retail package fails with the tool's own message.
 
+## Wii U
+
+Wii U downloads go through Cemu, the AppImage in `~/Applications`, the Flatpak `info.cemu.Cemu` or
+`Cemu` on `PATH`. Import reads Cemu's `settings.xml` (`$XDG_CONFIG_HOME/Cemu`, else
+`~/.config/Cemu`; the Flatpak's is under `~/.var/app`): `<mlc_path>` is the **MLC**, and Cemu's
+default (`mlc01` of its data folder, `$XDG_DATA_HOME/Cemu` or `~/.local/share/Cemu`) when it is
+empty; `<GamePaths>` are where Cemu looks for games, the first being where a NUS dump goes. emukeep
+reads these and never writes them, and never writes ES-DE's `custom_systems` either. A `settings.xml`
+that is not there is Cemu not yet run (its defaults); one that is there and cannot be read fails
+the folders and dumps with that reason. A Cemu that is not found fails them too: image files import
+without it.
+
+- **Images.** A `.wua`, `.wud`, `.wux` or `.wuhb` is moved to ES-DE's `wiiu` folder. A file of the
+  same name and size already there is already in the library; the same name with another size is
+  placed with ` (2)`, ` (3)` added.
+- **Decrypted folders.** A folder holding `code/app.xml` and `meta/meta.xml` is installed into the
+  MLC at `usr/title/<first 8 hex>/<last 8 hex>`, in lower case as Cemu names them, with the title
+  id and version of `app.xml` (`title_id` in hex, `title_version` in decimal). The type word of the
+  id says what it is: `00050000` a base game, `0005000e` an update and `0005000c` DLC; any other
+  fails naming the type. A base game or update whose `code/` has no `.rpx` fails as an encrypted or
+  incomplete dump. A folder is found whatever the case of an existing folder of the MLC.
+- **NUS dumps.** A folder holding `title.tmd` and `.app` files is encrypted and cannot live in the
+  MLC: it is moved whole to Cemu's first game path, under its own name. Its title id is the
+  big-endian `u64` at `0x18C` of `title.tmd` and its version the `u16` at `0x1DC`. A dump with no
+  `title.tik` fails (Cemu cannot read it without), as does Cemu with no game path.
+- **Base games get an entry.** A base game, from the MLC or a dump, is given `<Title>.wiiu` in
+  ES-DE's `wiiu` folder holding its title id, and a game list entry naming the command
+  `Cemu title id (emukeep)`, which starts it with `cemu -t`; the system's default command is left
+  as it is, so images keep starting with it. `<Title>` is `longname_en` of
+  `meta/meta.xml` (lines joined with a space, characters a file name cannot hold removed), else the
+  cleaned name of the item, with ` (2)`, ` (3)` added when the name is taken. No entry is written
+  when a `.wiiu` file there already holds the title id. ES-DE's own `wiiu` system does not list
+  `.wiiu`, so the entry shows only under a custom system that does: [the example
+  pair](examples/es-de/files/es_systems.xml) has one, placed with `[frontend.esde] place`
+  ([launch](launch.md#es-de)). When the active `wiiu` system does not list `.wiiu`, or has no
+  `Cemu title id (emukeep)` command, a base game fails whole, nothing installed, and the reason
+  names what is missing and `~/ES-DE/custom_systems/es_systems.xml`; updates, DLC and images still
+  import.
+
+**Already in the library.** Updates, DLC and base games are judged by version against every
+storage Cemu reads, since Cemu uses the highest version it finds: the MLC and each game path,
+searched below for NUS dumps and decrypted folders. A title no newer than a copy in any of them is
+already in the library, the log naming where it is installed. Otherwise it goes where it belongs
+and a copy in another storage is left alone. Where it goes, the title installed there (in the MLC,
+or a dump under the first game path; a dump replaces only a dump) is replaced by a newer version, the new folder
+brought beside the old, the old renamed `<last 8 hex> (replaced v<N>)` and sent to the Trash once
+the item is done (for a dump, in the folder it was in); the same version is already in the library,
+and so is an older one, the log saying `v<N> is installed`. Both send their source to the Trash.
+Nothing is deleted. An installed title whose version cannot be read keeps it, and the incoming one
+fails with the reason. A base game installed with no entry gets only the entry. Two versions of a
+title in one item are judged one after the other, each from what the one before left on disk.
+
+**Held.** While Cemu or ES-DE runs the items stay in the watch folder: replacing a title Cemu has
+open would break it, and ES-DE writes its game lists when it quits, over the entry a base game is
+given. A machine with no Cemu holds nothing.
+
+Each item is imported whole or left as it was, including when the run is interrupted: a moved
+folder is moved back, a written entry is removed, a replaced title is put back, and folders made
+for the install are removed.
+
+There is no `.wua` packing: Cemu reads a decrypted folder as it is, and ZArchive is not needed.
+
 ## Checks
 
 `emukeep doctor` reports, for each watched system that has an importer, the watch folder (there and
@@ -287,4 +350,9 @@ its install dirs and its addon dir (each set, there and writable), whether ES-DE
 the `shadPS4 Game Serial (Standalone)` command (the check names
 `~/ES-DE/custom_systems/es_systems.xml`, where a system is added) and `ps4-pkg-tool` (a warning
 naming it when missing: packages fail and extracted folders still import). These are warnings too:
-without one, PS4 items wait in their watch folder, and other systems still go.
+without one, PS4 items wait in their watch folder, and other systems still go. When `wiiu` is
+watched it reports Cemu's MLC (there and writable: decrypted folders fail without it), Cemu's game
+path (set, there and writable: NUS dumps fail without it) and whether ES-DE's `wiiu` system lists
+`.wiiu` and has a `Cemu title id (emukeep)` command (base games fail without them, the check names
+`~/ES-DE/custom_systems/es_systems.xml`). Each
+is a warning, never missing: image files and every other system still import.

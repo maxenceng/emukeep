@@ -27,6 +27,7 @@ pub mod retroarch;
 pub mod rig;
 pub mod ryubing;
 pub mod switch;
+pub mod wiiu;
 
 use emukeep_core::adapters::codec::Format;
 

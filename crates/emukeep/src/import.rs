@@ -16,6 +16,7 @@ use emukeep_core::import::ps3::{self, Ps3Importer, Waits};
 use emukeep_core::import::ps4::{self, Ps4Importer};
 use emukeep_core::import::switch::{self, Options, SwitchImporter};
 use emukeep_core::import::trash::{self, Trash};
+use emukeep_core::import::wiiu::{self, WiiuImporter};
 use emukeep_core::import::{self, install_watch};
 use emukeep_core::notify::{self, SystemNotifier};
 use emukeep_core::systemd::SystemSystemctl;
@@ -33,7 +34,8 @@ pub struct Args<'a> {
 
 /// The systems [`importers`] has one for: what the doctor lists as supported. A test holds the
 /// two to the same systems.
-const IMPORT_SYSTEMS_WITH_IMPORTERS: [&str; 3] = [switch::SYSTEM, ps3::SYSTEM, ps4::SYSTEM];
+const IMPORT_SYSTEMS_WITH_IMPORTERS: [&str; 4] =
+    [switch::SYSTEM, ps3::SYSTEM, ps4::SYSTEM, wiiu::SYSTEM];
 
 /// The tools `import` uses, as the doctor asks about them.
 pub struct SystemTools;
@@ -141,6 +143,10 @@ fn importers(
                 Box::new(SystemProcesses::new()),
                 ps4::Options::new(ps4_pkg_tool, emukeep_core::update::free_space),
             ),
+        )
+        .with(
+            wiiu::SYSTEM,
+            WiiuImporter::new(registry.clone(), Box::new(SystemProcesses::new())),
         )
 }
 
