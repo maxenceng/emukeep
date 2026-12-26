@@ -18,7 +18,8 @@ overrides (`prune`), imports games and merges multi-disc sets for ES-DE (`import
 Deck, starting with the author.
 
 *v1 targets*: Cemu, Eden, Dolphin, RetroArch, Azahar, PCSX2, DuckStation, Ryubing (full
-adapters); RPCS3, PPSSPP, shadPS4, PrimeHack (generic file adapter); EmuDeck and ES-DE
+adapters), RPCS3 and shadPS4 (adapters for their patches and declared files); PPSSPP, PrimeHack
+(generic file adapter); EmuDeck and ES-DE
 (frontend adapters).
 
 *Out of scope*: RetroDECK, a Decky plugin or Game Mode UI, Android, Windows.

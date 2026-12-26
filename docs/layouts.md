@@ -31,7 +31,7 @@ the message lists the valid ones. A layout also needs an emulator in the intent 
 system, a file under `emulators/` (an empty one will do): Dolphin for `gamecube` and `wii`, Cemu for
 `wiiu`, Eden or Ryubing for `switch`, Azahar for `3ds`, DuckStation for `ps1`, PCSX2 for `ps2`
 and RetroArch for `retropad`. Otherwise nothing would write it, and it is refused when the intent
-loads, naming the emulators that would. A generic target such as RPCS3 renders no layout.
+loads, naming the emulators that would. A target with no layout renderer, such as PPSSPP (generic) or RPCS3, renders none.
 Elements are SDL3's positional names: `south`, `east`, `west`,
 `north`, `dpad_up` ..., `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `back`, `start`, `guide`, `misc1`,
 `paddle1` ... `paddle4`, `touchpad`, `left_stick`, `right_stick` and a direction of either stick.

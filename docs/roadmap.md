@@ -97,7 +97,7 @@ scripts and padquit can be deleted.
 
 - [x] #48 `emukeep prune`
 - [x] #70 refuse layouts for an emulated system no adapter knows
-- [ ] #75 enable RPCS3 and shadPS4 patches
+- [x] #75 enable RPCS3 and shadPS4 patches
 - [ ] #76 open emulators for configuration so their config files exist
 - [ ] #49 port the author's emuscripts setup to an intent dir and retire its scripts
 - [ ] #50 README support table and user docs

@@ -19,7 +19,7 @@ emukeep rollback cemu
 - A Flatpak installed from Flathub, from a commit of the branch it is installed on.
 
 Any other install is listed as *not updated by emukeep*: a tarball, native or portable install, a
-Flatpak from another remote, a generic target (RPCS3, shadPS4) or a frontend (ES-DE). An update
+Flatpak from another remote, a target with no probe (RPCS3, shadPS4, a generic target) or a frontend (ES-DE). An update
 needs a probe first, and these installs have none.
 
 ## What a run does, per emulator
