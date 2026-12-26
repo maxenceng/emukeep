@@ -83,3 +83,34 @@ fn an_intent_that_declares_the_files_and_the_process_as_before_still_loads() {
     )
     .expect("shadps4");
 }
+
+#[test]
+fn an_update_channel_is_refused_for_both_targets_since_neither_is_probed() {
+    for target in ["rpcs3", "shadps4"] {
+        let dir = tempfile::tempdir().expect("temp dir");
+        std::fs::create_dir_all(dir.path().join("emulators")).expect("dirs");
+        std::fs::write(dir.path().join(format!("emulators/{target}.toml")), "").expect("write");
+        std::fs::write(
+            dir.path().join("emukeep.toml"),
+            format!("[update.{target}]\nchannel = \"stable\"\n"),
+        )
+        .expect("write");
+
+        let problems: Vec<String> = load(
+            dir.path(),
+            &AdapterRegistry::new(Path::new("/path/to/home")),
+        )
+        .map(|_| ())
+        .expect_err("refused")
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+
+        assert!(
+            problems
+                .iter()
+                .any(|problem| problem.contains(&format!("`{target}` has no update channel"))),
+            "{problems:?}"
+        );
+    }
+}

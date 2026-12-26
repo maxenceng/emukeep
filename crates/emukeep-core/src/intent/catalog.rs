@@ -39,6 +39,12 @@ pub trait TargetCatalog {
         true
     }
 
+    /// Whether emukeep can probe a new build of `target`, which an update channel needs. `true`
+    /// for a target that does not say.
+    fn probes(&self, _target: &str) -> bool {
+        true
+    }
+
     /// Whether `target`, which has a named adapter, also takes the `[paths]` a generic target
     /// declares: the files its native entries go to, with `process`, `content_dir` and `start`
     /// beside them. `false` for a target that does not say.

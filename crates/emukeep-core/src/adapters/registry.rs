@@ -271,6 +271,11 @@ impl TargetCatalog for AdapterRegistry {
 
     /// RPCS3 and shadPS4 keep their settings in files an intent written before they had adapters of
     /// their own declares, and still does.
+    /// The targets whose adapter answers `false` to [`Adapter::can_probe`].
+    fn probes(&self, target: &str) -> bool {
+        !matches!(named(target), Some(Named::Rpcs3 | Named::Shadps4))
+    }
+
     fn declares_paths(&self, target: &str) -> bool {
         matches!(named(target), Some(Named::Rpcs3 | Named::Shadps4))
     }
@@ -366,5 +371,33 @@ fn named(target: &str) -> Option<Named> {
         "emudeck" => Some(Named::EmuDeck),
         "esde" => Some(Named::EsDe),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_catalog_says_a_target_probes_exactly_when_its_adapter_can() {
+        let registry = AdapterRegistry::new(Path::new("/path/to/home"));
+        let emulators = [
+            "dolphin",
+            "pcsx2",
+            "duckstation",
+            "eden",
+            "cemu",
+            "azahar",
+            "retroarch",
+            "ryubing",
+            "rpcs3",
+            "shadps4",
+        ];
+        for name in emulators {
+            let adapter = registry
+                .adapter(name, &Target::bare(TargetKind::Emulator))
+                .expect("a named emulator");
+            assert_eq!(registry.probes(name), adapter.can_probe(), "{name}");
+        }
     }
 }

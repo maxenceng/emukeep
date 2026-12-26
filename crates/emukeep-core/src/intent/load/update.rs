@@ -23,7 +23,7 @@ impl Loader<'_> {
                 );
                 continue;
             }
-            if self.catalog.declares_paths(&emulator) {
+            if !self.catalog.probes(&emulator) {
                 self.problem(
                     source.place(name.span()),
                     format!("`{emulator}` has no update channel: emukeep cannot probe a new build of it, and updates nothing it cannot probe"),
