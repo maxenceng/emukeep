@@ -30,8 +30,11 @@ A generic target cannot read either, and cannot refuse a name no patch file list
   (`TargetCatalog::declares_paths`), and `process` and `content_dir` are optional: the adapter finds
   the folders as `import` does (AppImage or Flatpak). A declared `content_dir` is RPCS3's `patches`
   folder (the config folder is its parent) and shadPS4's folder of patch folders.
-- **A game is its serial**, four capital letters and five digits (`BLES00001`, `CUSA00207`), refused
-  at load for any other id with the form expected. Per-game entries are patches only; a native key
+- **A game is its serial**, refused at load for any other id with the form expected. For shadPS4 it is
+  four capital letters and five digits (`CUSA00207`), the form of every PS4 `TITLE_ID`. For RPCS3 it
+  is nine capital letters or digits (`BLES00001`, homebrew `NP0APOLLO`), the rule import already
+  used, as RPCS3 installs and patches a homebrew game by it as well; `adapters::Serial` holds both
+  forms (`SerialForm`), and PS3 import checks its ids with it rather than a rule of its own. Per-game entries are patches only; a native key
   under a game is refused. `enable` with no game is refused, as a patch is matched by serial.
 - **The intent decides the whole set of a game that names patches**: those are on and the game's
   others are off; a game the intent does not name is untouched, and each `apply` restores the choice.
@@ -41,7 +44,9 @@ A generic target cannot read either, and cannot refuse a name no patch file list
   the ticket says, and nothing else in the XML changes. `isEnabled` is per file, and one file lists
   every serial of its `<TitleID>` (a game's regions): naming patches for one serial decides that file
   for every serial it lists, so for shadPS4 a game the intent does not name is untouched only when it
-  shares no patch file with one it names. Each name re-decides every file listed for the game from
+  shares no patch file with one it names. `apply` goes on and warns, once per file, naming the
+  listed serials the intent names no patches for: a user usually owns one region, and refusing
+  would make them name regions they do not have. Each name re-decides every file listed for the game from
   all the names turned on so far, so a file the same game places in the run is decided as well.
 - **`apply` reads the patch files as the run will leave them.** A patch file placed by the same run
   is read from the run's staged text, not from disk (an adapter says so with `Adapter::stages_placed_file`, and then the file is staged with the run's others and saved with them), so it can be enabled at once.

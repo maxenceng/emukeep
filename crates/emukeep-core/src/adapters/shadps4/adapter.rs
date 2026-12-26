@@ -143,8 +143,7 @@ impl Adapter for Shadps4Adapter {
     }
 
     fn check_run(&self, _: &Install, run: &Run<'_>) -> Result<Vec<String>, AdapterError> {
-        content::check_run(&self.name, run)?;
-        Ok(Vec::new())
+        content::check_run(&self.name, run)
     }
 
     fn is_running(&self, processes: &dyn ProcessList) -> RunState {

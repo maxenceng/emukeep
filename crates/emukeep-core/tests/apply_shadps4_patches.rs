@@ -66,8 +66,40 @@ fn the_patch_named_is_on_the_others_are_off_and_the_rest_of_the_file_is_as_shipp
         "{written}"
     );
     assert_eq!(without_the_attribute(&written), shipped);
+    // The file is Bloodborne's for every region: the regions the intent does not name get the
+    // same patches, and the run says so.
+    let warnings = &report.targets[0].warnings;
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(
+        warnings[0].contains("CUSA00208, CUSA00299")
+            && warnings[0].contains("CUSA03173")
+            && !warnings[0].contains("CUSA00207,")
+            && warnings[0].contains("get the patches of CUSA00207"),
+        "{warnings:?}"
+    );
     let again = apply(&fixture);
     assert_eq!(again.targets[0].status, Status::Unchanged, "{again:?}");
+}
+
+#[test]
+fn a_file_that_lists_only_the_games_the_intent_names_warns_of_nothing() {
+    let fixture = shadps4(&format!(
+        "[game.{GAME}]\nenable = [\"{TEXT}\"]\nplace = [\"Mine/Bloodborne.xml\"]\n"
+    ));
+    let shipped = fixture.home.read(XML);
+    let start = shipped.find("<TitleID>").expect("a TitleID list");
+    let end = shipped.find("</TitleID>").expect("its end");
+    let own = format!(
+        "{}<TitleID>\n        <ID>{GAME}</ID>\n    {}",
+        &shipped[..start],
+        &shipped[end..]
+    );
+    fixture.intent_file("files/Mine/Bloodborne.xml", &own);
+
+    let report = apply(&fixture);
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    assert_eq!(report.targets[0].warnings, Vec::<String>::new());
 }
 
 #[test]
@@ -192,6 +224,15 @@ fn two_games_that_share_a_file_and_want_the_same_patches_are_written() {
     assert_eq!(
         fixture.home.read(XML).matches("isEnabled=\"true\"").count(),
         1
+    );
+    // Both games named are left out of the warning; it is given once for the shared file.
+    let warnings = &report.targets[0].warnings;
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(
+        warnings[0].contains(
+            "also lists CUSA00208, CUSA00299, CUSA00900, CUSA01363, CUSA03014, CUSA03023,"
+        ),
+        "{warnings:?}"
     );
 }
 

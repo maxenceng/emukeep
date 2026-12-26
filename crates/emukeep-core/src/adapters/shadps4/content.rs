@@ -8,8 +8,9 @@
 //! The intent decides a game's whole set: a game it enables patches for has exactly those on,
 //! in every file the folders list for it, and a game it does not name is left as it is unless it
 //! shares a file with one it names. `isEnabled` is per file, and a file lists every serial of its
-//! `<TitleID>`, so deciding a file for one serial decides it for all of them, and two games that
-//! share a file and enable different patches are refused.
+//! `<TitleID>`, so deciding a file for one serial decides it for all of them: the run warns of
+//! the serials it lists that the intent names no patches for, and refuses two games that share a
+//! file and enable different patches.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -393,9 +394,18 @@ fn enable(
 }
 
 /// Refuses a run in which two games share a patch file and want different patches on: the file
-/// holds one `isEnabled` for each patch, whichever game boots.
-pub(super) fn check_run(target: &str, run: &Run<'_>) -> Result<(), AdapterError> {
+/// holds one `isEnabled` for each patch, whichever game boots. Warns, once per file, of the
+/// serials a decided file lists that the intent names no patches for, as they get the same
+/// patches.
+pub(super) fn check_run(target: &str, run: &Run<'_>) -> Result<Vec<String>, AdapterError> {
+    let deciding: BTreeSet<&str> = run
+        .games
+        .iter()
+        .filter(|(_, files)| !files.enabled.is_empty())
+        .map(|(game, _)| game.as_str())
+        .collect();
     let mut seen: Vec<(&Path, &str, Vec<String>)> = Vec::new();
+    let mut warnings = Vec::new();
     for (game, files) in run.games {
         for open in files.beside.iter().filter(|open| {
             open.path
@@ -418,8 +428,22 @@ pub(super) fn check_run(target: &str, run: &Run<'_>) -> Result<(), AdapterError>
                     ),
                 ));
             }
+            let first = !seen.iter().any(|(path, ..)| *path == open.path);
             seen.push((&open.path, game, on));
+            if !first || !deciding.contains(game.as_str()) {
+                continue;
+            }
+            let unnamed: Vec<String> = patch_xml::title_ids(&doc)?
+                .into_iter()
+                .filter(|serial| !deciding.contains(serial.as_str()))
+                .collect();
+            if !unnamed.is_empty() {
+                warnings.push(format!(
+                    "{label} also lists {}, which the intent names no patches for: shadPS4 keeps one isEnabled for each patch of a file, so they get the patches of {game}",
+                    unnamed.join(", ")
+                ));
+            }
         }
     }
-    Ok(())
+    Ok(warnings)
 }
