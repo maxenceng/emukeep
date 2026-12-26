@@ -10,7 +10,7 @@ fn shipped() -> String {
 }
 
 fn serial(text: &str) -> Serial {
-    Serial::parse(text).expect("a serial")
+    Serial::parse(crate::adapters::SerialForm::Ps3, text).expect("a serial")
 }
 
 fn listed(serial_text: &str) -> Vec<(String, String, String, Vec<String>)> {

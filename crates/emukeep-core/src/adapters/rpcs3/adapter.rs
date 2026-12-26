@@ -10,7 +10,7 @@ use crate::adapters::adapter::{
 use crate::adapters::declared::Declared;
 use crate::adapters::host::Host;
 use crate::adapters::process::{ProcessList, worse};
-use crate::adapters::serial::{self, Serial};
+use crate::adapters::serial::{self, Serial, SerialForm};
 use crate::adapters::version::VersionTables;
 use crate::intent::{Content, Target};
 
@@ -24,7 +24,7 @@ pub struct Rpcs3Adapter {
 
 /// Why `id` is not an RPCS3 game id, when it is not.
 pub(in crate::adapters) fn game_id_problem(id: &str) -> Option<String> {
-    serial::problem(id, "RPCS3", "BLES00001")
+    serial::problem(id, "RPCS3", SerialForm::Ps3, "BLES00001")
 }
 
 /// Why `key` cannot be set for one game: RPCS3 has per-game patches only.
@@ -123,7 +123,7 @@ impl Adapter for Rpcs3Adapter {
         item: &Content,
         run: &Run<'_>,
     ) -> Result<(), AdapterError> {
-        let serial = Serial::parse(game).ok_or(Unsupported {
+        let serial = Serial::parse(SerialForm::Ps3, game).ok_or(Unsupported {
             what: "a game id other than a serial",
         })?;
         let (patches, config) = self.folders()?;

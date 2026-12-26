@@ -202,6 +202,8 @@ fn a_patch_file_that_cannot_be_read_is_refused_naming_the_file_and_the_line() {
 fn the_patch_files_are_placed_by_the_name_rpcs3_reads_and_refused_by_any_other() {
     for (name, accepted) in [
         ("NPUA80706_patch.yml", true),
+        ("NP0APOLLO_patch.yml", true),
+        ("NPUA8070_patch.yml", false),
         ("patch.yml", false),
         ("imported_patch.yml", false),
         ("mine.yml", false),

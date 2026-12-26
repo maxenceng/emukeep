@@ -19,6 +19,7 @@ use super::patch_file::{self, Listing};
 use crate::adapters::adapter::{AdapterError, GameFiles, GlobalFiles, OpenFile, Run};
 use crate::adapters::codec::{self, Format};
 use crate::adapters::content::{inside, stage_text, stage_text_in};
+use crate::adapters::serial::SerialForm;
 use crate::intent::{Content, Enabling};
 
 /// The folder of RPCS3's config folder its patch files are in.
@@ -87,13 +88,13 @@ pub(super) fn placed_serial(
         IMPORTED => Err(own("RPCS3's own file for the patches it imports")),
         _ => name
             .strip_suffix("_patch.yml")
-            .and_then(Serial::parse)
+            .and_then(|stem| Serial::parse(SerialForm::Ps3, stem))
             .ok_or_else(|| {
                 refused(
                     target,
                     relative,
                     format!(
-                        "RPCS3 applies only `{DOWNLOADED}`, `{IMPORTED}` and `<serial>_patch.yml` of the game it boots, so `{name}` would never be applied: name it `<serial>_patch.yml`, the serial being four capital letters and five digits, such as `NPUA80706_patch.yml`"
+                        "RPCS3 applies only `{DOWNLOADED}`, `{IMPORTED}` and `<serial>_patch.yml` of the game it boots, so `{name}` would never be applied: name it `<serial>_patch.yml`, the serial being nine capital letters or digits, such as `NPUA80706_patch.yml`"
                     ),
                 )
             }),

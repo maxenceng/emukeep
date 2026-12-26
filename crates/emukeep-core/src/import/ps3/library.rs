@@ -1,10 +1,11 @@
-//! ES-DE's `ps3` folder as the importer sees it: the title id of each entry already there (a serial
+//! ES-DE's `ps3` folder as the importer sees it: the serial of each entry already there (a serial
 //! file, a `.ps3` folder or link, a disc image), and the commands the entries it writes start with.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::iso::Iso;
+use crate::adapters::{Serial, SerialForm};
 use crate::import::library::Library;
 use crate::import::sfo::Sfo;
 
@@ -15,16 +16,16 @@ pub(super) const BY_FOLDER: &str = "RPCS3 Directory (Standalone)";
 /// The command ES-DE starts a disc image with.
 pub(super) const BY_IMAGE: &str = "RPCS3 ISO (Standalone)";
 
-/// An entry of the folder and the title id it is for.
+/// An entry of the folder and the serial of the game it is for.
 #[derive(Debug)]
 pub(super) struct Entry {
     pub name: String,
-    pub title_id: String,
+    pub serial: String,
     /// The folder a `.ps3` link leads to, when the entry is one.
     pub leads_to: Option<PathBuf>,
 }
 
-/// Every entry whose title id can be told. An entry whose id cannot be read (a folder with no
+/// Every entry whose serial can be told. An entry whose id cannot be read (a folder with no
 /// `PARAM.SFO`, an image that is no ISO) is no entry of a game the importer could duplicate;
 /// one that is there but cannot be opened is refused, as it may be that game's.
 pub(super) fn entries(library: &Library) -> Result<Vec<Entry>, String> {
@@ -43,29 +44,29 @@ pub(super) fn entries(library: &Library) -> Result<Vec<Entry>, String> {
             true => to,
             false => library.roms.join(to),
         });
-        let title_id = if lower.ends_with(".ps3") {
+        let serial = if lower.ends_with(".ps3") {
             if path.is_dir() {
                 for inside in FOLDER_SFOS {
                     readable(&path.join(inside))?;
                 }
-                folder_title_id(&path)
+                folder_serial(&path)
             } else {
                 readable(&path)?;
                 fs::read_to_string(&path)
                     .ok()
                     .map(|text| text.trim().to_owned())
-                    .filter(|id| is_title_id(id))
+                    .filter(|id| Serial::parse(SerialForm::Ps3, id).is_some())
             }
         } else if lower.ends_with(".iso") {
             readable(&path)?;
-            image_title_id(&path)
+            image_serial(&path)
         } else {
             None
         };
-        if let Some(title_id) = title_id {
+        if let Some(serial) = serial {
             found.push(Entry {
                 name,
-                title_id,
+                serial,
                 leads_to: link,
             });
         }
@@ -73,11 +74,11 @@ pub(super) fn entries(library: &Library) -> Result<Vec<Entry>, String> {
     Ok(found)
 }
 
-/// The entry for the title id `id`, when there is one.
+/// The entry for the serial `id`, when there is one.
 pub(super) fn entry_for(library: &Library, id: &str) -> Result<Option<Entry>, String> {
     Ok(entries(library)?
         .into_iter()
-        .find(|entry| entry.title_id == id))
+        .find(|entry| entry.serial == id))
 }
 
 /// The entry for a game installed at `game` (`dev_hdd0/game/<ID>`): a serial file holding its
@@ -95,16 +96,8 @@ pub(super) fn entry_for_installed(
         .into_iter()
         .find(|entry| match &entry.leads_to {
             Some(to) => same(to),
-            None => entry.title_id == id,
+            None => entry.serial == id,
         }))
-}
-
-/// Whether `text` is a title id: nine letters and digits (`NPUB30133`, `BLUS30001`, `NP0APOLLO`).
-pub(super) fn is_title_id(text: &str) -> bool {
-    text.len() == 9
-        && text
-            .bytes()
-            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
 }
 
 /// Where a game folder keeps its `PARAM.SFO`: a disc folder, then a game laid out as on the drive.
@@ -121,17 +114,17 @@ fn readable(path: &Path) -> Result<(), String> {
     }
 }
 
-/// The title id of a game folder: a disc folder's `PS3_GAME/PARAM.SFO`, or the `PARAM.SFO` of a
+/// The serial of a game folder, its `TITLE_ID`: a disc folder's `PS3_GAME/PARAM.SFO`, or the `PARAM.SFO` of a
 /// game laid out as on the drive.
-pub(super) fn folder_title_id(folder: &Path) -> Option<String> {
+pub(super) fn folder_serial(folder: &Path) -> Option<String> {
     FOLDER_SFOS
         .iter()
         .find_map(|inside| Sfo::read(&folder.join(inside)).ok())
         .and_then(|sfo| sfo.title_id().map(str::to_owned))
 }
 
-/// The title id of a disc image, from the `PARAM.SFO` inside it, when that can be read.
-pub(super) fn image_title_id(image: &Path) -> Option<String> {
+/// The serial of a disc image, its `TITLE_ID` in the `PARAM.SFO` inside it, when that can be read.
+pub(super) fn image_serial(image: &Path) -> Option<String> {
     let bytes = Iso::open(image)
         .ok()?
         .read("PS3_GAME/PARAM.SFO", 64 * 1024)

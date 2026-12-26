@@ -5,7 +5,7 @@
 //! `dev_hdd0/home/00000001/exdata/` first, as RPCS3 does with those of a folder it is handed.
 //! RPCS3 is then handed the package itself: handed a folder it installs every package in it, and
 //! a folder of only this one would mean a copy of the package wherever hard links are not to be had
-//! (an exFAT SD card). It installs into `dev_hdd0/game/<title id>/`. Its exit says nothing: build
+//! (an exFAT SD card). It installs into `dev_hdd0/game/<serial>/`. Its exit says nothing: build
 //! 19759 aborts as it closes (exit 134) whether or not the install worked, so what it did is judged
 //! on disk, and what went wrong is read from its log.
 
@@ -76,7 +76,7 @@ impl Job<'_> {
             Ok(hdd0) => hdd0,
             Err(why) => return vec![fail(package, why)],
         };
-        let id = header.title_id.clone();
+        let id = header.serial.clone();
         let game = hdd0.join("game").join(&id);
         let base = matches!(header.content, Some(Content::Game) | None);
         if base && game.join("USRDIR/EBOOT.BIN").is_file() {

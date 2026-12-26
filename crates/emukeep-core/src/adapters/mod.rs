@@ -103,7 +103,7 @@ pub use retroarch::{ContentFolder, ContentKind, RetroArchAdapter};
 pub use rpcs3::{Rpcs3, Rpcs3Adapter, Rpcs3Install, RunOutput};
 pub use ryubing::RyubingAdapter;
 pub use sdl::{SandboxSource, SdlSource, Shipped};
-pub use serial::Serial;
+pub use serial::{Serial, SerialForm};
 pub use shadps4::{Shadps4, Shadps4Adapter, Shadps4Config, Shadps4Install};
 pub use stage::stage_entries;
 pub(crate) use stage::write_file;

@@ -2,7 +2,7 @@ use super::*;
 use crate::adapters::codec::{Format, open};
 
 fn serial() -> Serial {
-    Serial::parse("NPUA80706").unwrap()
+    Serial::parse(crate::adapters::SerialForm::Ps3, "NPUA80706").unwrap()
 }
 
 fn chain(hash: &str, name: &str, version: &str) -> Chain {

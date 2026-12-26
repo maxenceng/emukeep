@@ -10,7 +10,7 @@ use crate::adapters::adapter::{
 use crate::adapters::declared::Declared;
 use crate::adapters::host::Host;
 use crate::adapters::process::{ProcessList, worse};
-use crate::adapters::serial::{self, Serial};
+use crate::adapters::serial::{self, Serial, SerialForm};
 use crate::adapters::version::VersionTables;
 use crate::intent::{Content, NativeKey, Target};
 
@@ -24,7 +24,7 @@ pub struct Shadps4Adapter {
 
 /// Why `id` is not a shadPS4 game id, when it is not.
 pub(in crate::adapters) fn game_id_problem(id: &str) -> Option<String> {
-    serial::problem(id, "shadPS4", "CUSA00207")
+    serial::problem(id, "shadPS4", SerialForm::Ps4, "CUSA00207")
 }
 
 /// Why `key` cannot be set for one game: shadPS4 has per-game patches only.
@@ -115,7 +115,7 @@ impl Adapter for Shadps4Adapter {
         item: &Content,
         run: &Run<'_>,
     ) -> Result<(), AdapterError> {
-        let serial = Serial::parse(game).ok_or(Unsupported {
+        let serial = Serial::parse(SerialForm::Ps4, game).ok_or(Unsupported {
             what: "a game id other than a serial",
         })?;
         let patches = self.patches()?;
