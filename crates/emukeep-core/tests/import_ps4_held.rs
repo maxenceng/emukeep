@@ -150,5 +150,13 @@ fn held_items_stay_in_the_watch_folder_untouched_and_the_log_says_why_then_the_n
     let report = rig.go().importers(importers(&home)).run();
 
     assert!(report.held.is_empty(), "{report:?}");
-    assert!(home.path("games/CUSA03173/eboot.bin").is_file());
+    assert!(
+        home.path("games/CUSA03173/eboot.bin").is_file(),
+        "games: {:?}\nin CUSA03173: {:?}\nwatch folder: {:?}\nfailed: {:?}\n{report:?}\nlog:\n{}",
+        home.names("games"),
+        home.names("games/CUSA03173"),
+        rig.names("Downloads/ps4"),
+        rig.failed("ps4"),
+        rig.log()
+    );
 }
