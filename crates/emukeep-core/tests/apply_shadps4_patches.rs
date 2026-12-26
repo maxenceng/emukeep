@@ -220,6 +220,67 @@ fn a_file_placed_from_files_goes_to_its_folder_and_is_listed_for_its_serials() {
 }
 
 #[test]
+fn a_file_placed_and_enabled_from_in_one_game_has_its_other_patches_turned_off() {
+    let fixture = shadps4(&format!(
+        "[game.{GAME}]\nenable = [\"{TEXT}\"]\nplace = [\"Mine/Bloodborne.xml\"]\n"
+    ));
+    // The file as `files/` holds it has another patch on, which the intent does not name.
+    let source = fixture.home.read(XML).replace(
+        &format!("Name=\"{SKIP}\""),
+        &format!("Name=\"{SKIP}\" isEnabled=\"true\""),
+    );
+    fixture.intent_file("files/Mine/Bloodborne.xml", &source);
+
+    let report = apply(&fixture);
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    let placed = fs::read_to_string(
+        fixture
+            .home
+            .path()
+            .join(DATA)
+            .join("patches/Mine/Bloodborne.xml"),
+    )
+    .expect("placed");
+    assert_eq!(placed.matches("isEnabled=\"true\"").count(), 1, "{placed}");
+    assert_eq!(placed.matches("isEnabled=\"false\"").count(), 4, "{placed}");
+    let at = placed.find(&format!("Name=\"{TEXT}\"")).expect("the patch");
+    let block = placed[at..].split("</Metadata>").next().unwrap_or_default();
+    assert!(block.contains("isEnabled=\"true\""), "{placed}");
+    assert_eq!(apply(&fixture).targets[0].status, Status::Unchanged);
+}
+
+#[test]
+fn a_name_only_a_folder_on_disk_holds_is_enabled_there_beside_a_file_the_game_places() {
+    let fixture = shadps4(&format!(
+        "[game.{GAME}]\nenable = [\"{TEXT}\"]\nplace = [\"Mine/Bloodborne.xml\"]\n"
+    ));
+    let home = fixture.home.path();
+    fs::write(home.join(INDEX), "{\"Bloodborne.xml\": [\"CUSA00207\"]}\n").expect("write");
+    let shipped = fixture.home.read(XML);
+    // The placed file has every patch but the one the intent enables.
+    fixture.intent_file(
+        "files/Mine/Bloodborne.xml",
+        &shipped.replace(&format!("Name=\"{TEXT}\""), "Name=\"Another patch\""),
+    );
+
+    let report = apply(&fixture);
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    let on_disk = fixture.home.read(XML);
+    assert_eq!(
+        on_disk.matches("isEnabled=\"true\"").count(),
+        1,
+        "{on_disk}"
+    );
+    assert_eq!(without_the_attribute(&on_disk), shipped);
+    let placed =
+        fs::read_to_string(home.join(DATA).join("patches/Mine/Bloodborne.xml")).expect("placed");
+    assert_eq!(placed.matches("isEnabled=\"true\"").count(), 0, "{placed}");
+    assert_eq!(placed.matches("isEnabled=\"false\"").count(), 5, "{placed}");
+}
+
+#[test]
 fn a_placed_file_keeps_the_other_entries_of_the_index_and_two_files_for_a_serial_are_refused() {
     let fixture = shadps4("place = [\"Mine/Bloodborne.xml\"]\n");
     let shipped = fixture.home.read(XML);

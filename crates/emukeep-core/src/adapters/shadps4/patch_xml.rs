@@ -59,17 +59,5 @@ pub(super) fn decide(
     Ok(())
 }
 
-/// Makes the `<Metadata>` called `name` hold `isEnabled="true"` and leaves every other one as it
-/// is.
-pub(super) fn turn_on(doc: &mut XmlDocument, file: &str, name: &str) -> Result<(), CodecError> {
-    for (at, held) in names(doc)?.iter().enumerate() {
-        if held == name {
-            let key = NativeKey::new(file, Some(&section(at)), &format!("@{ENABLED}"));
-            doc.set(&key, &Value::Boolean(true))?;
-        }
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests;

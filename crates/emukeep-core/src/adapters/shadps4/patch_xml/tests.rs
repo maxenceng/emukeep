@@ -53,7 +53,7 @@ fn a_patch_is_turned_on_and_the_others_off_by_one_attribute_each() {
 }
 
 #[test]
-fn a_patch_that_is_on_and_wanted_changes_no_byte_and_turning_one_on_keeps_the_others() {
+fn a_patch_that_is_on_and_wanted_changes_no_byte_and_deciding_two_keeps_both_on() {
     let mut doc = open("Bloodborne.xml", &shipped()).unwrap();
     decide(&mut doc, "Bloodborne.xml", &|name| name == SSR).unwrap();
     let first = doc.render().to_owned();
@@ -61,7 +61,10 @@ fn a_patch_that_is_on_and_wanted_changes_no_byte_and_turning_one_on_keeps_the_ot
     decide(&mut doc, "Bloodborne.xml", &|name| name == SSR).unwrap();
     assert_eq!(doc.render(), first);
 
-    turn_on(&mut doc, "Bloodborne.xml", TEXT).unwrap();
+    decide(&mut doc, "Bloodborne.xml", &|name| {
+        name == SSR || name == TEXT
+    })
+    .unwrap();
     assert_eq!(enabled(&doc).unwrap(), [SSR, TEXT]);
     assert_eq!(doc.render().matches("isEnabled=").count(), 5);
 }

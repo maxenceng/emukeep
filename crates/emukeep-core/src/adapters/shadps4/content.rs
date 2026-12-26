@@ -6,8 +6,10 @@
 //! game's serial whose `isEnabled` is `true`, and none of its others.
 //!
 //! The intent decides a game's whole set: a game it enables patches for has exactly those on,
-//! in every file the folders list for it, and a game it does not name is left as it is. `isEnabled`
-//! is per file, so two games that share a file and enable different patches are refused.
+//! in every file the folders list for it, and a game it does not name is left as it is unless it
+//! shares a file with one it names. `isEnabled` is per file, and a file lists every serial of its
+//! `<TitleID>`, so deciding a file for one serial decides it for all of them, and two games that
+//! share a file and enable different patches are refused.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -17,8 +19,8 @@ use super::Serial;
 use super::index::{self, Index};
 use super::patch_xml;
 use crate::adapters::adapter::{AdapterError, GameFiles, GlobalFiles, OpenFile, Run};
-use crate::adapters::codec::{self, Format};
-use crate::adapters::content::{inside, stage_text_in};
+use crate::adapters::codec::{self, Codec, Format};
+use crate::adapters::content::{TextFile, inside, stage_text_in};
 use crate::intent::{Content, Enabling};
 
 /// The folder of shadPS4's user dir that holds the patch folders.
@@ -320,8 +322,11 @@ fn listed(game: &Game<'_>, files: &GameFiles, run: &Run<'_>) -> Result<Vec<Liste
     Ok(found)
 }
 
-/// Turns the patch `name` on for the game, in the patch file the index lists for its serial. The
-/// first name of a game also turns off every other patch of the files listed for it.
+/// Turns the patch `name` on for the game, in the patch file the index lists for its serial, and
+/// decides every file listed for it again: the names the run turned on for the game so far and
+/// `name` are on, every other patch is off. Deciding again at each name, not at the first only,
+/// is what decides a file placed for the game in this run, which is staged as it came from
+/// `files/`.
 fn enable(
     game: &Game<'_>,
     files: &mut GameFiles,
@@ -337,14 +342,7 @@ fn enable(
             having.push(candidate);
         }
     }
-    let [target_file] = having.as_slice() else {
-        if having.is_empty() {
-            return Err(AdapterError::ContentNotFound {
-                target: game.target.to_owned(),
-                game: game.serial.as_str().to_owned(),
-                name: name.to_owned(),
-            });
-        }
+    if having.len() > 1 {
         let folders: Vec<&str> = having.iter().map(|found| found.folder.as_str()).collect();
         return Err(refused(
             game.target,
@@ -355,34 +353,42 @@ fn enable(
                 folders.join(", ")
             ),
         ));
-    };
-    let started = candidates
-        .iter()
-        .any(|candidate| files.beside.iter().any(|open| open.path == candidate.path));
-    if started {
-        let label = target_file.path.display().to_string();
-        if let Some(open) = files
-            .beside
-            .iter_mut()
-            .find(|open| open.path == target_file.path)
-        {
-            let mut doc = patch_xml::open(&label, open.codec.render())?;
-            patch_xml::turn_on(&mut doc, &label, name)?;
-            open.codec = Box::new(doc);
-        }
-        return Ok(());
     }
+    if having.is_empty() {
+        return Err(AdapterError::ContentNotFound {
+            target: game.target.to_owned(),
+            game: game.serial.as_str().to_owned(),
+            name: name.to_owned(),
+        });
+    }
+    let wanted =
+        |held: &str| held == name || files.enabled.iter().any(|enabled| enabled.name == held);
+    let mut decided = Vec::new();
     for candidate in &candidates {
         let label = candidate.path.display().to_string();
         let mut doc = patch_xml::open(&label, &candidate.text)?;
-        let wanted = candidate.path == target_file.path;
-        patch_xml::decide(&mut doc, &label, &|held| wanted && held == name)?;
-        files.beside.push(OpenFile {
-            path: candidate.path.clone(),
-            original: candidate.text.clone(),
-            codec: Box::new(doc),
-        });
+        patch_xml::decide(&mut doc, &label, &wanted)?;
+        decided.push((candidate, label, doc));
     }
+    for (candidate, label, doc) in decided {
+        match files
+            .beside
+            .iter_mut()
+            .find(|open| open.path == candidate.path)
+        {
+            // A file placed from `files/` stays content, so saving it replaces a link at its path.
+            Some(open) if open.codec.is_content() => {
+                open.codec = Box::new(TextFile::new(&label, doc.render()));
+            }
+            Some(open) => open.codec = Box::new(doc),
+            None => files.beside.push(OpenFile {
+                path: candidate.path.clone(),
+                original: candidate.text.clone(),
+                codec: Box::new(doc),
+            }),
+        }
+    }
+    files.enabled.push(Enabling::from(name));
     Ok(())
 }
 
