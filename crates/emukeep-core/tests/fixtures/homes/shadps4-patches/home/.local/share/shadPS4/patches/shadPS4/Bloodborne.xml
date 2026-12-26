@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+    <TitleID>
+        <ID>CUSA00207</ID>
+        <ID>CUSA00208</ID>
+        <ID>CUSA00299</ID>
+        <ID>CUSA00900</ID>
+        <ID>CUSA01363</ID>
+		<ID>CUSA03014</ID>
+        <ID>CUSA03023</ID>
+        <ID>CUSA03173</ID>
+    </TitleID>
+    <Metadata Title="Bloodborne"
+              Name="Skip Intro + warning message"
+              Author="illusion, Kyo"
+              PatchVer="1.0"
+              AppVer="01.09"
+              AppElf="eboot.bin">
+        <PatchList>
+            <Line Type="bytes32" Address="0x04d99138" Value="0x00000000"/>
+            <Line Type="bytes32" Address="0x04d99154" Value="0x00000000"/>
+            <Line Type="bytes32" Address="0x04d9916e" Value="0x00000000"/>
+            <Line Type="bytes" Address="0x0202EE1C" Value="EB73"/>
+        </PatchList>
+    </Metadata>
+	<Metadata Title="Bloodborne"
+			  Name="Enable Screen Space Reflections (READ NOTE)"
+			  Note="This will DECREASE performance, BUT it enables SSR, very nice reflections on reflective surfaces, was never in the base game but can be enabled through debug functions."
+			  Author="Kyo"
+			  PatchVer="1.0"
+			  AppVer="01.09"
+			  AppElf="eboot.bin">
+        <PatchList>
+            <Line Type="bytes" Address="0x026C4FD7" Value="01"/>
+            <Line Type="bytes" Address="0x026C4FD3" Value="74"/>
+            <Line Type="bytes" Address="0x026C3D2F" Value="9090"/>
+            <Line Type="bytes" Address="0x026C3D7D" Value="01"/>
+            <Line Type="bytes" Address="0x02695A5B" Value="00401CC6"/>
+            <Line Type="bytes" Address="0x026B8D65" Value="C5FA1005C77C5C02"/>
+            <Line Type="bytes" Address="0x012A8CFD" Value="00000000"/>
+            <Line Type="bytes" Address="0x0125B1A3" Value="8B03D1E8890424"/>
+            <Line Type="bytes" Address="0x0125B1AA" Value="8B4304D1E889442404"/>
+            <Line Type="bytes" Address="0x0125B1D6" Value="8B03C1E802890424"/>
+            <Line Type="bytes" Address="0x0125B1DE" Value="8B4304C1E80289442404"/>
+            <Line Type="bytes" Address="0x0125B1BF" Value="28"/>
+            <Line Type="bytes" Address="0x026A10C0" Value="E8BBE0FEFF"/>
+            <Line Type="bytes" Address="0x026A2829" Value="E852C9FEFF"/>
+            <Line Type="bytes" Address="0x026C429A" Value="6A0A59"/>
+            <Line Type="bytes" Address="0x026C42B4" Value="8324240031C941B91400000041B80A000000"/>
+        </PatchList>
+    </Metadata>
+    <Metadata Title="Bloodborne"
+              Name="50% Text scale"
+			  Note="Smaller text, looks good on higher resolutions.\nIf you want to try other resolution values: \n 90%:6666663F \n80%:CDCC4C3F \n70%:3333333F \n60%:9A99193F \n50%:0000003F" 
+              Author="Kyo"
+              PatchVer="1.0"
+              AppVer="01.09"
+              AppElf="eboot.bin">
+        <PatchList>
+            <Line Type="bytes" Address="0x04D2913C" Value="0000003F"/>
+        </PatchList>
+	</Metadata>
+    <Metadata Title="Bloodborne" 
+              Name="Model LOD 2 (Lowest model detail)" 
+              Note="Lowest model detail, performance increase. Affects visuals, lower Model LOD." 
+              Author="Kyo, auser1337" 
+              PatchVer="1.0" 
+              AppVer="01.09" 
+              AppElf="eboot.bin">
+        <PatchList>
+            <Line Type="bytes" Address="0x0216fc09" Value="b90200000090"/>
+        </PatchList>
+    </Metadata>
+    <Metadata Title="Bloodborne" Name="Increased Graphics Heap Sizes"
+			  Author="auser1337"
+			  Note="This patch increases the graphic heap size, \nallowing more memory to be used. \nMUST BE USED WITH INCREASED DMEM. \nkeep in mind this is already in resolution patches above 1080p,\nbut some users requested it seperately. "
+			  PatchVer="1.0"
+			  AppVer="01.09"
+			  AppElf="eboot.bin">
+        <PatchList>
+            <Line Type="bytes" Address="0x04b36dda" Value="00f7"/>
+            <Line Type="bytes" Address="0x04b36de2" Value="00a0"/>
+        </PatchList>
+    </Metadata>
+</Patch>

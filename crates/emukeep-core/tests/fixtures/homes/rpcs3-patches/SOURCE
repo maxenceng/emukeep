@@ -1,0 +1,21 @@
+Fixture home for RPCS3 patches: a patch file RPCS3 ships, under a fake $HOME.
+
+home/.config/rpcs3/patches/patch.yml
+  An unedited excerpt of the patch file RPCS3 downloads (Version 1.2), cut at entry boundaries;
+  never the whole file (3.3 MB). Every block is copied verbatim, bytes and spacing included, in
+  the order the original has them, one blank line between blocks:
+    lines 1-41        the Version header and the `BLUS30443_FpsUnlock` anchor (flow lists,
+                      comments after the lists)
+    lines 65743-65745 an `Anchors:` block, `fallout3_60fps_notes`
+    lines 65810-65824 the entry of hash PPU-499ef508... (Fallout 3, BLES00335 at 01.61)
+    lines 65839-65850 the entry of hash PPU-ba9dbb84... (BLES00335 at 01.00: a serial under two
+                      hashes, one patch name)
+    lines 66057-66106 an `Anchors:` block with the alias `border2v115_title`, and the entry of
+                      hash PPU-70ce632c... whose `Games:` is that alias
+    lines 66119-66146 an `Anchors:` block, and the entries of hashes PPU-09312c53... and
+                      PPU-caef4935... (Jak and Daxter, NPUA80706 at 01.00)
+  The original repeats `Anchors:` as a top-level key, and so does the excerpt.
+  Origin: https://rpcs3.net/compatibility?patch&api=v1&v=1.2 (RPCS3's patch server), fetched
+  2026-12-26. sha256 of the whole file: d2a4a3edea971c6a730828109ab460dc8f1573e89c357166cb33f62926ee6e83.
+  No license is stated for the file beyond RPCS3 itself being GPL-2.0; the excerpt is kept as a
+  test input only.
