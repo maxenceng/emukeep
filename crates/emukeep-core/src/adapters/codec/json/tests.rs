@@ -260,3 +260,54 @@ fn an_object_pushed_on_a_list_gets_its_members_set_by_key() {
         "{\n  \"pads\": [\n    {\n      \"id\": \"a\"\n    },\n    {\n      \"id\": \"b\",\n      \"motion\": {\n        \"enable_motion\": true\n      }\n    }\n  ]\n}\n"
     );
 }
+
+fn items(list: &[&str]) -> Vec<String> {
+    list.iter().map(|item| (*item).to_owned()).collect()
+}
+
+#[test]
+fn a_list_of_strings_is_added_as_a_member_and_the_others_stay() {
+    let mut f = json("{\"A.xml\": [\"CUSA00001\"]}");
+    f.set_list(&key(None, "B.xml"), &items(&["CUSA00207", "CUSA03173"]))
+        .unwrap();
+    assert_eq!(
+        f.render(),
+        "{\"A.xml\": [\"CUSA00001\"], \"B.xml\": [\"CUSA00207\", \"CUSA03173\"]}"
+    );
+
+    let mut spread = json("{\n  \"A.xml\": [\n    \"CUSA00001\"\n  ]\n}\n");
+    spread
+        .set_list(&key(None, "B.xml"), &items(&["X"]))
+        .unwrap();
+    assert_eq!(
+        spread.render(),
+        "{\n  \"A.xml\": [\n    \"CUSA00001\"\n  ],\n  \"B.xml\": [\"X\"]\n}\n"
+    );
+}
+
+#[test]
+fn a_list_that_holds_the_items_already_changes_no_byte_and_another_is_replaced() {
+    let text = "{\"A.xml\":[ \"X\" ,\"Y\"], \"B\": 1}";
+    let mut same = json(text);
+    same.set_list(&key(None, "A.xml"), &items(&["X", "Y"]))
+        .unwrap();
+    assert_eq!(same.render(), text);
+
+    let mut other = json(text);
+    other
+        .set_list(&key(None, "A.xml"), &items(&["Y", "Z"]))
+        .unwrap();
+    assert_eq!(other.render(), "{\"A.xml\":[\"Y\", \"Z\"], \"B\": 1}");
+
+    let mut empty = json(text);
+    empty.set_list(&key(None, "A.xml"), &[]).unwrap();
+    assert_eq!(empty.render(), "{\"A.xml\":[], \"B\": 1}");
+}
+
+#[test]
+fn a_list_does_not_replace_a_value_that_is_not_a_list() {
+    let mut f = json("{\"A.xml\": \"CUSA00001\"}");
+    let err = f.set_list(&key(None, "A.xml"), &items(&["X"])).unwrap_err();
+    assert!(err.to_string().contains("not a list"), "{err}");
+    assert_eq!(f.render(), "{\"A.xml\": \"CUSA00001\"}");
+}

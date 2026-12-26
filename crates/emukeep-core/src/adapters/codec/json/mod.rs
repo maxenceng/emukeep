@@ -289,6 +289,79 @@ impl Codec for JsonFile {
         self.reparse()
     }
 
+    fn set_list(&mut self, key: &NativeKey, items: &[String]) -> Result<(), CodecError> {
+        let segments = path::segments(key.section.as_deref());
+        let rendered = format!(
+            "[{}]",
+            items
+                .iter()
+                .map(|item| edit::quote(item))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        let (range, with) = match self.walk(&segments)? {
+            Walk::Found(node) => {
+                let container = self.container_of(node)?;
+                match self.member(container, &key.key)? {
+                    Some(ix) => {
+                        let existing = &container.members[ix].value;
+                        let Kind::Array(list) = &existing.kind else {
+                            return Err(CodecError::at(
+                                &self.file,
+                                self.line(existing.start),
+                                format!(
+                                    "`{}` holds {}, not a list",
+                                    key.key,
+                                    existing.kind.describe()
+                                ),
+                            ));
+                        };
+                        let held: Vec<Option<&str>> = list
+                            .members
+                            .iter()
+                            .map(|member| match &member.value.kind {
+                                Kind::String(text) => Some(text.as_str()),
+                                _ => None,
+                            })
+                            .collect();
+                        if held.len() == items.len()
+                            && held.iter().zip(items).all(|(had, want)| *had == Some(want))
+                        {
+                            return Ok(());
+                        }
+                        (existing.start..existing.end, rendered)
+                    }
+                    None if matches!(node.kind, Kind::Array(_)) => {
+                        return Err(CodecError::at(
+                            &self.file,
+                            self.line(node.start),
+                            format!("the array has no item `{}`", key.key),
+                        ));
+                    }
+                    None => {
+                        let layout = edit::Layout::of(&self.text, container);
+                        let member = layout.member(Some(&key.key), &rendered);
+                        edit::append(&self.text, container, &layout, &member)
+                    }
+                }
+            }
+            Walk::Missing { at, rest } => {
+                let container = self.container_of(at)?;
+                let layout = edit::Layout::of(&self.text, container);
+                let indent = if layout.multiline {
+                    layout.indent.clone()
+                } else {
+                    String::new()
+                };
+                let nested = layout.nested(&rest[1..], (&key.key, &rendered), &indent);
+                let member = layout.member(Some(&rest[0]), &nested);
+                edit::append(&self.text, container, &layout, &member)
+            }
+        };
+        splice(&mut self.text, range, &with);
+        self.reparse()
+    }
+
     fn push_object(&mut self, section: &str) -> Result<(), CodecError> {
         let segments = path::segments(Some(section));
         let Walk::Found(node) = self.walk(&segments)? else {
