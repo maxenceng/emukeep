@@ -23,11 +23,11 @@ fn the_settings_file_and_the_content_placed_are_told_and_nothing_is_written() {
     fixture.intent_file(
         "emulators/rpcs3.toml",
         &format!(
-            "content_dir = \"~/patches\"\nplace = [\"sub/p.yml\"]\n{}",
+            "content_dir = \"~/patches\"\nplace = [\"NPUA80706_patch.yml\"]\n{}",
             rpcs3_with("[\"config.yml\".Core]\n\"PPU Threads\" = 4\n")
         ),
     );
-    fixture.intent_file("files/sub/p.yml", "Version: 1.2\n");
+    fixture.intent_file("files/NPUA80706_patch.yml", "Version: 1.2\n");
     let source = AdapterRegistry::new(fixture.home.path());
     let before = snapshot(fixture.home.path());
 
@@ -38,7 +38,7 @@ fn the_settings_file_and_the_content_placed_are_told_and_nothing_is_written() {
         writes.files,
         [
             home.join(".config/rpcs3/config.yml"),
-            home.join("patches/sub/p.yml"),
+            home.join("patches/NPUA80706_patch.yml"),
         ],
         "{writes:?}"
     );

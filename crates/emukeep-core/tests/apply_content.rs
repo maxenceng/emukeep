@@ -19,11 +19,11 @@ fn placing(entries: &str) -> Fixture {
     fixture.intent_file(
         "emulators/rpcs3.toml",
         &format!(
-            "content_dir = \"~/patches\"\nplace = [\"sub/p.yml\"]\n{}",
+            "content_dir = \"~/patches\"\nplace = [\"NPUA80706_patch.yml\"]\n{}",
             rpcs3_with(entries)
         ),
     );
-    fixture.intent_file("files/sub/p.yml", "Version: 1.2\n");
+    fixture.intent_file("files/NPUA80706_patch.yml", "Version: 1.2\n");
     fixture
 }
 
@@ -39,7 +39,7 @@ fn apply(fixture: &Fixture, flags: Flags) -> emukeep_core::apply::Report {
 #[test]
 fn global_content_is_placed_where_the_target_reads_it() {
     let fixture = placing(ENTRY);
-    let destination = fixture.home.path().join("patches/sub/p.yml");
+    let destination = fixture.home.path().join("patches/NPUA80706_patch.yml");
 
     let report = apply(&fixture, Flags::default());
 
@@ -81,33 +81,40 @@ fn a_dry_run_lists_where_global_content_would_go_and_places_nothing() {
     );
 
     assert!(report.targets[0].changes.contains(&Change::Placed {
-        path: fixture.home.path().join("patches/sub/p.yml")
+        path: fixture.home.path().join("patches/NPUA80706_patch.yml")
     }));
     assert_eq!(snapshot(fixture.home.path()), before);
 }
 
 #[test]
 fn a_placement_that_fails_puts_the_saved_files_back_and_names_the_file() {
+    // PPSSPP, a generic target: it places whatever file it is given, wherever it is told to.
     let fixture = Fixture::new();
+    let settings = ".config/ppsspp/ppsspp.ini";
+    fs::create_dir_all(fixture.home.path().join(".config/ppsspp")).expect("dirs");
+    fs::write(
+        fixture.home.path().join(settings),
+        "[General]\nRunCount = 5\n",
+    )
+    .expect("write");
     // The content dir is under a file, which no folder can be made in.
     fixture.intent_file(
-        "emulators/rpcs3.toml",
-        &format!(
-            "content_dir = \"~/.config/rpcs3/config.yml/patches\"\nplace = [\"sub/p.yml\"]\n{}",
-            rpcs3_with(ENTRY)
-        ),
+        "emulators/ppsspp.toml",
+        "content_dir = \"~/.config/ppsspp/ppsspp.ini/patches\"\nplace = [\"sub/p.yml\"]\n\
+         [paths]\n\"ppsspp.ini\" = { path = \"~/.config/ppsspp/ppsspp.ini\", format = \"ini\" }\n\
+         [\"ppsspp.ini\".General]\nRunCount = 6\n",
     );
     fixture.intent_file("files/sub/p.yml", "Version: 1.2\n");
-    let before = fixture.home.read(CONFIG);
+    let before = fixture.home.read(settings);
 
     let report = apply(&fixture, Flags::default());
 
     let outcome = &report.targets[0];
     assert_eq!(outcome.status, Status::Failed, "{report:?}");
     let reason = outcome.reason.as_deref().expect("a reason");
-    assert!(reason.contains("config.yml/patches"), "{reason}");
+    assert!(reason.contains("ppsspp.ini/patches"), "{reason}");
     assert!(reason.contains("restored"), "{reason}");
-    assert_eq!(fixture.home.read(CONFIG), before);
+    assert_eq!(fixture.home.read(settings), before);
 }
 
 #[test]

@@ -55,14 +55,25 @@ fn a_running_target_is_refused_and_nothing_of_it_is_written() {
     }
 }
 
-/// `rpcs3` with no `[process]`: nothing says it runs.
+/// `ppsspp`, a generic target, with no `[process]`: nothing says it runs.
 const UNDECLARED: &str =
-    "[paths]\n\"config.yml\" = { path = \"~/.config/rpcs3/config.yml\", format = \"yaml\" }\n";
+    "[paths]\n\"ppsspp.ini\" = { path = \"~/.config/ppsspp/ppsspp.ini\", format = \"ini\" }\n";
+const PPSSPP_SETTING: &str = "[\"ppsspp.ini\".General]\nRunCount = 6\n";
 
 #[test]
 fn a_target_with_no_declared_process_warns_and_is_written() {
     let fixture = Fixture::new();
-    fixture.intent_file("emulators/rpcs3.toml", &format!("{UNDECLARED}{ENTRY}"));
+    let settings = ".config/ppsspp/ppsspp.ini";
+    std::fs::create_dir_all(fixture.home.path().join(".config/ppsspp")).expect("dirs");
+    std::fs::write(
+        fixture.home.path().join(settings),
+        "[General]\nRunCount = 5\n",
+    )
+    .expect("write");
+    fixture.intent_file(
+        "emulators/ppsspp.toml",
+        &format!("{UNDECLARED}{PPSSPP_SETTING}"),
+    );
 
     let report = apply(&fixture, &[], Flags::default());
 
@@ -71,10 +82,10 @@ fn a_target_with_no_declared_process_warns_and_is_written() {
     assert_eq!(
         outcome.warnings,
         [
-            "rpcs3 not running: no process is declared for rpcs3, so whether it runs is not known (fix: declare its [process] name or flatpak app id in emulators/rpcs3.toml)"
+            "ppsspp not running: no process is declared for ppsspp, so whether it runs is not known (fix: declare its [process] name or flatpak app id in emulators/ppsspp.toml)"
         ]
     );
-    assert!(fixture.home.read(CONFIG).contains("PPU Threads: 4"));
+    assert!(fixture.home.read(settings).contains("RunCount = 6"));
 }
 
 #[test]
@@ -218,6 +229,10 @@ impl emukeep_core::intent::TargetCatalog for NoAdapters {
         entry: emukeep_core::intent::SemanticEntry<'_>,
     ) -> Vec<emukeep_core::intent::NativeKey> {
         self.0.semantic_keys(target, entry)
+    }
+
+    fn declares_paths(&self, target: &str) -> bool {
+        self.0.declares_paths(target)
     }
 }
 

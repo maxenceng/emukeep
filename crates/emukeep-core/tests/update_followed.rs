@@ -144,20 +144,20 @@ fn a_tarball_install_is_not_updated_by_emukeep() {
 
 #[test]
 fn a_generic_target_and_a_frontend_are_not_updated_by_emukeep() {
-    let home = Home::from_fixture("rpcs3");
+    let home = Home::from_fixture("ppsspp");
     let registry = registry(home.path(), StandIn::new());
     let (_dir, intent) = intent(
         &registry,
         &[
             (
-                "emulators/rpcs3.toml",
-                "[paths]\n\"config.yml\" = { path = \"~/.config/rpcs3/config.yml\", format = \"yaml\" }\n",
+                "emulators/ppsspp.toml",
+                "[paths]\n\"ppsspp.ini\" = { path = \"~/.config/ppsspp/PSP/SYSTEM/ppsspp.ini\", format = \"ini\" }\n",
             ),
             ("emukeep.toml", "[frontend.esde]\n"),
         ],
     );
 
-    let generic = followed(&registry, &intent, "rpcs3").expect_err("generic");
+    let generic = followed(&registry, &intent, "ppsspp").expect_err("generic");
     let frontend = followed(&registry, &intent, "esde").expect_err("frontend");
 
     assert!(generic.contains("generic"), "{generic}");
