@@ -289,6 +289,7 @@ impl Codec for JsonFile {
         self.reparse()
     }
 
+    /// The list is a JSON array of strings, laid out as the object it goes in lays out its members.
     fn set_list(&mut self, key: &NativeKey, items: &[String]) -> Result<(), CodecError> {
         let segments = path::segments(key.section.as_deref());
         let rendered = format!(

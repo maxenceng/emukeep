@@ -129,9 +129,10 @@ pub trait Codec {
         ))
     }
 
-    /// Makes the entry hold exactly the list of strings `items`: a JSON array of them, added as a
-    /// new member or replacing the array the entry holds. Items it holds already change no byte.
-    /// A format with no such list, and an entry that holds something other than a list, refuse.
+    /// Makes the entry hold exactly the list of strings `items`, added as a new entry or replacing
+    /// the list the entry holds, in the format's own list syntax. Items it holds already change no
+    /// byte. A format with no such list, and an entry that holds something other than a list,
+    /// refuse.
     fn set_list(&mut self, key: &NativeKey, _items: &[String]) -> Result<(), CodecError> {
         Err(CodecError::new(
             "",

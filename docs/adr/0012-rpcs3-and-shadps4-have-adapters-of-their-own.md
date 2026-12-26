@@ -38,12 +38,18 @@ A generic target cannot read either, and cannot refuse a name no patch file list
   For RPCS3 only the entries of that game's serial in `patch_config.yml` change, and an entry that
   is turned off keeps its `Configurable Values`; values are never set. For shadPS4 `isEnabled="true"`
   goes on the named `<Metadata>` and `isEnabled="false"` on the file's others, written literally as
-  the ticket says, and nothing else in the XML changes.
+  the ticket says, and nothing else in the XML changes. `isEnabled` is per file, and one file lists
+  every serial of its `<TitleID>` (a game's regions): naming patches for one serial decides that file
+  for every serial it lists, so for shadPS4 a game the intent does not name is untouched only when it
+  shares no patch file with one it names. Each name re-decides every file listed for the game from
+  all the names turned on so far, so a file the same game places in the run is decided as well.
 - **`apply` reads the patch files as the run will leave them.** A patch file placed by the same run
   is read from the run's staged text, not from disk (an adapter says so with `Adapter::stages_placed_file`, and then the file is staged with the run's others and saved with them), so it can be enabled at once.
 - **RPCS3 places only `<serial>_patch.yml`.** `patch.yml` and `imported_patch.yml` are refused as
   RPCS3's own, any other name as one RPCS3 never applies. An unreadable patch file is refused naming
-  file and line, never skipped. A name no file lists for the game is refused naming the game.
+  file and line, never skipped. A name no file lists for the game is refused naming the game. A
+  `patch_config.yml` saved as `{}` (yaml-cpp's empty map, written when no patch is on) is edited as
+  an empty file and replaced.
 - **shadPS4 places `<folder>/<file>.xml`** under its patches folder and records the file in that
   folder's `files.json` with the `<TitleID>` serials, keeping the other entries and creating the
   index when it is missing (**patch index** in the glossary). A name missing from the game's file, a
@@ -53,7 +59,9 @@ A generic target cannot read either, and cannot refuse a name no patch file list
   aliases it cannot edit byte for byte. A second parser mode reads them (`read_yaml`) so patch files
   can be read; it never edits.
 - **No probing.** `check-update` and `update` stay refused for both, `prune` skips both, and
-  `doctor` leaves them out of the update checks (`Adapter::can_probe`).
+  `doctor` leaves them out of the update checks (`Adapter::can_probe`). The loader refuses an
+  `[update.<emulator>]` channel for them through `TargetCatalog::probes`, its own question, not
+  through `declares_paths`, so built-in files and a probe can each come later on their own.
 
 ## Consequences
 
