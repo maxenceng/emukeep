@@ -1,7 +1,7 @@
-//! What `import` needs of RPCS3, which stays a generic file target for `apply`: where an install is
-//! (the AppImage in `~/Applications`, or the Flatpak `net.rpcs3.RPCS3`), its config and log folders,
-//! the `dev_hdd0` its `vfs.yml` names, how to read its version and to install a package with it,
-//! and whether it runs.
+//! RPCS3: the adapter `apply` writes its patches and settings with ([`Rpcs3Adapter`]), and what
+//! `import` needs of it ([`Rpcs3`]): where an install is (the AppImage in `~/Applications`, or
+//! the Flatpak `net.rpcs3.RPCS3`), its config and log folders, the `dev_hdd0` its `vfs.yml`
+//! names, how to read its version and to install a package with it, and whether it runs.
 //!
 //! RPCS3 keeps its config in `$XDG_CONFIG_HOME/rpcs3` when that variable is absolute, else
 //! `~/.config/rpcs3`, and its log in `$XDG_CACHE_HOME/rpcs3/RPCS3.log`, else
@@ -13,13 +13,23 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use super::adapter::{AdapterError, InstallKind, RunState, read_file};
+use super::adapter::{AdapterError, InstallKind, RunState, StartCommand, read_file};
 use super::codec::{self, Format};
+use super::flatpak::Deployment;
 use super::host::Host;
 use super::process::{ProcessList, run_state, runs_executable, worse};
+use super::serial::Serial;
 use super::version::{self, Version};
 use super::{appimage, flatpak};
 use crate::intent::{NativeKey, Value};
+
+mod adapter;
+mod content;
+mod patch_config;
+mod patch_file;
+
+pub use adapter::Rpcs3Adapter;
+pub(super) use adapter::{game_id_problem, game_key_problem};
 
 /// RPCS3's app id: the Flatpak's.
 pub const FLATPAK_ID: &str = "net.rpcs3.RPCS3";
@@ -63,6 +73,8 @@ pub struct Rpcs3Install {
     pub config: PathBuf,
     /// The folder RPCS3 writes `RPCS3.log` into.
     cache: PathBuf,
+    /// Where the Flatpak is deployed; `None` for an AppImage.
+    deployment: Option<Deployment>,
 }
 
 impl Rpcs3 {
@@ -91,10 +103,14 @@ impl Rpcs3 {
                     app_id: None,
                     config: config.clone(),
                     cache: cache.clone(),
+                    deployment: None,
                 })
                 .collect();
         let sandbox = self.host.home.join(".var/app").join(FLATPAK_ID);
-        if !flatpak::active_deployments(&self.host, FLATPAK_ID).is_empty() {
+        if let Some(active) = flatpak::active_deployments(&self.host, FLATPAK_ID)
+            .into_iter()
+            .next()
+        {
             found.push(Rpcs3Install {
                 kind: InstallKind::Flatpak,
                 program: self
@@ -104,6 +120,7 @@ impl Rpcs3 {
                 app_id: Some(FLATPAK_ID.to_owned()),
                 config: sandbox.join("config").join(BINARY),
                 cache: sandbox.join("cache").join(BINARY),
+                deployment: Some(active.deployment),
             });
         }
         found
@@ -170,6 +187,14 @@ impl Rpcs3Install {
             .filter(|dir| !dir.is_empty())
             .unwrap_or_else(|| format!("{}/", self.config.display()));
         Ok(PathBuf::from(hdd0.replace("$(EmulatorDir)", &emulator_dir)))
+    }
+
+    /// How the install is started: the AppImage itself, or `flatpak run`.
+    pub fn start(&self) -> StartCommand {
+        match &self.app_id {
+            None => StartCommand::program(&self.program),
+            Some(app_id) => StartCommand::flatpak(app_id, self.deployment.clone()),
+        }
     }
 
     /// The install as `doctor` names it: the AppImage's path, or the Flatpak's id.

@@ -39,6 +39,13 @@ pub trait TargetCatalog {
         true
     }
 
+    /// Whether `target`, which has a named adapter, also takes the `[paths]` a generic target
+    /// declares: the files its native entries go to, with `process`, `content_dir` and `start`
+    /// beside them. `false` for a target that does not say.
+    fn declares_paths(&self, _target: &str) -> bool {
+        false
+    }
+
     /// The key of `target` a write to `key` is copied to, when the target keeps the setting in two
     /// files; the loader refuses an intent that sets both. `None` for a key with no twin, and for
     /// a target that does not say.

@@ -16,7 +16,9 @@ use super::generic::GenericFileAdapter;
 use super::host::Host;
 use super::pcsx2::{self, Pcsx2Adapter};
 use super::retroarch::{self, RetroArchAdapter};
+use super::rpcs3::{self, Rpcs3Adapter};
 use super::ryubing::{self, RyubingAdapter};
+use super::shadps4::{self, Shadps4Adapter};
 use crate::intent::{AdapterKind, NativeKey, SemanticEntry, Target, TargetCatalog, TargetKind};
 use crate::layout::Motion;
 
@@ -82,6 +84,14 @@ impl AdapterRegistry {
             (TargetKind::Emulator, Some(Named::Ryubing)) => Some(Box::new(
                 RyubingAdapter::with_runtime(name, self.host.clone(), self.appimages.clone()),
             )),
+            (TargetKind::Emulator, Some(Named::Rpcs3)) => {
+                Some(Box::new(Rpcs3Adapter::new(name, target, self.host.clone())))
+            }
+            (TargetKind::Emulator, Some(Named::Shadps4)) => Some(Box::new(Shadps4Adapter::new(
+                name,
+                target,
+                self.host.clone(),
+            ))),
             (TargetKind::Frontend, Some(Named::EmuDeck)) => {
                 Some(Box::new(EmuDeckAdapter::new(name, self.host.clone())))
             }
@@ -135,15 +145,13 @@ impl AdapterRegistry {
     }
 
     /// RPCS3 on this machine, whether or not the intent names it: `import` installs PS3 packages
-    /// with it and asks which disc images it boots. It is no adapter of its own: `apply` treats
-    /// RPCS3 as a generic file target.
+    /// with it and asks which disc images it boots.
     pub fn rpcs3(&self) -> super::Rpcs3 {
         super::Rpcs3::new(self.host.clone())
     }
 
     /// shadPS4 on this machine, whether or not the intent names it: `import` places PS4 games,
-    /// updates and DLC where its settings say. It is no adapter of its own: `apply` treats
-    /// shadPS4 as a generic file target.
+    /// updates and DLC where its settings say.
     pub fn shadps4(&self) -> super::Shadps4 {
         super::Shadps4::new(self.host.clone())
     }
@@ -170,7 +178,9 @@ impl TargetCatalog for AdapterRegistry {
             | Named::Cemu
             | Named::Azahar
             | Named::RetroArch
-            | Named::Ryubing => AdapterKind::Emulator,
+            | Named::Ryubing
+            | Named::Rpcs3
+            | Named::Shadps4 => AdapterKind::Emulator,
             Named::EmuDeck | Named::EsDe => AdapterKind::Frontend,
         })
     }
@@ -198,7 +208,7 @@ impl TargetCatalog for AdapterRegistry {
             Some(Named::Azahar) => azahar::owned_keys(entry),
             Some(Named::RetroArch) => retroarch::owned_keys(entry),
             Some(Named::Ryubing) => ryubing::owned_keys(entry),
-            Some(Named::EmuDeck | Named::EsDe) | None => Vec::new(),
+            Some(Named::EmuDeck | Named::EsDe | Named::Rpcs3 | Named::Shadps4) | None => Vec::new(),
         }
     }
 
@@ -212,6 +222,8 @@ impl TargetCatalog for AdapterRegistry {
             Named::Azahar => azahar::check_game_id(id).err(),
             Named::RetroArch => retroarch::check_game_id(id).err(),
             Named::Ryubing => ryubing::check_game_id(id).err(),
+            Named::Rpcs3 => rpcs3::game_id_problem(id),
+            Named::Shadps4 => shadps4::game_id_problem(id),
             Named::EmuDeck | Named::EsDe => None,
         }
     }
@@ -251,8 +263,16 @@ impl TargetCatalog for AdapterRegistry {
             Named::Eden => eden::game_key_problem(key),
             Named::Azahar => azahar::game_key_problem(key),
             Named::Ryubing => ryubing::game_key_problem(key),
+            Named::Rpcs3 => rpcs3::game_key_problem(key),
+            Named::Shadps4 => shadps4::game_key_problem(key),
             _ => None,
         }
+    }
+
+    /// RPCS3 and shadPS4 keep their settings in files an intent written before they had adapters of
+    /// their own declares, and still does.
+    fn declares_paths(&self, target: &str) -> bool {
+        matches!(named(target), Some(Named::Rpcs3 | Named::Shadps4))
     }
 
     fn enabling_owns(&self, target: &str, key: &NativeKey) -> bool {
@@ -320,6 +340,8 @@ enum Named {
     Azahar,
     RetroArch,
     Ryubing,
+    Rpcs3,
+    Shadps4,
     EmuDeck,
     EsDe,
 }
@@ -339,6 +361,8 @@ fn named(target: &str) -> Option<Named> {
         "azahar" => Some(Named::Azahar),
         "retroarch" => Some(Named::RetroArch),
         "ryubing" => Some(Named::Ryubing),
+        "rpcs3" => Some(Named::Rpcs3),
+        "shadps4" => Some(Named::Shadps4),
         "emudeck" => Some(Named::EmuDeck),
         "esde" => Some(Named::EsDe),
         _ => None,

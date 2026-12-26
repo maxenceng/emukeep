@@ -1,6 +1,7 @@
-//! What `import` needs of shadPS4, which stays a generic file target for `apply`: where an install
-//! is (an AppImage in `~/Applications`, or the Flatpak `net.shadps4.shadPS4`), its user dir, the
-//! install dirs and addon dir its config names, and whether it runs.
+//! shadPS4: the adapter `apply` writes its patches and settings with ([`Shadps4Adapter`]), and what
+//! `import` needs of it ([`Shadps4`]): where an install is (an AppImage in `~/Applications`, or
+//! the Flatpak `net.shadps4.shadPS4`), its user dir, the install dirs and addon dir its config
+//! names, and whether it runs.
 //!
 //! shadPS4 keeps its user dir in `$XDG_DATA_HOME/shadPS4` when that variable is absolute, else
 //! `~/.local/share/shadPS4`; the Flatpak has its own under `~/.var/app`. Its settings are
@@ -10,12 +11,22 @@
 
 use std::path::PathBuf;
 
-use super::adapter::{AdapterError, InstallKind, RunState, read_file};
+use super::adapter::{AdapterError, InstallKind, RunState, StartCommand, read_file};
 use super::codec::{self, Format};
+use super::flatpak::Deployment;
 use super::host::Host;
 use super::process::{ProcessList, run_state, runs_executable, worse};
+use super::serial::Serial;
 use super::{appimage, flatpak};
 use crate::intent::{NativeKey, Value};
+
+mod adapter;
+mod content;
+mod index;
+mod patch_xml;
+
+pub use adapter::Shadps4Adapter;
+pub(super) use adapter::{game_id_problem, game_key_problem};
 
 /// shadPS4's app id: the Flatpak's.
 pub const FLATPAK_ID: &str = "net.shadps4.shadPS4";
@@ -40,6 +51,8 @@ pub struct Shadps4Install {
     program: PathBuf,
     /// The folder shadPS4 keeps its settings in.
     pub user_dir: PathBuf,
+    /// Where the Flatpak is deployed; `None` for an AppImage.
+    deployment: Option<Deployment>,
 }
 
 /// One entry of the install dirs: where games are looked for, and whether shadPS4 looks.
@@ -87,9 +100,13 @@ impl Shadps4 {
                     kind: InstallKind::AppImage,
                     program: image,
                     user_dir: data.join(FOLDER),
+                    deployment: None,
                 })
                 .collect();
-        if !flatpak::active_deployments(&self.host, FLATPAK_ID).is_empty() {
+        if let Some(active) = flatpak::active_deployments(&self.host, FLATPAK_ID)
+            .into_iter()
+            .next()
+        {
             found.push(Shadps4Install {
                 kind: InstallKind::Flatpak,
                 program: self
@@ -103,6 +120,7 @@ impl Shadps4 {
                     .join(FLATPAK_ID)
                     .join("data")
                     .join(FOLDER),
+                deployment: Some(active.deployment),
             });
         }
         found
@@ -138,6 +156,14 @@ impl Shadps4 {
 impl Shadps4Install {
     fn has_config(&self) -> bool {
         self.user_dir.join("config.json").is_file() || self.user_dir.join("config.toml").is_file()
+    }
+
+    /// How the install is started: the AppImage itself, or `flatpak run`.
+    pub fn start(&self) -> StartCommand {
+        match self.kind {
+            InstallKind::Flatpak => StartCommand::flatpak(FLATPAK_ID, self.deployment.clone()),
+            _ => StartCommand::program(&self.program),
+        }
     }
 
     /// The install as `doctor` names it: the AppImage's path, or the Flatpak's id.

@@ -86,7 +86,7 @@ impl Loader<'_> {
                 self.broken_targets.insert(target.to_owned());
                 return;
             }
-            (Some(_), Some((key, _))) => {
+            (Some(_), Some((key, _))) if !self.catalog.declares_paths(target) => {
                 self.problem(
                     source.place(key.span()),
                     format!(
@@ -96,7 +96,7 @@ impl Loader<'_> {
                 self.broken_targets.insert(target.to_owned());
                 return;
             }
-            (Some(kind), None) => kind.into(),
+            (Some(kind), _) => kind.into(),
             (None, None) => {
                 self.problem(
                     source.top(),

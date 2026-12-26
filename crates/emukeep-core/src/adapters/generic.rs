@@ -1,27 +1,26 @@
 //! The generic file adapter: native entries in the files a target's `[paths]` declare.
 //!
 //! It knows each file's path and format and nothing else about the target: no versions, enums,
-//! ids, per-game files or probing. A target may also declare the process that tells it runs and
-//! the folder it reads content from.
+//! ids, per-game files or probing. A target may also declare the process that tells it runs
+//! and the folder it reads content from.
 
 use std::path::{Path, PathBuf};
 
 use super::adapter::{
     Adapter, AdapterError, IdRules, Install, InstallKind, OpenFile, ProbeRecipe, RunState,
-    StartCommand, Unsupported, read_file,
+    Unsupported,
 };
-use super::codec::{self, Format};
 use super::content;
-use super::process::{ProcessList, run_state};
+use super::declared::Declared;
+use super::process::ProcessList;
 use super::version::VersionTables;
-use crate::intent::{FileFormat, Target};
+use crate::intent::Target;
 
 /// The adapter of one generic target.
 #[derive(Debug, Clone)]
 pub struct GenericFileAdapter {
     name: String,
-    target: Target,
-    home: PathBuf,
+    declared: Declared,
 }
 
 impl GenericFileAdapter {
@@ -29,19 +28,7 @@ impl GenericFileAdapter {
     pub fn new(name: &str, target: &Target, home: &Path) -> Self {
         Self {
             name: name.to_owned(),
-            target: target.clone(),
-            home: home.to_owned(),
-        }
-    }
-}
-
-impl GenericFileAdapter {
-    /// `path` with a leading `~` taken as the home dir.
-    fn expand(&self, path: &str) -> PathBuf {
-        match path.strip_prefix('~') {
-            Some("") => self.home.clone(),
-            Some(rest) if rest.starts_with('/') => self.home.join(rest.trim_start_matches('/')),
-            _ => PathBuf::from(path),
+            declared: Declared::new(name, target, home),
         }
     }
 }
@@ -59,42 +46,13 @@ impl Adapter for GenericFileAdapter {
         vec![Install {
             kind: InstallKind::Declared,
             version: None,
-            files: self
-                .target
-                .paths
-                .iter()
-                .map(|(name, file)| (name.clone(), self.expand(&file.path)))
-                .collect(),
-            start: self.target.start.as_ref().and_then(|command| {
-                let (program, args) = command.split_first()?;
-                Some(StartCommand::Program {
-                    program: self.expand(program),
-                    args: args.to_vec(),
-                })
-            }),
+            files: self.declared.files(),
+            start: self.declared.start(),
         }]
     }
 
     fn open(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError> {
-        let unknown = || AdapterError::UnknownFile {
-            target: self.name.clone(),
-            file: file.to_owned(),
-        };
-        let declared = self.target.paths.get(file).ok_or_else(unknown)?;
-        let path = install.files.get(file).ok_or_else(unknown)?;
-        let original = read_file(&self.name, file, path)?;
-        let format = match declared.format {
-            FileFormat::Ini => Format::Ini,
-            FileFormat::Yaml => Format::Yaml,
-            FileFormat::Json => Format::Json,
-            FileFormat::Toml => Format::Toml,
-        };
-        let codec = codec::open(format, file, &original)?;
-        Ok(OpenFile {
-            path: path.clone(),
-            original,
-            codec,
-        })
+        self.declared.open(install, file)
     }
 
     fn game_file(&self, _: &Install, _: &str, _: &str) -> Result<PathBuf, Unsupported> {
@@ -104,15 +62,7 @@ impl Adapter for GenericFileAdapter {
     }
 
     fn is_running(&self, processes: &dyn ProcessList) -> RunState {
-        let Some(spec) = self
-            .target
-            .process
-            .as_ref()
-            .filter(|spec| spec.name.is_some() || spec.flatpak.is_some())
-        else {
-            return RunState::Undeclared;
-        };
-        run_state(processes, spec.name.as_deref(), spec.flatpak.as_deref())
+        self.declared.run_state(processes)
     }
 
     fn probe_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
@@ -126,13 +76,13 @@ impl Adapter for GenericFileAdapter {
     }
 
     fn content_destination(&self, files: &Path, relative: &Path) -> Result<PathBuf, AdapterError> {
-        let Some(dir) = &self.target.content_dir else {
+        let Some(dir) = self.declared.content_dir() else {
             return Err(Unsupported {
                 what: "placing content without a content_dir",
             }
             .into());
         };
         let relative = content::inside(files, relative)?;
-        Ok(self.expand(dir).join(&relative))
+        Ok(dir.join(&relative))
     }
 }

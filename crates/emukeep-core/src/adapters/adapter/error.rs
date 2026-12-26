@@ -138,9 +138,14 @@ impl fmt::Display for AdapterError {
                     destination.display()
                 ),
                 Earlier::File(first) => {
+                    let whose = if game.is_empty() {
+                        format!("for `{target}`")
+                    } else {
+                        format!("for game `{game}` of `{target}`")
+                    };
                     write!(
                         f,
-                        "{} cannot be placed for game `{game}` of `{target}`: another content file is already placed at {}",
+                        "{} cannot be placed {whose}: another content file is already placed at {}",
                         source.display(),
                         destination.display()
                     )?;
