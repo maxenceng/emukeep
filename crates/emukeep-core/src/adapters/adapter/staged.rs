@@ -59,6 +59,10 @@ pub struct GameFiles {
     /// a different folder staged for the same destination is a conflict, not a replacement of
     /// what the first one stands for.
     pub held: Vec<PlacedFolder>,
+    /// What the run has turned on for the game so far, as [`GlobalFiles::enabled`] is for the
+    /// target: a target whose intent decides a game's whole set re-decides it from these at each
+    /// name, since a file placed for the game earlier in the run is staged but not yet decided.
+    pub enabled: Vec<Enabling>,
     /// What was found and the run goes on despite, for a person to read: content placed that the
     /// target will not use as things stand, such as a texture pack with custom textures off.
     pub warnings: Vec<String>,
@@ -78,6 +82,7 @@ impl GameFiles {
             sources: Vec::new(),
             folders: Vec::new(),
             held: Vec::new(),
+            enabled: Vec::new(),
             warnings: Vec::new(),
         }
     }

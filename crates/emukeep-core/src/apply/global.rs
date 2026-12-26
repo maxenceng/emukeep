@@ -21,11 +21,13 @@ pub(super) struct StagedGlobal {
 }
 
 /// Whether `content` is staged in memory, and not placed as a file once the files are saved: a
-/// name to turn on, or a folder of `files/`.
-pub(super) fn is_staged(content: &Content, files: &Path) -> bool {
+/// name to turn on, a folder of `files/`, or a file the adapter stages.
+pub(super) fn is_staged(adapter: &dyn Adapter, content: &Content, files: &Path) -> bool {
     match content {
         Content::Enable(_) => true,
-        Content::Place(relative) => files.join(relative).is_dir(),
+        Content::Place(relative) => {
+            files.join(relative).is_dir() || adapter.stages_placed_file(relative)
+        }
     }
 }
 
@@ -42,7 +44,7 @@ pub(super) fn stage(
     let files = intent.files_dir();
     let mut staged = GlobalFiles::new(own);
     let mut changes = Vec::new();
-    for item in contents(intent, name, &files) {
+    for item in contents(adapter, intent, name, &files) {
         let before = snapshot(&staged);
         let content = match (&item.content, display) {
             (Content::Enable(enabling), Some(matched)) => Content::Enable(with_display(
@@ -95,11 +97,18 @@ fn with_display(
 
 /// The global content of `name` staged in memory, a folder to place before any name to turn on,
 /// so that a name may be in a folder placed in the same run.
-fn contents<'a>(intent: &'a Intent, name: &str, files: &Path) -> Vec<&'a ContentRef> {
+fn contents<'a>(
+    adapter: &dyn Adapter,
+    intent: &'a Intent,
+    name: &str,
+    files: &Path,
+) -> Vec<&'a ContentRef> {
     let (places, enables): (Vec<_>, Vec<_>) = intent
         .content()
         .iter()
-        .filter(|c| c.target == name && c.scope == Scope::Global && is_staged(&c.content, files))
+        .filter(|c| {
+            c.target == name && c.scope == Scope::Global && is_staged(adapter, &c.content, files)
+        })
         .partition(|c| matches!(c.content, Content::Place(_)));
     places.into_iter().chain(enables).collect()
 }

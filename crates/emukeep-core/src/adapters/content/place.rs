@@ -83,30 +83,52 @@ pub(in crate::adapters) fn stage_text(
     text: &str,
     destination: PathBuf,
 ) -> Result<(), AdapterError> {
+    stage_text_in(
+        target,
+        game,
+        &mut files.beside,
+        Some(&mut files.sources),
+        source,
+        text,
+        destination,
+    )
+}
+
+/// [`stage_text`] among the files `staged`, which a placement that no game owns has no `GameFiles`
+/// for: `sources` says where each was read from when it is kept, and `game` is empty then.
+pub(in crate::adapters) fn stage_text_in(
+    target: &str,
+    game: &str,
+    staged: &mut Vec<OpenFile>,
+    sources: Option<&mut Vec<(PathBuf, PathBuf)>>,
+    source: PathBuf,
+    text: &str,
+    destination: PathBuf,
+) -> Result<(), AdapterError> {
     // Only compared with what replaces it, so a file that is not UTF-8 is still replaced.
     let original = match fs::read(&destination) {
         Ok(existing) => String::from_utf8_lossy(&existing).into_owned(),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(err) => return Err(io_error(&destination, err)),
     };
-    match files.beside.iter().find(|file| file.path == destination) {
+    match staged.iter().find(|file| file.path == destination) {
         Some(known) if known.codec.render() == text => Ok(()),
         Some(_) => Err(AdapterError::ContentConflict {
             target: target.to_owned(),
             game: game.to_owned(),
-            with: Box::new(Earlier::File(
-                files
-                    .sources
-                    .iter()
+            with: Box::new(Earlier::File(sources.and_then(|kept| {
+                kept.iter()
                     .find(|(placed, _)| *placed == destination)
-                    .map(|(_, first)| first.clone().into()),
-            )),
+                    .map(|(_, first)| first.clone().into())
+            }))),
             source,
             destination,
         }),
         None => {
-            files.sources.push((destination.clone(), source));
-            files.beside.push(OpenFile {
+            if let Some(kept) = sources {
+                kept.push((destination.clone(), source));
+            }
+            staged.push(OpenFile {
                 original,
                 codec: Box::new(TextFile::new(&destination.display().to_string(), text)),
                 path: destination,

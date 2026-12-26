@@ -360,6 +360,13 @@ pub trait Adapter {
     /// The installs found on this machine.
     fn installs(&self) -> Vec<Install>;
 
+    /// Whether a new build of the target can be tested before it replaces the one in use:
+    /// [`probe_recipe`](Self::probe_recipe) has an answer for it. `doctor` asks for the tools of
+    /// `check-update` and `update` only for a target that does.
+    fn can_probe(&self) -> bool {
+        true
+    }
+
     /// The install `launch` starts, and so the one an update follows: the first that has a way to
     /// be started. A Flatpak comes before a program, as it does in [`installs`](Self::installs).
     fn launched(&self) -> Option<Install> {
@@ -683,6 +690,15 @@ pub trait Adapter {
             what: "pad bindings",
         }
         .into())
+    }
+
+    /// Whether the file `relative` of `files/`, when global content places it, is staged in memory
+    /// by [`Adapter::stage_global_content`] and saved with the run's files, and not copied once
+    /// they are saved. A target that keeps something beside the files it places (shadPS4's patch
+    /// index), or whose rules read a file the run places (RPCS3's patch files), stages them. No
+    /// file is by default.
+    fn stages_placed_file(&self, _relative: &Path) -> bool {
+        false
     }
 
     /// Where `place_content` puts `relative`, a path under `files` (the intent's `files/`), once

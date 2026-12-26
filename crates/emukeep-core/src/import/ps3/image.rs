@@ -329,7 +329,7 @@ impl Job<'_> {
         }
         vec![Found::Imported(format!(
             "{title} ({}) placed as {file} in {}{how}",
-            id.unwrap_or("no title id"),
+            id.unwrap_or("no serial"),
             library.roms.display()
         ))]
     }

@@ -1,0 +1,17 @@
+Fixture home for shadPS4 patches: a patch file from shadPS4's patch repository, under a fake $HOME.
+
+home/.local/share/shadPS4/patches/shadPS4/Bloodborne.xml
+  An unedited excerpt of PATCHES/Bloodborne.xml, cut at element boundaries; never the whole file
+  (432 KB). Every block is copied verbatim, bytes and spacing included, tabs and trailing spaces
+  among them, in the order the original has them:
+    lines 1-25        the XML declaration, `<Patch>`, the `<TitleID>` list and the first
+                      `<Metadata>` ("Skip Intro + warning message")
+    lines 345-381     two `<Metadata>`: "Enable Screen Space Reflections (READ NOTE)" (attributes
+                      indented with tabs) and "50% Text scale"
+    lines 395-405     "Model LOD 2 (Lowest model detail)" (a space after each attribute)
+    lines 428-438     "Increased Graphics Heap Sizes" (`Name` on the line of `Title`)
+  followed by the file's closing `</Patch>`. The original holds no `isEnabled` attribute.
+  Origin: https://raw.githubusercontent.com/shadps4-emu/ps4_cheats/main/PATCHES/Bloodborne.xml
+  (repository shadps4-emu/ps4_cheats), fetched 2026-12-26. sha256 of the whole file:
+  30a2cd091d5576e87f1b65ada5ae227e60be64c7d30022328168262e3e91915a.
+  The repository states no license; the excerpt is kept as a test input only.

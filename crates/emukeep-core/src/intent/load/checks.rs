@@ -12,7 +12,8 @@ impl Loader<'_> {
         let mut found = Vec::new();
         for entry in &self.entries {
             if let Some(target) = self.targets.get(&entry.target)
-                && target.kind == TargetKind::Generic
+                && (target.kind == TargetKind::Generic
+                    || self.catalog.declares_paths(&entry.target))
                 && !target.paths.contains_key(&entry.key.file)
                 && !self
                     .broken_paths

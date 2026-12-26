@@ -5,6 +5,13 @@
 //! quoted scalars, comments. Flow collections (other than an empty `[]` or `{}`), anchors,
 //! aliases, tags, multi-line scalars, tab indentation and several documents are refused with
 //! their line, because an editor that guessed at them would damage the file.
+//!
+//! A file that is only read (a patch file RPCS3 ships) is parsed in reading mode, which also takes
+//! flow lists, anchors and aliases: [`Node::Flow`] and [`Node::Shared`] come from it alone, and
+//! nothing that edits a file ever sees them.
+
+use std::collections::HashMap;
+use std::rc::Rc;
 
 use crate::adapters::codec::error::CodecError;
 use crate::adapters::codec::text::{bom_len, line_of, trim_cr};
@@ -44,6 +51,10 @@ pub(super) enum Node {
     Literal,
     /// A file with no entries.
     Empty,
+    /// A flow list, `[ a, b ]`, in a file that is only read.
+    Flow(Vec<Node>),
+    /// A value an anchor names, or an alias of it, in a file that is only read.
+    Shared(Rc<Node>),
 }
 
 impl Node {
@@ -53,6 +64,8 @@ impl Node {
             Self::Seq(_) => "a list",
             Self::EmptyFlow => "an empty list or mapping",
             Self::Literal => "a multi-line text block",
+            Self::Flow(_) => "a list",
+            Self::Shared(inner) => inner.describe(),
             Self::Scalar(_) | Self::Null | Self::Empty => "a plain value",
         }
     }
@@ -75,12 +88,23 @@ pub(super) struct Scalar {
 }
 
 pub(super) fn parse(file: &str, text: &str) -> Result<Node, CodecError> {
+    parse_in(file, text, false)
+}
+
+/// [`parse`] for a file that is only read: flow lists, anchors and aliases are taken too.
+pub(super) fn parse_reading(file: &str, text: &str) -> Result<Node, CodecError> {
+    parse_in(file, text, true)
+}
+
+fn parse_in(file: &str, text: &str, reading: bool) -> Result<Node, CodecError> {
     let lines = scan_lines(file, text)?;
     let mut p = Parser {
         file,
         text,
         lines,
         i: 0,
+        reading,
+        anchors: HashMap::new(),
     };
     let Some(first) = p.peek() else {
         return Ok(Node::Empty);
@@ -114,7 +138,9 @@ fn scan_lines(file: &str, text: &str) -> Result<Vec<L>, CodecError> {
     let mut seen_content = false;
     let mut seen_marker = false;
     let mut ended = false;
+    let mut number = 0;
     while at < text.len() {
+        number += 1;
         let next = text[at..].find('\n').map_or(text.len(), |n| at + n + 1);
         let end = if text[..next].ends_with('\n') {
             trim_cr(text, next - 1)
@@ -125,7 +151,6 @@ fn scan_lines(file: &str, text: &str) -> Result<Vec<L>, CodecError> {
         let content = &text[begin..end];
         let spaces = content.len() - content.trim_start_matches(' ').len();
         let rest = &content[spaces..];
-        let number = line_of(text, at);
         let mut skip = rest.trim().is_empty() || rest.starts_with('#');
         if !skip && rest.starts_with('\t') {
             return Err(CodecError::at(
@@ -182,6 +207,10 @@ struct Parser<'a> {
     text: &'a str,
     lines: Vec<L>,
     i: usize,
+    /// Whether flow lists, anchors and aliases are taken.
+    reading: bool,
+    /// The values the anchors read so far name.
+    anchors: HashMap<String, Rc<Node>>,
 }
 
 impl Parser<'_> {
@@ -269,23 +298,65 @@ impl Parser<'_> {
     ) -> Result<(Node, usize), CodecError> {
         let cend = self.lines[ix].cend;
         let rest = &self.text[after..cend];
-        let vstart = after + (rest.len() - rest.trim_start_matches([' ', '\t']).len());
+        let mut vstart = after + (rest.len() - rest.trim_start_matches([' ', '\t']).len());
+        let anchor = self.anchor_at(ix, &mut vstart)?;
         let value = &self.text[vstart..cend];
-        if value.is_empty() || value.starts_with('#') {
-            let end = self.lines[ix].next;
-            return match self.peek() {
-                Some(n) if self.lines[n].indent > indent => {
-                    let child = self.lines[n].indent;
-                    self.block(child)
+        let (node, end) = if value.is_empty() || value.starts_with('#') {
+            self.below(ix, indent)?
+        } else {
+            self.scalar(ix, vstart, indent)?
+        };
+        Ok(self.anchored(anchor, node, end))
+    }
+
+    /// The value on the lines nested below line `ix`, which holds nothing after its key.
+    fn below(&mut self, ix: usize, indent: usize) -> Result<(Node, usize), CodecError> {
+        let end = self.lines[ix].next;
+        match self.peek() {
+            Some(n) if self.lines[n].indent > indent => {
+                if self.reading && !self.is_dash(n) && split_key(self.content(n)).is_none() {
+                    // A text alone on the line below its key, as an anchored note is written.
+                    self.i = n + 1;
+                    let at = self.lines[n].cstart;
+                    return self.scalar(n, at, indent);
                 }
-                Some(n) if self.lines[n].indent == indent && self.is_dash(n) => {
-                    let (block, end) = self.sequence(indent)?;
-                    Ok((Node::Seq(block), end))
-                }
-                _ => Ok((Node::Null, end)),
-            };
+                let child = self.lines[n].indent;
+                self.block(child)
+            }
+            Some(n) if self.lines[n].indent == indent && self.is_dash(n) => {
+                let (block, end) = self.sequence(indent)?;
+                Ok((Node::Seq(block), end))
+            }
+            _ => Ok((Node::Null, end)),
         }
-        self.scalar(ix, vstart, indent)
+    }
+
+    /// The anchor (`&name`) a value starts with, in a file that is read: `vstart` moves past it and
+    /// the spaces after it.
+    fn anchor_at(&self, ix: usize, vstart: &mut usize) -> Result<Option<String>, CodecError> {
+        let cend = self.lines[ix].cend;
+        if !self.reading || !self.text[*vstart..cend].starts_with('&') {
+            return Ok(None);
+        }
+        let word = &self.text[*vstart + 1..cend];
+        let length = word.find([' ', '\t']).unwrap_or(word.len());
+        if length == 0 {
+            return Err(self.error(ix, "an anchor has no name"));
+        }
+        let name = word[..length].to_owned();
+        let after = &word[length..];
+        *vstart = cend - after.trim_start_matches([' ', '\t']).len();
+        Ok(Some(name))
+    }
+
+    /// `node` as the value of `anchor`, which later aliases name; `node` itself with no anchor.
+    fn anchored(&mut self, anchor: Option<String>, node: Node, end: usize) -> (Node, usize) {
+        let Some(name) = anchor else {
+            return (node, end);
+        };
+        let shared = Rc::new(node);
+        self.anchors.insert(name, Rc::clone(&shared));
+        (Node::Shared(shared), end)
     }
 
     fn sequence(&mut self, indent: usize) -> Result<(Block, usize), CodecError> {
@@ -347,6 +418,16 @@ impl Parser<'_> {
     ) -> Result<(Node, usize), CodecError> {
         let cend = self.lines[ix].cend;
         let next = self.lines[ix].next;
+        let mut vstart = vstart;
+        if let Some(name) = self.anchor_at(ix, &mut vstart)? {
+            let (node, end) =
+                if self.text[vstart..cend].is_empty() || self.text[vstart..cend].starts_with('#') {
+                    self.below(ix, indent)?
+                } else {
+                    self.scalar(ix, vstart, indent)?
+                };
+            return Ok(self.anchored(Some(name), node, end));
+        }
         let value = &self.text[vstart..cend];
         match value.as_bytes()[0] {
             q @ (b'"' | b'\'') => {
@@ -392,8 +473,18 @@ impl Parser<'_> {
                 let bare = strip_comment(value);
                 if bare == "[]" || bare == "{}" {
                     Ok((Node::EmptyFlow, next))
+                } else if self.reading && value.starts_with('[') {
+                    self.flow_list(ix, vstart)
                 } else {
                     Err(self.error(ix, "flow collections (`[...]`, `{...}`) are not supported; write the entries as a block"))
+                }
+            }
+            b'*' if self.reading => {
+                let bare = strip_comment(value);
+                let name = &bare[1..];
+                match self.anchors.get(name) {
+                    Some(shared) if !name.is_empty() => Ok((Node::Shared(Rc::clone(shared)), next)),
+                    _ => Err(self.error(ix, &format!("the alias `{bare}` names no anchor above"))),
                 }
             }
             b'&' | b'*' | b'!' => {
@@ -408,6 +499,114 @@ impl Parser<'_> {
                     text: bare.to_owned(),
                 });
                 Ok((node, next))
+            }
+        }
+    }
+}
+
+impl Parser<'_> {
+    fn error_at(&self, at: usize, message: &str) -> CodecError {
+        CodecError::at(self.file, line_of(self.text, at), message)
+    }
+
+    /// The flow list that starts at `vstart` of line `ix`, which may run over later lines, and
+    /// where the line it ends on ends.
+    fn flow_list(&mut self, ix: usize, vstart: usize) -> Result<(Node, usize), CodecError> {
+        let mut at = vstart;
+        let node = self.flow_items(&mut at)?;
+        // The line the list closes on: what follows the bracket is a comment or nothing.
+        let close = self
+            .lines
+            .partition_point(|line| line.next <= at)
+            .min(self.lines.len() - 1)
+            .max(ix);
+        let tail = self.text[at..self.lines[close].cend].trim_start_matches([' ', '\t']);
+        if !(tail.is_empty() || tail.starts_with('#')) {
+            return Err(self.error_at(at, "unexpected text after the list"));
+        }
+        self.i = close + 1;
+        Ok((node, self.lines[close].next))
+    }
+
+    /// The items of the flow list whose `[` is at `*at`; `*at` ends just after its `]`.
+    fn flow_items(&self, at: &mut usize) -> Result<Node, CodecError> {
+        let bytes = self.text.as_bytes();
+        let opened = *at;
+        *at += 1;
+        let mut items = Vec::new();
+        loop {
+            while *at < bytes.len() && matches!(bytes[*at], b' ' | b'\t' | b'\r' | b'\n') {
+                *at += 1;
+            }
+            let Some(&first) = bytes.get(*at) else {
+                return Err(self.error_at(opened, "a flow list that is never closed"));
+            };
+            match first {
+                b']' => {
+                    *at += 1;
+                    return Ok(Node::Flow(items));
+                }
+                b',' => return Err(self.error_at(*at, "a flow list has an empty item")),
+                b'[' => items.push(self.flow_items(at)?),
+                b'{' => {
+                    return Err(self.error_at(*at, "flow mappings (`{...}`) are not supported"));
+                }
+                b'!' | b'&' => {
+                    return Err(
+                        self.error_at(*at, "anchors and tags are not supported inside a list")
+                    );
+                }
+                b'*' => {
+                    let end = self.text[*at..]
+                        .find([',', ']', ' ', '\t', '\r', '\n'])
+                        .map_or(self.text.len(), |n| *at + n);
+                    let name = &self.text[*at + 1..end];
+                    let Some(shared) = self.anchors.get(name) else {
+                        return Err(self
+                            .error_at(*at, &format!("the alias `*{name}` names no anchor above")));
+                    };
+                    items.push(Node::Shared(Rc::clone(shared)));
+                    *at = end;
+                }
+                q @ (b'"' | b'\'') => {
+                    let close = closing_quote(&self.text[*at..], q)
+                        .ok_or_else(|| self.error_at(*at, "a quoted item that is never closed"))?;
+                    let inner = &self.text[*at + 1..*at + close];
+                    let (style, text) = if q == b'"' {
+                        (Style::Double, unescape_double(inner))
+                    } else {
+                        (Style::Single, inner.replace("''", "'"))
+                    };
+                    items.push(Node::Scalar(Scalar {
+                        start: *at,
+                        end: *at + close + 1,
+                        style,
+                        text,
+                    }));
+                    *at += close + 1;
+                }
+                _ => {
+                    let end = self.text[*at..]
+                        .find([',', ']', '\n'])
+                        .map_or(self.text.len(), |n| *at + n);
+                    let text = self.text[*at..end].trim_end_matches([' ', '\t', '\r']);
+                    items.push(Node::Scalar(Scalar {
+                        start: *at,
+                        end: *at + text.len(),
+                        style: Style::Plain,
+                        text: text.to_owned(),
+                    }));
+                    *at = end;
+                }
+            }
+            while *at < bytes.len() && matches!(bytes[*at], b' ' | b'\t' | b'\r' | b'\n') {
+                *at += 1;
+            }
+            match bytes.get(*at) {
+                Some(b',') => *at += 1,
+                Some(b']') => {}
+                None => return Err(self.error_at(opened, "a flow list that is never closed")),
+                _ => return Err(self.error_at(*at, "expected `,` or `]` in a flow list")),
             }
         }
     }

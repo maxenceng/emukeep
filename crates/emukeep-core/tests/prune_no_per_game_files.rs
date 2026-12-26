@@ -1,5 +1,6 @@
-//! `prune` skips the targets that have no per-game files, and says so: a generic file target and
-//! the EmuDeck and ES-DE frontends.
+//! `prune` skips the targets that have no per-game files, and says so: a generic file target, RPCS3
+//! and shadPS4 (whose per-game entries are patches, which hold no setting to prune), and the EmuDeck
+//! and ES-DE frontends.
 
 mod support;
 
@@ -28,7 +29,18 @@ fn skipped(fixture: &Fixture, name: &str) {
 
 #[test]
 fn a_generic_target_is_skipped() {
+    let ppsspp = "[paths]\n\"ppsspp.ini\" = { path = \"~/.config/ppsspp/PSP/SYSTEM/ppsspp.ini\", format = \"ini\" }\n";
+    skipped(&machine("ppsspp", "ppsspp", ppsspp), "ppsspp");
+}
+
+#[test]
+fn rpcs3_and_shadps4_are_skipped_though_they_have_per_game_entries() {
     skipped(&machine("rpcs3", "rpcs3", RPCS3), "rpcs3");
+    let shadps4 = machine("shadps4", "shadps4", "[game.CUSA00207]\nenable = [\"x\"]\n");
+    let image = shadps4.home.path().join("Applications/Shadps4-qt.AppImage");
+    std::fs::create_dir_all(image.parent().expect("a parent")).expect("dirs");
+    std::fs::write(image, "").expect("write the AppImage stand-in");
+    skipped(&shadps4, "shadps4");
 }
 
 #[test]

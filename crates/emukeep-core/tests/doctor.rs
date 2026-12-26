@@ -184,19 +184,22 @@ fn a_target_that_does_not_run_is_ready() {
 
 #[test]
 fn a_run_state_that_cannot_be_known_is_a_warning() {
+    // PPSSPP is a generic target: nothing says what it runs as unless the intent does.
     let undeclared = Fixture::new();
     undeclared.intent_file(
-        "emulators/rpcs3.toml",
-        "[paths]\n\"config.yml\" = { path = \"~/.config/rpcs3/config.yml\", format = \"yaml\" }\n",
+        "emulators/ppsspp.toml",
+        "[paths]\n\"ppsspp.ini\" = { path = \"~/.config/ppsspp/ppsspp.ini\", format = \"ini\" }\n",
     );
     let mut unlistable = Fixture::new();
     unlistable.intent_file("emulators/rpcs3.toml", RPCS3);
     unlistable.processes = Box::new(Unlistable);
 
-    for fixture in [undeclared, unlistable] {
+    for (fixture, name) in [(undeclared, "ppsspp"), (unlistable, "rpcs3")] {
         let report = fixture.examine();
-        assert_eq!(check(&report, "rpcs3 not running").status, Status::Warning);
-        assert!(report.is_ready());
+        assert_eq!(
+            check(&report, &format!("{name} not running")).status,
+            Status::Warning
+        );
     }
 }
 

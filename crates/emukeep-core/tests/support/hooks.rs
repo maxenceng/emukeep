@@ -55,6 +55,10 @@ impl TargetCatalog for Hooking {
     fn takes_native_entries(&self, target: &str) -> bool {
         self.registry.takes_native_entries(target)
     }
+
+    fn declares_paths(&self, target: &str) -> bool {
+        self.registry.declares_paths(target)
+    }
 }
 
 impl AdapterSource for Hooking {

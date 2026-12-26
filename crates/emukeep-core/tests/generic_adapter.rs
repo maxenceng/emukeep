@@ -18,6 +18,9 @@ use support::homes::{Home, adapter_for, apply, set};
 const RPCS3: &str =
     "[paths]\n\"config.yml\" = { path = \"~/.config/rpcs3/config.yml\", format = \"yaml\" }\n";
 
+/// PPSSPP stays a generic target: its settings file is declared, and nothing else is known of it.
+const PPSSPP: &str = "[paths]\n\"ppsspp.ini\" = { path = \"~/.config/ppsspp/PSP/SYSTEM/ppsspp.ini\", format = \"ini\" }\n";
+
 #[test]
 fn the_install_of_a_generic_target_is_its_declared_files_with_the_home_expanded() {
     let home = Home::from_fixture("rpcs3");
@@ -139,11 +142,11 @@ fn a_file_its_codec_refuses_stops_the_target_with_nothing_written() {
 
 #[test]
 fn without_a_declared_process_the_adapter_cannot_check_whether_it_runs() {
-    let home = Home::from_fixture("rpcs3");
-    let adapter = adapter_for("rpcs3", RPCS3, home.path());
+    let home = Home::from_fixture("ppsspp");
+    let adapter = adapter_for("ppsspp", PPSSPP, home.path());
     let everything = FakeProcesses {
-        names: vec!["rpcs3"],
-        flatpak: vec!["net.rpcs3.RPCS3"],
+        names: vec!["PPSSPPSDL"],
+        flatpak: vec!["org.ppsspp.PPSSPP"],
     };
     assert_eq!(adapter.is_running(&everything), RunState::Undeclared);
 }
@@ -257,7 +260,7 @@ fn every_fixture_home_names_its_source() {
         }
         homes += 1;
     }
-    assert_eq!(homes, 41);
+    assert_eq!(homes, 43);
 }
 
 fn files_dir(files: &[(&str, &str)]) -> tempfile::TempDir {
@@ -272,9 +275,9 @@ fn files_dir(files: &[(&str, &str)]) -> tempfile::TempDir {
 
 #[test]
 fn place_copies_a_file_into_the_content_dir_keeping_its_path_under_files() {
-    let home = Home::from_fixture("rpcs3");
-    let toml = format!("content_dir = \"~/.config/rpcs3/patches\"\n{RPCS3}");
-    let adapter = adapter_for("rpcs3", &toml, home.path());
+    let home = Home::from_fixture("ppsspp");
+    let toml = format!("content_dir = \"~/.config/ppsspp/patches\"\n{PPSSPP}");
+    let adapter = adapter_for("ppsspp", &toml, home.path());
     let files = files_dir(&[
         ("patch.yml", "Version: 1.2\n"),
         ("BLES00001/mod.yml", "x: 1\n"),
@@ -287,7 +290,7 @@ fn place_copies_a_file_into_the_content_dir_keeping_its_path_under_files() {
         .place_content(files.path(), Path::new("BLES00001/mod.yml"))
         .expect("placed");
 
-    let content = home.path().join(".config/rpcs3/patches");
+    let content = home.path().join(".config/ppsspp/patches");
     assert_eq!(flat, content.join("patch.yml"));
     assert_eq!(nested, content.join("BLES00001/mod.yml"));
     assert_eq!(fs::read_to_string(flat).expect("read"), "Version: 1.2\n");
@@ -296,9 +299,9 @@ fn place_copies_a_file_into_the_content_dir_keeping_its_path_under_files() {
 
 #[test]
 fn placing_again_replaces_the_copy() {
-    let home = Home::from_fixture("rpcs3");
-    let toml = format!("content_dir = \"~/patches\"\n{RPCS3}");
-    let adapter = adapter_for("rpcs3", &toml, home.path());
+    let home = Home::from_fixture("ppsspp");
+    let toml = format!("content_dir = \"~/patches\"\n{PPSSPP}");
+    let adapter = adapter_for("ppsspp", &toml, home.path());
     let first = files_dir(&[("p.yml", "old\n")]);
     let second = files_dir(&[("p.yml", "new\n")]);
 
@@ -314,16 +317,16 @@ fn placing_again_replaces_the_copy() {
 
 #[test]
 fn place_without_a_content_dir_or_a_file_or_out_of_files_is_refused() {
-    let home = Home::from_fixture("rpcs3");
+    let home = Home::from_fixture("ppsspp");
     let files = files_dir(&[("p.yml", "x\n")]);
-    let without = adapter_for("rpcs3", RPCS3, home.path());
+    let without = adapter_for("ppsspp", PPSSPP, home.path());
     assert!(matches!(
         without.place_content(files.path(), Path::new("p.yml")),
         Err(AdapterError::Unsupported(_))
     ));
 
-    let toml = format!("content_dir = \"~/patches\"\n{RPCS3}");
-    let with = adapter_for("rpcs3", &toml, home.path());
+    let toml = format!("content_dir = \"~/patches\"\n{PPSSPP}");
+    let with = adapter_for("ppsspp", &toml, home.path());
     assert!(matches!(
         with.place_content(files.path(), Path::new("missing.yml")),
         Err(AdapterError::Io { .. })
@@ -342,9 +345,9 @@ fn place_without_a_content_dir_or_a_file_or_out_of_files_is_refused() {
 
 #[test]
 fn a_place_written_with_a_leading_dot_slash_is_placed_like_one_without() {
-    let home = Home::from_fixture("rpcs3");
-    let toml = format!("content_dir = \"~/patches\"\n{RPCS3}");
-    let adapter = adapter_for("rpcs3", &toml, home.path());
+    let home = Home::from_fixture("ppsspp");
+    let toml = format!("content_dir = \"~/patches\"\n{PPSSPP}");
+    let adapter = adapter_for("ppsspp", &toml, home.path());
     let files = files_dir(&[("sub/p.yml", "x\n")]);
 
     let placed = adapter
@@ -407,9 +410,9 @@ fn staging_edits_in_memory_and_writes_nothing() {
 
 #[test]
 fn the_destination_of_a_content_file_is_known_without_placing_it() {
-    let home = Home::from_fixture("rpcs3");
-    let toml = format!("content_dir = \"~/patches\"\n{RPCS3}");
-    let adapter = adapter_for("rpcs3", &toml, home.path());
+    let home = Home::from_fixture("ppsspp");
+    let toml = format!("content_dir = \"~/patches\"\n{PPSSPP}");
+    let adapter = adapter_for("ppsspp", &toml, home.path());
     let files = files_dir(&[("sub/p.yml", "x\n")]);
 
     let destination = adapter

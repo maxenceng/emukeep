@@ -97,6 +97,9 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check
         let Some(adapter) = machine.adapters.adapter(name, target) else {
             continue;
         };
+        if !adapter.can_probe() {
+            continue;
+        }
         any = true;
         let channel = intent.update_channel(name);
         let followed = adapter.launched();

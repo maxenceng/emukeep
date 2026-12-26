@@ -187,7 +187,7 @@ fn generic_named(name: &str) -> tempfile::TempDir {
 
 #[test]
 fn each_generic_target_is_refused_with_exit_3_naming_why() {
-    for name in ["rpcs3", "ppsspp", "shadps4", "primehack"] {
+    for name in ["ppsspp", "primehack"] {
         let home = generic_named(name);
 
         let output = check_update(home.path(), &[name, "--build", "/nowhere"]);
@@ -195,6 +195,22 @@ fn each_generic_target_is_refused_with_exit_3_naming_why() {
         assert_eq!(output.status.code(), Some(3), "{name}: {}", stdout(&output));
         assert!(
             stdout(&output).contains("generic target"),
+            "{name}: {}",
+            stdout(&output)
+        );
+    }
+}
+
+#[test]
+fn a_target_with_an_adapter_that_cannot_probe_is_refused_with_exit_3_naming_why() {
+    for name in ["rpcs3", "shadps4"] {
+        let home = generic_named(name);
+
+        let output = check_update(home.path(), &[name, "--build", "/nowhere"]);
+
+        assert_eq!(output.status.code(), Some(3), "{name}: {}", stdout(&output));
+        assert!(
+            stdout(&output).contains("probing a build is not supported"),
             "{name}: {}",
             stdout(&output)
         );

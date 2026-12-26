@@ -1,8 +1,11 @@
 //! The YAML codec for block-style files, the kind RPCS3 and ES-DE write. See [`tree`] for what
 //! is read and what is refused.
 
+mod read;
 mod render;
 mod tree;
+
+pub use read::{YamlValue, read_yaml};
 
 use crate::intent::{NativeKey, Value};
 

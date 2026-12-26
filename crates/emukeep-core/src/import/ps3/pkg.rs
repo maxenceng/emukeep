@@ -1,10 +1,12 @@
 //! The header of a PSN package, read without decrypting anything: the `\x7FPKG` magic, the size
-//! the package says it has, its content id (`UP0001-NPUB30133_00-0000000000000001`, whose title
-//! id is `NPUB30133`) and what its metadata says it holds.
+//! the package says it has, its content id (`UP0001-NPUB30133_00-0000000000000001`, whose
+//! serial is `NPUB30133`) and what its metadata says it holds.
 
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
+
+use crate::adapters::{Serial, SerialForm};
 
 /// What a package's metadata says it holds, when it says: a game (`GameExec`), game data such as an
 /// update or DLC (`GameData`), or something else.
@@ -20,7 +22,7 @@ pub(super) enum Content {
 pub(super) struct Package {
     pub content_id: String,
     /// The nine letters and digits of the content id that name the folder it installs into.
-    pub title_id: String,
+    pub serial: String,
     pub content: Option<Content>,
 }
 
@@ -56,13 +58,10 @@ pub(super) fn read(path: &Path) -> Result<Package, String> {
     let content_id = String::from_utf8_lossy(&head[0x30..0x54])
         .trim_end_matches('\0')
         .to_owned();
-    let title_id = content_id
+    let serial = content_id
         .get(7..16)
-        .filter(|id| {
-            id.bytes()
-                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
-        })
-        .ok_or_else(|| format!("its content id `{content_id}` names no title id"))?
+        .filter(|id| Serial::parse(SerialForm::Ps3, id).is_some())
+        .ok_or_else(|| format!("its content id `{content_id}` names no serial"))?
         .to_owned();
     // The metadata is a list of packets: an id, a size and that many bytes. Packet 2 is the content
     // type.
@@ -86,7 +85,7 @@ pub(super) fn read(path: &Path) -> Result<Package, String> {
     }
     Ok(Package {
         content_id,
-        title_id,
+        serial,
         content,
     })
 }
@@ -106,11 +105,11 @@ mod tests {
     }
 
     #[test]
-    fn a_game_s_content_id_title_id_and_content_are_read() {
+    fn a_game_s_content_id_serial_and_content_are_read() {
         let found = read_bytes(&pkg(ID, Some(GAME_EXEC), false)).unwrap();
 
         assert_eq!(found.content_id, ID);
-        assert_eq!(found.title_id, "NPUB30133");
+        assert_eq!(found.serial, "NPUB30133");
         assert_eq!(found.content, Some(Content::Game));
     }
 
@@ -126,7 +125,7 @@ mod tests {
     }
 
     #[test]
-    fn a_homebrew_title_id_of_letters_and_digits_is_read() {
+    fn a_homebrew_serial_of_letters_and_digits_is_read() {
         let found = read_bytes(&pkg(
             "UP0001-NP0APOLLO_00-0000000000000000",
             Some(GAME_EXEC),
@@ -134,7 +133,7 @@ mod tests {
         ))
         .unwrap();
 
-        assert_eq!(found.title_id, "NP0APOLLO");
+        assert_eq!(found.serial, "NP0APOLLO");
     }
 
     #[test]
@@ -161,7 +160,7 @@ mod tests {
     }
 
     #[test]
-    fn a_content_id_whose_title_id_is_not_nine_letters_and_digits_is_refused() {
+    fn a_content_id_whose_serial_is_not_nine_letters_and_digits_is_refused() {
         for id in ["UP0001-NPUB/0133_00-0000000000000001", "UP0001-..", ""] {
             let why = read_bytes(&pkg(id, Some(GAME_EXEC), false)).unwrap_err();
             assert!(why.contains("content id"), "{id}: {why}");

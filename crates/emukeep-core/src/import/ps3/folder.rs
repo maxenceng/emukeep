@@ -1,11 +1,12 @@
 //! Game folders: a game laid out as on the drive (`PARAM.SFO` and `USRDIR/`) is moved into
-//! `dev_hdd0/game/<title id>/`, as RPCS3 would install it; a disc folder (`PS3_GAME/`) is moved into
+//! `dev_hdd0/game/<serial>/`, as RPCS3 would install it; a disc folder (`PS3_GAME/`) is moved into
 //! ES-DE's `ps3` folder as `<Title>.ps3/`, which ES-DE starts as a folder.
 
 use std::path::Path;
 
 use super::library::BY_FOLDER;
 use super::{Job, fail, name_of};
+use crate::adapters::{Serial, SerialForm};
 use crate::import::pass::Found;
 use crate::import::place::{Moved, move_folder};
 use crate::import::sfo::Sfo;
@@ -24,9 +25,9 @@ impl Job<'_> {
         let Some(id) = sfo
             .title_id()
             .map(str::to_owned)
-            .filter(|id| super::library::is_title_id(id))
+            .filter(|id| Serial::parse(SerialForm::Ps3, id).is_some())
         else {
-            return vec![fail(folder, "its PARAM.SFO has no title id")];
+            return vec![fail(folder, "its PARAM.SFO has no serial (TITLE_ID)")];
         };
         let hdd0 = match self.dev_hdd0() {
             Ok(hdd0) => hdd0,
@@ -166,7 +167,7 @@ impl Job<'_> {
         }
         Ok(vec![Found::Imported(format!(
             "{title} ({}) placed as {file} in {}{how}",
-            sfo.title_id().unwrap_or("no title id"),
+            sfo.title_id().unwrap_or("no serial"),
             library.roms.display()
         ))])
     }

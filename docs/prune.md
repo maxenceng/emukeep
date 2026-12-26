@@ -6,7 +6,8 @@ changes nothing, and what it names that is not there. It is a dry run: nothing i
 non-zero, as `apply` does.
 
 It judges Dolphin, PCSX2, DuckStation, Cemu, Eden, Azahar, Ryubing and RetroArch. The generic file
-targets, EmuDeck and ES-DE have no per-game files and are skipped, with that said.
+targets, RPCS3 and shadPS4 (whose per-game entries are patches), EmuDeck and ES-DE have no per-game
+settings to judge and are skipped, with that said.
 
 ## What is listed
 

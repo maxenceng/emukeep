@@ -32,7 +32,7 @@ pub(super) fn plan(
         .filter(|c| c.target == name && c.scope == Scope::Global)
     {
         // A name to turn on and a folder are staged in memory with the files, not copied here.
-        if super::global::is_staged(&item.content, &files) {
+        if super::global::is_staged(adapter, &item.content, &files) {
             continue;
         }
         let Content::Place(relative) = &item.content else {

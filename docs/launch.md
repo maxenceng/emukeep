@@ -42,7 +42,8 @@ If the intent does not load, `launch` logs why and starts the emulator without l
 | AppImage | the AppImage itself, never with `--appimage-extract-and-run` |
 | Flatpak | `flatpak run [--env=...] <app id> ...` |
 | Native or tarball | the binary found on `PATH`, or the unpacked executable |
-| Generic target (RPCS3, PPSSPP, shadPS4, PrimeHack) | the `start` command its intent names |
+| Generic target (PPSSPP, PrimeHack) | the `start` command its intent names |
+| RPCS3, shadPS4 | the AppImage or Flatpak found, or the `start` command its intent names |
 
 EmuDeck's launchers are never used. When several installs of an emulator exist, the first one is
 started: AppImage, then Flatpak, then native.

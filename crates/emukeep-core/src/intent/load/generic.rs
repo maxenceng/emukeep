@@ -21,7 +21,8 @@ impl Loader<'_> {
         let generic = self
             .targets
             .get(target)
-            .is_some_and(|t| t.kind == TargetKind::Generic);
+            .is_some_and(|t| t.kind == TargetKind::Generic)
+            || self.catalog.declares_paths(target);
         if !generic {
             self.problem(
                 source.place(key.span()),

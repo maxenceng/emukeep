@@ -18,7 +18,8 @@
 //! formats use small scanners of their own, because the real files hold a narrow subset of each
 //! format and a general parser that re-serialises would not keep their bytes. Constructs a
 //! scanner does not handle (YAML flow collections and anchors, for one) are refused with the
-//! line, never edited by guesswork.
+//! line, never edited by guesswork. A YAML file that is only read, as RPCS3's patch files are, goes
+//! through [`read_yaml`], whose parser takes those constructs and edits nothing.
 
 mod error;
 mod json;
@@ -34,8 +35,10 @@ mod yaml;
 
 pub use error::CodecError;
 pub use json::{JsonString, json_strings};
+pub(super) use path::join as section_of;
 pub(super) use scalar::{infer as infer_value, same_as_text};
 pub use xml::XmlDocument;
+pub use yaml::{YamlValue, read_yaml};
 
 use crate::intent::{NativeKey, Value};
 
@@ -123,6 +126,17 @@ pub trait Codec {
         Err(CodecError::new(
             "",
             format!("`{section}` is not a list this format can grow"),
+        ))
+    }
+
+    /// Makes the entry hold exactly the list of strings `items`, added as a new entry or replacing
+    /// the list the entry holds, in the format's own list syntax. Items it holds already change no
+    /// byte. A format with no such list, and an entry that holds something other than a list,
+    /// refuse.
+    fn set_list(&mut self, key: &NativeKey, _items: &[String]) -> Result<(), CodecError> {
+        Err(CodecError::new(
+            "",
+            format!("`{}` cannot hold a list in this format", key.key),
         ))
     }
 
