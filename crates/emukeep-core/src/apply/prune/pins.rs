@@ -55,13 +55,18 @@ impl<'a> Pins<'a> {
             || self.semantic.iter().any(|(keys, games)| {
                 keys.iter().any(|other| {
                     same_key(other)
-                        && file.reach.iter().any(|reach| reach.file == other.file)
-                        && games.as_ref().is_none_or(|games| {
-                            file.reach
+                        && match games {
+                            // A layout written for a game puts its keys in that game's file,
+                            // whichever logical file the adapter names them in for the global
+                            // layout (RetroArch writes `retroarch.cfg`'s keys into a game's
+                            // override), so any file of the game is pinned.
+                            Some(games) => file
+                                .reach
                                 .iter()
                                 .filter_map(|reach| reach.game.as_ref())
-                                .any(|game| games.contains(game))
-                        })
+                                .any(|game| games.contains(game)),
+                            None => file.reach.iter().any(|reach| reach.file == other.file),
+                        }
                 })
             })
     }

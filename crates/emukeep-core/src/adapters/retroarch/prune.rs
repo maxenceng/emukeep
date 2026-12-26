@@ -54,12 +54,27 @@ impl RetroArchAdapter {
             global_options: setup.location.cfg.with_file_name(GLOBAL_OPTIONS),
         };
         let mut found = PerGame::default();
-        for core in folders_of(&config)? {
-            let Some(name) = core.file_name().and_then(|n| n.to_str()).map(str::to_owned) else {
-                continue;
-            };
-            world.overrides(&name, &core, &mut found)?;
-            world.whole(&name, Kind::Opt, &core, &mut found)?;
+        // A core can have only remaps, in a folder of the remaps folder.
+        let remaps_root = setup
+            .folders
+            .of("x", Kind::Rmp)
+            .ok()
+            .and_then(|folder| folder.parent().map(Path::to_owned));
+        let mut cores: Vec<String> = Vec::new();
+        let named = |dir: &Path| dir.file_name().and_then(|n| n.to_str()).map(str::to_owned);
+        for dir in folders_of(&config)? {
+            if remaps_root.as_deref() != Some(dir.as_path()) {
+                cores.extend(named(&dir));
+            }
+        }
+        if let Some(root) = &remaps_root {
+            cores.extend(folders_of(root)?.iter().filter_map(|dir| named(dir)));
+        }
+        cores.sort();
+        cores.dedup();
+        for name in cores {
+            world.overrides(&name, &config.join(&name), &mut found)?;
+            world.whole(&name, Kind::Opt, &config.join(&name), &mut found)?;
             let remaps = setup
                 .folders
                 .of(&name, Kind::Rmp)

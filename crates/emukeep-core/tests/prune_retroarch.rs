@@ -275,3 +275,33 @@ fn a_file_the_intent_sets_a_key_in_is_pinned() {
 
     assert!(redundant(&go(&fixture, false), "Game").is_empty());
 }
+
+#[test]
+fn a_remap_of_a_core_with_no_folder_in_the_config_folder_is_judged_too() {
+    let fixture = machine("retroarch-native", "retroarch", "");
+    let rmp = "input_player1_btn_a = \"1\"\n";
+    write(
+        &fixture,
+        &at("config/remaps/OnlyRemaps/OnlyRemaps.rmp"),
+        rmp,
+    );
+    write(&fixture, &at("config/remaps/OnlyRemaps/Same.rmp"), rmp);
+    assert!(!fixture.home.path().join(at("config/OnlyRemaps")).exists());
+
+    go(&fixture, true);
+
+    assert!(
+        !fixture
+            .home
+            .path()
+            .join(at("config/remaps/OnlyRemaps/Same.rmp"))
+            .exists()
+    );
+    assert!(
+        fixture
+            .home
+            .path()
+            .join(at("config/remaps/OnlyRemaps/OnlyRemaps.rmp"))
+            .exists()
+    );
+}
