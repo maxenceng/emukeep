@@ -27,6 +27,8 @@ pub const FIRST_RUN_CAP: Duration = Duration::from_secs(60);
 /// One start of a target to have it write its config.
 #[derive(Debug, Clone, Copy)]
 pub struct Start<'a> {
+    /// The target's name in the intent.
+    pub target: &'a str,
     pub command: &'a StartCommand,
     /// How it is started and closed. Its seeds and folders are already there.
     pub recipe: &'a ProbeRecipe,

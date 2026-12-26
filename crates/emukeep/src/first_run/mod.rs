@@ -2,6 +2,7 @@
 //! real home, in a nested headless display where the recipe needs a window, closed as the recipe
 //! says. `apply` declares what it needs and names no `update` type, so the two meet here.
 
+mod failed;
 mod launch;
 #[cfg(test)]
 mod tests;
@@ -16,6 +17,9 @@ use emukeep_core::update::{
     self, Clock, Passing, Ports, SystemClock, SystemLauncher, SystemWatcher, Watch, Watcher,
     Wording,
 };
+
+use crate::paths::state_root;
+use failed::Failed;
 
 const WORDING: Wording = Wording {
     run: "the first run",
@@ -36,6 +40,9 @@ pub struct Runner<'a> {
     passing: RefCell<Option<Passing>>,
     /// Whether a first run is going.
     going: Cell<bool>,
+    failed: Failed,
+    /// Whether a target whose last first run failed is started again.
+    retries: bool,
 }
 
 impl<'a> Runner<'a> {
@@ -47,6 +54,17 @@ impl<'a> Runner<'a> {
             came: Cell::new(false),
             passing: RefCell::new(None),
             going: Cell::new(false),
+            failed: Failed::at(&state_root(home)),
+            retries: true,
+        }
+    }
+
+    /// For `launch`, which does not try a first run that failed again: it would wait for the same
+    /// failure before every game.
+    pub fn once(home: &Path) -> Self {
+        Self {
+            retries: false,
+            ..Self::new(home)
         }
     }
 
@@ -61,6 +79,12 @@ impl<'a> Runner<'a> {
 }
 
 impl Runner<'_> {
+    /// Forgets a failed first run of `target`, once it has a config however it got it. One that
+    /// cannot be removed only matters if that config goes again, so nothing is said.
+    pub fn forget(&self, target: &str) {
+        let _ = self.failed.forget(target);
+    }
+
     /// Whether a stop was asked for that this command has seen.
     fn asked_to_stop(&self) -> bool {
         self.passing.borrow().as_ref().is_some_and(Passing::came)
@@ -84,9 +108,39 @@ impl apply::FirstRun for Runner<'_> {
     }
 
     fn start(&self, start: &Start<'_>) -> Result<(), String> {
+        if !self.retries
+            && let Some(why) = self.failed.why(start.target)
+        {
+            return Err(format!(
+                "its last first run failed ({why}) and launch does not try again, `emukeep apply {}` does",
+                start.target
+            ));
+        }
+        // Answered at once, so it is asked each time and never remembered.
         if start.recipe.start == StartMode::NestedDisplay {
             update::gamescope_headless()?;
         }
+        let result = self.start_once(start);
+        match &result {
+            Ok(()) => self.forget(start.target),
+            Err(_) if self.asked_to_stop() => {}
+            Err(why) => {
+                if let Err(err) = self.failed.remember(start.target, why) {
+                    return Err(format!("{why}; this could not be remembered: {err}"));
+                }
+            }
+        }
+        result
+    }
+
+    fn interrupted(&self) -> bool {
+        // A stop the command caught before any first run is the command's to act on.
+        self.came.get() || (self.going.get() && self.asked_to_stop())
+    }
+}
+
+impl Runner<'_> {
+    fn start_once(&self, start: &Start<'_>) -> Result<(), String> {
         let interrupted = || self.asked_to_stop();
         let launcher = SystemLauncher::new().naming(WORDING.build);
         let clock = SystemClock::new();
@@ -103,11 +157,6 @@ impl apply::FirstRun for Runner<'_> {
             }
             StartCommand::Program { .. } => Ok(()),
         }
-    }
-
-    fn interrupted(&self) -> bool {
-        // A stop the command caught before any first run is the command's to act on.
-        self.came.get() || (self.going.get() && self.asked_to_stop())
     }
 }
 

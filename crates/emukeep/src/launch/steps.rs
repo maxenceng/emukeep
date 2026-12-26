@@ -216,6 +216,7 @@ impl Steps for Machine<'_> {
         });
         lines.extend(apply::text(&result).lines().map(str::to_owned));
         if result.succeeded() {
+            self.inputs.first_run.forget(name);
             Ok(lines)
         } else {
             Err(lines.join("\n"))

@@ -14,6 +14,7 @@ use crate::intent::NativeKey;
 /// one cannot or did not finish; what it made is removed.
 pub(crate) fn run(
     first_run: &dyn FirstRun,
+    target: &str,
     adapter: &dyn Adapter,
     pending: &[Pending],
 ) -> Result<(), String> {
@@ -22,13 +23,14 @@ pub(crate) fn run(
         .map(|one| how(adapter, &one.install))
         .collect::<Result<Vec<_>, _>>()?;
     for (one, (command, recipe)) in pending.iter().zip(&ways) {
-        first_run.guarded(&mut || make(first_run, adapter, one, command, recipe))?;
+        first_run.guarded(&mut || make(first_run, target, adapter, one, command, recipe))?;
     }
     Ok(())
 }
 
 fn make(
     first_run: &dyn FirstRun,
+    target: &str,
     adapter: &dyn Adapter,
     pending: &Pending,
     command: &StartCommand,
@@ -47,6 +49,7 @@ fn make(
         .and_then(|()| seed(adapter, pending, recipe))
         .and_then(|seeded| {
             first_run.start(&Start {
+                target,
                 command,
                 recipe,
                 written: &written,

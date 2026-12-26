@@ -170,6 +170,7 @@ fn run(world: &Rc<World>, written: &[PathBuf]) -> Result<(), String> {
     let recipe = recipe(StartMode::NestedDisplay).writing(WriteMoment::AtStart);
     make(
         &Start {
+            target: "demo",
             command: &command,
             recipe: &recipe,
             written,

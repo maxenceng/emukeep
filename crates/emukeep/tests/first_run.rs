@@ -207,6 +207,13 @@ fn ctrl_c_or_sigterm_during_a_first_run_kills_the_build_and_removes_what_it_made
             !Path::new("/proc").join(&build).exists(),
             "the build is still there"
         );
+        assert!(
+            !home
+                .path()
+                .join(".local/state/emukeep/first-run-failed")
+                .exists(),
+            "a stop is not a failure"
+        );
     }
 }
 
@@ -240,4 +247,63 @@ fn a_failed_first_run_is_logged_and_the_game_still_starts() {
     assert_eq!(read(home.path(), "at-start"), "ran");
     let log = read(home.path(), ".local/state/emukeep/launch.log");
     assert!(log.contains("start it once"), "{log}");
+}
+
+#[test]
+fn launch_does_not_repeat_a_failed_first_run_until_apply_has_made_it() {
+    let home = home("printf x >> \"$HOME/starts\"\nexit 0\n");
+    script(home.path(), "bin/game", "#!/bin/sh\nexit 0\n");
+    let starts = || read(home.path(), "starts").len();
+    let launch = || {
+        let output = run(home.path(), &["launch", "demo"]);
+        assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+    };
+
+    launch();
+    launch();
+    assert_eq!(starts(), 1, "the second launch starts the game at once");
+    let log = read(home.path(), ".local/state/emukeep/launch.log");
+    assert!(log.contains("launch does not try again"), "{log}");
+    assert!(log.contains("emukeep apply demo"), "{log}");
+
+    run(home.path(), &["apply"]);
+    assert_eq!(starts(), 2, "apply tries again");
+
+    script(home.path(), "bin/demo", &format!("#!/bin/sh\n{WRITES}"));
+    let output = run(home.path(), &["apply"]);
+    assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+
+    // The failure is forgotten: a config removed later gets a first run at launch again.
+    fs::remove_dir_all(home.path().join(".config/demo")).expect("remove the config");
+    launch();
+    assert!(read(home.path(), ".config/demo/a.ini").contains("Scale = 200"));
+}
+
+#[test]
+fn a_config_the_user_made_since_forgets_the_failed_first_run() {
+    let home = home("exit 0\n");
+    script(home.path(), "bin/game", "#!/bin/sh\nexit 0\n");
+    run(home.path(), &["launch", "demo"]);
+    let record = home
+        .path()
+        .join(".local/state/emukeep/first-run-failed/demo");
+    assert!(record.exists());
+
+    write(home.path(), ".config/demo/a.ini", "[Video]\nScale = 100\n");
+    run(home.path(), &["launch", "demo"]);
+
+    assert!(!record.exists());
+}
+
+#[test]
+fn a_missing_gamescope_is_not_remembered_as_a_failed_first_run() {
+    let home = home(WRITES);
+    script(home.path(), "bin/game", "#!/bin/sh\nexit 0\n");
+    script(home.path(), "bin/gamescope", "#!/bin/sh\necho none\n");
+    run(home.path(), &["launch", "demo"]);
+
+    script(home.path(), "bin/gamescope", GAMESCOPE);
+    run(home.path(), &["launch", "demo"]);
+
+    assert!(read(home.path(), ".config/demo/a.ini").contains("Scale = 200"));
 }

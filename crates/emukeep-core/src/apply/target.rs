@@ -74,7 +74,7 @@ pub(super) fn apply(
             }
             .warning(warnings);
         }
-        if let Err(why) = first_run::run(machine.first_run, adapter.as_ref(), &pending) {
+        if let Err(why) = first_run::run(machine.first_run, name, adapter.as_ref(), &pending) {
             return refuse(why).warning(warnings);
         }
         // What the run wrote may say where the target keeps its files.

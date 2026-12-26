@@ -61,7 +61,7 @@ pub fn run(
     let processes = SystemProcesses::new();
     let forced = display::forced(args.profile, &env);
     let detection = display::detection(host.is_steam_deck());
-    let first_run = Runner::new(&host.home);
+    let first_run = Runner::once(&host.home);
     let decision = {
         let machine = Machine::new(steps::Inputs {
             report,

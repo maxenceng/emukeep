@@ -52,7 +52,9 @@ not exist before it, so the next `apply` starts again. After a stop, no further 
 
 [`launch`](launch.md) applies the target first, so the first game of a new install already has your
 settings. A failed first run is logged and the game still starts; stopping it with Ctrl-C starts no
-game. [`update`](update.md)'s `apply` after a promotion does the first run too. When your
+game. The failure is remembered in `~/.local/state/emukeep/first-run-failed/`, so later launches
+start the game at once instead of waiting for it again: run `emukeep apply` to try again. Without
+gamescope nothing is started, so that is not remembered. [`update`](update.md)'s `apply` after a promotion does the first run too. When your
 intent also has content or a layout for that emulator, `update` refuses it until you have run
 `apply`: it could not back up the files these would replace.
 
