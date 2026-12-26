@@ -40,6 +40,7 @@ mod game;
 mod installs;
 mod keys;
 mod layout;
+mod prune;
 
 /// The native keys a semantic entry of Dolphin writes.
 pub(super) fn owned_keys(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
@@ -183,6 +184,10 @@ impl Adapter for DolphinAdapter {
 
     fn game_settings(&self) -> GameSettings {
         GameSettings::One(GAME_FILE)
+    }
+
+    fn per_game_files(&self, install: &Install) -> Result<Option<super::PerGame>, AdapterError> {
+        self.prune_files(install)
     }
 
     fn open_game(

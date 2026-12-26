@@ -11,6 +11,7 @@ changes, on Linux desktop and Steam Deck. Planned; nothing is built yet.
 - [check-update](check-update.md): `emukeep check-update`, what a probe does, what its report and exit codes mean
 - [update and rollback](update.md): `emukeep update`, what it updates and in what order, what a failure puts back, `emukeep rollback` and the timer
 - [merge-discs](merge-discs.md): `emukeep merge-discs`, which systems and sets it merges, what it moves, renames and repairs, and what a failure puts back
+- [prune](prune.md): `emukeep prune`, what it judges for each emulator, what it keeps and why, the backups and the exit codes
 - [import](import.md): `emukeep import`, the watch folders, settling, archives, the Trash and the failed folder, the log and the notification, and `--install-watch`
 - [Ryubing settings](ryubing.md): what its numbered settings mean, and what emukeep refuses
 - [Tickets](tickets.md): where the design decisions and build tickets live

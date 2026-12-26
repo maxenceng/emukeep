@@ -39,6 +39,7 @@ mod game;
 mod installs;
 mod keys;
 mod layout;
+mod prune;
 mod sections;
 
 /// The logical file of a game's own settings, which is `custom/<TITLEID>.ini` of the game.
@@ -141,6 +142,10 @@ impl Adapter for AzaharAdapter {
 
     fn game_settings(&self) -> GameSettings {
         GameSettings::One(GAME_FILE)
+    }
+
+    fn per_game_files(&self, install: &Install) -> Result<Option<super::PerGame>, AdapterError> {
+        self.prune_files(install)
     }
 
     fn open_game(

@@ -48,6 +48,7 @@ mod installs;
 mod keys;
 mod layout;
 mod mods;
+mod prune;
 mod schema;
 
 /// The one logical file, which is the global config and, under a game, that game's.
@@ -161,6 +162,10 @@ impl Adapter for RyubingAdapter {
         // A game has one file, but `One` would open it for a game with only content to place, and
         // a new one would cut the game off from the global config.
         GameSettings::Several
+    }
+
+    fn per_game_files(&self, install: &Install) -> Result<Option<super::PerGame>, AdapterError> {
+        self.prune_files(install)
     }
 
     fn game_file(&self, install: &Install, game: &str, file: &str) -> Result<PathBuf, Unsupported> {

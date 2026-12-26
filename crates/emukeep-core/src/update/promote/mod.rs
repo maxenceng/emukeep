@@ -16,7 +16,7 @@ mod schedule;
 mod steps;
 mod store;
 
-pub use backup::Backup;
+pub use backup::{Backup, PruneRun};
 pub use followed::{age, followed};
 pub use installed::{Installed, InstalledBuild, UNKNOWN};
 pub use outcome::{Done, Outcome, UpdateReport};

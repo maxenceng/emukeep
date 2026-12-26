@@ -170,6 +170,16 @@ impl Location {
             .join(format!("{id}.ini"))
     }
 
+    /// Where the game profiles are: `gameProfiles/` of the config folder.
+    pub fn game_profiles(&self) -> PathBuf {
+        self.config_root.join("gameProfiles")
+    }
+
+    /// Where the controller profiles are: `controllerProfiles/` of the config folder.
+    pub fn controller_profiles(&self) -> PathBuf {
+        self.config_root.join(PROFILES)
+    }
+
     /// The main config, `settings.xml`.
     pub fn config_file(&self) -> PathBuf {
         self.config_root.join(CONFIG)

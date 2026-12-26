@@ -45,6 +45,7 @@ mod kv;
 mod layout;
 mod names;
 mod paths;
+mod prune;
 mod refuse;
 mod saves;
 mod shadow;
@@ -199,6 +200,10 @@ impl Adapter for RetroArchAdapter {
         display: &Matched,
     ) -> Result<ProfileEntries, AdapterError> {
         self.display(install, display)
+    }
+
+    fn per_game_files(&self, install: &Install) -> Result<Option<super::PerGame>, AdapterError> {
+        self.prune_files(install)
     }
 
     fn game_settings(&self) -> GameSettings {

@@ -145,6 +145,14 @@ pub trait Codec {
         Vec::new()
     }
 
+    /// Whether the file still holds a setting, or content the emulator reads (a Dolphin code), as
+    /// opposed to comments, blank lines and section headers only: `prune` deletes a per-game file
+    /// that holds nothing once its keys are removed. A format that does not tell holds one when it
+    /// lists any key.
+    fn holds_settings(&self) -> bool {
+        !self.keys().is_empty()
+    }
+
     /// Whether the file is content placed whole from the intent's `files/` (a cheat, a patch, a
     /// preset), not a config the emulator edits. Saving content replaces what is at the path, a
     /// symlink included; saving a config writes through a link, as one kept on an SD card is

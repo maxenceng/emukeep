@@ -252,3 +252,70 @@ fn a_link_a_placement_replaced_is_made_again_and_its_target_is_untouched() {
     assert_eq!(fs::read(&shared).expect("read"), b"shared");
     drop(backup);
 }
+
+#[test]
+fn the_folder_of_prune_backups_is_no_run_and_is_never_pruned_or_counted() {
+    let home = tempfile::tempdir().expect("home");
+    let file = home.path().join("settings.ini");
+    fs::write(&file, b"x").expect("file");
+    let store = Store::at(&home.path().join("state"));
+    Backup::take(
+        &store,
+        "prune/20261201T100000Z",
+        "dolphin",
+        "2609",
+        std::slice::from_ref(&file),
+        &[],
+    )
+    .expect("taken");
+    for day in 10..12 {
+        let run = format!("202612{day}T100000Z");
+        Backup::take(
+            &store,
+            &run,
+            "cemu",
+            "2.6",
+            std::slice::from_ref(&file),
+            &[],
+        )
+        .expect("taken");
+    }
+
+    Backup::prune(&store, 2).expect("pruned");
+
+    let prune = store.backups().join("prune/20261201T100000Z/dolphin");
+    assert!(
+        prune.join("manifest.toml").is_file(),
+        "prune's backup stays"
+    );
+    assert!(store.backups().join("20261210T100000Z").is_dir());
+    assert!(
+        Backup::from_version(&store, "dolphin", "2609").is_none(),
+        "it is no run to roll back to"
+    );
+}
+
+#[test]
+fn a_prune_run_names_the_folder_its_backup_fills_and_two_in_one_second_do_not_share_one() {
+    let home = tempfile::tempdir().expect("home");
+    let file = home.path().join("settings.ini");
+    fs::write(&file, b"x").expect("file");
+    let store = Store::at(&home.path().join("state"));
+    let now = 1_798_365_600;
+
+    let first = store.prune_run(now);
+    Backup::take(
+        &store,
+        &first.run,
+        "dolphin",
+        "2609",
+        std::slice::from_ref(&file),
+        &[],
+    )
+    .expect("taken");
+    assert!(first.folder.join("dolphin/manifest.toml").is_file());
+
+    let second = store.prune_run(now);
+    assert_ne!(second.folder, first.folder);
+    assert_eq!(second.folder.parent(), first.folder.parent());
+}

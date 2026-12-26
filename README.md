@@ -28,7 +28,7 @@ emukeep writes them into each emulator's own format:
 | `emukeep update` | updates each emulator to its channel's build once check-update shows the build keeps your settings, re-applies them, and puts the old build back when anything fails |
 | `emukeep rollback <emulator>` | puts back the build an emulator had before its last update, with its config |
 | `emukeep pads` | lists bindings whose controller id matches no connected pad, and fixes them at launch |
-| `emukeep prune` | lists per-game overrides that repeat the global value or point at missing profiles |
+| `emukeep prune` | lists per-game overrides that repeat what the emulator would read anyway and references to missing controller profiles, and with `--apply` removes them after backing each file up |
 
 First targets: Cemu, Eden, Dolphin, RetroArch, Azahar, PCSX2 and DuckStation on Linux and
 Steam Deck. A Decky Loader plugin for Game Mode may come later, if there is demand.
