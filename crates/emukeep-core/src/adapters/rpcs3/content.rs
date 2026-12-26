@@ -266,7 +266,14 @@ fn enable(
             Err(err) => return Err(io_error(&path, err)),
         },
     };
-    let mut codec = codec::open(Format::Yaml, &path.display().to_string(), &original)?;
+    // RPCS3 saves a config with no patch in it as yaml-cpp's empty map, `{}`: it holds nothing,
+    // so it is edited as an empty file and replaced whole, while `original` stays what was read.
+    let held = if original.trim() == "{}" {
+        ""
+    } else {
+        original.as_str()
+    };
+    let mut codec = codec::open(Format::Yaml, &path.display().to_string(), held)?;
     patch_config::start(codec.as_mut(), game.serial, &chains)?;
     files.beside.push(OpenFile {
         path,

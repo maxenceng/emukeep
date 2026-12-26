@@ -53,6 +53,24 @@ fn a_patch_is_enabled_under_every_hash_and_version_that_lists_it_and_the_patch_f
 }
 
 #[test]
+fn a_config_rpcs3_saved_with_no_patch_on_is_replaced_by_the_patches_enabled() {
+    let fixture = rpcs3("[game.BLES00335]\nenable = [\"60 FPS\"]\n");
+    // yaml-cpp writes an empty map as `{}`, which is what RPCS3 saves once every patch is off.
+    fs::write(fixture.home.path().join(CHOICE), "{}\n").expect("write");
+
+    let report = apply(&fixture);
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    let written = fixture.home.read(CHOICE);
+    assert!(!written.contains("{}"), "{written}");
+    assert!(
+        written.starts_with("PPU-499ef508be74e55261bf810e07271147e424cfd0:\n  60 FPS:\n"),
+        "{written}"
+    );
+    assert_eq!(apply(&fixture).targets[0].status, Status::Unchanged);
+}
+
+#[test]
 fn a_patch_an_alias_lists_the_game_under_is_found() {
     let fixture = rpcs3("[game.BLUS30982]\nenable = [\"Unlock FPS\", \"God Mode\"]\n");
 
