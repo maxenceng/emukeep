@@ -15,7 +15,7 @@ emukeep launch cemu -- -f -g "/roms/wiiu/Mario Kart 8.wua"
    lose what `launch` writes. Nothing is written, no hook runs and nothing starts. The exit code is 1.
 2. **Applies the target**: a full `apply` of that one target, with the display profile that matches
    the display now, the layouts and the order of the players. Only the keys that differ are
-   written.
+   written. An emulator that was never run is [started once](first-run.md) first.
 3. **Fixes drifted pad bindings** (what `pads --fix` does for the target). A target AutoMap is on
    for in EmuDeck gets none, and that is logged: AutoMap on is EmuDeck's claim on those bindings,
    as it is for `pads --fix`. AutoMap itself runs only from EmuDeck's launchers, never under
@@ -97,6 +97,9 @@ A generic target names how it starts in its file, beside `[paths]`:
 # emulators/rpcs3.toml
 start = ["~/Applications/rpcs3.AppImage"]
 ```
+
+`start` is what `launch` starts. How `apply` starts a generic target that has no config yet is
+its [`first_run`](first-run.md#generic-targets).
 
 ## Pre-launch hooks
 

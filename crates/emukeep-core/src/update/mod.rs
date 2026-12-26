@@ -30,10 +30,11 @@ pub use promote::{
     update_all,
 };
 pub use report::{Added, Builds, Judged, Report, SCHEMA_VERSION, Verdict};
-pub use run::{Ports, Ran, execute};
+pub use run::{Ports, Ran, Wording, execute, execute_as};
 pub use runtime::size_text;
 pub use scratch::{Copy, Layout, Prepared, Snapshot, prepare};
 pub use system::{
-    Interrupt, PolkitAnswer, SystemClock, SystemFlatpak, SystemHttp, SystemLauncher, SystemWatcher,
-    Waits, flatpak_version, free_space, gamescope_headless, ostree_available, polkit_context,
+    Interrupt, Passing, PolkitAnswer, SystemClock, SystemFlatpak, SystemHttp, SystemLauncher,
+    SystemWatcher, Waits, flatpak_version, free_space, gamescope_headless, hand_back_signals,
+    ostree_available, polkit_context,
 };

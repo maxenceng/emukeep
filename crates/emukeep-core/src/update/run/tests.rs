@@ -521,3 +521,54 @@ fn a_build_that_writes_at_start_has_its_window_left_to_settle_before_it_is_asked
     assert!(ran.wrote);
     assert_eq!(world.called(), ["watch", "start", "close window"]);
 }
+
+#[test]
+fn a_run_that_is_not_a_probe_names_itself_and_what_it_started_in_what_it_says() {
+    let said = |world: World| {
+        let world = Rc::new(world);
+        let machine = Machine(world.clone());
+        execute_as(
+            &Wording {
+                run: "the first run",
+                build: "the emulator",
+            },
+            &launch(Display::None),
+            &recipe(
+                StartMode::NoDisplay,
+                CloseMethod::Sigterm,
+                WriteMoment::AtStart,
+            ),
+            &[PathBuf::from("/scratch/home/.config")],
+            &Ports {
+                launcher: &machine,
+                watcher: &machine,
+                clock: &machine,
+                interrupted: &|| world.interrupt_at.is_some_and(|at| at <= world.now.get()),
+            },
+            secs(60),
+        )
+        .expect_err("no write")
+    };
+
+    let capped = said(World::default());
+    assert_eq!(
+        capped,
+        "the first run timed out after 60 s and the emulator was killed"
+    );
+    let ended = said(World {
+        exits_at: Some(secs(2)),
+        ..World::default()
+    });
+    assert_eq!(
+        ended,
+        "the emulator exited (code 0) before its config was written"
+    );
+    let interrupted = said(World {
+        interrupt_at: Some(secs(1)),
+        ..World::default()
+    });
+    assert_eq!(
+        interrupted,
+        "the first run was interrupted and the emulator was killed"
+    );
+}

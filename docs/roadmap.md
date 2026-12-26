@@ -23,7 +23,7 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
 - Done: phase 7, import and multi-disc: #58 `merge-discs`, #59 `import` core, #60 Switch, #61
   PS3, #62 PS4 and #63 Wii U.
 - In progress: phase 8, finish. #48 `emukeep prune`, #70 layout refusal and #75 RPCS3 and
-  shadPS4 patches are done; #76 is ready to start; #49 and #50 are drafts.
+  shadPS4 patches and #76 the first run are done; #49 and #50 are drafts.
 
 ## Phase 0: import design (done)
 
@@ -98,7 +98,7 @@ scripts and padquit can be deleted.
 - [x] #48 `emukeep prune`
 - [x] #70 refuse layouts for an emulated system no adapter knows
 - [x] #75 enable RPCS3 and shadPS4 patches
-- [ ] #76 open emulators for configuration so their config files exist
+- [x] #76 open emulators for configuration so their config files exist
 - [ ] #49 port the author's emuscripts setup to an intent dir and retire its scripts
 - [ ] #50 README support table and user docs
 

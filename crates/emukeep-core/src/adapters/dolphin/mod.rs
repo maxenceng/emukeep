@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use super::adapter::{
     Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, GlobalFiles, IdRules, Install,
-    OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, read_file,
+    OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, new_document, read_file,
 };
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
 use super::build::Build;
@@ -261,6 +261,15 @@ impl Adapter for DolphinAdapter {
 
     fn read_build(&self, path: &Path) -> Result<Build, AdapterError> {
         installs::read_build(path)
+    }
+
+    fn main_config(&self) -> Option<&'static str> {
+        Some("Dolphin.ini")
+    }
+
+    fn new_config(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError> {
+        let path = self.file_path(install, file)?;
+        new_document(Format::Ini, file, path, "")
     }
 
     fn probe_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {

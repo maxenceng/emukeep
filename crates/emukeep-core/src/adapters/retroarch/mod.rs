@@ -312,6 +312,20 @@ impl Adapter for RetroArchAdapter {
         installs::read_build(path, self.runtime.as_ref())
     }
 
+    fn main_config(&self) -> Option<&'static str> {
+        Some(CONFIG)
+    }
+
+    fn first_run_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
+        // In a nested display RetroArch needs no null drivers, which would otherwise stay in the
+        // user's `retroarch.cfg`; it saves the file when it quits, as it does by default.
+        Ok(ProbeRecipe::new(
+            StartMode::NestedDisplay,
+            CloseMethod::Sigterm,
+            Vec::new(),
+        ))
+    }
+
     fn probe_recipe(&self, install: &Install) -> Result<ProbeRecipe, Unsupported> {
         // Started with no content, RetroArch opens its menu and saves `retroarch.cfg` when it
         // quits (`config_save_on_exit`), which is all a probe asks of it. With the null video and

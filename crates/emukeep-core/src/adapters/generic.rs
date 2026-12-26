@@ -7,8 +7,8 @@
 use std::path::{Path, PathBuf};
 
 use super::adapter::{
-    Adapter, AdapterError, IdRules, Install, InstallKind, OpenFile, ProbeRecipe, RunState,
-    Unsupported,
+    Adapter, AdapterError, CloseMethod, IdRules, Install, InstallKind, OpenFile, ProbeRecipe,
+    RunState, StartCommand, StartMode, Unsupported, WriteMoment,
 };
 use super::content;
 use super::declared::Declared;
@@ -69,6 +69,26 @@ impl Adapter for GenericFileAdapter {
         Err(Unsupported {
             what: "probing a new build",
         })
+    }
+
+    fn first_run_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
+        if self.declared.first_run().is_none() {
+            return Err(Unsupported {
+                what: "starting a generic target that declares no [first_run]",
+            });
+        }
+        // Nothing is known of it but how to start it, so it is closed as its window is and
+        // seeded with nothing; it is done once every file the intent writes is there.
+        Ok(ProbeRecipe::new(
+            StartMode::NestedDisplay,
+            CloseMethod::WmDeleteWindow,
+            Vec::new(),
+        )
+        .writing(WriteMoment::AtStart))
+    }
+
+    fn first_run_command(&self, _: &Install) -> Option<StartCommand> {
+        self.declared.first_run()
     }
 
     fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {

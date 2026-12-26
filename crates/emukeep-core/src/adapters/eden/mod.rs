@@ -6,7 +6,8 @@ use std::sync::Arc;
 
 use super::adapter::{
     Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, GlobalFiles, IdRules, Install,
-    OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, WriteMoment, read_file,
+    OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, WriteMoment, new_document,
+    read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
@@ -226,6 +227,15 @@ impl Adapter for EdenAdapter {
 
     fn read_build(&self, path: &Path) -> Result<Build, AdapterError> {
         installs::read_build(path, self.runtime.as_ref())
+    }
+
+    fn main_config(&self) -> Option<&'static str> {
+        Some(CONFIG)
+    }
+
+    fn new_config(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError> {
+        let path = self.file_path(install, file)?;
+        new_document(Format::QtIni, file, path, "")
     }
 
     fn probe_recipe(&self, install: &Install) -> Result<ProbeRecipe, Unsupported> {

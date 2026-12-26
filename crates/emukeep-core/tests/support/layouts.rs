@@ -110,6 +110,7 @@ pub fn run_with<R: apply::Adapters + AdapterSource>(
             processes: fixture.processes.as_ref(),
             gate: &|_| apply::Admission::Go { warnings: vec![] },
             layouts: pads,
+            first_run: &super::apply::NoFirstRun,
         },
         &Request {
             targets: &[],

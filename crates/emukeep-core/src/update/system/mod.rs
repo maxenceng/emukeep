@@ -5,6 +5,7 @@ mod flatpak;
 mod http;
 mod launcher;
 mod polkit;
+mod signals;
 mod tools;
 mod watcher;
 
@@ -12,6 +13,7 @@ pub use flatpak::{SystemFlatpak, Waits};
 pub use http::SystemHttp;
 pub use launcher::SystemLauncher;
 pub use polkit::{PolkitAnswer, polkit_context};
+pub use signals::{Passing, hand_back_signals};
 pub use tools::{flatpak_version, free_space, gamescope_headless, ostree_available};
 pub use watcher::SystemWatcher;
 

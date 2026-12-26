@@ -26,7 +26,7 @@ pub trait Layouts {
 }
 
 /// Whether the intent asks `adapter` for a layout or the hotkeys.
-pub(super) fn wanted(adapter: &dyn Adapter, intent: &Intent) -> bool {
+pub fn wanted(adapter: &dyn Adapter, intent: &Intent) -> bool {
     let systems = adapter.layout_systems();
     intent
         .layouts()

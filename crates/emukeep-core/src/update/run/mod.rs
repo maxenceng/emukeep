@@ -44,9 +44,33 @@ pub struct Ran {
     pub exit: Exit,
 }
 
+/// What a run calls itself and what it started, in the reasons it gives.
+#[derive(Debug, Clone, Copy)]
+pub struct Wording {
+    pub run: &'static str,
+    pub build: &'static str,
+}
+
+const PROBE: Wording = Wording {
+    run: "the probe",
+    build: "the build",
+};
+
 /// Starts the build and closes it, as `recipe` says. The reason the probe cannot tell, when the
 /// build ended before it wrote, did not close, or outlived `timeout`.
 pub fn execute(
+    launch: &Launch,
+    recipe: &ProbeRecipe,
+    watched: &[PathBuf],
+    ports: &Ports<'_>,
+    timeout: Duration,
+) -> Result<Ran, String> {
+    execute_as(&PROBE, launch, recipe, watched, ports, timeout)
+}
+
+/// [`execute`] for a run that is not a probe, which says so in its reasons.
+pub fn execute_as(
+    wording: &Wording,
     launch: &Launch,
     recipe: &ProbeRecipe,
     watched: &[PathBuf],
@@ -64,6 +88,7 @@ pub fn execute(
         started: ports.clock.elapsed(),
         timeout,
         interrupted: ports.interrupted,
+        wording: *wording,
     };
     let mut wrote = false;
     let nested = launch.display == super::ports::Display::Nested;
@@ -72,7 +97,8 @@ pub fn execute(
             Ok(Ran { wrote, exit })
         } else {
             Err(format!(
-                "the build exited ({}) before its config was written",
+                "{} exited ({}) before its config was written",
+                wording.build,
                 match exit.code {
                     Some(code) => format!("code {code}"),
                     None => "ended by a signal".to_owned(),
@@ -131,6 +157,7 @@ struct Run<'a> {
     started: Duration,
     timeout: Duration,
     interrupted: &'a dyn Fn() -> bool,
+    wording: Wording,
 }
 
 impl Run<'_> {
@@ -142,13 +169,16 @@ impl Run<'_> {
     fn check(&self, build: &mut dyn Running) -> Result<(), String> {
         if (self.interrupted)() {
             build.kill();
-            return Err("the probe was interrupted and the build was killed".to_owned());
+            let Wording { run, build } = self.wording;
+            return Err(format!("{run} was interrupted and {build} was killed"));
         }
         if self.since_start() >= self.timeout {
             build.kill();
             return Err(format!(
-                "the probe timed out after {} s and the build was killed",
-                self.timeout.as_secs()
+                "{} timed out after {} s and {} was killed",
+                self.wording.run,
+                self.timeout.as_secs(),
+                self.wording.build
             ));
         }
         Ok(())
@@ -213,7 +243,8 @@ impl Run<'_> {
         }
         build.kill();
         Err(format!(
-            "the build did not close within {} s and was killed, so it did not save",
+            "{} did not close within {} s and was killed, so it did not save",
+            self.wording.build,
             EXIT_GRACE.as_secs() * if asked_window { 2 } else { 1 }
         ))
     }

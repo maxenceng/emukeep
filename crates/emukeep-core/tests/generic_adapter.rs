@@ -163,6 +163,7 @@ fn a_process_declared_with_neither_name_nor_app_id_is_not_a_not_running() {
         content_dir: None,
         start: None,
         launch: Default::default(),
+        first_run: None,
     };
     let adapter = GenericFileAdapter::new("odd", &target, Path::new("/path/to/home"));
     let nothing = FakeProcesses {

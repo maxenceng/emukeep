@@ -13,6 +13,7 @@ use emukeep_core::intent;
 
 mod automap;
 mod display;
+mod first_run;
 mod gate;
 mod import;
 mod launch;
@@ -534,6 +535,7 @@ fn apply(report: &Report, args: &ApplyArgs<'_>) -> ExitCode {
     let env = |name: &str| std::env::var_os(name);
     let forced = display::forced(args.profile, &env);
     let detection = display::detection(host.is_steam_deck());
+    let first_run = first_run::Runner::new(&host.home);
     let ran = gate::gated(
         report,
         Feature::Apply,
@@ -565,6 +567,7 @@ fn apply(report: &Report, args: &ApplyArgs<'_>) -> ExitCode {
                     processes: &processes,
                     gate: &gate,
                     layouts: &composed,
+                    first_run: &first_run,
                 };
                 apply::run(intent, &machine, &request)
             }))

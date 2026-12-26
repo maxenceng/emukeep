@@ -25,6 +25,8 @@ pub enum Status {
 pub enum Change {
     /// A config file whose bytes change, with the keys whose values change.
     Keys { path: PathBuf, keys: Vec<String> },
+    /// A config the target creates by being started once.
+    FirstRun { path: PathBuf },
     /// A content file placed, or a settings file that gains content.
     Placed { path: PathBuf },
     /// A file the layouts and hotkeys write.

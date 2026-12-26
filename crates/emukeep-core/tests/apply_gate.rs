@@ -192,7 +192,7 @@ fn a_check_of_the_target_that_is_missing_refuses_it_with_the_check_doctor_prints
     assert_eq!(
         report.targets[0].reason,
         Some(format!(
-            "files of rpcs3: config.yml is not at {} (fix: start rpcs3 once so it writes its config, or correct the path in emulators/rpcs3.toml)",
+            "files of rpcs3: config.yml is not at {}; a first run is not supported for this target (fix: start rpcs3 once so it writes its config, or correct the path in emulators/rpcs3.toml)",
             moved.display()
         ))
     );

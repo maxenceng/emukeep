@@ -120,7 +120,7 @@ impl Loader<'_> {
         for (key, value) in table.iter() {
             match key.get_ref().as_ref() {
                 "paths" => {}
-                "process" | "content_dir" | "start" => {
+                "process" | "content_dir" | "start" | "first_run" => {
                     self.generic_setting(source, target, (key, value));
                 }
                 "launch" => self.launch_table(source, target, value),

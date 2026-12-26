@@ -11,6 +11,7 @@ pub use error::AdapterError;
 pub use staged::{GameFiles, GlobalFiles, Mirrored, OpenFile, Run};
 
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, PadFacts, StagedFile};
+use super::codec::{self, Format};
 use super::display::{PackPresets, ProfileEntries};
 use super::flatpak::Deployment;
 use super::process::ProcessList;
@@ -338,6 +339,20 @@ pub(super) fn read_file(target: &str, file: &str, path: &Path) -> Result<String,
     })
 }
 
+/// The document `text` to be saved as `file`, which is not there yet.
+pub(super) fn new_document(
+    format: Format,
+    file: &str,
+    path: PathBuf,
+    text: &str,
+) -> Result<OpenFile, AdapterError> {
+    Ok(OpenFile {
+        path,
+        original: String::new(),
+        codec: codec::open(format, file, text)?,
+    })
+}
+
 /// Everything known about one target.
 ///
 /// There is one implementation per target. An adapter that cannot do something says so with
@@ -640,6 +655,35 @@ pub trait Adapter {
     /// How `check-update` probes the target, for the user's `install`: a folder the recipe links
     /// is where that install keeps it, as the Flatpak's differs from the host's.
     fn probe_recipe(&self, install: &Install) -> Result<ProbeRecipe, Unsupported>;
+
+    /// The logical file that holds the target's settings: while it is missing the target has never
+    /// been run, and `apply` starts it once before writing it. `None` for a target that names no
+    /// such file, where every file the intent writes is looked at.
+    fn main_config(&self) -> Option<&'static str> {
+        None
+    }
+
+    /// How `apply` starts, closes and pre-seeds an installed target that has no config yet: as it
+    /// is probed, but for a target whose seeds would keep it from writing its own defaults.
+    fn first_run_recipe(&self, install: &Install) -> Result<ProbeRecipe, Unsupported> {
+        self.probe_recipe(install).map_err(|_| Unsupported {
+            what: "a first run",
+        })
+    }
+
+    /// What a first run of `install` starts.
+    fn first_run_command(&self, install: &Install) -> Option<StartCommand> {
+        install.start.clone()
+    }
+
+    /// An empty document to be saved as `file`, for the keys a first run seeds before the target
+    /// has written the file.
+    fn new_config(&self, _install: &Install, _file: &str) -> Result<OpenFile, AdapterError> {
+        Err(Unsupported {
+            what: "seeding a new config",
+        }
+        .into())
+    }
 
     /// The build at `path`, which is not an install of the user's: an AppImage, a folder, or a
     /// Flatpak app folder, with its version read the way an install's is. What `check-update`

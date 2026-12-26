@@ -5,7 +5,8 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use super::Adapters;
-use super::layouts::Layouts;
+use super::first_run;
+use super::layouts::{Layouts, Planned};
 use super::stage::{StagedInstall, stage};
 use crate::display::Matched;
 use crate::intent::Intent;
@@ -38,6 +39,30 @@ pub fn writes(
     let installs = adapter.installs();
     if installs.is_empty() {
         return Ok(Writes::default());
+    }
+    let pending = first_run::needed(
+        adapter.as_ref(),
+        intent,
+        name,
+        &installs,
+        display,
+        &|install| {
+            !matches!(
+                super::layouts::plan(layouts, intent, name, adapter.as_ref(), install),
+                Ok(Planned::Nothing | Planned::Skipped(_))
+            )
+        },
+    );
+    if !pending.is_empty() {
+        // The first run creates them: there is nothing to stage until it has.
+        let files: BTreeSet<PathBuf> = pending
+            .iter()
+            .flat_map(|one| one.install.files.values().cloned().chain(one.paths()))
+            .collect();
+        return Ok(Writes {
+            files: files.into_iter().collect(),
+            folders: Vec::new(),
+        });
     }
     let staged = stage(adapter.as_ref(), intent, layouts, display, name, installs)?;
     let files: BTreeSet<PathBuf> = staged

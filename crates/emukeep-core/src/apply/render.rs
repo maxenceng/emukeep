@@ -43,7 +43,7 @@ pub fn text(report: &Report) -> String {
             let _ = writeln!(out, "{indent}warning: {warning}");
         }
         for change in &target.changes {
-            let _ = writeln!(out, "{indent}{}", change_text(change));
+            let _ = writeln!(out, "{indent}{}", change_text(change, report.dry_run));
         }
     }
     let _ = writeln!(out, "\n{}", counts(report));
@@ -92,8 +92,12 @@ fn status_id(status: Status) -> &'static str {
     }
 }
 
-fn change_text(change: &Change) -> String {
+fn change_text(change: &Change, dry_run: bool) -> String {
     match change {
+        Change::FirstRun { path } if dry_run => {
+            format!("would start it once to create {}", path.display())
+        }
+        Change::FirstRun { path } => format!("started it once to create {}", path.display()),
         Change::Keys { path, keys } => format!("{}: {}", path.display(), keys.join(", ")),
         Change::Placed { path } => format!("placed {}", path.display()),
         Change::Layout { path } => format!("layout written to {}", path.display()),
@@ -142,6 +146,10 @@ fn change_json(change: &Change) -> String {
                 keys.join(",")
             )
         }
+        Change::FirstRun { path } => format!(
+            r#"{{"kind":"first_run","path":{}}}"#,
+            string(&path.display().to_string())
+        ),
         Change::Placed { path } => format!(
             r#"{{"kind":"placed","path":{}}}"#,
             string(&path.display().to_string())

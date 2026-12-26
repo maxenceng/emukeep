@@ -22,6 +22,7 @@ use emukeep_core::update::{
     UpdateMachine, UpdateRequest, UpdateSteps,
 };
 
+use crate::first_run::Runner;
 use crate::paths::{state_root, user_units};
 use crate::{automap, display, gate, layouts, sdl, update as check};
 
@@ -95,6 +96,7 @@ pub fn run(
                 processes: &processes,
                 flathub: &flathub,
                 interrupted: &interrupted,
+                first_run: Runner::catching(&host.home, &interrupted),
                 timeout: args.timeout,
             };
             update::update_all(
@@ -151,6 +153,7 @@ pub fn rollback(
                 processes: &processes,
                 flathub: &flathub,
                 interrupted: &never,
+                first_run: Runner::new(&host.home),
                 timeout: Duration::from_secs(check::DEFAULT_TIMEOUT),
             };
             update::rollback(
@@ -208,6 +211,7 @@ struct CliSteps<'a> {
     processes: &'a SystemProcesses,
     flathub: &'a SystemFlatpak<'a>,
     interrupted: &'a dyn Fn() -> bool,
+    first_run: Runner<'a>,
     timeout: Duration,
 }
 
@@ -360,6 +364,7 @@ impl UpdateSteps for CliSteps<'_> {
                     processes: self.processes,
                     gate: &gate,
                     layouts,
+                    first_run: &self.first_run,
                 },
                 &ApplyRequest {
                     targets: &targets,

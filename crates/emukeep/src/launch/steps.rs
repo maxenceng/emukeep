@@ -11,6 +11,7 @@ use emukeep_core::launch::{
 };
 
 use crate::display::ForcedName;
+use crate::first_run::Runner;
 use crate::{automap, layouts, pads, sdl};
 
 /// What the steps read.
@@ -22,6 +23,8 @@ pub struct Inputs<'a> {
     pub emulator: &'a str,
     pub forced: &'a Result<Option<ForcedName>, String>,
     pub detection: &'a emukeep_core::display::Detection,
+    /// What starts a target that has no config yet.
+    pub first_run: &'a Runner<'a>,
     /// When a pad listing inside a Flatpak's sandbox must have ended.
     pub sandbox_deadline: std::time::Instant,
 }
@@ -112,6 +115,7 @@ fn bare(kind: TargetKind) -> Target {
         content_dir: None,
         start: None,
         launch: LaunchEntries::default(),
+        first_run: None,
     }
 }
 
@@ -200,6 +204,7 @@ impl Steps for Machine<'_> {
                     processes: self.inputs.processes,
                     gate: &gate,
                     layouts: &composed,
+                    first_run: self.inputs.first_run,
                 },
                 &ApplyRequest {
                     targets: &targets,
