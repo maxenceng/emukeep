@@ -63,6 +63,13 @@ pub trait TargetCatalog {
         None
     }
 
+    /// The targets that render a layout of `system`, by the names the intent gives them. The loader
+    /// refuses a layout none of the intent's targets is one of, since nothing would write it.
+    /// `None` for a catalog that does not say, and the loader then takes every layout.
+    fn layout_renderers(&self, _system: &str) -> Option<Vec<String>> {
+        None
+    }
+
     /// Why `id` is not a native id of any target that renders a layout of `system`, when it is
     /// not; the loader refuses a game override of the layout with it. A system more than one
     /// target renders (Switch: Eden and Ryubing, which write ids another way) takes an id any of

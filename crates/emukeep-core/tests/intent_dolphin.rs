@@ -130,6 +130,8 @@ fn with_emukeep(emukeep: &str) -> Result<Intent, Vec<String>> {
     let dir = tempfile::tempdir().expect("temp dir");
     std::fs::create_dir_all(dir.path().join("emulators")).expect("create emulators/");
     std::fs::write(dir.path().join("emulators/dolphin.toml"), "").expect("dolphin.toml");
+    // Eden renders the switch layout set beside Dolphin's.
+    std::fs::write(dir.path().join("emulators/eden.toml"), "").expect("eden.toml");
     std::fs::write(dir.path().join("emukeep.toml"), emukeep).expect("emukeep.toml");
     let registry = AdapterRegistry::new(Path::new("/path/to/home"));
     load(dir.path(), &registry)

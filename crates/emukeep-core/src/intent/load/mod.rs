@@ -60,6 +60,7 @@ pub fn load(dir: &Path, catalog: &dyn TargetCatalog) -> Result<Intent, Vec<Probl
     loader.load_shared();
     loader.check_generic_files();
     loader.check_generic_content_dirs();
+    loader.check_layout_renderers();
     loader.check_default_profile();
     loader.check_global_vs_profile();
     loader.check_native_vs_semantic();
@@ -130,7 +131,8 @@ struct Loader<'a> {
     catalog: &'a dyn TargetCatalog,
     problems: Vec<Problem>,
     targets: BTreeMap<String, Target>,
-    /// Emulator files that did not parse: other files naming them are not refused for it.
+    /// Emulator files that did not parse or were refused: other files naming them are not refused
+    /// for it.
     broken_targets: BTreeSet<String>,
     /// Generic files declared in a refused [paths] entry: entries naming them are not refused for it.
     broken_paths: BTreeSet<(String, String)>,

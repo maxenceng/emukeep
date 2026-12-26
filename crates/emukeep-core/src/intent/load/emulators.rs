@@ -83,6 +83,7 @@ impl Loader<'_> {
                         "`{target}` is a frontend: its entries go under [frontend.{target}] in {SHARED_FILE}"
                     ),
                 );
+                self.broken_targets.insert(target.to_owned());
                 return;
             }
             (Some(_), Some((key, _))) => {
@@ -92,6 +93,7 @@ impl Loader<'_> {
                         "`{target}` has a named adapter, which knows its files: [paths] is only for targets the generic file adapter handles"
                     ),
                 );
+                self.broken_targets.insert(target.to_owned());
                 return;
             }
             (Some(kind), None) => kind.into(),
@@ -102,6 +104,7 @@ impl Loader<'_> {
                         "no named adapter is `{target}`: rename the file to a known emulator, or declare its files in [paths] for the generic file adapter"
                     ),
                 );
+                self.broken_targets.insert(target.to_owned());
                 return;
             }
             (None, Some(_)) => TargetKind::Generic,
