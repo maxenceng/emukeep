@@ -12,7 +12,8 @@ pub enum Status {
     /// It has no install on this machine and was not named on the command line.
     Skipped,
     /// It was not touched, for the reason given: it runs, its checks fail, what the intent asks
-    /// of it is refused, or a file could not be read before the first write.
+    /// of it is refused, or a file could not be read before the first write. Only a first run may
+    /// have changed something by then: the config it made stays and is among the changes.
     Refused,
     /// A save, the read-back or a placement failed after something was written; what was written
     /// is put back where it could be, and the reason names any file that could not be. Folders

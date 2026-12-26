@@ -69,7 +69,7 @@ use crate::adapters::{Adapter, ProcessList};
 use crate::display::Matched;
 use crate::intent::{Intent, Target};
 
-pub use first_run::{FIRST_RUN_CAP, FirstRun, Pending, Start, how, needed};
+pub use first_run::{FIRST_RUN_CAP, FirstRun, Pending, Start, global_entries, how, needed};
 pub use layouts::{Layouts, wanted as wants_layout};
 pub use outcome::{Change, MatchedProfile, Report, Status, TargetOutcome};
 pub use render::{json, text};

@@ -52,16 +52,16 @@ impl Clock for SystemClock {
     }
 }
 
-/// SIGINT and SIGTERM, caught from now on so that a probe they stop still kills its build, removes
+/// SIGINT, SIGTERM and SIGHUP, caught from now on so that a probe they stop still kills its build, removes
 /// its scratch and puts the user's files back. Reading it says whether one came.
 pub struct Interrupt(Arc<AtomicBool>);
 
 impl Interrupt {
-    /// Catches both signals. The reason, when one cannot be caught: a probe that could not be
+    /// Catches them. The reason, when one cannot be caught: a probe that could not be
     /// stopped cleanly is not started.
     pub fn catch() -> Result<Self, String> {
         let flag = Arc::new(AtomicBool::new(false));
-        for signal in [signal_hook::consts::SIGINT, signal_hook::consts::SIGTERM] {
+        for signal in signals::stops() {
             signal_hook::flag::register(signal, Arc::clone(&flag))
                 .map_err(|err| format!("signal {signal} cannot be caught: {err}"))?;
         }

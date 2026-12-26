@@ -161,4 +161,12 @@ impl apply::FirstRun for NoFirstRun {
     fn start(&self, _: &apply::Start<'_>) -> Result<(), String> {
         Err("no first run in this test".to_owned())
     }
+
+    fn guarded(&self, run: &mut dyn FnMut() -> Result<(), String>) -> Result<(), String> {
+        run()
+    }
+
+    fn interrupted(&self) -> bool {
+        false
+    }
 }

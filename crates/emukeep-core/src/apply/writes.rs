@@ -5,11 +5,12 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use super::Adapters;
-use super::first_run;
-use super::layouts::{Layouts, Planned};
+use super::first_run::{self, Pending};
+use super::layouts::{Layouts, write_in};
 use super::stage::{StagedInstall, stage};
+use crate::adapters::{Adapter, Install};
 use crate::display::Matched;
-use crate::intent::Intent;
+use crate::intent::{Intent, Scope};
 
 /// The paths an apply would write.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -21,7 +22,9 @@ pub struct Writes {
 }
 
 /// What an apply of `name` would write, staged exactly as a dry run stages it; nothing when the
-/// target has no install. The reason when the target cannot be staged.
+/// target has no install. For a target that needs a first run, the files its entries go to; one
+/// that also has content or a layout to write is refused, as a caller's backup would miss them.
+/// The reason when the target cannot be staged.
 pub fn writes(
     intent: &Intent,
     adapters: &dyn Adapters,
@@ -40,27 +43,26 @@ pub fn writes(
     if installs.is_empty() {
         return Ok(Writes::default());
     }
+    let laid_out = |install: &Install| write_in(layouts, intent, name, adapter.as_ref(), install);
     let pending = first_run::needed(
         adapter.as_ref(),
         intent,
         name,
         &installs,
         display,
-        &|install| {
-            !matches!(
-                super::layouts::plan(layouts, intent, name, adapter.as_ref(), install),
-                Ok(Planned::Nothing | Planned::Skipped(_))
-            )
-        },
+        &laid_out,
     );
     if !pending.is_empty() {
-        // The first run creates them: there is nothing to stage until it has.
-        let files: BTreeSet<PathBuf> = pending
-            .iter()
-            .flat_map(|one| one.install.files.values().cloned().chain(one.paths()))
-            .collect();
+        // Nothing can be staged until the first run has made the config, and where content and
+        // layouts go is only known by staging them.
+        if intent.content().iter().any(|item| item.target == name) || installs.iter().any(laid_out)
+        {
+            return Err(format!(
+                "{name} has no config yet, so the content and layouts of the intent cannot be placed: run `emukeep apply {name}` first"
+            ));
+        }
         return Ok(Writes {
-            files: files.into_iter().collect(),
+            files: entry_files(adapter.as_ref(), intent, name, &installs, &pending),
             folders: Vec::new(),
         });
     }
@@ -87,4 +89,27 @@ pub fn writes(
         files: files.into_iter().collect(),
         folders: folders.into_iter().collect(),
     })
+}
+
+/// Every file the entries of `name` may be written to, in every install: the configs, there or
+/// not, and the games' own files.
+fn entry_files(
+    adapter: &dyn Adapter,
+    intent: &Intent,
+    name: &str,
+    installs: &[Install],
+    pending: &[Pending],
+) -> Vec<PathBuf> {
+    let mut files: BTreeSet<PathBuf> = pending.iter().flat_map(Pending::paths).collect();
+    for install in installs {
+        files.extend(install.files.values().cloned());
+        for entry in intent.entries_of(name) {
+            if let Scope::Game { id, .. } = &entry.scope
+                && let Ok(path) = adapter.game_file(install, id, &entry.key.file)
+            {
+                files.insert(path);
+            }
+        }
+    }
+    files.into_iter().collect()
 }

@@ -2,7 +2,7 @@
 
 use super::changes;
 use super::first_run::{self, Pending};
-use super::layouts::{self, Planned};
+use super::layouts;
 use super::running_refusal;
 use super::save::{Unsaved, save};
 use super::stage::stage;
@@ -52,13 +52,7 @@ pub(super) fn apply(
         name,
         &installs,
         request.display,
-        &|install| {
-            // A plan that is refused is staging's to say.
-            !matches!(
-                layouts::plan(machine.layouts, intent, name, adapter.as_ref(), install),
-                Ok(Planned::Nothing | Planned::Skipped(_))
-            )
-        },
+        &|install| layouts::write_in(machine.layouts, intent, name, adapter.as_ref(), install),
     );
     let started = configs(&pending);
     let installs = if pending.is_empty() {

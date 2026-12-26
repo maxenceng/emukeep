@@ -139,7 +139,8 @@ next launch with the same pads does not list them again). A sandbox that has not
 0.6 s after the launch began is given up: that is logged, the steps that need the pads go without
 them, and the emulator starts. `emukeep pads` waits as long as the sandbox needs and fills the same
 cache.
-Hooks are not counted. The log says how long it took (`ready to start after N ms`).
+Hooks are not counted, nor is a [first run](first-run.md): an emulator that has no config yet is
+started once before its first game, which takes a few seconds and at most about a minute. The log says how long it took (`ready to start after N ms`).
 
 ## ES-DE
 

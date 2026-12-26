@@ -4,8 +4,13 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
 
 use super::adapter::RunState;
+use crate::capped;
+
+/// How long `flatpak ps` may take; it answers in well under a second.
+const LISTING_WAIT: Duration = Duration::from_secs(10);
 
 /// What is running right now. A seam, so no test depends on a real process.
 pub trait ProcessList {
@@ -80,10 +85,10 @@ impl ProcessList for SystemProcesses {
     }
 
     fn flatpak_apps(&self) -> io::Result<Vec<String>> {
-        match Command::new("flatpak")
-            .args(["ps", "--columns=application"])
-            .output()
-        {
+        match capped::output(
+            Command::new("flatpak").args(["ps", "--columns=application"]),
+            LISTING_WAIT,
+        ) {
             Ok(output) if output.status.success() => {
                 Ok(parse_flatpak_ps(&String::from_utf8_lossy(&output.stdout)))
             }

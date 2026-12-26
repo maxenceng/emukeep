@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use crate::adapters::{Adapter, ProbeRecipe, StartCommand};
 
-pub use need::{Pending, needed};
+pub use need::{Pending, global_entries, needed};
 pub(super) use run::run;
 
 /// How long one first run may take, counted from the program's start.
@@ -42,15 +42,11 @@ pub trait FirstRun {
 
     /// Runs `run`, which makes one first run from its seeds to its clean-up, with the user's stop
     /// caught: a signal that ended emukeep in the middle would leave the seeds as a config.
-    fn guarded(&self, run: &mut dyn FnMut() -> Result<(), String>) -> Result<(), String> {
-        run()
-    }
+    fn guarded(&self, run: &mut dyn FnMut() -> Result<(), String>) -> Result<(), String>;
 
     /// Whether the user asked emukeep to stop during a first run, after which nothing more is
     /// applied.
-    fn interrupted(&self) -> bool {
-        false
-    }
+    fn interrupted(&self) -> bool;
 }
 
 /// What to start for `install` and how. The reason, when the target cannot be first-run.

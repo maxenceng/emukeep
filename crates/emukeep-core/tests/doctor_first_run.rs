@@ -23,7 +23,7 @@ fn examine(home: &str, name: &str, toml: &str, gamescope: Result<(), String>) ->
 fn apply_checks(report: &Report) -> &[Check] {
     match report.usage(Feature::Apply) {
         Usage::Used(checks) => checks,
-        other => panic!("apply is used: {other:?}"),
+        other => panic!("apply is used: {other:?}, {:?}", report.intent()),
     }
 }
 
@@ -164,4 +164,46 @@ fn every_emulator_never_run_is_admitted_to_apply() {
             report.admission(name)
         );
     }
+}
+
+#[test]
+fn a_layout_that_may_be_skipped_for_want_of_a_pad_never_stops_apply() {
+    let fixture = never_run("cemu-never-run", "cemu", "");
+    fixture.intent_file("emukeep.toml", "[layout.wiiu]\n");
+    let tools = Tools {
+        gamescope: Err("gamescope cannot be run: not found".to_owned()),
+        ..Tools::default()
+    };
+
+    let report = fixture.examine_update(&registry(&fixture), &tools);
+
+    let files = check(&report, "files of cemu");
+    assert_eq!(files.status, Status::Warning, "{files:?}");
+    assert!(
+        files.detail.contains("gamescope cannot be run"),
+        "{files:?}"
+    );
+    assert!(matches!(report.admission("cemu"), Admission::Go { .. }));
+}
+
+#[test]
+fn a_file_only_another_display_profile_writes_does_not_stop_a_first_run() {
+    let fixture = never_run(
+        "eden-never-run",
+        "demo",
+        "first_run = { command = [\"~/demo\"] }\n\
+         [paths]\n\"a.ini\" = { path = \"~/demo/a.ini\", format = \"ini\" }\n\
+         \"b.ini\" = { path = \"~/demo/b.ini\", format = \"ini\" }\n\
+         [\"a.ini\".S]\nk = 1\n",
+    );
+    fixture.intent_file(
+        "emukeep.toml",
+        "[profile.default]\n[profile.tv]\n[profile.tv.demo.\"b.ini\".S]\nk = 2\n",
+    );
+
+    let report = fixture.examine_update(&registry(&fixture), &Tools::default());
+
+    let files = check(&report, "files of demo");
+    assert_eq!(files.status, Status::Warning, "{files:?}");
+    assert!(!files.detail.contains("b.ini"), "{files:?}");
 }

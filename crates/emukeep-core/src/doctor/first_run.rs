@@ -14,6 +14,9 @@ pub(super) struct FirstRun {
     pub cause: Option<String>,
     /// The cause, when it is gamescope.
     pub without_gamescope: Option<String>,
+    /// Whether only a layout asks for them that `apply` skips when no pad is connected, so that
+    /// it may need none.
+    pub only_with_a_pad: bool,
 }
 
 impl FirstRun {
@@ -29,6 +32,9 @@ impl FirstRun {
         let pending = apply::needed(adapter, intent, name, installs, display, &|_| {
             apply::wants_layout(adapter, intent)
         });
+        let only_with_a_pad = !pending.is_empty()
+            && adapter.layout_needs_pad_id()
+            && apply::needed(adapter, intent, name, installs, display, &|_| false).is_empty();
         let mut cause = None;
         let mut without_gamescope = None;
         for one in &pending {
@@ -47,6 +53,7 @@ impl FirstRun {
             pending,
             cause,
             without_gamescope,
+            only_with_a_pad,
         }
     }
 

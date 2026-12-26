@@ -18,7 +18,7 @@ impl Loader<'_> {
         (key, value): (&Spanned<Cow<'_, str>>, &Spanned<DeValue<'_>>),
     ) {
         let name = key.get_ref().to_string();
-        // A named adapter that declares paths still knows its own first run.
+        // A named adapter that declares paths has a first run only when it says so itself.
         let generic = self
             .targets
             .get(target)

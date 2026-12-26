@@ -361,3 +361,41 @@ fn a_stop_is_caught_from_before_the_seeds_until_after_what_the_run_made_is_remov
     assert_eq!(*fake.around.borrow(), [false, false]);
     assert!(fake.started.borrow()[0].guarded);
 }
+
+/// What `writes` says of `eden`, never run, with `toml` as its intent.
+fn eden_writes(toml: &str) -> Result<emukeep_core::apply::Writes, String> {
+    let fixture = never_run("eden-never-run", "eden", toml);
+    fixture.intent_file("files/mods/Fresh/exefs/main.ips", "x");
+    let registry = registry(&fixture);
+    let report = fixture.examine_with(&registry);
+    let Gate::Go { intent, .. } = report.gate(Feature::Apply, Targets::Each) else {
+        panic!("the intent does not load: {:?}", report.intent());
+    };
+    writes(intent, &registry, &support::apply::NoLayouts, None, "eden")
+}
+
+#[test]
+fn content_of_a_target_never_run_is_never_left_out_of_what_apply_would_write() {
+    let why = eden_writes(&format!(
+        "{EDEN}[game.0100000000010000]\nplace = [\"mods/Fresh\"]\n"
+    ))
+    .expect_err("a backup made from it would miss the mod");
+
+    assert!(why.contains("run `emukeep apply eden` first"), "{why}");
+}
+
+#[test]
+fn a_games_own_file_is_among_what_apply_would_write_of_a_target_never_run() {
+    let writes = eden_writes(&format!(
+        "{EDEN}[game.0100000000010000.\"custom.ini\".Renderer]\nuse_vsync = 1\n"
+    ))
+    .expect("what it would write can be told");
+
+    assert!(
+        writes
+            .files
+            .iter()
+            .any(|path| path.ends_with("custom/0100000000010000.ini")),
+        "{writes:?}"
+    );
+}

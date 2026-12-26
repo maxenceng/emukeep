@@ -16,7 +16,8 @@ All three must hold:
 A target with a config is never started, and neither is one with nothing to write. A config that is
 a link leading nowhere, such as one on a card that is not in, is not a missing config.
 
-`emukeep apply --dry-run` starts nothing and says it would start the target once.
+`emukeep apply --dry-run` starts nothing and says it would start the target once. What it
+would then write is not listed, as there is no config to compare with yet.
 
 ## How
 
@@ -44,14 +45,16 @@ yourself:
   target with no `[first_run]`;
 - it ends without writing its config, or does not finish within the cap.
 
-A run that fails, times out or is stopped with Ctrl-C or SIGTERM removes the config files that did
+A run that fails, times out or is stopped (Ctrl-C, SIGTERM or a closed terminal) removes the config files that did
 not exist before it, so the next `apply` starts again. After a stop, no further target is applied.
 
 ## With `launch` and `update`
 
 [`launch`](launch.md) applies the target first, so the first game of a new install already has your
 settings. A failed first run is logged and the game still starts; stopping it with Ctrl-C starts no
-game. [`update`](update.md)'s `apply` after a promotion does the first run too.
+game. [`update`](update.md)'s `apply` after a promotion does the first run too. When your
+intent also has content or a layout for that emulator, `update` refuses it until you have run
+`apply`: it could not back up the files these would replace.
 
 ## With `doctor`
 
@@ -72,4 +75,6 @@ first_run = { flatpak = "org.ppsspp.PPSSPP" }
 "ppsspp.ini" = { path = "~/.var/app/org.ppsspp.PPSSPP/config/ppsspp/PSP/SYSTEM/ppsspp.ini", format = "ini" }
 ```
 
-It runs in the nested display, with no Wayland session to reach, and is done once every file your intent writes exists.
+It runs in the nested display, with no Wayland session to reach, and is done once
+every file your intent writes exists. An emulator that writes them only when it closes is not
+supported: it reaches the cap and is refused, so start it once yourself.

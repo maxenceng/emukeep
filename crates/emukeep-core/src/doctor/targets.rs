@@ -8,7 +8,9 @@ use std::collections::BTreeSet;
 use super::first_run::FirstRun;
 use super::{Check, Machine, Status, translations};
 use crate::adapters::{Adapter, AdapterError, Install, InstallKind, RunState};
-use crate::intent::{Intent, Scope};
+use crate::apply;
+use crate::display::Matched;
+use crate::intent::Intent;
 
 /// The checks of every target; `None` when the intent names no target.
 pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check>> {
@@ -53,7 +55,14 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check
         }
         let target_checks = [
             Some(installs_check(name, adapter.as_ref(), &installs)),
-            files_check(name, adapter.as_ref(), &installs, intent, &first_run),
+            files_check(
+                name,
+                adapter.as_ref(),
+                &installs,
+                intent,
+                display.as_ref(),
+                &first_run,
+            ),
             translations::check(name, adapter.as_ref(), &installs, intent),
             entries_check(name, adapter.as_ref(), &installs, intent),
             other_config_check(name, adapter.as_ref(), &installs),
@@ -79,13 +88,13 @@ fn files_check(
     adapter: &dyn Adapter,
     installs: &[Install],
     intent: &Intent,
+    display: Option<&Matched>,
     first_run: &FirstRun,
 ) -> Option<Check> {
-    let files: BTreeSet<&str> = intent
-        .entries()
-        .iter()
-        // A game's own file is made when it is written, so it need not be there.
-        .filter(|entry| entry.target == name && !matches!(entry.scope, Scope::Game { .. }))
+    // A game's own file is made when it is written, so it need not be there, and another
+    // profile's entries are not written now.
+    let files: BTreeSet<&str> = apply::global_entries(intent, name, display)
+        .into_iter()
         .map(|entry| entry.key.file.as_str())
         .collect();
     if installs.is_empty() || (files.is_empty() && first_run.pending.is_empty()) {
@@ -139,6 +148,13 @@ fn files_check(
                 Status::Warning,
                 format!("{found}; apply will start {name} once to create its config"),
             ),
+            // `apply` knows the pads, and refuses it when one is there.
+            Some(why) if first_run.only_with_a_pad => Check::new(
+                check,
+                Status::Warning,
+                format!("{found}, so no layout can be written: {why}"),
+            )
+            .fix(fix),
             Some(why) => Check::new(check, Status::Missing, format!("{found}; {why}")).fix(fix),
         });
     }

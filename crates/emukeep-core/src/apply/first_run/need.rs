@@ -96,7 +96,7 @@ pub(super) fn there(path: &Path) -> bool {
 }
 
 /// The native entries written whatever the game: the global ones and the matched profile's.
-fn global_entries<'a>(
+pub fn global_entries<'a>(
     intent: &'a Intent,
     name: &str,
     display: Option<&Matched>,
