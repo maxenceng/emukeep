@@ -15,6 +15,8 @@ fn files(emukeep: &str, cemu: &str) -> Result<Intent, Vec<String>> {
         std::fs::create_dir_all(path.parent().expect("a parent")).expect("create a dir");
         std::fs::write(path, text).expect("write an intent file");
     }
+    // Dolphin renders the gamecube layout the tests set beside this emulator's own.
+    std::fs::write(dir.path().join("emulators/dolphin.toml"), "").expect("write dolphin.toml");
     let registry = AdapterRegistry::new(Path::new("/path/to/home"));
     load(dir.path(), &registry)
         .map_err(|problems| problems.iter().map(ToString::to_string).collect())
@@ -220,7 +222,7 @@ fn a_native_entry_on_a_binding_a_layout_owns_is_refused_at_load_and_a_per_game_o
     .expect_err("refused");
     assert!(scoped[0].contains("written by layout `wiiu`"), "{scoped:?}");
     // Another system's layout does not own it.
-    assert!(files("[layout.switch]\na = \"south\"\n", binding).is_ok());
+    assert!(files("[layout.gamecube]\na = \"south\"\n", binding).is_ok());
     // A per-game entry on the profile selector wins over the layout.
     let per_game =
         "[game.00050000101c9500.\"gameProfile.ini\".Controller]\ncontroller1 = \"Deck-P1\"\n";

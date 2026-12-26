@@ -27,7 +27,12 @@ quit = ["back", "start"]
 `[layout.<system>]` is accepted for `gamecube`, `wii` (Remote, Nunchuk and Classic Controller),
 `wiiu`, `switch`, `3ds`, `ps1`, `ps2` and `retropad` (RetroArch). An unknown system, control,
 element or family, or a game id the emulator would not take, is refused when the intent loads, and
-the message lists the valid ones. Elements are SDL3's positional names: `south`, `east`, `west`,
+the message lists the valid ones. A layout also needs an emulator that renders its system declared
+by a file under `emulators/` (an empty one will do): Dolphin for `gamecube` and `wii`, Cemu for
+`wiiu`, Eden or Ryubing for `switch`, Azahar for `3ds`, DuckStation for `ps1`, PCSX2 for `ps2`
+and RetroArch for `retropad`. Otherwise nothing would write it, and it is refused when the intent
+loads, naming the emulators that would. A generic target such as RPCS3 renders no layout.
+Elements are SDL3's positional names: `south`, `east`, `west`,
 `north`, `dpad_up` ..., `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `back`, `start`, `guide`, `misc1`,
 `paddle1` ... `paddle4`, `touchpad`, `left_stick`, `right_stick` and a direction of either stick.
 

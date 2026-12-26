@@ -216,6 +216,15 @@ impl TargetCatalog for AdapterRegistry {
         }
     }
 
+    fn layout_renderers(&self, system: &str) -> Option<Vec<&'static str>> {
+        Some(
+            layout_targets(system)
+                .into_iter()
+                .map(|(target, _)| target)
+                .collect(),
+        )
+    }
+
     fn layout_game_id_problem(&self, system: &str, id: &str) -> Option<String> {
         let mut problems = Vec::new();
         for (target, _) in layout_targets(system) {
