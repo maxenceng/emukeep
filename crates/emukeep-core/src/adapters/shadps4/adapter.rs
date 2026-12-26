@@ -73,16 +73,18 @@ impl Adapter for Shadps4Adapter {
         if found.is_none() && !self.declared.declares_anything() {
             return Vec::new();
         }
+        // A declared start wins, and then the install is the declared one: its kind says what
+        // is started, not where the patches were found.
+        let (kind, start) = match (self.declared.start(), found) {
+            (Some(start), _) => (InstallKind::Declared, Some(start)),
+            (None, Some(install)) => (install.kind, Some(install.start())),
+            (None, None) => (InstallKind::Declared, None),
+        };
         vec![Install {
-            kind: found
-                .as_ref()
-                .map_or(InstallKind::Declared, |install| install.kind),
+            kind,
             version: None,
             files: self.declared.files(),
-            start: self
-                .declared
-                .start()
-                .or_else(|| found.map(|install| install.start())),
+            start,
         }]
     }
 

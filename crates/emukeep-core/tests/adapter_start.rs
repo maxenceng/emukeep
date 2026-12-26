@@ -192,6 +192,30 @@ fn a_generic_target_that_names_no_command_has_nothing_to_start() {
 }
 
 #[test]
+fn a_declared_command_beside_a_found_appimage_is_the_declared_install_it_starts() {
+    let home = tempfile::tempdir().expect("temp home");
+    let image = home.path().join("Applications/rpcs3.AppImage");
+    fs::create_dir_all(image.parent().expect("a parent")).expect("dirs");
+    fs::write(&image, "").expect("the AppImage stand-in");
+    let target = generic("start = [\"~/portable/rpcs3\"]\n");
+    let registry = AdapterRegistry::new(home.path());
+
+    let found = registry
+        .adapter("rpcs3", &target)
+        .expect("an adapter")
+        .installs();
+
+    assert_eq!(found[0].kind, InstallKind::Declared);
+    assert_eq!(
+        found[0].start,
+        Some(StartCommand::Program {
+            program: home.path().join("portable/rpcs3"),
+            args: Vec::new(),
+        })
+    );
+}
+
+#[test]
 fn only_cemu_and_azahar_have_no_controller_quit_hotkey_and_need_the_quit_combo() {
     let home = tempfile::tempdir().expect("temp dir");
     let mut needing = Vec::new();
