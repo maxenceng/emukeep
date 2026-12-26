@@ -131,7 +131,8 @@ struct Loader<'a> {
     catalog: &'a dyn TargetCatalog,
     problems: Vec<Problem>,
     targets: BTreeMap<String, Target>,
-    /// Emulator files that did not parse: other files naming them are not refused for it.
+    /// Emulator files that did not parse or were refused: other files naming them are not refused
+    /// for it.
     broken_targets: BTreeSet<String>,
     /// Generic files declared in a refused [paths] entry: entries naming them are not refused for it.
     broken_paths: BTreeSet<(String, String)>,

@@ -216,11 +216,11 @@ impl TargetCatalog for AdapterRegistry {
         }
     }
 
-    fn layout_renderers(&self, system: &str) -> Option<Vec<&'static str>> {
+    fn layout_renderers(&self, system: &str) -> Option<Vec<String>> {
         Some(
             layout_targets(system)
                 .into_iter()
-                .map(|(target, _)| target)
+                .map(|(target, _)| target.to_owned())
                 .collect(),
         )
     }

@@ -57,27 +57,35 @@ impl Loader<'_> {
     }
 
     /// A layout is refused when none of the intent's targets renders its system: nothing would
-    /// write it. An emulator file that did not parse counts as declared, so its syntax errors are
-    /// not echoed here.
+    /// write it. An emulator file that did not parse or was refused counts as declared, so its own
+    /// problem is not echoed here.
     pub(super) fn check_layout_renderers(&mut self) {
         let mut found = Vec::new();
         for layout in &self.layouts {
             let Some(renderers) = self.catalog.layout_renderers(&layout.system) else {
                 continue;
             };
-            let declared = renderers.iter().any(|target| {
-                self.targets.contains_key(*target) || self.broken_targets.contains(*target)
+            let in_intent = renderers.iter().any(|target| {
+                self.targets.contains_key(target.as_str())
+                    || self.broken_targets.contains(target.as_str())
             });
-            if !declared {
-                found.push((
-                    layout.at.clone(),
-                    format!(
-                        "no declared emulator renders layout `{}`: add a file under emulators/ for {}",
-                        layout.system,
-                        renderers.join(" or ")
-                    ),
-                ));
+            if in_intent {
+                continue;
             }
+            let message = if renderers.is_empty() {
+                format!(
+                    "no emulator emukeep knows renders layout `{}`",
+                    layout.system
+                )
+            } else {
+                format!(
+                    "no emulator in the intent renders layout `{}`: add a file under emulators/ \
+                     for {}",
+                    layout.system,
+                    renderers.join(" or ")
+                )
+            };
+            found.push((layout.at.clone(), message));
         }
         for (at, message) in found {
             self.problem(at, message);

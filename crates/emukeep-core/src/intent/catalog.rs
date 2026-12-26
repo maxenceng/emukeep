@@ -66,7 +66,7 @@ pub trait TargetCatalog {
     /// The targets that render a layout of `system`, by the names the intent gives them. The loader
     /// refuses a layout none of the intent's targets is one of, since nothing would write it.
     /// `None` for a catalog that does not say, and the loader then takes every layout.
-    fn layout_renderers(&self, _system: &str) -> Option<Vec<&'static str>> {
+    fn layout_renderers(&self, _system: &str) -> Option<Vec<String>> {
         None
     }
 
