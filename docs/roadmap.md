@@ -22,7 +22,8 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
   `emukeep update` and rollback.
 - Done: phase 7, import and multi-disc: #58 `merge-discs`, #59 `import` core, #60 Switch, #61
   PS3, #62 PS4 and #63 Wii U.
-- Next: phase 8, finish. Its build tickets #48–#50, #70, #75 and #76 are drafts.
+- In progress: phase 8, finish. #48 `emukeep prune` is done; #49, #50, #70, #75 and #76 are
+  drafts.
 
 ## Phase 0: import design (done)
 
@@ -94,7 +95,7 @@ scripts and padquit can be deleted.
 
 ## Phase 8: finish
 
-- [ ] #48 `emukeep prune`
+- [x] #48 `emukeep prune`
 - [ ] #70 refuse layouts for an emulated system no adapter knows
 - [ ] #75 enable RPCS3 and shadPS4 patches
 - [ ] #76 open emulators for configuration so their config files exist
