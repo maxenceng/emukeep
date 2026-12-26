@@ -14,8 +14,15 @@ or `.rmp`, not a stack; Ryubing loads a game's `Config.json` whole.
 ## Decision
 
 - **Each adapter says what lies under a per-game file** (`Adapter::per_game_files`), and `apply`
-  plans from those values and the intent's pinned keys. A fallback it cannot know (a built-in
-  default it does not hold) keeps the key.
+  plans from those values and the intent's pinned keys. The adapter walks its emulator's layers and
+  hands over the value each key reads without the file (or, for a file read whole, whether it
+  equals the next one), not the layers themselves: the walk (Dolphin's revisions, Qt's
+  `use_global`, RetroArch's first match, which sections skip a layer) is the emulator's rule. A
+  fallback it cannot know (a built-in default it does not hold) keeps the key.
+- **Sections an emulator reads from one file alone are kept.** DuckStation's controller sections
+  (`[ControllerPorts]`, `[Pad<n>]`, `[InputSources]`, `[Hotkeys]`) come from the profile, the game's
+  file or `settings.ini`, never layered, so a game's own controller key is read from nothing else;
+  PCSX2's hotkeys leave the input profile out unless it sets `UseProfileHotkeyBindings`.
 - **Cemu** judges a game profile against compiled-in built-in values, and keeps an emptied profile
   when Cemu ships one for the title or that cannot be told, as deleting it would make Cemu read the
   shipped one.

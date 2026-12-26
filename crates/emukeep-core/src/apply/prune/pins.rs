@@ -53,21 +53,8 @@ impl<'a> Pins<'a> {
         });
         entries
             || self.semantic.iter().any(|(keys, games)| {
-                keys.iter().any(|other| {
-                    same_key(other)
-                        && match games {
-                            // A layout written for a game puts its keys in that game's file,
-                            // whichever logical file the adapter names them in for the global
-                            // layout (RetroArch writes `retroarch.cfg`'s keys into a game's
-                            // override), so any file of the game is pinned.
-                            Some(games) => file
-                                .reach
-                                .iter()
-                                .filter_map(|reach| reach.game.as_ref())
-                                .any(|game| games.contains(game)),
-                            None => file.reach.iter().any(|reach| reach.file == other.file),
-                        }
-                })
+                keys.iter()
+                    .any(|other| same_key(other) && semantic_in(file, other, games.as_deref()))
             })
     }
 
@@ -76,6 +63,25 @@ impl<'a> Pins<'a> {
         self.entries
             .iter()
             .any(|entry| reaches(&file.reach, &entry.key.file, &entry.scope))
+            || self.semantic.iter().any(|(keys, games)| {
+                keys.iter()
+                    .any(|other| semantic_in(file, other, games.as_deref()))
+            })
+    }
+}
+
+/// Whether a semantic entry's key `other` lands in `file`. A layout written for a game puts its
+/// keys in that game's file, whichever logical file the adapter names them in for the global
+/// layout (RetroArch writes `retroarch.cfg`'s keys into a game's override), so any file of the
+/// game holds them. An entry for every game lands only in the logical file it names.
+fn semantic_in(file: &GameFile, other: &NativeKey, games: Option<&[String]>) -> bool {
+    match games {
+        Some(games) => file
+            .reach
+            .iter()
+            .filter_map(|reach| reach.game.as_ref())
+            .any(|game| games.contains(game)),
+        None => file.reach.iter().any(|reach| reach.file == other.file),
     }
 }
 

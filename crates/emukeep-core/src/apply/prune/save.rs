@@ -27,10 +27,13 @@ pub(super) fn save(
     backups.keep(target, &paths).map_err(|why| {
         Unsaved::Refused(format!("nothing was changed, as the backup failed: {why}"))
     })?;
-    // The bytes of each file, taken before the first change, put a failed run back.
+    // The bytes of each file, taken before the first change, put a failed run back. A save
+    // writes through a link, but a deletion removes the link itself, so that one is kept too.
     let mut before: Vec<Backup> = Vec::new();
-    for path in &paths {
-        before.push(restore::backup(path, false).map_err(Unsaved::Refused)?);
+    for done in changing {
+        before.push(
+            restore::backup(&done.outcome.path, done.outcome.deleted).map_err(Unsaved::Refused)?,
+        );
     }
     for (at, done) in changing.iter().enumerate() {
         let result = if done.outcome.deleted {

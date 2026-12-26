@@ -294,3 +294,28 @@ fn the_folder_of_prune_backups_is_no_run_and_is_never_pruned_or_counted() {
         "it is no run to roll back to"
     );
 }
+
+#[test]
+fn a_prune_run_names_the_folder_its_backup_fills_and_two_in_one_second_do_not_share_one() {
+    let home = tempfile::tempdir().expect("home");
+    let file = home.path().join("settings.ini");
+    fs::write(&file, b"x").expect("file");
+    let store = Store::at(&home.path().join("state"));
+    let now = 1_798_365_600;
+
+    let first = store.prune_run(now);
+    Backup::take(
+        &store,
+        &first.run,
+        "dolphin",
+        "2609",
+        std::slice::from_ref(&file),
+        &[],
+    )
+    .expect("taken");
+    assert!(first.folder.join("dolphin/manifest.toml").is_file());
+
+    let second = store.prune_run(now);
+    assert_ne!(second.folder, first.folder);
+    assert_eq!(second.folder.parent(), first.folder.parent());
+}

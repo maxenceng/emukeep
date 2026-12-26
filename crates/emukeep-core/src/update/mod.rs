@@ -24,10 +24,10 @@ pub use flatpak::{Flatpak, Lookup, REMOTE, Remote};
 pub use judge::{Class, Facts, ReadBack, judge};
 pub use ports::{Clock, Display, Exit, Launch, Launcher, Running, Watch, Watcher};
 pub use promote::{
-    Age, BACKUPS_KEPT, Backup, Done, Followed, Installed, InstalledBuild, Outcome, PRUNE_BACKUPS,
-    Promotable, SCHEDULE_DAYS, Schedule, Store, UNKNOWN, UpdateMachine, UpdateReport,
-    UpdateRequest, UpdateSteps, age, followed, install_timer, promote_program, restore_program,
-    rollback, run_name, update_all,
+    Age, BACKUPS_KEPT, Backup, Done, Followed, Installed, InstalledBuild, Outcome, Promotable,
+    PruneRun, SCHEDULE_DAYS, Schedule, Store, UNKNOWN, UpdateMachine, UpdateReport, UpdateRequest,
+    UpdateSteps, age, followed, install_timer, promote_program, restore_program, rollback,
+    update_all,
 };
 pub use report::{Added, Builds, Judged, Report, SCHEMA_VERSION, Verdict};
 pub use run::{Ports, Ran, execute};

@@ -3,6 +3,7 @@
 
 mod support;
 
+use emukeep_core::apply::Status;
 use emukeep_core::apply::prune::{Report, Whole};
 use support::apply::{machine, registry};
 use support::doctor::Fixture;
@@ -304,4 +305,16 @@ fn a_remap_of_a_core_with_no_folder_in_the_config_folder_is_judged_too() {
             .join(at("config/remaps/OnlyRemaps/OnlyRemaps.rmp"))
             .exists()
     );
+}
+
+#[test]
+fn a_retroarch_cfg_that_cannot_be_read_refuses_the_target_rather_than_skipping_it() {
+    let fixture = machine("retroarch-native", "retroarch", "");
+    let cfg = fixture.home.path().join(at("retroarch.cfg"));
+    std::fs::remove_file(&cfg).unwrap();
+    // A folder in its place cannot be read as a file, unlike one that is not there.
+    std::fs::create_dir(&cfg).unwrap();
+
+    let report = go(&fixture, false);
+    assert_eq!(report.targets[0].status, Status::Refused, "{report:?}");
 }

@@ -3,8 +3,7 @@
 
 use super::outcome::{FileOutcome, Missing, Redundant, Whole};
 use super::pins::Pins;
-use crate::adapters::{GameFile, Keys, Reading, WhenEmpty, Whole as Read};
-use crate::intent::Value;
+use crate::adapters::{GameFile, Keys, Reading, WhenEmpty, Whole as Read, same_value};
 
 /// A file judged: what is found, and the keys to remove from it.
 pub(super) struct Judged {
@@ -59,7 +58,7 @@ fn keyed_file(
             continue;
         }
         if let crate::adapters::Fallback::Reads(below) = &held.fallback
-            && same(below, &held.value)
+            && same_value(below, &held.value)
         {
             outcome.redundant.push(Redundant {
                 key: held.key.clone(),
@@ -96,14 +95,4 @@ fn keyed_file(
         }
     }
     Ok(())
-}
-
-/// Whether two values are one: `1` and `1.0` are the same number.
-fn same(a: &Value, b: &Value) -> bool {
-    match (a, b) {
-        (Value::Integer(i), Value::Float(f)) | (Value::Float(f), Value::Integer(i)) => {
-            (*i as f64) == *f
-        }
-        _ => a == b,
-    }
 }

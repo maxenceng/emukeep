@@ -8,7 +8,7 @@
 //! `[Controls] PadProfileN`, `GBAProfileN` and `WiimoteProfileN` name a profile Dolphin reads
 //! from `Config/Profiles/<kind>/<name>.ini` and reports as missing in a dialog when it is not.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::{AdapterError, DolphinAdapter, Install, game, keys::GAME_FILE};
 use crate::adapters::codec::{self, Codec, Format};
@@ -237,11 +237,15 @@ fn judge(
             let Some(Value::String(name)) = file.get(&native)? else {
                 continue;
             };
-            let looked_in = config.map(|config| config.join("Profiles").join(kind));
-            let looked_in = looked_in.unwrap_or_else(|| PathBuf::from("Profiles").join(kind));
+            // Without the config folder, whether the profile is there cannot be told, so the key
+            // is neither a missing reference nor judged as a setting.
+            let Some(config) = config else {
+                continue;
+            };
+            let looked_in = config.join("Profiles").join(kind);
             references.push(Reference {
                 key: native,
-                exists: config.is_some() && looked_in.join(format!("{name}.ini")).exists(),
+                exists: looked_in.join(format!("{name}.ini")).exists(),
                 profile: name,
                 looked_in,
             });

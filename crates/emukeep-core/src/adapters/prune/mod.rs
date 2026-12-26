@@ -23,7 +23,8 @@ pub struct PerGame {
 
 /// A per-game file of a target, opened, with what is needed to judge it.
 pub struct GameFile {
-    /// The game, by the native id its file is named after, for a person to read.
+    /// What the file is for, for a person to read: the game, by the native id its file is named
+    /// after, or for a RetroArch override above a game's, its content folder or its core.
     pub game: String,
     /// The ways an intent entry can name this file; see [`Reach`].
     pub reach: Vec<Reach>,
@@ -108,7 +109,7 @@ use std::path::Path;
 
 mod ini;
 mod qt;
-pub(super) use ini::{IniGames, ini_games};
+pub(super) use ini::{IniGames, Section, ini_games};
 pub(super) use qt::{QtGames, qt_games};
 
 use super::adapter::{AdapterError, read_file};
@@ -160,9 +161,24 @@ pub(super) fn same_settings(
         return Ok(false);
     }
     for key in &mine {
-        if one.get(key)? != other.get(key)? {
+        let same = match (one.get(key)?, other.get(key)?) {
+            (Some(a), Some(b)) => same_value(&a, &b),
+            (a, b) => a == b,
+        };
+        if !same {
             return Ok(false);
         }
     }
     Ok(true)
+}
+
+/// Whether the emulator reads two values as one: `1` and `1.0` are the same number. Both a key
+/// judged against the layer under it and a file judged whole against the next one compare by it.
+pub fn same_value(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Integer(i), Value::Float(f)) | (Value::Float(f), Value::Integer(i)) => {
+            (*i as f64) == *f
+        }
+        _ => a == b,
+    }
 }

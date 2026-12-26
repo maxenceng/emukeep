@@ -115,3 +115,31 @@ fn a_key_the_intent_sets_for_the_game_is_pinned() {
 
     assert_eq!(redundant(&dry(&fixture)), Vec::<String>::new());
 }
+
+#[test]
+fn a_hotkey_is_judged_against_pcsx2_ini_with_the_profile_left_out() {
+    let fixture = machine("pcsx2-native", "pcsx2", "");
+    // PCSX2.ini holds `ShutdownVM = SDL-0/Back & SDL-0/Start`. The profile's hotkeys are not read
+    // unless it sets `UseProfileHotkeyBindings`, so the game's key equal to the profile's is kept
+    // and the one equal to PCSX2.ini's is redundant.
+    write(
+        &fixture,
+        PROFILE,
+        "[Hotkeys]\nShutdownVM = Keyboard/Escape\nToggleTurbo = Keyboard/T\n",
+    );
+    write(
+        &fixture,
+        GAME,
+        "[EmuCore]\nInputProfileName = Handheld\n\
+         [Hotkeys]\nShutdownVM = SDL-0/Back & SDL-0/Start\nToggleTurbo = Keyboard/T\n",
+    );
+    assert_eq!(redundant(&dry(&fixture)), ["Hotkeys.ShutdownVM"]);
+
+    // With the profile's own hotkeys on, they are read from the profile alone.
+    write(
+        &fixture,
+        PROFILE,
+        "[Pad]\nUseProfileHotkeyBindings = true\n[Hotkeys]\nShutdownVM = Keyboard/Escape\n",
+    );
+    assert_eq!(redundant(&dry(&fixture)), Vec::<String>::new());
+}

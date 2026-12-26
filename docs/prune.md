@@ -34,6 +34,11 @@ targets, EmuDeck and ES-DE have no per-game files and are skipped, with that sai
 PCSX2's and DuckStation's game databases are applied after the settings are read, so they are no
 layer under the game's file.
 
+Controller settings do not always follow those layers. DuckStation reads its pad types, bindings,
+multitap, input sources and hotkeys from one file alone (the profile, the game's file or
+`settings.ini`), so a game's own controller key is always kept. PCSX2 reads hotkeys from the game's
+file over `PCSX2.ini`, leaving the profile out unless the profile sets `UseProfileHotkeyBindings`.
+
 ### Eden's profile name
 
 In a game's own config Eden does not load the profile a `player_N_profile_name` names: the name is

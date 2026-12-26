@@ -93,6 +93,7 @@ pub use probe_stage::{ProbedEntry, StagedConfig, StagedProbe, stage_for_probe};
 pub use process::{ProcessList, SystemProcesses};
 pub use prune::{
     Fallback, GameFile, Keys, Override, PerGame, Reach, Reading, Reference, WhenEmpty, Whole,
+    same_value,
 };
 pub use refusal::running_refusal;
 pub use registry::AdapterRegistry;

@@ -32,6 +32,21 @@ pub(crate) struct IniGames<'a> {
     /// Where a game's file says it keeps its own controller settings instead, which switches the
     /// profile off.
     pub own_controls_key: Option<(&'a str, &'a str)>,
+    /// How the emulator reads a section's keys, given the text of the profile the game names (when
+    /// it is a layer).
+    pub section: fn(&str, Option<&str>) -> Section,
+}
+
+/// How the emulator reads the keys of one section of a game's file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Section {
+    /// Through the layers: the game's file, the input profile, the base config.
+    Layered,
+    /// The game's file over the base config, with the input profile left out.
+    OverBase,
+    /// From one file alone, picked by a setting, never layered: a key the game's file holds is
+    /// read from nothing else when that file is the one picked, so no layer judges it.
+    OneFile(&'static str),
 }
 
 /// The per-game files of `games`, each judged against the profile it names and the base config.
@@ -123,7 +138,11 @@ fn keys_of(
         let (Some(value), true) = (values.pop(), values.is_empty()) else {
             continue;
         };
-        let fallback = fallback(read, section, &key.key, [profile_text.as_deref(), base]);
+        let fallback = match (games.section)(section, profile_text.as_deref()) {
+            Section::Layered => fallback(read, section, &key.key, [profile_text.as_deref(), base]),
+            Section::OverBase => fallback(read, section, &key.key, [None, base]),
+            Section::OneFile(why) => Fallback::Unknown(why.to_owned()),
+        };
         overrides.push(Override {
             key: NativeKey::new(games.logical, Some(section), &key.key),
             value: infer_value(&value),

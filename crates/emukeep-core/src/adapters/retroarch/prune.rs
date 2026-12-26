@@ -29,13 +29,18 @@ const GLOBAL_OPTIONS: &str = "retroarch-core-options.cfg";
 
 impl RetroArchAdapter {
     pub(super) fn prune_files(&self, install: &Install) -> Result<Option<PerGame>, AdapterError> {
-        let Ok(setup) = self.setup(install) else {
+        let Some(location) = self.location(install) else {
             return Ok(None);
         };
-        let Ok(config) = setup.folders.config().map(Path::to_owned) else {
-            return Ok(None);
-        };
-        let main_text = text_if_there(&self.name, CONFIG, &setup.location.cfg)?;
+        // A retroarch.cfg that is not there is RetroArch's defaults, whose folders still hold
+        // what it wrote; one that cannot be read refuses the target, since its folders and flags
+        // decide what is read.
+        let main_text = text_if_there(&self.name, CONFIG, &location.cfg)?;
+        let folders = location.folders(main_text.as_deref().unwrap_or_default());
+        let config = folders
+            .config()
+            .map(Path::to_owned)
+            .map_err(|why| self.refused(CONFIG, why))?;
         let main = main_text
             .as_deref()
             .map(|text| codec::open(Format::RetroArchCfg, CONFIG, text))
@@ -51,12 +56,11 @@ impl RetroArchAdapter {
             options_read: flag("game_specific_options") == Some(true)
                 && flag("global_core_options") != Some(true),
             remaps_by_controller: flag("input_remap_sort_by_controller_enable") == Some(true),
-            global_options: setup.location.cfg.with_file_name(GLOBAL_OPTIONS),
+            global_options: location.cfg.with_file_name(GLOBAL_OPTIONS),
         };
         let mut found = PerGame::default();
         // A core can have only remaps, in a folder of the remaps folder.
-        let remaps_root = setup
-            .folders
+        let remaps_root = folders
             .of("x", Kind::Rmp)
             .ok()
             .and_then(|folder| folder.parent().map(Path::to_owned));
@@ -75,8 +79,7 @@ impl RetroArchAdapter {
         for name in cores {
             world.overrides(&name, &config.join(&name), &mut found)?;
             world.whole(&name, Kind::Opt, &config.join(&name), &mut found)?;
-            let remaps = setup
-                .folders
+            let remaps = folders
                 .of(&name, Kind::Rmp)
                 .map_err(|why| self.refused(&name, why))?;
             world.whole(&name, Kind::Rmp, &remaps, &mut found)?;

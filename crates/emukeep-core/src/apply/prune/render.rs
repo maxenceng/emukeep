@@ -55,7 +55,7 @@ fn status_label(status: Status, apply: bool) -> &'static str {
 
 fn file_text(out: &mut String, file: &FileOutcome, apply: bool) {
     let verb = if apply { "removed" } else { "would remove" };
-    let _ = writeln!(out, "  {} (game {})", file.path.display(), file.game);
+    let _ = writeln!(out, "  {} (for {})", file.path.display(), file.game);
     for redundant in &file.redundant {
         let _ = writeln!(
             out,

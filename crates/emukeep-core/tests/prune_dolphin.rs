@@ -311,3 +311,46 @@ fn apply_refuses_a_running_emulator_but_a_dry_run_works() {
     assert!(!applied.succeeded());
     assert_eq!(fixture.home.read(GAME), "[Core]\nCPUThread = True\n");
 }
+
+#[test]
+fn a_deleted_file_kept_as_a_link_is_put_back_as_the_link_when_a_later_change_fails() {
+    use std::os::unix::fs::symlink;
+    let fixture = machine("dolphin-native", "dolphin", "");
+    let home = fixture.home.path();
+    let settings = home.join(".local/share/dolphin-emu/GameSettings");
+    fs::create_dir_all(&settings).unwrap();
+    // The first game's file is a link to a card; with no key left it is deleted.
+    write(&fixture, "sd/GAAE01.ini", "[Core]\nCPUThread = True\n");
+    symlink(home.join("sd/GAAE01.ini"), settings.join("GAAE01.ini")).unwrap();
+    // The second is saved through its link into a folder that cannot be written, so it fails.
+    write(
+        &fixture,
+        "ro/GZZE01.ini",
+        "[Core]\nCPUThread = True\nMMU = True\n",
+    );
+    symlink(home.join("ro/GZZE01.ini"), settings.join("GZZE01.ini")).unwrap();
+    emukeep_testkit::close_folder(&home.join("ro"));
+
+    let report = run(
+        &fixture,
+        &registry(&fixture),
+        &["dolphin"],
+        true,
+        &kept(&fixture),
+    );
+    emukeep_testkit::reopen_folder(&home.join("ro"));
+
+    assert_eq!(report.targets[0].status, Status::Failed, "{report:?}");
+    let first = settings.join("GAAE01.ini");
+    assert!(
+        fs::symlink_metadata(&first)
+            .unwrap()
+            .file_type()
+            .is_symlink(),
+        "the link was put back as a plain file"
+    );
+    assert_eq!(
+        fixture.home.read("sd/GAAE01.ini"),
+        "[Core]\nCPUThread = True\n"
+    );
+}

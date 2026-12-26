@@ -66,3 +66,37 @@ fn a_game_file_the_intent_sets_a_key_in_is_kept() {
 
     assert!(fixture.home.path().join(GAME).exists());
 }
+
+#[test]
+fn a_game_file_a_layout_for_the_game_writes_is_kept_even_when_equal_to_the_global_config() {
+    let fixture = machine("ryubing-native", "ryubing", "");
+    fixture.intent_file(
+        "emukeep.toml",
+        "[layout.switch]\n[layout.switch.game.01007300020fa000]\na = \"south\"\n",
+    );
+    let global = fixture.home.read(GLOBAL);
+    write(&fixture, GAME, &global);
+    write(&fixture, OTHER, &global);
+
+    go(&fixture, true);
+
+    // The layout writes its bindings into this game's file, so it is the game's own.
+    assert!(fixture.home.path().join(GAME).exists());
+    assert!(!fixture.home.path().join(OTHER).exists());
+}
+
+#[test]
+fn a_whole_number_written_with_a_point_is_the_same_value() {
+    let fixture = machine("ryubing-native", "ryubing", "");
+    let global = fixture.home.read(GLOBAL);
+    assert!(global.contains("\"audio_volume\": 1,"));
+    write(
+        &fixture,
+        GAME,
+        &global.replace("\"audio_volume\": 1,", "\"audio_volume\": 1.0,"),
+    );
+
+    go(&fixture, true);
+
+    assert!(!fixture.home.path().join(GAME).exists());
+}

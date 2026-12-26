@@ -10,7 +10,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use emukeep_core::adapters::SystemProcesses;
 use emukeep_core::apply::prune::{self, Backups, Machine, Request};
 use emukeep_core::doctor::{Feature, Report, Targets};
-use emukeep_core::update::{Backup, PRUNE_BACKUPS, Store, UNKNOWN, run_name};
+use emukeep_core::update::{Backup, PruneRun, Store, UNKNOWN};
 
 use crate::{gate, host, paths, registry};
 
@@ -36,24 +36,8 @@ impl StoreBackups {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_secs());
-        let base = run_name(now);
-        let parent = store.backups().join(PRUNE_BACKUPS);
-        // Two runs in one second do not share a folder.
-        let name = (0..)
-            .map(|at| {
-                if at == 0 {
-                    base.clone()
-                } else {
-                    format!("{base}-{at}")
-                }
-            })
-            .find(|name| !parent.join(name).exists())
-            .unwrap_or(base);
-        Self {
-            folder: parent.join(&name),
-            run: format!("{PRUNE_BACKUPS}/{name}"),
-            store,
-        }
+        let PruneRun { run, folder } = store.prune_run(now);
+        Self { store, run, folder }
     }
 }
 

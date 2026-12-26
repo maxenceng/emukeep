@@ -95,3 +95,19 @@ fn the_profile_is_a_layer_unless_the_game_keeps_its_own_controls() {
     // The profile is not read then.
     assert_eq!(redundant(&dry(&fixture)), ["GPU.ResolutionScale"]);
 }
+
+#[test]
+fn a_controller_key_is_kept_even_when_it_equals_settings_inis() {
+    let fixture = machine("duckstation-native", "duckstation", "");
+    // settings.ini holds the same pad and hotkey; with its own controls the game reads them from
+    // its file alone, so removing them would leave the built-in defaults.
+    write(
+        &fixture,
+        GAME,
+        "[ControllerPorts]\nUseGameSettingsForController = true\n\
+         [Pad1]\nType = AnalogController\nUp = SDL-0/DPadUp\n\
+         [Hotkeys]\nFastForward = Keyboard/Tab\n[GPU]\nResolutionScale = 3\n",
+    );
+
+    assert_eq!(redundant(&dry(&fixture)), ["GPU.ResolutionScale"]);
+}

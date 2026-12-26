@@ -16,7 +16,37 @@ const FILES: &str = "files";
 
 /// The folder of `backups/` that holds what `prune` backed up, `backups/prune/<run>`: it is no
 /// run of `update`, so keeping the newest runs never counts or deletes it.
-pub const PRUNE_BACKUPS: &str = "prune";
+const PRUNE_BACKUPS: &str = "prune";
+
+/// A run of `prune` in the store: the name [`Backup::take`] is given, and the folder it fills.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PruneRun {
+    pub run: String,
+    pub folder: PathBuf,
+}
+
+impl Store {
+    /// A new run of `prune` at `now` (seconds since the epoch), in a folder no earlier run has:
+    /// two runs in one second do not share one.
+    pub fn prune_run(&self, now: u64) -> PruneRun {
+        let base = super::run::run_name(now);
+        let parent = self.backups().join(PRUNE_BACKUPS);
+        let name = (0..)
+            .map(|at| {
+                if at == 0 {
+                    base.clone()
+                } else {
+                    format!("{base}-{at}")
+                }
+            })
+            .find(|name| !parent.join(name).exists())
+            .unwrap_or(base);
+        PruneRun {
+            folder: parent.join(&name),
+            run: format!("{PRUNE_BACKUPS}/{name}"),
+        }
+    }
+}
 
 /// One emulator's files, as one run found them.
 #[derive(Debug, Clone, PartialEq, Eq)]
