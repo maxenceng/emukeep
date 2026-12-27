@@ -237,6 +237,7 @@ impl Adapter for Pcsx2Adapter {
         // `SettingsVersion` equal to PCSX2's (`VMManager::Internal::CheckSettingsVersion`) is
         // started from defaults, and the setup wizard waits for an answer while
         // `SetupWizardIncomplete` is true; `CheckAtStartup` keeps the updater from asking.
+        // Given a config, it writes at its start only when it migrates it.
         let ui = |key| NativeKey::new(CONFIG, Some("UI"), key);
         Ok(ProbeRecipe::new(
             StartMode::NestedDisplay,

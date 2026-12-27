@@ -116,6 +116,78 @@ SH
     [[ $(cat "$home/ran") == proof ]] || { echo "it ran: $(cat "$home/ran")"; return 1; }
 }
 
+# A sandbox whose writes land in the real home: none of the test files is left there.
+case_a_sandbox_that_writes_in_the_real_home_is_not_started_and_is_cleaned() {
+    stand_in reaches
+    mkdir -p "$home/none/app/org.DolphinEmu.dolphin-emu/current/active/files" \
+        "$home/.var/app/org.DolphinEmu.dolphin-emu/"{config,data,cache}
+    cat >"$home/bin/flatpak" <<SH
+#!/bin/sh
+for last; do :; done
+case "\$*" in
+    ps*) ;;
+    *--command=sh*)
+        for d in config data cache; do touch "$home/.var/app/org.DolphinEmu.dolphin-emu/\$d/\$last"; done
+        printf proof >>"$home/ran"
+        ;;
+    run*) printf started >>"$home/ran"; exit 1 ;;
+esac
+SH
+    names=(dolphin)
+    run
+    expect 1 'FAILED   dolphin at the sandbox test write' 'it landed in the real home' || return 1
+    [[ $(cat "$home/ran") == proof ]] || { echo "it ran: $(cat "$home/ran")"; return 1; }
+    [[ -z $(find "$home/.var" -name 'emukeep-check-*') ]] || { echo 'test files are left'; return 1; }
+}
+
+# A stop while the plan is read for a Flatpak must not pass for a plan without one.
+case_a_stop_before_the_sandbox_is_proved_starts_nothing() {
+    stand_in unproved
+    mkdir -p "$home/none/app/org.DolphinEmu.dolphin-emu/current/active/files"
+    cat >"$home/bin/flatpak" <<SH
+#!/bin/sh
+case "\$*" in ps*) ;; run*) printf 'started ' >>"$home/ran"; exit 1 ;; esac
+SH
+    cat >"$home/bin/jq" <<SH
+#!/bin/sh
+case "\$*" in *'| .changes[].path'*) : >"$home/reading"; exec /usr/bin/sleep 20 ;; esac
+exec /usr/bin/jq "\$@"
+SH
+    chmod +x "$home/bin/jq"
+    local check end=$((SECONDS + 30))
+    env -i HOME="$home" PATH="$home/bin:/usr/bin:/bin" XDG_RUNTIME_DIR="$home/run" \
+        FLATPAK_SYSTEM_DIR="$home/none" "$root/scripts/check-real-emulators.sh" dolphin >"$home/out" 2>&1 &
+    check=$!
+    while [[ ! -e $home/reading ]] && ((SECONDS < end)); do sleep 0.1; done
+    kill -TERM "$check"
+    wait "$check"
+    code=$?
+    [[ -e $home/reading ]] || { echo 'the plan was never read'; cat "$home/out"; return 1; }
+    [[ ! -e $home/ran ]] || { echo "it ran: $(cat "$home/ran")"; return 1; }
+    expect 130 'stopped  dolphin'
+}
+
+# A stop that comes while a target is being set up reaches that target too.
+case_a_stop_between_two_starts_reaches_the_second() {
+    stand_in between
+    emulator eden <<<'exec /usr/bin/sleep 61'
+    emulator DuckStation <<SH
+: >"$home/started"
+mkdir -p "\$HOME/.local/share/duckstation"
+printf '[GPU]\nResolutionScale = 1\n' >"\$HOME/.local/share/duckstation/settings.ini"
+SH
+    cat >"$home/bin/mkdir" <<'SH'
+#!/bin/sh
+case "$*" in */duckstation/home) kill -TERM "$PPID" ;; esac
+exec /usr/bin/mkdir "$@"
+SH
+    chmod +x "$home/bin/mkdir"
+    names=(eden duckstation)
+    run
+    [[ ! -e $home/started ]] || { echo 'the second was started'; cat "$home/out"; return 1; }
+    expect 130 'stopped  eden' 'stopped  duckstation'
+}
+
 case_nothing_installed_fails() {
     stand_in nothing
     names=()

@@ -20,8 +20,8 @@ pub const SETTLE: Duration = Duration::from_secs(3);
 pub const AFTER_WINDOW: Duration = Duration::from_secs(2);
 /// How long a build that may write at its start is watched for the write before it is closed.
 pub const START_WRITE_WAIT: Duration = Duration::from_secs(20);
-/// How long a window is waited for once the config is written, before the build is asked to close
-/// as a process.
+/// How long a window is waited for once the config is written, or the watch for it has ended, before
+/// the build is asked to close as a process.
 const WINDOW_WAIT: Duration = Duration::from_secs(20);
 /// How long a closed build is given to save and end, at each step of the ladder.
 const EXIT_GRACE: Duration = Duration::from_secs(15);

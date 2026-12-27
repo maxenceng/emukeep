@@ -11,9 +11,10 @@
 # none is named. A target that is not installed is skipped, or fails when it was named. A path is
 # an AppImage, or Ryubing's unpacked `publish` folder; no Flatpak or ~/Applications build of that
 # target is then used. Every build a target has is checked, but Ryubing's Flatpak, which has no
-# first run.
+# first run, and PPSSPP's when it has an AppImage too, as its intent names one build.
 #
-# Exits 0 when all that ran passed, 1 on a failure or when nothing ran, 2 on a wrong argument.
+# Exits 0 when all that ran passed, 1 on a failure or when nothing ran, 2 on a wrong argument,
+# 130 when it was stopped.
 #
 # EMUKEEP_BIN runs another emukeep, for test-check-real-emulators.sh.
 set -uo pipefail
@@ -235,12 +236,15 @@ list_real() {
 # the folder holding it, and `result` says how it ended.
 
 finish() {
+    take_back
     printf '%s\n' "$1" >"$work/result"
     exit 0
 }
 
-# $1 is the step that failed, $2 what emukeep or the check said.
+# $1 is the step that failed, $2 what emukeep or the check said. A step cut short by a stop did not
+# fail.
 failed() {
+    stop_asked
     all_ended "$home" 0 >/dev/null
     printf '%s\n' "$2" >"$work/said"
     finish "failed $1"
@@ -258,6 +262,7 @@ stop_asked() {
 on_decoy() {
     local cap=$1 code
     shift
+    stop_asked
     local system=${FLATPAK_SYSTEM_DIR:-}
     [[ -z $only_given ]] || system=$work/no-flatpak
     (cd "$home" && exec timeout --foreground -k 10 "$cap" env -i HOME="$home" PATH="$PATH" \
@@ -306,7 +311,7 @@ prepare_home() {
     fi
 
     if [[ $target == ppsspp ]]; then
-        image=$(find "$home/Applications" -name '*.AppImage' -print -quit)
+        image=$(find "$home/Applications" -iname '*.AppImage' -print -quit)
         if [[ -n $image ]]; then
             start="command = [\"$image\"]" path="~/.config/ppsspp/PSP/SYSTEM/ppsspp.ini"
         else
@@ -337,25 +342,39 @@ has_flatpak() {
 # Whether the target has a build here. emukeep says so for those it finds itself.
 installed() {
     if [[ $target == ppsspp ]]; then
-        [[ -n $(find "$home/Applications" -name '*.AppImage' -print -quit) ]] || has_flatpak
+        [[ -n $(find "$home/Applications" -iname '*.AppImage' -print -quit) ]] || has_flatpak
         return
     fi
     on_decoy "$ASK_CAP" "$emukeep" apply --dry-run --json
     [[ $(outcome .status) != skipped ]]
 }
 
+# Removes the sandbox's test files from the real home, and names in `leaked` those that were there.
+take_back() {
+    local folder path
+    [[ -n $marker ]] || return 0
+    for folder in config data cache; do
+        path=$real_home/.var/app/$app/$folder/$marker
+        if [[ -e $path ]]; then
+            rm -f -- "$path"
+            leaked+=" $path"
+        fi
+    done
+}
+
 # Writes a file from inside the sandbox, starting no emulator, and looks for it in the decoy home.
 prove_sandbox() {
-    local marker=emukeep-check-$BASHPID-$RANDOM folder end
+    local folder end wrote=1
+    marker=emukeep-check-$BASHPID-$RANDOM
     # shellcheck disable=SC2016 # expanded inside the sandbox
     on_decoy "$PROOF_CAP" flatpak run --command=sh "$app" -c \
         'for d in "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"; do touch "$d/$1" || exit 1; done' sh "$marker" ||
-        failed 'the sandbox test write' "$said"
+        wrote=0
+    take_back
+    [[ -z $leaked ]] || failed 'the sandbox test write' \
+        "it landed in the real home, so $target was not started (the test files were removed):$leaked"
+    ((wrote)) || failed 'the sandbox test write' "$said"
     for folder in config data cache; do
-        if [[ -e $real_home/.var/app/$app/$folder/$marker ]]; then
-            rm -f "$real_home/.var/app/$app/$folder/$marker"
-            failed 'the sandbox test write' "it landed in the real $real_home/.var/app/$app/$folder, so $target was not started (the test file was removed)"
-        fi
         [[ -f $home/.var/app/$app/$folder/$marker ]] ||
             failed 'the sandbox test write' "it did not land in $home/.var/app/$app/$folder, so $target was not started"
         rm -f "$home/.var/app/$app/$folder/$marker"
@@ -403,7 +422,7 @@ config_bytes() {
 }
 
 check() {
-    local status path seed held before after changed
+    local status path seed held before after changed marker='' leaked=''
     describe "$target"
     prepare_home || failed 'the decoy home' "$(cat "$work/log")"
     installed || finish 'absent'
@@ -417,11 +436,12 @@ check() {
     on_decoy "$ASK_CAP" "$emukeep" apply --dry-run --json "$target" || failed 'apply --dry-run' "$said"
     [[ $(outcome '[.changes[] | select(.kind == "first_run")] | length') -gt 0 ]] ||
         failed 'apply --dry-run' "it does not say it would start $target:"$'\n'"$said"
-    path=$(configs)
+    path=$(configs) || failed 'apply --dry-run' 'the decoy home could not be searched'
     [[ -z $path ]] || failed 'apply --dry-run' "it created $path"$'\n'"$said"
 
     # Asked of emukeep's own plan, so no Flatpak it would start is missed.
-    if outcome '.changes[].path' | grep -qF -- "/.var/app/"; then
+    path=$(outcome '.changes[].path') || failed 'apply --dry-run' "its paths could not be read:"$'\n'"$said"
+    if [[ $path == */.var/app/* ]]; then
         prove_sandbox
     fi
 
@@ -494,11 +514,13 @@ for target in "${selected[@]}"; do
     work=$run/$target home=$run/$target/home
     mkdir -p "$home"
     (
-        stopped=0
+        stopped=$stopping
         trap 'stopped=1' INT TERM HUP
         check
     ) >"$work/log" 2>&1 </dev/null &
     pids[$target]=$!
+    # A stop that came since the top of the loop has not seen this one.
+    ((!stopping)) || stop
 done
 set +m
 for target in "${!pids[@]}"; do

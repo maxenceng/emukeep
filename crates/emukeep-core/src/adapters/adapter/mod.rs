@@ -175,9 +175,10 @@ pub enum WriteMoment {
     /// folder until the write, and then closes it.
     AtStart,
     /// At its start or not, which is not known beforehand: the run watches for the write, and a
-    /// build still running when the watch ends is closed. In a probe, one that writes only to
-    /// migrate the config had nothing to migrate; in a first run, a generic target may write as it
-    /// closes, so it is judged after the close.
+    /// build still running when the watch ends is closed. A probe takes no write at all as nothing
+    /// to migrate, so a probe recipe uses it only for a build that writes at its start just to
+    /// migrate its config. A first run is judged after the close, as a generic target may write
+    /// only then.
     MaybeAtStart,
 }
 

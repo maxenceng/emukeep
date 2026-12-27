@@ -79,6 +79,6 @@ first_run = { flatpak = "org.ppsspp.PPSSPP" }
 ```
 
 It runs in the nested display, with no Wayland session to reach, and is closed once every file your
-intent writes exists. If they are not all there after 20 seconds it is closed anyway, as some
-emulators (PPSSPP) write their files only then. It is refused when a file is still missing after
-the close.
+intent writes exists. If they are not all there after 20 seconds (up to 40 if it opens no
+window) it is closed anyway, as some emulators (PPSSPP) write their files only then. It is refused
+when a file is still missing after the close.
