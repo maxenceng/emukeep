@@ -78,6 +78,7 @@ first_run = { flatpak = "org.ppsspp.PPSSPP" }
 "ppsspp.ini" = { path = "~/.var/app/org.ppsspp.PPSSPP/config/ppsspp/PSP/SYSTEM/ppsspp.ini", format = "ini" }
 ```
 
-It runs in the nested display, with no Wayland session to reach, and is done once
-every file your intent writes exists. An emulator that writes them only when it closes is not
-supported: it reaches the cap and is refused, so start it once yourself.
+It runs in the nested display, with no Wayland session to reach, and is closed once every file your
+intent writes exists. If they are not all there after 20 seconds it is closed anyway, as some
+emulators (PPSSPP) write their files only then. It is refused when a file is still missing after
+the close.

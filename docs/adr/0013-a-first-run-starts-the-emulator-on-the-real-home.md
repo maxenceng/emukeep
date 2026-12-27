@@ -49,5 +49,15 @@ Observed on never-run installs of eight emulators, on decoy homes:
   error.
 - A first run creates the folders whose absence makes Azahar and Eden offer to import another
   emulator's data, so they no longer offer it. [The first run page](../first-run.md) says so.
-- A generic target that writes its files only when it closes reaches the cap and is refused.
-- Not observed on a Steam Deck, nor with a real generic target.
+- Not observed on a Steam Deck.
+
+## Amended: a generic target may write only as it closes
+
+This record first said that a generic target which writes its files only when it closes reaches the
+cap and is refused. PPSSPP, the generic target the docs give as the example, is one: on a decoy home
+its 2.0.2 Flatpak wrote no `ppsspp.ini` in 60 s, and wrote it when it was closed. When a generic
+target writes is not known beforehand, so it is now watched for 20 s, closed at the write or at the
+end of the watch, and judged by the files there afterwards. `WriteMoment::MaybeAtStart` says so, and
+is the same moment as a probed build that writes at its start only to migrate its config. The 60 s
+cap stands. `make check-real` runs this for real, with the eight emulators that have a first run of
+their own.
