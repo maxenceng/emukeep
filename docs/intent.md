@@ -26,20 +26,21 @@ Everything in the intent is **pinned**: [`prune`](prune.md) never removes a sett
 | `emukeep apply --dry-run` | lists each key that would change, and writes nothing |
 | `emukeep apply` | writes them; name targets to write only those |
 
-A table or key emukeep does not know is refused with its file and line, and then nothing is
-written: every problem in the intent is listed at once. `apply` also refuses an emulator that is
+A table or key of emukeep's own that it does not know is refused with its file and line, and then
+nothing is written: every problem in the intent is listed at once. The names of an emulator's
+sections and keys are not checked, so a misspelled one is written as it is: compare them with the
+emulator's file. `apply` also refuses an emulator that is
 running, as most rewrite their config when they exit; the other targets are still written.
 
 ## Settings of an emulator
 
 `emulators/<name>.toml` names a **file**, a **section** and a **key**, as the emulator writes them.
-A file without sections has its keys directly under it.
+Each is a **native entry**. A file without sections has its keys directly under it.
 
 ```toml
 # emulators/dolphin.toml
 ["GFX.ini".Settings]
 InternalResolution = 3
-ShaderCompilationMode = "asynchronous_ubershaders"
 MSAA = { unset = true }          # the key must not be there
 
 ["Dolphin.ini".Core]
@@ -59,11 +60,13 @@ reicast_internal_resolution = "1280x960"
 - You name the file, not its path: emukeep finds it for an AppImage, a Flatpak or a native install.
 - Where an emulator stores a choice as a number, some keys take its **name**, which emukeep
   translates for the installed version. A number on such a key is written with a warning, as another
-  version can give it another meaning.
+  version can give it another meaning. In `GFX.ini`, `ShaderCompilationMode =
+  "asynchronous_ubershaders"` is such a name. On a version newer than emukeep has read, a name is
+  refused, and none of that emulator's settings are written.
 
 | File | Files it names | Game id |
 |---|---|---|
-| `cemu.toml` | `settings.xml`, `controller0.xml`... (`controllerProfiles/`); a game's `gameProfile.ini` | `00050000101c9500` |
+| `cemu.toml` | `settings.xml`, `controllerProfiles/controller0.xml`...; a game's `gameProfile.ini` | `00050000101c9500` |
 | `eden.toml` | `qt-config.ini`; a game's `custom.ini` | `01007300020FA000` |
 | `dolphin.toml` | `Dolphin.ini`, `GFX.ini`, `GCPadNew.ini`, `WiimoteNew.ini`, `Hotkeys.ini`; a game's `GameSettings.ini` | `GALE01` |
 | `retroarch.toml` | `retroarch.cfg`, `<Core>.cfg`, `.opt` and `.rmp`, `<Core>/<folder>.cfg`...; a game's `<Core>.cfg`, `.opt` and `.rmp` | `Sonic Adventure (USA)` |
@@ -97,7 +100,7 @@ start: `env`, `args`, `flatpak_env`, `before`, and `rom` for a game. See
 
 ## Patches, codes, packs and mods
 
-`place` copies a file or a folder from `files/` to where the emulator reads it. `enable` turns one
+These are **content files**. `place` copies a file or a folder from `files/` to where the emulator reads it. `enable` turns one
 on by its name, one you placed or one the emulator already has. Both go at the top of the file, for
 all games, or under `[game.<id>]`.
 
@@ -130,8 +133,10 @@ enable = ["60 FPS"]
 
 - For PCSX2 and DuckStation, a file whose folder under `files/` is named `cheats` holds cheats, and
   any other holds patches.
-- For RPCS3, shadPS4, and the cheats of Azahar and Ryubing, a game you name has exactly the ones you
-  enable, and its others are turned off.
+- For RPCS3, shadPS4 and Ryubing's cheats, a game you `enable` one for has exactly the ones you
+  enable, and its others are turned off. For Azahar's cheats that takes placing the cheat file too:
+  `enable` alone leaves on the cheats that are on.
+- In a Cemu pack's `presets`, the category `""` is the one for presets the pack gives no category.
 
 ## Display profiles
 
@@ -173,7 +178,8 @@ docked = true
 
 All the rules of a `match` must hold. A setting may be in a profile or in the emulator's file, not
 in both, and neither may set a key that `target`, `aspect`, `docked` or a layout already writes.
-RPCS3, shadPS4 and generic targets have no scale emukeep knows: give them the settings themselves.
+On a Dolphin newer than emukeep has read, such as 2612, `aspect` makes `apply` refuse Dolphin, so
+leave it out of the profile there, and `target` is skipped with a warning. RPCS3, shadPS4 and generic targets have no scale emukeep knows: give them the settings themselves.
 
 ## Controllers
 
@@ -195,7 +201,8 @@ quit = ["back", "start"]
 
 `[layout.<system>]` has the controls of a system, with `nintendo`, `keep_keyboard`, `motion`,
 `family.<family>` and `game.<id>`. A layout is written only for a system you give a table, and
-hotkeys only when there is a `[hotkeys]` table. See [controller layouts and hotkeys](layouts.md).
+hotkeys only when there is a `[hotkeys]` table. See [controller layouts and hotkeys](layouts.md) and the
+[controls of each system](layouts.md#the-controls-of-each-system).
 
 ## Frontends
 

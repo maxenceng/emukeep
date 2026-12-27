@@ -24,7 +24,7 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
   PS3, #62 PS4 and #63 Wii U.
 - In progress: phase 8, finish. #48 `emukeep prune`, #70 layout refusal, #75 RPCS3 and
   shadPS4 patches, #76 the first run, #138 its check on real emulators and #50 the user docs are
-  done; #140 (a new RPCS3's config) is a draft, and #49 is set aside for now.
+  done; #140 (a new RPCS3's config) and #49 are drafts.
 
 ## Phase 0: import design (done)
 

@@ -43,7 +43,8 @@ emukeep check-update azahar --build ~/Downloads/azahar.AppImage --json
 ## `--candidate`
 
 `--candidate` follows the install that `emukeep launch` starts, the first there is of an
-AppImage, a Flatpak and a native install.
+AppImage, a Flatpak and a native install. For Ryubing, the build unpacked in
+`~/Applications/publish` comes before those.
 
 ### A program
 

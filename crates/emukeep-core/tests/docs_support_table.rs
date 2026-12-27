@@ -1,16 +1,20 @@
 //! The README's support tables say what the adapters report.
 //!
-//! Three columns are kept by hand, as no adapter reports them: which system `import` hands to which
-//! emulator (only that every system has one is checked), the version an emulator was run on, and
-//! the versions its settings were read for.
+//! What no adapter reports is kept by hand: which system `import` hands to which emulator (only that
+//! every system has one is checked), the version an emulator was run on, the range of versions its
+//! settings were read for (only whether there is one is checked), what a frontend's files are used
+//! for, and the sentences around the tables. The registry lists no names, so a new adapter is added
+//! to [`EMULATORS`] or [`FRONTENDS`] here.
 
 mod support;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
 use std::path::Path;
 
 use emukeep_core::adapters::{AdapterRegistry, Host};
 use emukeep_core::intent::{AdapterKind, IMPORT_SYSTEMS, Target, TargetCatalog as _, TargetKind};
+use emukeep_core::layout::SYSTEMS;
 use emukeep_core::update::unknown_channel;
 use support::homes::Home;
 
@@ -33,10 +37,6 @@ const EMULATORS: [(&str, &str); 12] = [
 ];
 
 const FRONTENDS: [(&str, &str); 2] = [("EmuDeck", "emudeck"), ("ES-DE", "esde")];
-
-const LAYOUT_SYSTEMS: [&str; 8] = [
-    "gamecube", "wii", "wiiu", "switch", "3ds", "ps1", "ps2", "retropad",
-];
 
 fn registry() -> AdapterRegistry {
     AdapterRegistry::new(Path::new("/path/to/home"))
@@ -77,6 +77,12 @@ fn reported(name: &str) -> BTreeMap<&'static str, String> {
         "rpcs3" | "shadps4" | "ppsspp" | "primehack" => Home::from_fixture(name),
         _ => Home::from_fixture(&format!("{name}-native")),
     };
+    // The homes of these two hold a config and no install.
+    if matches!(name, "rpcs3" | "shadps4") {
+        let applications = home.path().join("Applications");
+        fs::create_dir_all(&applications).expect("create Applications");
+        fs::write(applications.join(format!("{name}.AppImage")), "").expect("write an AppImage");
+    }
     // The fixture homes of the named emulators have their binaries in `usr/bin`.
     let registry = AdapterRegistry::on(Host {
         path: vec![home.path().join("usr/bin")],
@@ -90,8 +96,14 @@ fn reported(name: &str) -> BTreeMap<&'static str, String> {
         .adapter(name, &Target::bare(kind))
         .expect("an adapter");
     let installs = adapter.installs();
-    let systems: Vec<&str> = LAYOUT_SYSTEMS
-        .into_iter()
+    // With no install every cell asked of one would be `no`, whatever the adapter does.
+    assert!(
+        registry.kind(name).is_none() || !installs.is_empty(),
+        "no install of {name} in its fixture home"
+    );
+    let systems: Vec<&str> = SYSTEMS
+        .iter()
+        .map(|system| system.name)
         .filter(|system| {
             registry
                 .layout_renderers(system)
@@ -119,6 +131,7 @@ fn reported(name: &str) -> BTreeMap<&'static str, String> {
         ),
         (
             "check-update, update",
+            // The generic adapter says it can be probed and has no recipe, so its kind is asked too.
             match (
                 adapter.can_probe() && registry.kind(name).is_some(),
                 released,
@@ -188,6 +201,21 @@ fn every_emulator_says_what_it_was_run_on_and_what_its_settings_were_read_for() 
         for column in ["Run on", "Settings read for"] {
             assert!(!row[column].is_empty(), "{shown} has no `{column}`");
         }
+    }
+    let rows = table("Emulator");
+    for (shown, name) in EMULATORS {
+        let registry = registry();
+        let kind = registry
+            .kind(name)
+            .map_or(TargetKind::Generic, TargetKind::from);
+        let adapter = registry
+            .adapter(name, &Target::bare(kind))
+            .expect("an adapter");
+        assert_eq!(
+            rows[shown]["Settings read for"] == "no settings table",
+            adapter.version_tables().is_none(),
+            "{shown}"
+        );
     }
 }
 

@@ -48,11 +48,13 @@ it again after a reset, and your settings are back.
 
 ## Supported emulators
 
-`doctor`, `apply` and `launch` work for every emulator below.
+`doctor`, `apply` and `launch` cover every emulator below, except where *Run on* says it failed.
+`rollback` covers those `update` does. `merge-discs` works where the emulator that ES-DE starts
+[reads `.m3u`](docs/merge-discs.md#where-it-merges): Dolphin, DuckStation and some RetroArch cores.
 
 | Emulator | Layouts | `pads` | `check-update`, `update` | `prune` | `import` | Run on | Settings read for |
 |---|---|---|---|---|---|---|---|
-| Cemu | `wiiu` | yes | yes | yes | `wiiu` | 2.6 | no version data |
+| Cemu | `wiiu` | yes | yes | yes | `wiiu` | 2.6 | no settings table |
 | Eden | `switch` | yes | Flathub | yes | `switch` | 0.2.1 | 0.0.3-rc1 to 0.2.1 |
 | Dolphin | `gamecube`, `wii` | yes | Flathub | yes | no | 2612 | 2407 to 2609b |
 | RetroArch | `retropad` | yes | Flathub | yes | no | 1.22.2 | 1.19.1 to 1.22.2 |
@@ -60,10 +62,10 @@ it again after a reset, and your settings are back.
 | PCSX2 | `ps2` | yes | yes | yes | no | 2.9.253 | 1.7.2187 to 2.9 |
 | DuckStation | `ps1` | yes | yes | yes | no | 0.1-13330 | up to 0.1-13173 |
 | Ryubing | `switch` | yes | yes | yes | no | 1.4.0 | 1.3.3 to Canary 1.4.17 |
-| RPCS3 | no | no | no | no | `ps3` | 0.0.42-19759, **failed** | no version data |
-| shadPS4 | no | no | no | no | `ps4` | 0.21.0 | no version data |
-| PPSSPP | no | no | no | no | no | 2.0.2 | no version data |
-| PrimeHack | no | no | no | no | no | 1.0.9 | no version data |
+| RPCS3 | no | no | no | no | `ps3` | 0.0.42-19759, **failed** | no settings table |
+| shadPS4 | no | no | no | no | `ps4` | 0.21.0 | no settings table |
+| PPSSPP | no | no | no | no | no | 2.0.2 | no settings table |
+| PrimeHack | no | no | no | no | no | 1.0.9 | no settings table |
 
 - **Layouts**: the systems whose [controller layout](docs/layouts.md) emukeep writes for it.
 - **`check-update`, `update`**: *yes* is the emulator's AppImage or its Flatpak from Flathub, except
@@ -76,9 +78,11 @@ it again after a reset, and your settings are back.
   `apply` works.
 - **Settings read for**: the versions whose source was read for the names of values
   (`resolution_setup = "2x"`) and for renamed keys. On a newer version emukeep still writes plain
-  values, and refuses a name it cannot vouch for. DuckStation's are taken to hold for newer builds.
-  Dolphin 2612 and Azahar 2128.0-alpha1 are newer than what was read.
-- **No version data**: values are written as you write them.
+  values. If your intent has a name it cannot vouch for there, it refuses that emulator and writes
+  none of its settings. DuckStation's are taken to hold for newer builds. Dolphin 2612 and Azahar
+  2128.0-alpha1 are newer than their range, and on Dolphin 2612 a display profile's `aspect` is
+  such a name too.
+- **No settings table**: values are written as you write them.
 
 PPSSPP and PrimeHack have no adapter of their own: your intent says where their files are, as it can
 for [any emulator with an INI, YAML, JSON or TOML config](docs/intent.md#an-emulator-emukeep-does-not-know).

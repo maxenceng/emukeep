@@ -62,8 +62,6 @@ the EmuDeck app closed:
 # emukeep.toml
 [frontend.emudeck."settings.json".automap]
 dolphin = false
-cemu = false
-yuzu = false        # Ryubing
 
 [layout.gamecube]
 [hotkeys]
@@ -76,8 +74,9 @@ InternalResolution = 3
 ```
 
 An empty `[layout.gamecube]` writes emukeep's default layout, and an empty `[hotkeys]` writes
-EmuDeck's usual combos. Connect your controller before `emukeep apply`: most layouts need its id. Give each
-emulator you turn AutoMap off for a layout too: `wiiu` for Cemu, `switch` for Ryubing. See
+EmuDeck's usual combos. Connect your controller before `emukeep apply`: most layouts need its id. For
+Cemu add `cemu = false` and a `[layout.wiiu]`; for Ryubing `yuzu = false` and a `[layout.switch]`.
+Each also needs its file under `emulators/`, which may be empty. See
 [controller layouts](layouts.md).
 
 ## 6. Start games through emukeep
