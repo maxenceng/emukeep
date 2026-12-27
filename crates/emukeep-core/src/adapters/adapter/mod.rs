@@ -385,7 +385,8 @@ pub trait Adapter {
     }
 
     /// The install `launch` starts, and so the one an update follows: the first that has a way to
-    /// be started. A Flatpak comes before a program, as it does in [`installs`](Self::installs).
+    /// be started, in the order of [`installs`](Self::installs): an AppImage, then a Flatpak, then a
+    /// native one.
     fn launched(&self) -> Option<Install> {
         self.installs()
             .into_iter()
