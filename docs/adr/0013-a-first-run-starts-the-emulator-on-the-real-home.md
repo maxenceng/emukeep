@@ -1,0 +1,53 @@
+# 13. A first run starts the emulator on the real home, and leaves nothing when it fails
+
+Status: accepted
+
+## Context
+
+An emulator that is installed and was never run has no config, so `apply` had nothing to write the
+intent into. #76 has `apply` start it once. Its *Model decision* planned to reuse each adapter's
+probe recipe, seeds included, and to stage and unset the seeds as `apply` stages everything else.
+Building it changed both, and review settled what `launch` and `update` do. This record replaces that
+section where the two differ.
+
+Observed on never-run installs of eight emulators, on decoy homes:
+
+- PCSX2 and DuckStation fill in their defaults only when the config file does not exist. Seeded,
+  PCSX2 saved 94 bytes instead of 13,039, and DuckStation wrote no pad bindings.
+- With the probe's null drivers and no display, RetroArch exited 1 and wrote nothing.
+- Without its seeds, Azahar did not close and was killed at the cap, and Cemu took 18.8 s instead of
+  4.2 s.
+
+## Decision
+
+- **The emulator writes its own defaults; emukeep does not.** A config made only of the intent's keys
+  would lack the defaults an emulator writes just once. So the install's own command runs on the
+  user's real home, with no scratch and no redirect.
+- **An adapter states a first-run recipe apart from its probe recipe**
+  (`Adapter::first_run_recipe`). It is the probe recipe unless the adapter says otherwise: PCSX2,
+  DuckStation and RetroArch start in the nested display with no seeds.
+- **Seeds are written and removed through the codecs, not through staging.** Staging edits a file
+  that exists, and here there is none yet. The seeded keys are removed after the close, and staging
+  then writes what the intent says of them.
+- **`apply` declares a `FirstRun` port and the CLI implements it** with `update`'s probe runner, so
+  `apply` names no `update` type.
+- **A run that fails or is stopped leaves no config.** A half-made one would make the next `apply`
+  take the emulator for one already run. Only files that did not exist before the run are removed,
+  and the folders it made only when empty. A link that leads nowhere counts as a config: it is the
+  user's.
+- **`launch` does not repeat a first run that failed.** It would hold up every game for up to 60 s.
+  The failure is kept in `first-run-failed/<target>` in the state folder; `apply` tries again, and it
+  is forgotten once the target has a config. A stop is not remembered, nor is a missing gamescope,
+  which is answered at once.
+- **`update` leaves an emulator with no config alone.** Its probe needs a config to copy, so without
+  one it can only be inconclusive, and a first run made after a promotion would replace files that
+  the config backup does not hold.
+
+## Consequences
+
+- Merging the two recipes again, or seeding PCSX2 or DuckStation, loses their defaults without an
+  error.
+- A first run creates the folders whose absence makes Azahar and Eden offer to import another
+  emulator's data, so they no longer offer it. [The first run page](../first-run.md) says so.
+- A generic target that writes its files only when it closes reaches the cap and is refused.
+- Not observed on a Steam Deck, nor with a real generic target.
