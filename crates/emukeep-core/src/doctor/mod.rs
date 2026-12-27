@@ -20,6 +20,7 @@ pub use sdl::{SdlFinding, SdlInstall, SdlResult};
 pub use update::{FLATPAK_MINIMUM, RuntimeNeed, UpdateTools, tip_runtime};
 
 mod display;
+mod first_run;
 mod import;
 mod import_ps3;
 mod import_ps4;

@@ -319,6 +319,17 @@ pub struct Target {
     pub start: Option<Vec<String>>,
     /// What launching the target adds, from its `[launch]` table.
     pub launch: LaunchEntries,
+    /// How `apply` starts a generic target that has no config yet, from its `[first_run]` table.
+    pub first_run: Option<FirstRunStart>,
+}
+
+/// What `apply` starts to have a generic target write its config.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FirstRunStart {
+    /// A program and its arguments, as written.
+    Command(Vec<String>),
+    /// A Flatpak app id.
+    Flatpak(String),
 }
 
 impl Target {
@@ -336,6 +347,7 @@ impl Target {
             content_dir: None,
             start: None,
             launch: LaunchEntries::none(),
+            first_run: None,
         }
     }
 }

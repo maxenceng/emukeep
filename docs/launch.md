@@ -15,7 +15,7 @@ emukeep launch cemu -- -f -g "/roms/wiiu/Mario Kart 8.wua"
    lose what `launch` writes. Nothing is written, no hook runs and nothing starts. The exit code is 1.
 2. **Applies the target**: a full `apply` of that one target, with the display profile that matches
    the display now, the layouts and the order of the players. Only the keys that differ are
-   written.
+   written. An emulator that was never run is [started once](first-run.md) first.
 3. **Fixes drifted pad bindings** (what `pads --fix` does for the target). A target AutoMap is on
    for in EmuDeck gets none, and that is logged: AutoMap on is EmuDeck's claim on those bindings,
    as it is for `pads --fix`. AutoMap itself runs only from EmuDeck's launchers, never under
@@ -98,6 +98,9 @@ A generic target names how it starts in its file, beside `[paths]`:
 start = ["~/Applications/rpcs3.AppImage"]
 ```
 
+`start` is what `launch` starts. How `apply` starts a generic target that has no config yet is
+its [`first_run`](first-run.md#generic-targets).
+
 ## Pre-launch hooks
 
 `before = [command, args...]` runs before the emulator starts, the emulator's hook first. It gets
@@ -136,7 +139,9 @@ next launch with the same pads does not list them again). A sandbox that has not
 0.6 s after the launch began is given up: that is logged, the steps that need the pads go without
 them, and the emulator starts. `emukeep pads` waits as long as the sandbox needs and fills the same
 cache.
-Hooks are not counted. The log says how long it took (`ready to start after N ms`).
+Hooks are not counted, nor is a [first run](first-run.md): an emulator that has no config yet is
+started once before its first game, which takes a few seconds and at most about a minute, and is not tried
+again by `launch` once it failed. The log says how long it took (`ready to start after N ms`).
 
 ## ES-DE
 

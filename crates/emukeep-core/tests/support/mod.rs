@@ -14,6 +14,7 @@ pub mod doctor;
 pub mod duckstation;
 pub mod edits;
 pub mod esde;
+pub mod first_run;
 pub mod flatpak;
 pub mod homes;
 pub mod hooks;

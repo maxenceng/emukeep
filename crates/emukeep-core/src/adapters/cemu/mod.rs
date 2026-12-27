@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use super::adapter::{
     Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, GlobalFiles, IdRules, Install,
-    OpenFile, ProbeRecipe, RunState, StartMode, Unsupported, read_file,
+    OpenFile, ProbeRecipe, RunState, StartMode, Unsupported, new_document, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
@@ -94,6 +94,9 @@ pub(super) fn enabling_owns(key: &NativeKey) -> bool {
     };
     key.file == CONFIG && key.section.as_deref().is_some_and(list)
 }
+
+/// A `settings.xml` with nothing set, as a first run's seeds are written into.
+const EMPTY_CONFIG: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<content>\n</content>\n";
 
 /// The adapter of the target called `name` in the intent.
 #[derive(Debug, Clone)]
@@ -311,6 +314,15 @@ impl Adapter for CemuAdapter {
 
     fn read_build(&self, path: &Path) -> Result<Build, AdapterError> {
         installs::read_build(path, self.runtime.as_ref())
+    }
+
+    fn main_config(&self) -> Option<&'static str> {
+        Some(CONFIG)
+    }
+
+    fn new_config(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError> {
+        let path = self.file_path(install, file)?;
+        new_document(Format::Xml, file, path, EMPTY_CONFIG)
     }
 
     fn probe_recipe(&self, install: &Install) -> Result<ProbeRecipe, Unsupported> {

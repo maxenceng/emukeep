@@ -84,14 +84,14 @@ fn a_core_nothing_names_is_a_gap_naming_it() {
 }
 
 #[test]
-fn a_never_run_install_has_no_retroarch_cfg_and_that_is_a_gap() {
+fn a_never_run_install_has_no_retroarch_cfg_which_a_first_run_creates() {
     let report = examine_with(
         "retroarch-never-run",
         CFG,
         StandIn::new().retroarch_release("1.22.2"),
     );
     let files = check(&report, "files of retroarch");
-    assert_eq!(files.status, Status::Missing);
+    assert_eq!(files.status, Status::Warning);
     assert!(
         files.detail.contains("retroarch.cfg is not at"),
         "{}",

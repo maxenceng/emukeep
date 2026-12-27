@@ -3,12 +3,16 @@
 
 use std::path::Path;
 use std::process::Command;
+use std::time::Duration;
+
+use crate::capped;
+
+/// How long `gamescope --help` may take.
+const HELP_WAIT: Duration = Duration::from_secs(10);
 
 /// Whether `gamescope` is installed and has `--backend headless`. The reason when it does not.
 pub fn gamescope_headless() -> Result<(), String> {
-    let output = Command::new("gamescope")
-        .arg("--help")
-        .output()
+    let output = capped::output(Command::new("gamescope").arg("--help"), HELP_WAIT)
         .map_err(|err| format!("gamescope cannot be run: {err}"))?;
     let help = format!(
         "{}{}",

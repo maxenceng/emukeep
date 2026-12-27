@@ -150,3 +150,45 @@ fn a_scheduled_run_within_the_week_does_nothing() {
     assert!(stdout(&output).contains("1 day ago"), "{}", stdout(&output));
     assert!(!stdout(&output).contains("demo:"), "{}", stdout(&output));
 }
+
+#[test]
+fn an_emulator_never_run_is_left_alone_until_apply_has_run() {
+    let home = tempfile::tempdir().expect("temp dir");
+    let image = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../emukeep-core/tests/fixtures/homes/cemu-never-run/home/Applications");
+    fs::create_dir_all(home.path().join("Applications")).expect("create dirs");
+    for file in fs::read_dir(image).expect("the fixture") {
+        let file = file.expect("a file");
+        fs::copy(
+            file.path(),
+            home.path().join("Applications").join(file.file_name()),
+        )
+        .expect("copy the AppImage");
+    }
+    write(
+        home.path(),
+        ".config/emukeep/emulators/cemu.toml",
+        "[\"settings.xml\".content]\nfullscreen = true\n",
+    );
+
+    for flags in [
+        &["update", "cemu"][..],
+        &["update", "cemu", "--accept-inconclusive"],
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_emukeep"))
+            .env_clear()
+            .env("HOME", home.path())
+            .env("PATH", home.path().join("usr/bin"))
+            // Nothing listens there, so no test asks the real network.
+            .env("HTTPS_PROXY", "http://127.0.0.1:9")
+            .args(flags)
+            .output()
+            .expect("run emukeep");
+
+        let said = stdout(&output);
+        assert_eq!(output.status.code(), Some(0), "{said}{}", stderr(&output));
+        assert!(said.contains("cemu: not updated by emukeep"), "{said}");
+        assert!(said.contains("run `emukeep apply cemu` first"), "{said}");
+        assert!(!home.path().join(".config/Cemu").exists());
+    }
+}

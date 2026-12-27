@@ -299,6 +299,20 @@ impl Adapter for DuckstationAdapter {
         installs::read_build(path, self.runtime.as_ref())
     }
 
+    fn main_config(&self) -> Option<&'static str> {
+        Some(CONFIG)
+    }
+
+    fn first_run_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
+        // DuckStation fills in its defaults, pad bindings among them, only when there is no
+        // `settings.ini`, so the probe's seeds are not written.
+        Ok(ProbeRecipe::new(
+            StartMode::NestedDisplay,
+            CloseMethod::Sigterm,
+            Vec::new(),
+        ))
+    }
+
     fn probe_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
         // Observed on the 0.1-13119 AppImage, on a scratch config and home under a headless
         // gamescope: SIGTERM to `duckstation-qt` ended it in about 0.1 s, and the main window's

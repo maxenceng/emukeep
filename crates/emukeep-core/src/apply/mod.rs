@@ -10,13 +10,15 @@
 //!    refused unless `--force`, one with no declared process is written with a warning;
 //! 3. the doctor's checks of the target, handed in as an [`Admission`] so this context never
 //!    reads `doctor`: a missing check refuses it;
-//! 4. staging, all in memory: the intent's global and per-game native entries translated for each
+//! 4. a [first run](first_run) when its config is missing and the intent has something to write
+//!    into it, which `--dry-run` only reports;
+//! 5. staging, all in memory: the intent's global and per-game native entries translated for each
 //!    install's version, then each game's content (a file placed before any name is enabled),
 //!    then the adapter's judgement of the run as a whole, then global content;
 //!    The layouts and hotkeys of the intent are staged in the same step, for the plan the
 //!    machine's [`Layouts`] gives each install: a target whose layout needs the id of a pad, with
 //!    no pad known, skips its layout with a warning and still has the rest written;
-//! 5. saving, which only a run that is not `--dry-run` does, every changed file with its original
+//! 6. saving, which only a run that is not `--dry-run` does, every changed file with its original
 //!    bytes held in memory, then reading each saved settings file back, then placing global
 //!    content. A failure at any step puts back what was written and fails the target.
 //!
@@ -49,6 +51,7 @@
 //!   still run.
 
 mod changes;
+mod first_run;
 mod games;
 mod global;
 mod layouts;
@@ -66,7 +69,8 @@ use crate::adapters::{Adapter, ProcessList};
 use crate::display::Matched;
 use crate::intent::{Intent, Target};
 
-pub use layouts::Layouts;
+pub use first_run::{FIRST_RUN_CAP, FirstRun, Pending, Start, global_entries, how, needed};
+pub use layouts::{Layouts, wanted as wants_layout};
 pub use outcome::{Change, MatchedProfile, Report, Status, TargetOutcome};
 pub use render::{json, text};
 pub use running::running_refusal;
@@ -109,6 +113,8 @@ pub struct Machine<'a> {
     pub gate: &'a dyn Fn(&str) -> Admission,
     /// The layouts of the intent for each install, planned by whoever knows the pads.
     pub layouts: &'a dyn Layouts,
+    /// What starts a target once to have it write its config.
+    pub first_run: &'a dyn FirstRun,
 }
 
 /// Applies `intent` to the targets `request` names, or to all of them. A target that is refused
@@ -131,6 +137,10 @@ pub fn run(intent: &Intent, machine: &Machine<'_>, request: &Request<'_>) -> Rep
         targets: names
             .into_iter()
             .map(|name| match intent.targets().get(name) {
+                Some(_) if machine.first_run.interrupted() => {
+                    TargetOutcome::new(name, Status::Refused)
+                        .because("not applied: a first run was interrupted")
+                }
                 Some(target) => target::apply(intent, machine, request, name, target),
                 None => TargetOutcome::new(name, Status::Refused)
                     .because(format!("the intent has no target `{name}`")),

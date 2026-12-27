@@ -2,11 +2,15 @@
 //! translations they need, and whether it runs. `apply`, `launch` and `pads` all write the
 //! targets' configs, so each of them lists these.
 
+use std::cell::OnceCell;
 use std::collections::BTreeSet;
 
+use super::first_run::FirstRun;
 use super::{Check, Machine, Status, translations};
 use crate::adapters::{Adapter, AdapterError, Install, InstallKind, RunState};
-use crate::intent::{Intent, Scope};
+use crate::apply;
+use crate::display::Matched;
+use crate::intent::Intent;
 
 /// The checks of every target; `None` when the intent names no target.
 pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check>> {
@@ -14,6 +18,14 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check
         return None;
     }
     let mut checks = Vec::new();
+    let display = (machine.display)(intent).ok().flatten();
+    let gamescope = OnceCell::new();
+    let gamescope = || {
+        gamescope
+            .get_or_init(|| machine.update.first_run_gamescope())
+            .clone()
+    };
+    let mut without_gamescope = None;
     for (name, target) in intent.targets() {
         let Some(adapter) = machine.adapters.adapter(name, target) else {
             checks.push(
@@ -30,9 +42,27 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check
             continue;
         };
         let installs = adapter.installs();
+        let first_run = FirstRun::of(
+            name,
+            adapter.as_ref(),
+            &installs,
+            intent,
+            display.as_ref(),
+            &gamescope,
+        );
+        if let Some(why) = &first_run.without_gamescope {
+            without_gamescope = Some(why.clone());
+        }
         let target_checks = [
             Some(installs_check(name, adapter.as_ref(), &installs)),
-            files_check(name, adapter.as_ref(), &installs, intent),
+            files_check(
+                name,
+                adapter.as_ref(),
+                &installs,
+                intent,
+                display.as_ref(),
+                &first_run,
+            ),
             translations::check(name, adapter.as_ref(), &installs, intent),
             entries_check(name, adapter.as_ref(), &installs, intent),
             other_config_check(name, adapter.as_ref(), &installs),
@@ -40,32 +70,43 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check
         ];
         checks.extend(target_checks.into_iter().flatten().map(|c| c.of(name)));
     }
+    if let Some(why) = without_gamescope {
+        checks.push(
+            Check::new("gamescope for a first run", Status::Warning, why)
+                .fix("install gamescope (3.12 or newer, with the headless backend)"),
+        );
+    }
     Some(checks)
 }
 
-/// Every file the target's entries write, in every install (but a game's own), is where `apply` will open it; `None`
-/// when no entry writes to the target. A declared install is found from the intent alone, so
-/// this is what tells it is really there.
+/// Every file the target's entries write, in every install (but a game's own), is where `apply`
+/// will open it, or is one a first run creates; `None` when no entry writes to the target and no
+/// first run is needed. A declared install is found from the intent alone, so this is what tells
+/// it is really there.
 fn files_check(
     name: &str,
     adapter: &dyn Adapter,
     installs: &[Install],
     intent: &Intent,
+    display: Option<&Matched>,
+    first_run: &FirstRun,
 ) -> Option<Check> {
-    let files: BTreeSet<&str> = intent
-        .entries()
-        .iter()
-        // A game's own file is made when it is written, so it need not be there.
-        .filter(|entry| entry.target == name && !matches!(entry.scope, Scope::Game { .. }))
+    // A game's own file is made when it is written, so it need not be there, and another
+    // profile's entries are not written now.
+    let files: BTreeSet<&str> = apply::global_entries(intent, name, display)
+        .into_iter()
         .map(|entry| entry.key.file.as_str())
         .collect();
-    if files.is_empty() || installs.is_empty() {
+    if installs.is_empty() || (files.is_empty() && first_run.pending.is_empty()) {
         return None;
     }
     let check = format!("files of {name}");
     let mut gaps = Vec::new();
+    // Whether every gap is a file a first run makes.
+    let mut made = !first_run.pending.is_empty();
     for install in installs {
         for file in &files {
+            let mut run_makes = false;
             let gap = match adapter.file_path(install, file) {
                 Err(AdapterError::UnknownFile { .. }) => {
                     format!("emukeep does not know where {file} is")
@@ -79,21 +120,48 @@ fn files_check(
                     // A file the target makes when it is written needs not be there.
                     Ok(_) => continue,
                     Err(err @ AdapterError::FileRefused { .. }) => err.to_string(),
-                    Err(_) => format!("{file} is not at {}", path.display()),
+                    Err(_) => {
+                        run_makes = first_run.makes(adapter, install, &path);
+                        format!("{file} is not at {}", path.display())
+                    }
                 },
                 Ok(_) => continue,
             };
+            made &= run_makes;
             if !gaps.contains(&gap) {
                 gaps.push(gap);
             }
         }
     }
+    let fix = format!(
+        "start {name} once so it writes its config, or correct the path in emulators/{name}.toml"
+    );
+    if made {
+        let found = if gaps.is_empty() {
+            format!("{name} has no config yet")
+        } else {
+            gaps.join("; ")
+        };
+        return Some(match &first_run.cause {
+            None => Check::new(
+                check,
+                Status::Warning,
+                format!("{found}; apply will start {name} once to create its config"),
+            ),
+            // `apply` knows the pads, and refuses it when one is there.
+            Some(why) if first_run.only_with_a_pad => Check::new(
+                check,
+                Status::Warning,
+                format!("{found}, so no layout can be written: {why}"),
+            )
+            .fix(fix),
+            Some(why) => Check::new(check, Status::Missing, format!("{found}; {why}")).fix(fix),
+        });
+    }
     Some(if gaps.is_empty() {
         Check::new(check, Status::Ready, format!("{} found", files.len()))
     } else {
-        Check::new(check, Status::Missing, gaps.join("; ")).fix(format!(
-            "start {name} once so it writes its config, or correct the path in emulators/{name}.toml"
-        ))
+        Check::new(check, Status::Missing, gaps.join("; ")).fix(fix)
     })
 }
 

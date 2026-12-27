@@ -29,13 +29,22 @@ const WRAPPER: &str = "printf '%s\\n%s\\n' \"$$\" \"${DISPLAY-}\" > \"$EMUKEEP_C
 /// Real processes.
 pub struct SystemLauncher {
     proc_root: PathBuf,
+    /// What it calls what it starts, in the reasons it gives.
+    noun: &'static str,
 }
 
 impl SystemLauncher {
     pub fn new() -> Self {
         Self {
             proc_root: PathBuf::from("/proc"),
+            noun: "the build",
         }
+    }
+
+    /// The same launcher, calling what it starts `noun`.
+    #[must_use]
+    pub fn naming(self, noun: &'static str) -> Self {
+        Self { noun, ..self }
     }
 }
 
@@ -76,7 +85,7 @@ impl Launcher for SystemLauncher {
         }
         let mut child = command
             .spawn()
-            .map_err(|err| format!("the build cannot be started: {err}"))?;
+            .map_err(|err| format!("{} cannot be started: {err}", self.noun))?;
         let began = Instant::now();
         let (pid, display) = loop {
             if let Ok(text) = fs::read_to_string(&file)
@@ -87,13 +96,17 @@ impl Launcher for SystemLauncher {
             }
             if let Ok(Some(status)) = child.try_wait() {
                 return Err(format!(
-                    "the build ended ({status}) before it started: is gamescope's headless backend working?"
+                    "{} ended ({status}) before it started: is gamescope's headless backend working?",
+                    self.noun
                 ));
             }
             if began.elapsed() >= START_WAIT {
                 kill_group(child.id());
                 let _ = child.wait();
-                return Err("the build did not start within 15 s and was killed".to_owned());
+                return Err(format!(
+                    "{} did not start within 15 s and was killed",
+                    self.noun
+                ));
             }
             std::thread::sleep(POLL);
         };

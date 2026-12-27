@@ -331,6 +331,19 @@ impl Adapter for RyubingAdapter {
         installs::read_build(path, self.runtime.as_ref())
     }
 
+    fn main_config(&self) -> Option<&'static str> {
+        Some(CONFIG)
+    }
+
+    fn first_run_recipe(&self, install: &Install) -> Result<ProbeRecipe, Unsupported> {
+        if install.kind == InstallKind::Flatpak {
+            return Err(Unsupported {
+                what: "a first run of the Flatpak, whose start goes through a wrapper that is not read,",
+            });
+        }
+        self.probe_recipe(install)
+    }
+
     fn probe_recipe(&self, install: &Install) -> Result<ProbeRecipe, Unsupported> {
         if self.location(install).is_none() {
             return Err(Unsupported {

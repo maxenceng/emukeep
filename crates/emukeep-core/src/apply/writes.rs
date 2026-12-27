@@ -5,7 +5,8 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use super::Adapters;
-use super::layouts::Layouts;
+use super::first_run;
+use super::layouts::{Layouts, write_in};
 use super::stage::{StagedInstall, stage};
 use crate::display::Matched;
 use crate::intent::Intent;
@@ -20,7 +21,8 @@ pub struct Writes {
 }
 
 /// What an apply of `name` would write, staged exactly as a dry run stages it; nothing when the
-/// target has no install. The reason when the target cannot be staged.
+/// target has no install. The reason when the target cannot be staged, which one that needs a first
+/// run never can: nothing is staged in a config that is not there.
 pub fn writes(
     intent: &Intent,
     adapters: &dyn Adapters,
@@ -38,6 +40,19 @@ pub fn writes(
     let installs = adapter.installs();
     if installs.is_empty() {
         return Ok(Writes::default());
+    }
+    let pending = first_run::needed(
+        adapter.as_ref(),
+        intent,
+        name,
+        &installs,
+        display,
+        &|install| write_in(layouts, intent, name, adapter.as_ref(), install),
+    );
+    if !pending.is_empty() {
+        return Err(format!(
+            "{name} has no config yet: run `emukeep apply {name}` first, which starts it once to create it"
+        ));
     }
     let staged = stage(adapter.as_ref(), intent, layouts, display, name, installs)?;
     let files: BTreeSet<PathBuf> = staged

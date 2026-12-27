@@ -106,7 +106,7 @@ impl Loader<'_> {
     }
 
     /// A list of strings.
-    fn strings(
+    pub(super) fn strings(
         &mut self,
         source: &Source,
         name: &str,

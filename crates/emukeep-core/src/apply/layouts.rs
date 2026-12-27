@@ -26,7 +26,7 @@ pub trait Layouts {
 }
 
 /// Whether the intent asks `adapter` for a layout or the hotkeys.
-pub(super) fn wanted(adapter: &dyn Adapter, intent: &Intent) -> bool {
+pub fn wanted(adapter: &dyn Adapter, intent: &Intent) -> bool {
     let systems = adapter.layout_systems();
     intent
         .layouts()
@@ -62,6 +62,21 @@ pub(super) fn plan(
         )));
     }
     Ok(Planned::Plan(plan))
+}
+
+/// Whether the layouts and hotkeys write anything in `install`. A plan that is refused counts:
+/// staging says why.
+pub(super) fn write_in(
+    layouts: &dyn Layouts,
+    intent: &Intent,
+    name: &str,
+    adapter: &dyn Adapter,
+    install: &Install,
+) -> bool {
+    !matches!(
+        plan(layouts, intent, name, adapter, install),
+        Ok(Planned::Nothing | Planned::Skipped(_))
+    )
 }
 
 /// Stages the layouts and hotkeys of `plan` in `own`, the files the entries staged. The reason,

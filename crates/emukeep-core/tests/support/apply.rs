@@ -52,6 +52,7 @@ pub fn run_displayed<S: AdapterSource + Adapters>(
             processes: fixture.processes.as_ref(),
             gate: &gate,
             layouts: &NoLayouts,
+            first_run: &NoFirstRun,
         },
         &Request {
             targets: &names,
@@ -115,6 +116,7 @@ pub fn run_admitted<S: Adapters + AdapterSource>(
             processes: fixture.processes.as_ref(),
             gate: &|_| apply::Admission::Go { warnings: vec![] },
             layouts: &NoLayouts,
+            first_run: &NoFirstRun,
         },
         &Request {
             targets: &[],
@@ -149,5 +151,22 @@ impl apply::Layouts for NoLayouts {
             docked: false,
             warnings: Vec::new(),
         })
+    }
+}
+
+/// No target is started: a test of something else, whose targets have their configs.
+pub struct NoFirstRun;
+
+impl apply::FirstRun for NoFirstRun {
+    fn start(&self, _: &apply::Start<'_>) -> Result<(), String> {
+        Err("no first run in this test".to_owned())
+    }
+
+    fn guarded(&self, run: &mut dyn FnMut() -> Result<(), String>) -> Result<(), String> {
+        run()
+    }
+
+    fn interrupted(&self) -> bool {
+        false
     }
 }

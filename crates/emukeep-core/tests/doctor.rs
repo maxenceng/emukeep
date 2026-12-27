@@ -223,7 +223,10 @@ fn a_file_an_entry_writes_that_is_not_there_is_missing() {
     let moved = fixture.home.path().join(".config/rpcs3-moved/config.yml");
     assert_eq!(
         files.detail,
-        format!("config.yml is not at {}", moved.display())
+        format!(
+            "config.yml is not at {}; a first run is not supported for this target",
+            moved.display()
+        )
     );
     assert_eq!(files.target.as_deref(), Some("rpcs3"));
     assert!(!report.is_ready());

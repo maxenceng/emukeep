@@ -217,6 +217,20 @@ impl Adapter for Pcsx2Adapter {
         installs::read_build(path, self.runtime.as_ref())
     }
 
+    fn main_config(&self) -> Option<&'static str> {
+        Some(CONFIG)
+    }
+
+    fn first_run_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
+        // PCSX2 writes its defaults only when there is no `PCSX2.ini`: with the probe's seeds in
+        // one it saves those and little else, and without `SettingsVersion` its next start waits
+        // in a message box. So it is started with no config at all, and writes at its start.
+        Ok(
+            ProbeRecipe::new(StartMode::NestedDisplay, CloseMethod::Sigterm, Vec::new())
+                .writing(WriteMoment::AtStart),
+        )
+    }
+
     fn probe_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
         // Observed on the v2.9.219 AppImage, on a scratch config: the Qt build starts in a nested
         // display and SIGTERM to its `pcsx2-qt` process ends it with exit 0. A config without

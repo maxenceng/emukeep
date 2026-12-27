@@ -47,6 +47,11 @@ impl UpdateTools for SystemTools {
         update::gamescope_headless()
     }
 
+    fn first_run_gamescope(&self) -> Result<(), String> {
+        // `apply` and `launch` probe nothing, so this is asked whatever `asked` says.
+        update::gamescope_headless()
+    }
+
     fn flatpak(&self) -> Result<Vec<u64>, String> {
         if !self.asked {
             return Err(NOT_ASKED.to_owned());

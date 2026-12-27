@@ -12,15 +12,21 @@ use std::sync::Arc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use emukeep_core::adapters::{AdapterRegistry, RemembersImages, RunsImage, SystemProcesses};
+use emukeep_core::apply::FirstRun as _;
 use emukeep_core::doctor::Report;
 use emukeep_core::launch::{
     Decision, Evdev, Level, Log, ParentMachine, Request, SANDBOX_LISTING_ENDS, SystemHooks,
     SystemWindows, hand_over, log_path, prepare, supervise,
 };
+use emukeep_core::update::hand_back_signals;
 
+use crate::first_run::Runner;
 use crate::{display, host};
 
 pub use steps::Machine;
+
+/// The exit of a launch stopped before the emulator started, as a shell reports SIGINT.
+const INTERRUPTED: u8 = 130;
 
 /// What `launch` was asked on the command line.
 pub struct Args<'a> {
@@ -55,6 +61,7 @@ pub fn run(
     let processes = SystemProcesses::new();
     let forced = display::forced(args.profile, &env);
     let detection = display::detection(host.is_steam_deck());
+    let first_run = Runner::once(&host.home);
     let decision = {
         let machine = Machine::new(steps::Inputs {
             report,
@@ -64,6 +71,7 @@ pub fn run(
             emulator: args.emulator,
             forced: &forced,
             detection: &detection,
+            first_run: &first_run,
             sandbox_deadline: began + SANDBOX_LISTING_ENDS,
         });
         prepare(
@@ -78,6 +86,15 @@ pub fn run(
             &mut log,
         )
     };
+    // A failed first run never blocks play, but a user who stopped one does not want the game.
+    if first_run.interrupted() {
+        log.note(
+            Level::Failure,
+            "stopped during the first run: the emulator is not started",
+        );
+        warn(&mut log);
+        return ExitCode::from(INTERRUPTED);
+    }
     // Dropped before the emulator starts: a process that hands itself over runs no destructor,
     // so what the registry unpacked would stay in the temp dir.
     drop(registry);
@@ -89,6 +106,8 @@ pub fn run(
         }
         Decision::Start(launching) if launching.parent => {
             warn(&mut log);
+            // From here the signals are the emulator's: `supervise` passes them on.
+            hand_back_signals();
             let code = supervise(
                 &launching.invocation,
                 &mut ParentMachine {

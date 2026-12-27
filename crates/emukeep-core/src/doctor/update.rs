@@ -27,6 +27,11 @@ const LOW_SPACE: u64 = 1_000_000_000;
 pub trait UpdateTools {
     /// Whether gamescope is installed and has a headless backend; the reason when not.
     fn gamescope(&self) -> Result<(), String>;
+    /// [`gamescope`](Self::gamescope) as a first run asks for it, which `apply` and `launch` do
+    /// though they probe nothing.
+    fn first_run_gamescope(&self) -> Result<(), String> {
+        self.gamescope()
+    }
     /// The version of Flatpak, as numbers; the reason when there is none.
     fn flatpak(&self) -> Result<Vec<u64>, String>;
     /// What is left of GitHub's rate limit; the reason when GitHub cannot be reached.

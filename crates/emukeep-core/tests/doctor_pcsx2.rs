@@ -116,9 +116,9 @@ fn a_per_game_entry_does_not_need_its_file_to_exist() {
 }
 
 #[test]
-fn an_install_that_never_ran_is_missing_its_files() {
+fn an_install_that_never_ran_has_files_a_first_run_creates() {
     let files = check(&examine("pcsx2-never-run", INI), "files of pcsx2");
-    assert_eq!(files.status, Status::Missing);
+    assert_eq!(files.status, Status::Warning);
     assert!(
         files.detail.contains("PCSX2.ini is not at"),
         "{}",

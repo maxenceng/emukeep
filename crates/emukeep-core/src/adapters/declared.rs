@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use super::adapter::{AdapterError, Install, OpenFile, RunState, StartCommand, read_file};
 use super::codec::{self, Format};
 use super::process::{ProcessList, run_state};
-use crate::intent::{FileFormat, Target};
+use crate::intent::{FileFormat, FirstRunStart, Target};
 
 /// The declarations of one target.
 #[derive(Debug, Clone)]
@@ -62,6 +62,24 @@ impl Declared {
             program: self.expand(program),
             args: args.to_vec(),
         })
+    }
+
+    /// What its `[first_run]` starts, when it declares one.
+    pub fn first_run(&self) -> Option<StartCommand> {
+        let expanded = |word: &String| self.expand(word).display().to_string();
+        match self.target.first_run.as_ref()? {
+            FirstRunStart::Command(command) => {
+                let (program, args) = command.split_first()?;
+                Some(StartCommand::Program {
+                    program: self.expand(program),
+                    args: args.iter().map(expanded).collect(),
+                })
+            }
+            FirstRunStart::Flatpak(app_id) => Some(StartCommand::Flatpak {
+                app_id: app_id.clone(),
+                deployment: None,
+            }),
+        }
     }
 
     /// The folder the target reads content from, when it declares one.
