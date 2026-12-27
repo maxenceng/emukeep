@@ -20,7 +20,8 @@ emukeep rollback cemu
 
 Any other install is listed as *not updated by emukeep*: a tarball, native or portable install, a
 Flatpak from another remote, a target with no probe (RPCS3, shadPS4, a generic target) or a frontend (ES-DE). An update
-needs a probe first, and these installs have none.
+needs a probe first, and these installs have none. An emulator with no config yet is listed there
+too, as a probe needs one: run `emukeep apply` first, which makes its [first run](first-run.md).
 
 ## What a run does, per emulator
 
