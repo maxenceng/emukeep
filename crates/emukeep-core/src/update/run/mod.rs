@@ -18,8 +18,8 @@ pub const SETTLE: Duration = Duration::from_secs(3);
 /// How long a window is left, once up, before it is closed: to load its config, and to be ready
 /// for a close request at all.
 pub const AFTER_WINDOW: Duration = Duration::from_secs(2);
-/// How long a build that writes only when it migrates is watched for the write.
-pub const MIGRATION_WAIT: Duration = Duration::from_secs(20);
+/// How long a build that may write at its start is watched for the write before it is closed.
+pub const START_WRITE_WAIT: Duration = Duration::from_secs(20);
 /// How long a window is waited for once the config is written, before the build is asked to close
 /// as a process.
 const WINDOW_WAIT: Duration = Duration::from_secs(20);
@@ -107,9 +107,8 @@ pub fn execute_as(
         }
     };
     match recipe.writes {
-        WriteMoment::AtStart | WriteMoment::AtStartWhenMigrating => {
-            let limit =
-                (recipe.writes == WriteMoment::AtStartWhenMigrating).then_some(MIGRATION_WAIT);
+        WriteMoment::AtStart | WriteMoment::MaybeAtStart => {
+            let limit = (recipe.writes == WriteMoment::MaybeAtStart).then_some(START_WRITE_WAIT);
             loop {
                 if let Some(exit) = build.exit() {
                     wrote |= watch.written(Duration::ZERO);

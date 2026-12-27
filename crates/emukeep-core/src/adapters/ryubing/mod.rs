@@ -363,7 +363,7 @@ impl Adapter for RyubingAdapter {
             ProbeRecipe::new(StartMode::NoDisplay, CloseMethod::Sigterm, Vec::new())
                 .with_args(["--no-gui", "--list-input-ids", PROBE_INPUT])
                 .with_env("SDL_VIDEO_DRIVER", "dummy")
-                .writing(WriteMoment::AtStartWhenMigrating),
+                .writing(WriteMoment::MaybeAtStart),
         )
     }
 

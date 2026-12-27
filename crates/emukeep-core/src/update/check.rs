@@ -363,7 +363,7 @@ fn run_in(
     let ran = execute(&launch, recipe, &prepared.watched, ports, request.timeout)?;
     // A build that writes only when it migrates and wrote nothing found nothing to migrate: the
     // config it was given stands, and each entry is judged against it.
-    let nothing_to_migrate = !ran.wrote && recipe.writes == WriteMoment::AtStartWhenMigrating;
+    let nothing_to_migrate = !ran.wrote && recipe.writes == WriteMoment::MaybeAtStart;
     if !ran.wrote && !nothing_to_migrate {
         return Err("the build ran and closed but wrote no config in the scratch".to_owned());
     }

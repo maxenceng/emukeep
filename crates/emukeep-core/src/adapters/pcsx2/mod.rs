@@ -250,7 +250,7 @@ impl Adapter for Pcsx2Adapter {
                 ),
             ],
         )
-        .writing(WriteMoment::AtStartWhenMigrating))
+        .writing(WriteMoment::MaybeAtStart))
     }
 
     fn display_entries(

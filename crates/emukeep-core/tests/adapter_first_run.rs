@@ -82,7 +82,7 @@ fn pcsx2_duckstation_and_retroarch_first_run_with_no_seeds_in_a_nested_display()
 #[test]
 fn the_probe_recipes_of_the_three_that_differ_are_unchanged() {
     let (_, pcsx2) = recipes("pcsx2", "pcsx2-native");
-    assert_eq!(pcsx2.writes, WriteMoment::AtStartWhenMigrating);
+    assert_eq!(pcsx2.writes, WriteMoment::MaybeAtStart);
     assert_eq!(pcsx2.seed.len(), 3);
     let (_, duckstation) = recipes("duckstation", "duckstation-native");
     assert_eq!(duckstation.seed.len(), 3);
@@ -166,7 +166,7 @@ fn a_generic_target_is_first_run_as_its_first_run_table_says() {
     let recipe = adapter.first_run_recipe(&install).expect("a first run");
     assert_eq!(recipe.start, StartMode::NestedDisplay);
     assert_eq!(recipe.close, CloseMethod::WmDeleteWindow);
-    assert_eq!(recipe.writes, WriteMoment::AtStart);
+    assert_eq!(recipe.writes, WriteMoment::MaybeAtStart);
     assert!(recipe.seed.is_empty());
     assert_eq!(adapter.main_config(), None);
     // A `~` expands where it leads a word, as in `[paths]`.
