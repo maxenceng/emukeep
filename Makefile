@@ -13,10 +13,10 @@ GLIBC_FLOOR := 2.31
 BULLSEYE_IMAGE := debian:bullseye@sha256:6f519a81440354a85eb592c5f32109ab80605f6b892455983a6f618bf87fabe9
 RELEASE_BIN := target/$(RELEASE_TARGET)/release/emukeep
 
-.PHONY: help docs docs-serve build test fmt lint check-pins release smoke verify ci
+.PHONY: help docs docs-serve build test fmt lint check-pins release smoke check-real check-real-test verify ci
 
 help: ## List the targets
-	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
 
 docs: ## Build the docs into site/, failing on a broken link or anchor
 	$(ZENSICAL) build
@@ -45,6 +45,14 @@ release: ## Build the release binary with cargo-zigbuild against glibc 2.31 (nee
 
 smoke: ## Run the release binary built by `make release` on debian:bullseye (needs docker)
 	BULLSEYE_IMAGE=$(BULLSEYE_IMAGE) scripts/smoke-glibc-floor.sh $(RELEASE_BIN)
+
+check-real: ## By hand: doctor and apply on the emulators installed here, on decoy homes (TARGETS="cemu ryubing=/path")
+	cargo build -p emukeep --locked
+	scripts/check-real-emulators.sh $(TARGETS)
+
+check-real-test: ## By hand: show that check-real passes and fails, on stand-ins only
+	cargo build -p emukeep --locked
+	scripts/test-check-real-emulators.sh
 
 verify: check-pins lint build test ## Pins, lint, build and test: what every change must pass
 

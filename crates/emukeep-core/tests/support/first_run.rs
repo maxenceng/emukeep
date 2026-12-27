@@ -19,6 +19,8 @@ pub enum Emulator {
     Writes,
     /// Ends having written nothing, which the port says.
     WritesNothing,
+    /// Writes the first watched file only, and is closed.
+    WritesOnlyTheFirst,
     /// Writes, then the wait reaches its cap.
     NeverEnds,
     /// Writes, then the user presses Ctrl-C.
@@ -109,6 +111,10 @@ impl FirstRun for Fake {
         });
         if matches!(self.emulator, Emulator::WritesNothing) {
             return Err("the emulator exited before its config was written".to_owned());
+        }
+        if matches!(self.emulator, Emulator::WritesOnlyTheFirst) {
+            fs::write(&start.written[0], written(&start.written[0], None)).expect("it writes");
+            return Err("the emulator was closed without writing its config".to_owned());
         }
         for path in start.written.iter().chain(&self.also) {
             let held = fs::read_to_string(path).ok();

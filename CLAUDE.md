@@ -37,6 +37,9 @@ adapters), RPCS3 and shadPS4 (adapters for their patches and declared files); PP
 - `make lint`: fail on a format diff or a clippy warning
 - `make release`: build the glibc 2.31 binary with cargo-zigbuild (needs zig and cargo-zigbuild)
 - `make smoke`: run that binary on `debian:bullseye` (needs docker)
+- `make check-real`: by hand, `doctor` and `apply` on the emulators installed here, on decoy
+  homes (`TARGETS="cemu ryubing=/path"`); starts real emulators, so not part of `verify` or `ci`
+- `make check-real-test`: by hand, the same check passing and failing on stand-ins
 - `make verify`: toolchain pins, lint, build and test; needs only the pinned Rust
 - `make ci`: `verify`, then `release` and `smoke`: exactly what CI runs
 

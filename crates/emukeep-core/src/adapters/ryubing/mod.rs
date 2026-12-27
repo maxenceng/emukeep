@@ -358,12 +358,13 @@ impl Adapter for RyubingAdapter {
         // Read from Ryubing's source and observed on Canary 1.4.15: a bare `--no-gui` prints help and exits
         // without loading the config, so `--list-input-ids` is given, which loads, migrates and
         // saves `Config.json` and then needs a video device. With SDL's dummy video driver it
-        // stays up and SIGTERM ends it with the config intact.
+        // stays up and SIGTERM ends it with the config intact. Given a config, it writes at its start
+        // only when it migrates it.
         Ok(
             ProbeRecipe::new(StartMode::NoDisplay, CloseMethod::Sigterm, Vec::new())
                 .with_args(["--no-gui", "--list-input-ids", PROBE_INPUT])
                 .with_env("SDL_VIDEO_DRIVER", "dummy")
-                .writing(WriteMoment::AtStartWhenMigrating),
+                .writing(WriteMoment::MaybeAtStart),
         )
     }
 

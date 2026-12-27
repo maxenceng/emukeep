@@ -77,14 +77,15 @@ impl Adapter for GenericFileAdapter {
                 what: "starting a generic target that declares no [first_run]",
             });
         }
-        // Nothing is known of it but how to start it, so it is closed as its window is and
-        // seeded with nothing; it is done once every file the intent writes is there.
+        // Nothing is known of it but how to start it, so it is closed as its window is and seeded
+        // with nothing. Whether it writes at its start or only as it closes (PPSSPP) is not known
+        // either: it is closed once every file the intent writes is there, or when none came.
         Ok(ProbeRecipe::new(
             StartMode::NestedDisplay,
             CloseMethod::WmDeleteWindow,
             Vec::new(),
         )
-        .writing(WriteMoment::AtStart))
+        .writing(WriteMoment::MaybeAtStart))
     }
 
     fn first_run_command(&self, _: &Install) -> Option<StartCommand> {

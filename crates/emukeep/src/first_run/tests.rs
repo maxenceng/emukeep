@@ -3,8 +3,11 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
-use emukeep_core::adapters::{CloseMethod, ProbeRecipe, StartCommand, StartMode, WriteMoment};
+use emukeep_core::adapters::{
+    AdapterRegistry, CloseMethod, ProbeRecipe, StartCommand, StartMode, WriteMoment,
+};
 use emukeep_core::apply::{FIRST_RUN_CAP, Start};
+use emukeep_core::intent;
 use emukeep_core::update::{
     Clock, Display, Exit, Launch, Launcher, Ports, Running, Watch, Watcher,
 };
@@ -83,11 +86,14 @@ fn a_flatpak_is_given_no_wayland_socket_and_no_app_path() {
     assert_eq!(launch.flatpak_app.as_deref(), Some("org.demo.Demo"));
 }
 
-/// Time as a number, a build that never ends on its own, and files written at set times.
+/// Time as a number, a build that never ends on its own, and files written at set times or when it
+/// closes.
 #[derive(Default)]
 struct World {
     now: Cell<Duration>,
     writes: Vec<(PathBuf, Duration)>,
+    writes_on_close: Vec<PathBuf>,
+    window: bool,
     killed: RefCell<Option<Duration>>,
     exited: Cell<bool>,
 }
@@ -121,11 +127,14 @@ impl Running for Machine {
     }
 
     fn window_up(&mut self) -> bool {
-        false
+        self.0.window
     }
 
     fn close_window(&mut self) -> bool {
-        false
+        if self.0.window {
+            self.0.exited.set(true);
+        }
+        self.0.window
     }
 
     fn terminate(&mut self) {
@@ -161,18 +170,51 @@ impl Watch for Writes {
             .writes
             .iter()
             .any(|(file, at)| self.files.contains(file) && *at <= self.world.now.get())
+            || self.world.exited.get()
+                && self.world.killed.borrow().is_none()
+                && self
+                    .world
+                    .writes_on_close
+                    .iter()
+                    .any(|file| self.files.contains(file))
     }
 }
 
 fn run(world: &Rc<World>, written: &[PathBuf]) -> Result<(), String> {
+    let recipe = recipe(StartMode::NestedDisplay).writing(WriteMoment::AtStart);
+    run_as(&recipe, world, written)
+}
+
+/// Runs the recipe the generic file adapter gives a target that declares a `first_run`.
+fn run_generic(world: &Rc<World>, written: &[PathBuf]) -> Result<(), String> {
+    let home = tempfile::tempdir().expect("temp dir");
+    let intent = home.path().join("intent");
+    std::fs::create_dir_all(intent.join("emulators")).expect("create emulators/");
+    std::fs::write(
+        intent.join("emulators/demo.toml"),
+        "first_run = { command = [\"/apps/demo\"] }\n\
+         [paths]\n\"a.ini\" = { path = \"/c/a.ini\", format = \"ini\" }\n",
+    )
+    .expect("write the intent");
+    let registry = AdapterRegistry::new(home.path());
+    let loaded = intent::load(&intent, &registry).expect("the intent loads");
+    let adapter = registry
+        .adapter("demo", &loaded.targets()["demo"])
+        .expect("an adapter");
+    let recipe = adapter
+        .first_run_recipe(&adapter.installs()[0])
+        .expect("a first run");
+    run_as(&recipe, world, written)
+}
+
+fn run_as(recipe: &ProbeRecipe, world: &Rc<World>, written: &[PathBuf]) -> Result<(), String> {
     let machine = Machine(world.clone());
     let command = StartCommand::program("/apps/demo");
-    let recipe = recipe(StartMode::NestedDisplay).writing(WriteMoment::AtStart);
     make(
         &Start {
             target: "demo",
             command: &command,
-            recipe: &recipe,
+            recipe,
             written,
         },
         Path::new("/path/to/home"),
@@ -217,6 +259,52 @@ fn one_that_never_writes_every_file_is_killed_at_the_cap_of_at_most_a_minute() {
     );
     assert!(FIRST_RUN_CAP <= Duration::from_secs(60));
     assert_eq!(*world.killed.borrow(), Some(FIRST_RUN_CAP));
+}
+
+#[test]
+fn a_generic_target_that_writes_only_when_it_closes_is_closed_and_judged_afterwards() {
+    for window in [true, false] {
+        let world = Rc::new(World {
+            writes_on_close: vec!["/c/a.ini".into(), "/c/b.ini".into()],
+            window,
+            ..World::default()
+        });
+
+        run_generic(&world, &["/c/a.ini".into(), "/c/b.ini".into()]).expect("written at the close");
+
+        assert!(world.killed.borrow().is_none(), "window: {window}");
+        assert!(world.now.get() < FIRST_RUN_CAP, "window: {window}");
+    }
+}
+
+#[test]
+fn a_generic_target_that_writes_at_its_start_is_closed_at_the_write() {
+    let world = Rc::new(World {
+        writes: vec![("/c/a.ini".into(), Duration::from_secs(1))],
+        window: true,
+        ..World::default()
+    });
+
+    run_generic(&world, &["/c/a.ini".into()]).expect("written at its start");
+
+    assert!(
+        world.now.get() < Duration::from_secs(5),
+        "it waited {:?}",
+        world.now.get()
+    );
+}
+
+#[test]
+fn a_generic_target_that_closed_without_writing_every_file_is_refused() {
+    let world = Rc::new(World {
+        writes: vec![("/c/a.ini".into(), Duration::from_secs(1))],
+        window: true,
+        ..World::default()
+    });
+
+    let why = run_generic(&world, &["/c/a.ini".into(), "/c/b.ini".into()]).expect_err("refused");
+
+    assert_eq!(why, "the emulator was closed without writing its config");
 }
 
 #[test]

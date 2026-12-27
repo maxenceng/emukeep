@@ -174,10 +174,12 @@ pub enum WriteMoment {
     /// Always at its start, and not again until it closes (or never): the probe watches the config
     /// folder until the write, and then closes it.
     AtStart,
-    /// At its start only when the config needs migrating to the build's version, and then it may
-    /// not write again: the probe watches for the write, and a build that is still running when
-    /// the watch ends has found nothing to migrate and is closed.
-    AtStartWhenMigrating,
+    /// At its start or not, which is not known beforehand: the run watches for the write, and a
+    /// build still running when the watch ends is closed. A probe takes no write at all as nothing
+    /// to migrate, so a probe recipe uses it only for a build that writes at its start just to
+    /// migrate its config. A first run is judged after the close, as a generic target may write
+    /// only then.
+    MaybeAtStart,
 }
 
 /// How `check-update` starts, closes and pre-seeds a target. The other adapters fill it in with

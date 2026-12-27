@@ -283,7 +283,7 @@ fn a_build_that_may_migrate_and_found_nothing_to_is_closed_when_the_wait_for_a_w
         &recipe(
             StartMode::NoDisplay,
             CloseMethod::Sigterm,
-            WriteMoment::AtStartWhenMigrating,
+            WriteMoment::MaybeAtStart,
         ),
         secs(120),
     )
@@ -291,7 +291,7 @@ fn a_build_that_may_migrate_and_found_nothing_to_is_closed_when_the_wait_for_a_w
 
     assert!(!ran.wrote);
     assert_eq!(world.called(), ["watch", "start", "terminate"]);
-    assert!(world.now.get() >= MIGRATION_WAIT);
+    assert!(world.now.get() >= START_WRITE_WAIT);
 }
 
 #[test]
@@ -307,7 +307,7 @@ fn a_build_that_may_migrate_has_the_whole_wait_from_its_own_start() {
         &recipe(
             StartMode::NoDisplay,
             CloseMethod::Sigterm,
-            WriteMoment::AtStartWhenMigrating,
+            WriteMoment::MaybeAtStart,
         ),
         secs(120),
     )
@@ -353,14 +353,14 @@ fn a_build_that_may_migrate_and_does_is_closed_at_the_write() {
         &recipe(
             StartMode::NoDisplay,
             CloseMethod::Sigterm,
-            WriteMoment::AtStartWhenMigrating,
+            WriteMoment::MaybeAtStart,
         ),
         secs(120),
     )
     .expect("ran");
 
     assert!(ran.wrote);
-    assert!(world.now.get() < MIGRATION_WAIT);
+    assert!(world.now.get() < START_WRITE_WAIT);
 }
 
 #[test]

@@ -146,7 +146,7 @@ fn a_build_is_probed_without_a_display_started_headless_and_closed_by_sigterm() 
 
         assert_eq!(recipe.start, StartMode::NoDisplay, "{fixture}");
 
-        assert_eq!(recipe.writes, WriteMoment::AtStartWhenMigrating);
+        assert_eq!(recipe.writes, WriteMoment::MaybeAtStart);
         assert_eq!(recipe.close, CloseMethod::Sigterm, "{fixture}");
         assert_eq!(
             recipe.args,

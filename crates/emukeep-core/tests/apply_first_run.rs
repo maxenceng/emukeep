@@ -334,6 +334,27 @@ fn a_generic_target_waits_for_every_file_the_intent_writes() {
 }
 
 #[test]
+fn a_generic_target_closed_before_every_file_is_written_is_refused_and_leaves_none() {
+    let fixture = never_run("eden-never-run", "eden", "");
+    fixture.intent_file(
+        "emulators/demo.toml",
+        "first_run = { command = [\"~/bin/demo\"] }\n\
+         [paths]\n\"a.ini\" = { path = \"~/demo/a.ini\", format = \"ini\" }\n\
+         \"b.ini\" = { path = \"~/demo/b.ini\", format = \"ini\" }\n\
+         [\"a.ini\".S]\nk = 1\n[\"b.ini\".S]\nk = 2\n",
+    );
+    let fake = Fake::new(Emulator::WritesOnlyTheFirst);
+
+    let report = apply(&fixture, &fake, Flags::default(), &["demo"]);
+
+    assert_eq!(report.targets[0].status, Status::Refused, "{report:?}");
+    assert!(
+        !fixture.home.path().join("demo").exists(),
+        "the file it wrote and its folder are removed"
+    );
+}
+
+#[test]
 fn a_stop_is_caught_from_before_the_seeds_until_after_what_the_run_made_is_removed() {
     let fixture = never_run("eden-never-run", "eden", EDEN);
     let mut fake = Fake::new(Emulator::WritesNothing);
