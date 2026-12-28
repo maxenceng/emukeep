@@ -41,6 +41,8 @@ issue under map #1. What is left is in [docs/roadmap.md](docs/roadmap.md).
 - `make check-real`: by hand, `doctor` and `apply` on the emulators installed here, on decoy
   homes (`TARGETS="cemu ryubing=/path"`); starts real emulators, so not part of `verify` or `ci`
 - `make check-real-test`: by hand, the same check passing and failing on stand-ins
+- `make try ARGS="apply --dry-run"`: run any command on a throwaway home, away from the real one
+  (`FRESH=1` for a new home); [docs/user-actions.md](docs/user-actions.md) lists what to try
 - `make verify`: toolchain pins, lint, build and test; needs only the pinned Rust
 - `make ci`: `verify`, then `release` and `smoke`: exactly what CI runs
 

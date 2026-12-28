@@ -13,7 +13,7 @@ GLIBC_FLOOR := 2.31
 BULLSEYE_IMAGE := debian:bullseye@sha256:6f519a81440354a85eb592c5f32109ab80605f6b892455983a6f618bf87fabe9
 RELEASE_BIN := target/$(RELEASE_TARGET)/release/emukeep
 
-.PHONY: help docs docs-serve build test fmt lint check-pins release smoke check-real check-real-test verify ci
+.PHONY: help docs docs-serve build test fmt lint check-pins release smoke check-real check-real-test try verify ci
 
 help: ## List the targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -53,6 +53,10 @@ check-real: ## By hand: doctor and apply on the emulators installed here, on dec
 check-real-test: ## By hand: show that check-real passes and fails, on stand-ins only
 	cargo build -p emukeep --locked
 	scripts/test-check-real-emulators.sh
+
+try: ## Run emukeep on a throwaway home, away from yours (ARGS="apply --dry-run", FRESH=1 for a new home)
+	@cargo build -q -p emukeep --locked
+	@scripts/try-emukeep.sh $(if $(FRESH),--fresh) $(ARGS)
 
 verify: check-pins lint build test ## Pins, lint, build and test: what every change must pass
 
