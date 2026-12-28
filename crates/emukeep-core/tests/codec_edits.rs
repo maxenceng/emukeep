@@ -124,6 +124,14 @@ fn a_changed_value_changes_only_its_bytes() {
             "Renderer: OpenGL",
         ),
         set(
+            "machine/rpcs3-new/config.yml",
+            Some("Video"),
+            "Resolution Scale",
+            Value::Integer(200),
+            "Resolution Scale: 100",
+            "Resolution Scale: 200",
+        ),
+        set(
             "machine/cemu/settings.xml",
             Some("content"),
             "language",

@@ -309,13 +309,25 @@ impl Parser<'_> {
         Ok(self.anchored(anchor, node, end))
     }
 
+    /// Whether line `n`, the first below a key with nothing after it, holds the key's value itself
+    /// rather than an entry: an empty `[]` or `{}` as RPCS3 writes it, or, in a file that is only
+    /// read, any text, as an anchored note is written. A flow collection with entries counts too, so
+    /// that [`Self::scalar`] refuses it: `{a: 1}` would otherwise read as a key named `{a`.
+    fn is_lone_value(&self, n: usize) -> bool {
+        let content = self.content(n);
+        if self.reading {
+            !self.is_dash(n) && split_key(content).is_none()
+        } else {
+            content.starts_with(['[', '{'])
+        }
+    }
+
     /// The value on the lines nested below line `ix`, which holds nothing after its key.
     fn below(&mut self, ix: usize, indent: usize) -> Result<(Node, usize), CodecError> {
         let end = self.lines[ix].next;
         match self.peek() {
             Some(n) if self.lines[n].indent > indent => {
-                if self.reading && !self.is_dash(n) && split_key(self.content(n)).is_none() {
-                    // A text alone on the line below its key, as an anchored note is written.
+                if self.is_lone_value(n) {
                     self.i = n + 1;
                     let at = self.lines[n].cstart;
                     return self.scalar(n, at, indent);

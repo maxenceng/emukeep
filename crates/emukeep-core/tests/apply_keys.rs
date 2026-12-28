@@ -87,3 +87,22 @@ fn a_profile_scoped_entry_is_not_written_for_launch_picks_the_profile() {
     assert_eq!(report.targets[0].status, Status::Unchanged, "{report:?}");
     assert_eq!(fixture.home.read(CONFIG), before);
 }
+
+#[test]
+fn the_config_a_new_rpcs3_writes_takes_a_key_and_a_second_run_changes_nothing() {
+    let fixture = Fixture::new();
+    fixture.intent_file(
+        "emulators/rpcs3.toml",
+        &rpcs3_with("[\"config.yml\".Video]\n\"Resolution Scale\" = 200\n"),
+    );
+    let new = support::read(&support::fixtures().join("codec/machine/rpcs3-new/config.yml"));
+    std::fs::write(fixture.home.path().join(CONFIG), &new).unwrap();
+    let written = new.replace("Resolution Scale: 100", "Resolution Scale: 200");
+
+    for status in [Status::Written, Status::Unchanged] {
+        let report = run(&fixture, &registry(&fixture), &[], Flags::default());
+
+        assert_eq!(report.targets[0].status, status, "{report:?}");
+        assert_eq!(fixture.home.read(CONFIG), written);
+    }
+}
