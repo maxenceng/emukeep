@@ -1,5 +1,9 @@
 # emukeep
 
+[![CI](https://github.com/maxenceng/emukeep/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/maxenceng/emukeep/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/maxenceng/emukeep)](https://github.com/maxenceng/emukeep/releases/latest)
+[![License: GPL-3.0](https://img.shields.io/github/license/maxenceng/emukeep)](LICENSE)
+
 Keep your own emulator settings across frontend resets, emulator updates and controller changes,
 on Linux desktop and Steam Deck.
 
