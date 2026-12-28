@@ -338,3 +338,19 @@ fn any_other_lone_value_below_its_key_is_refused_with_its_line() {
     let err = open(Format::Yaml, "config.yml", "b:\n  []\n  a: 1\n").err();
     assert_eq!(err.and_then(|e| e.line), Some(3), "an entry after `[]`");
 }
+
+#[test]
+fn a_flow_collection_where_a_key_is_expected_is_refused_with_its_line() {
+    for (text, line) in [
+        ("{a: 1}\n", 1),
+        ("[a: 1]\n", 1),
+        ("b:\n  - {a: 1}\n", 2),
+        ("b:\n  - x: 1\n    {a: 1}\n", 3),
+        ("b:\n  x: 1\n  {a: 1}\n", 3),
+    ] {
+        let err = open(Format::Yaml, "config.yml", text).err();
+        let err = err.unwrap_or_else(|| panic!("opened: {text:?}"));
+        assert_eq!(err.line, Some(line), "{text:?}");
+        assert!(err.to_string().contains("flow collections"), "{err}");
+    }
+}

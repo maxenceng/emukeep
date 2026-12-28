@@ -202,6 +202,14 @@ fn scan_lines(file: &str, text: &str) -> Result<Vec<L>, CodecError> {
     Ok(lines)
 }
 
+const FLOW_REFUSED: &str =
+    "flow collections (`[...]`, `{...}`) are not supported; write the entries as a block";
+
+/// Whether `value` is a flow collection with no entries, the only kind an edited file may hold.
+fn is_empty_flow(value: &str) -> bool {
+    value == "[]" || value == "{}"
+}
+
 struct Parser<'a> {
     file: &'a str,
     text: &'a str,
@@ -273,6 +281,10 @@ impl Parser<'_> {
     fn map_entry(&mut self, ix: usize, indent: usize) -> Result<Entry, CodecError> {
         let line = &self.lines[ix];
         let (start, cstart) = (line.start, line.cstart);
+        // `{a: 1}` would otherwise read as a key named `{a`, and an edit beside it break the file.
+        if !self.reading && self.text[cstart..line.cend].starts_with(['[', '{']) {
+            return Err(self.error(ix, FLOW_REFUSED));
+        }
         let Some((key, colon)) = split_key(&self.text[cstart..line.cend]) else {
             return Err(self.error(ix, "expected `key: value`"));
         };
@@ -311,14 +323,13 @@ impl Parser<'_> {
 
     /// Whether line `n`, the first below a key with nothing after it, holds the key's value itself
     /// rather than an entry: an empty `[]` or `{}` as RPCS3 writes it, or, in a file that is only
-    /// read, any text, as an anchored note is written. A flow collection with entries counts too, so
-    /// that [`Self::scalar`] refuses it: `{a: 1}` would otherwise read as a key named `{a`.
+    /// read, any text, as an anchored note is written.
     fn is_lone_value(&self, n: usize) -> bool {
         let content = self.content(n);
         if self.reading {
             !self.is_dash(n) && split_key(content).is_none()
         } else {
-            content.starts_with(['[', '{'])
+            is_empty_flow(strip_comment(content))
         }
     }
 
@@ -483,12 +494,12 @@ impl Parser<'_> {
             }
             b'[' | b'{' => {
                 let bare = strip_comment(value);
-                if bare == "[]" || bare == "{}" {
+                if is_empty_flow(bare) {
                     Ok((Node::EmptyFlow, next))
                 } else if self.reading && value.starts_with('[') {
                     self.flow_list(ix, vstart)
                 } else {
-                    Err(self.error(ix, "flow collections (`[...]`, `{...}`) are not supported; write the entries as a block"))
+                    Err(self.error(ix, FLOW_REFUSED))
                 }
             }
             b'*' if self.reading => {
