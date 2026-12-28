@@ -25,7 +25,9 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
 - In progress: phase 8, finish. #48 `emukeep prune`, #70 layout refusal, #75 RPCS3
   and shadPS4 patches, #76 the first run, #138 its check on real emulators and #50 the user docs are
   done; #151 is a draft.
-- Next: phase 9, what v1 still needs, then phase 10, releases. All their tickets are drafts.
+- In progress: phase 9, what v1 still needs. #140, the `config.yml` a new RPCS3 writes, is done; the
+  rest are drafts.
+- Next: phase 10, releases. All its tickets are drafts.
 
 **v1 is done when** every supported emulator is feature complete and several pads are managed (#165).
 That is phase 9. Native recomps come after v1 (#164).
@@ -114,7 +116,7 @@ Start with the fixes, which are small and touch what already works.
 
 Fixes:
 
-- [ ] #140 read the `config.yml` a new RPCS3 writes
+- [x] #140 read the `config.yml` a new RPCS3 writes
 - [ ] #142 extend the Dolphin version tables to 2612
 - [ ] #154 extend the Azahar and Ryubing version tables to the current releases
 
