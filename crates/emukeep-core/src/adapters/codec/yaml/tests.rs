@@ -255,3 +255,102 @@ fn flow_style_is_refused_with_the_line_at_open() {
         "config.yml:2: flow collections (`[...]`, `{...}`) are not supported; write the entries as a block"
     );
 }
+
+/// An empty list or mapping on the line below its key, in the middle of the file and on its last
+/// line, which has no line end.
+const EMPTY_BELOW: &str = "Core:\n  Libs:\n    []\n  Lock: false\nLog:\n  {}";
+
+#[test]
+fn an_empty_value_on_the_line_below_its_key_opens_and_renders_untouched() {
+    for text in [
+        EMPTY_BELOW.to_owned(),
+        format!("{EMPTY_BELOW}\n"),
+        EMPTY_BELOW.replace('\n', "\r\n"),
+        "a: # why\n  # none yet\n  [] # empty\nb: 1\n".to_owned(),
+    ] {
+        assert_eq!(yaml(&text).render(), text);
+    }
+}
+
+#[test]
+fn an_edit_beside_an_empty_value_below_its_key_changes_only_its_own_bytes() {
+    let mut f = yaml(EMPTY_BELOW);
+    f.set(&key(Some("Core"), "Lock"), &Value::Boolean(true))
+        .unwrap();
+    assert_eq!(f.render(), EMPTY_BELOW.replace("false", "true"));
+}
+
+#[test]
+fn a_key_added_after_an_empty_value_below_its_key_goes_on_a_line_below_both() {
+    let mut f = yaml(EMPTY_BELOW);
+    f.set(&key(None, "New"), &Value::Integer(1)).unwrap();
+    assert_eq!(f.render(), format!("{EMPTY_BELOW}\nNew: 1"));
+
+    let mut g = yaml("Core:\n  Libs:\n    []\nLog:\n  {}\n");
+    g.set(&key(Some("Core"), "New"), &Value::Integer(1))
+        .unwrap();
+    assert_eq!(g.render(), "Core:\n  Libs:\n    []\n  New: 1\nLog:\n  {}\n");
+}
+
+#[test]
+fn unsetting_a_key_with_an_empty_value_below_it_removes_both_lines_and_nothing_else() {
+    let mut f = yaml(EMPTY_BELOW);
+    f.unset(&key(Some("Core"), "Libs")).unwrap();
+    assert_eq!(f.render(), "Core:\n  Lock: false\nLog:\n  {}");
+    f.unset(&key(None, "Log")).unwrap();
+    assert_eq!(f.render(), "Core:\n  Lock: false\n");
+}
+
+#[test]
+fn a_value_on_or_inside_an_empty_value_below_its_key_is_refused_naming_the_line() {
+    let mut f = yaml(EMPTY_BELOW);
+    for (section, name, line) in [
+        (Some("Core"), "Libs", 2),
+        (Some("Core/Libs"), "0", 2),
+        (None, "Log", 5),
+        (Some("Log"), "Level", 5),
+        (Some("Log/Deeper"), "Level", 5),
+    ] {
+        let err = f.set(&key(section, name), &Value::Integer(1)).unwrap_err();
+        assert_eq!(err.line, Some(line), "{section:?} {name}: {err}");
+    }
+    assert_eq!(f.render(), EMPTY_BELOW);
+}
+
+#[test]
+fn any_other_lone_value_below_its_key_is_refused_with_its_line() {
+    for lone in [
+        "[1, 2]",
+        "{a: 1}",
+        "{ a: 1 }",
+        "[a: 1]",
+        "[] x",
+        "[]: 1",
+        "[",
+        "plain text",
+        "\"quoted\"",
+        "5",
+    ] {
+        let text = format!("a: 1\nb:\n  {lone}\nc: 2\n");
+        let err = open(Format::Yaml, "config.yml", &text).err();
+        assert_eq!(err.and_then(|e| e.line), Some(3), "{lone}");
+    }
+    let err = open(Format::Yaml, "config.yml", "b:\n  []\n  a: 1\n").err();
+    assert_eq!(err.and_then(|e| e.line), Some(3), "an entry after `[]`");
+}
+
+#[test]
+fn a_flow_collection_where_a_key_is_expected_is_refused_with_its_line() {
+    for (text, line) in [
+        ("{a: 1}\n", 1),
+        ("[a: 1]\n", 1),
+        ("b:\n  - {a: 1}\n", 2),
+        ("b:\n  - x: 1\n    {a: 1}\n", 3),
+        ("b:\n  x: 1\n  {a: 1}\n", 3),
+    ] {
+        let err = open(Format::Yaml, "config.yml", text).err();
+        let err = err.unwrap_or_else(|| panic!("opened: {text:?}"));
+        assert_eq!(err.line, Some(line), "{text:?}");
+        assert!(err.to_string().contains("flow collections"), "{err}");
+    }
+}

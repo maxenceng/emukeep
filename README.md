@@ -48,7 +48,7 @@ it again after a reset, and your settings are back.
 
 ## Supported emulators
 
-`doctor`, `apply` and `launch` cover every emulator below, except where *Run on* says it failed.
+`doctor`, `apply` and `launch` cover every emulator below.
 `rollback` covers those `update` does. `merge-discs` works where the emulator that ES-DE starts
 [reads `.m3u`](docs/merge-discs.md#where-it-merges): Dolphin, DuckStation and some RetroArch cores.
 
@@ -62,7 +62,7 @@ it again after a reset, and your settings are back.
 | PCSX2 | `ps2` | yes | yes | yes | no | 2.9.253 | 1.7.2187 to 2.9 |
 | DuckStation | `ps1` | yes | yes | yes | no | 0.1-13330 | up to 0.1-13173 |
 | Ryubing | `switch` | yes | yes | yes | no | 1.4.0 | 1.3.3 to Canary 1.4.17 |
-| RPCS3 | no | no | no | no | `ps3` | 0.0.42-19759, **failed** | no settings table |
+| RPCS3 | no | no | no | no | `ps3` | 0.0.42-19759 | no settings table |
 | shadPS4 | no | no | no | no | `ps4` | 0.21.0 | no settings table |
 | PPSSPP | no | no | no | no | no | 2.0.2 | no settings table |
 | PrimeHack | no | no | no | no | no | 1.0.9 | no settings table |
@@ -73,9 +73,6 @@ it again after a reset, and your settings are back.
   checked with `--build`, and is not updated.
 - **Run on**: the version `doctor` and `apply` were run against, on an empty home, on a Linux
   desktop in December 2026. That is all it covers: not the other commands, and not a Steam Deck.
-- **RPCS3 failed**: `apply` refuses the `config.yml` a new RPCS3 writes on its first start, as it
-  cannot read an empty list or map (`[]`, `{}`) on a line of its own. With each put on the line of its key,
-  `apply` works.
 - **Settings read for**: the versions whose source was read for the names of values
   (`resolution_setup = "2x"`) and for renamed keys. On a newer version emukeep still writes plain
   values. If your intent has a name it cannot vouch for there, it refuses that emulator and writes

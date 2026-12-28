@@ -1,0 +1,5 @@
+config.yml
+  Written by RPCS3 0.0.42-19759 (the AppImage) on its first start, on an empty home, on a Linux
+  desktop in December 2026. The GPU's name, the system name and the console PSID, which RPCS3 takes
+  from the machine or makes up, are replaced with neutral ones; every other byte is as RPCS3 wrote
+  it: an empty list or map is on the line below its key, and the last line has no line end.
