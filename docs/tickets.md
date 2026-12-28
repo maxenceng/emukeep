@@ -7,4 +7,4 @@ The early drafts that were here have been replaced by GitHub issues:
 
 The tickets #26 to #76, and #138, are done except #49 (port the author's emuscripts setup). The rest
 are drafts, from #140 on: what v1 still needs, then automatic releases. [The roadmap](roadmap.md) lists
-each one and says what comes next.
+them and says what comes next; #49 is off it for now, as it depends on phase 9.

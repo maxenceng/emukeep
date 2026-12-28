@@ -22,9 +22,9 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
   `emukeep update` and rollback.
 - Done: phase 7, import and multi-disc: #58 `merge-discs`, #59 `import` core, #60 Switch, #61
   PS3, #62 PS4 and #63 Wii U.
-- In progress: phase 8, moving the author's setup. #48 `emukeep prune`, #70 layout refusal, #75 RPCS3
+- In progress: phase 8, finish. #48 `emukeep prune`, #70 layout refusal, #75 RPCS3
   and shadPS4 patches, #76 the first run, #138 its check on real emulators and #50 the user docs are
-  done; #49 and #151 are drafts.
+  done; #151 is a draft.
 - Next: phase 9, what v1 still needs, then phase 10, releases. All their tickets are drafts.
 
 **v1 is done when** every supported emulator is feature complete and several pads are managed (#165).
@@ -98,7 +98,7 @@ scripts and padquit can be deleted.
 
 **Done when** emu_import.py, m3u_merge.py and ps3_install_pkgs.sh can be deleted.
 
-## Phase 8: replace emuscripts
+## Phase 8: finish
 
 - [x] #48 `emukeep prune`
 - [x] #70 refuse layouts for an emulated system no adapter knows
@@ -107,8 +107,6 @@ scripts and padquit can be deleted.
 - [x] #50 README support table and user docs
 - [x] #138 script the check on real emulators, on decoy homes
 - [ ] #151 decide what updates ES-DE, Vita3K and the Flatpaks emukeep does not know
-- [ ] #49 port the author's emuscripts setup to an intent dir and retire its scripts; waits on #151, and
-  on #145, #147 and #148 of phase 9
 
 ## Phase 9: every emulator complete, several pads
 
