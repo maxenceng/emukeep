@@ -1,8 +1,11 @@
 # emukeep
 
 Keep your own emulator settings across frontend resets, emulator updates and controller
-changes, on Linux desktop and Steam Deck. Planned; nothing is built yet.
+changes, on Linux desktop and Steam Deck. What works for which emulator, and how to install it, is in
+the [README](https://github.com/maxenceng/emukeep#supported-emulators).
 
+- [The intent dir](intent.md): every table and key you can write, with examples
+- [Coming from EmuDeck](emudeck.md): the steps from a working EmuDeck setup to emukeep
 - [Roadmap](roadmap.md): the phases from design to v1, and which ticket to pick next
 - [Use case](use-case.md): the problem, the evidence, acceptance criteria and the attacks it survived
 - [Glossary](glossary.md): the words the code and the docs use

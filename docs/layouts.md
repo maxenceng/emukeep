@@ -42,6 +42,19 @@ override beats it and a game override beats the family's. Where a maker's family
 the emulated A the button on the right whatever is printed on the pad; `"labels"` makes it the
 button SDL labels A on the player's pad.
 
+## The controls of each system
+
+| System | Controls |
+|---|---|
+| `gamecube` | `a`, `b`, `x`, `y`, `z`, `start`, `l`, `r`, `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`, `main_stick`, `c_stick`, `main_stick_modifier` |
+| `wii` | `a`, `b`, `one`, `two`, `minus`, `plus`, `home`, `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`, `shake`, `pointer`, `pointer_recenter`, `nunchuk_c`, `nunchuk_z`, `nunchuk_stick`, `nunchuk_shake`, `classic_a`, `classic_b`, `classic_x`, `classic_y`, `classic_zl`, `classic_zr`, `classic_l`, `classic_r`, `classic_minus`, `classic_plus`, `classic_home`, `classic_dpad_up`, `classic_dpad_down`, `classic_dpad_left`, `classic_dpad_right`, `classic_left_stick`, `classic_right_stick` |
+| `wiiu` | `a`, `b`, `x`, `y`, `l`, `r`, `zl`, `zr`, `plus`, `minus`, `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`, `left_stick_click`, `right_stick_click`, `left_stick`, `right_stick` |
+| `switch` | `a`, `b`, `x`, `y`, `l`, `r`, `zl`, `zr`, `plus`, `minus`, `home`, `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`, `left_stick_click`, `right_stick_click`, `left_stick`, `right_stick` |
+| `3ds` | `a`, `b`, `x`, `y`, `l`, `r`, `zl`, `zr`, `start`, `select`, `home`, `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`, `circle_pad`, `c_stick` |
+| `ps1` | `cross`, `circle`, `square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `select`, `start`, `analog`, `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`, `left_stick`, `right_stick` |
+| `ps2` | `cross`, `circle`, `square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `select`, `start`, `analog`, `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`, `left_stick`, `right_stick` |
+| `retropad` | `a`, `b`, `x`, `y`, `l`, `r`, `l2`, `r2`, `l3`, `r3`, `select`, `start`, `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`, `left_stick`, `right_stick` |
+
 ## Motion
 
 `motion` picks where the emulated pad's gyro and accelerometer read from, resolved like a control:

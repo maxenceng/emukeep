@@ -23,8 +23,8 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
 - Done: phase 7, import and multi-disc: #58 `merge-discs`, #59 `import` core, #60 Switch, #61
   PS3, #62 PS4 and #63 Wii U.
 - In progress: phase 8, finish. #48 `emukeep prune`, #70 layout refusal, #75 RPCS3 and
-  shadPS4 patches, #76 the first run and #138 its check on real emulators are done; #49 and #50
-  are drafts.
+  shadPS4 patches, #76 the first run, #138 its check on real emulators and #50 the user docs are
+  done; #140 (a new RPCS3's config) and #49 are drafts.
 
 ## Phase 0: import design (done)
 
@@ -101,8 +101,9 @@ scripts and padquit can be deleted.
 - [x] #75 enable RPCS3 and shadPS4 patches
 - [x] #76 open emulators for configuration so their config files exist
 - [ ] #49 port the author's emuscripts setup to an intent dir and retire its scripts
-- [ ] #50 README support table and user docs
+- [x] #50 README support table and user docs
 - [x] #138 script the check on real emulators, on decoy homes
+- [ ] #140 read the `config.yml` a new RPCS3 writes
 
 ## Open outside the tickets
 
