@@ -1,0 +1,38 @@
+# User actions
+
+What a user can do with emukeep, and the command that tries it on the build in this checkout. A
+change is tried here before it is reviewed: run the rows it touches, and one of the unhappy cases.
+A test fails when a command has no row.
+
+## On a throwaway home
+
+`make try` runs emukeep on a made-up home in `target/try-home`, away from the real one. No real
+emulator can start. The home holds PCSX2 as a stand-in, an intent of one key, a game file with a setting
+that changes nothing, ES-DE with a two-disc game, and a Wii U download. It is kept between runs;
+`FRESH=1` makes it anew.
+
+| A user can | Try it | What shows it works |
+|---|---|---|
+| See what is ready and what is missing | `make try FRESH=1 ARGS="doctor"` | each feature with its checks, a fix under each one missing, exit 1 while something is missing |
+| See what `apply` would write | `make try ARGS="apply --dry-run"` | the file and the key; `PCSX2.ini` is unchanged |
+| Write their settings | `make try ARGS="apply"` | `written`, then `unchanged` when run a second time |
+| Find and remove settings that change nothing | `make try ARGS="prune"`, then `make try ARGS="prune --apply"` | the redundant key, then the backup folder |
+| List their pads' bindings | `make try ARGS="pads"` | each binding as ok, drifted, stale or unknown; it lists the pads connected to this machine |
+| Start an emulator with their settings | `make try ARGS="launch pcsx2 -- /roms/game.iso"` | the stand-in prints the arguments it was given |
+| Merge a game's discs | `make try ARGS="merge-discs --dry-run"`, then `make try ARGS="merge-discs"` | `merged Game (USA)`, and nothing left to merge when run again |
+| Bring in a download | `make try ARGS="import"` | the game is in `roms/wiiu` and gone from `Downloads/wiiu` |
+| Go back to the build before an update | `make try ARGS="rollback pcsx2"` | refused with the reason, as no update was made here |
+
+To try another case, edit the files of `target/try-home` between two commands. Unhappy cases worth
+a run: a broken intent file, an emulator that is not installed, a read-only config folder.
+
+## With real emulators
+
+These start real emulators, and the updates download them. Ask the owner of the machine
+before running one.
+
+| A user can | Try it | What shows it works |
+|---|---|---|
+| Use an emulator that was never run | `make check-real TARGETS="pcsx2"` | `passed`, and `the real home is unchanged` |
+| Learn what an update would do to their settings | `emukeep check-update pcsx2 --candidate` | each entry of the intent as kept, renamed, dropped, reset or changed; their files are not touched |
+| Update their emulators | `emukeep update pcsx2` | it changes the real install: only on a machine whose owner wants the update |

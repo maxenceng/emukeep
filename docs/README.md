@@ -18,5 +18,6 @@ the [README](https://github.com/maxenceng/emukeep#supported-emulators).
 - [prune](prune.md): `emukeep prune`, what it judges for each emulator, what it keeps and why, the backups and the exit codes
 - [import](import.md): `emukeep import`, the watch folders, settling, archives, the Trash and the failed folder, the log and the notification, and `--install-watch`
 - [Ryubing settings](ryubing.md): what its numbered settings mean, and what emukeep refuses
+- [User actions](user-actions.md): what a user can do, and the command that tries each one on a throwaway home
 - [Tickets](tickets.md): where the design decisions and build tickets live
 - [Research](research/2-flatpak-candidate-scratch-config.md): what was read before each decision, one page per research ticket; the sidebar lists the rest
