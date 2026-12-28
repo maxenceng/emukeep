@@ -22,10 +22,13 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
   `emukeep update` and rollback.
 - Done: phase 7, import and multi-disc: #58 `merge-discs`, #59 `import` core, #60 Switch, #61
   PS3, #62 PS4 and #63 Wii U.
-- In progress: phase 8, finish. #48 `emukeep prune`, #70 layout refusal, #75 RPCS3 and
-  shadPS4 patches, #76 the first run, #138 its check on real emulators and #50 the user docs are
-  done; #140 (a new RPCS3's config), #142 (Dolphin 2612), #144 (three more emulators in the
-  check on real ones) and #49 are drafts.
+- In progress: phase 8, finish. #48 `emukeep prune`, #70 layout refusal, #75 RPCS3
+  and shadPS4 patches, #76 the first run, #138 its check on real emulators and #50 the user docs are
+  done; #151 is a draft.
+- Next: phase 9, what v1 still needs, then phase 10, releases. All their tickets are drafts.
+
+**v1 is done when** every supported emulator is feature complete and several pads are managed (#165).
+That is phase 9. Native recomps come after v1 (#164).
 
 ## Phase 0: import design (done)
 
@@ -101,14 +104,60 @@ scripts and padquit can be deleted.
 - [x] #70 refuse layouts for an emulated system no adapter knows
 - [x] #75 enable RPCS3 and shadPS4 patches
 - [x] #76 open emulators for configuration so their config files exist
-- [ ] #49 port the author's emuscripts setup to an intent dir and retire its scripts
 - [x] #50 README support table and user docs
 - [x] #138 script the check on real emulators, on decoy homes
+- [ ] #151 decide what updates ES-DE, Vita3K and the Flatpaks emukeep does not know
+
+## Phase 9: every emulator complete, several pads
+
+Start with the fixes, which are small and touch what already works.
+
+Fixes:
+
 - [ ] #140 read the `config.yml` a new RPCS3 writes
 - [ ] #142 extend the Dolphin version tables to 2612
+- [ ] #154 extend the Azahar and Ryubing version tables to the current releases
+
+Several pads:
+
+- [ ] #145 unplug player 2 again when only one pad is connected
+- [ ] #146 swapped face buttons on Nintendo-type pads in emulators that read SDL2
+
+Controller layouts for the emulators without one:
+
+- [ ] #147 RPCS3, following the connected pad
+- [ ] #148 PrimeHack, following the connected pad
+- [ ] #149 PPSSPP and shadPS4, with their hotkeys
+
+The other gaps in the README's emulator table:
+
+- [ ] #152 `check-update` and `update` for RPCS3, shadPS4, PPSSPP and PrimeHack
+- [ ] #153 update Eden, Dolphin and RetroArch when they are not Flatpaks
+- [ ] #155 settings tables for Cemu, RPCS3, shadPS4, PPSSPP and PrimeHack
+- [ ] #156 per-game settings and `prune` for RPCS3 and shadPS4
+- [ ] #157 import Switch updates and DLC for Ryubing
+
+Checks on real emulators:
+
 - [ ] #144 cover RPCS3, shadPS4 and PrimeHack in `make check-real`
+- [ ] #158 check `launch`, `pads`, `check-update`, `update` and `prune`, not only `doctor` and `apply`
+
+**Done when** the README's emulator table has no gap left that a ticket here names.
+
+## Phase 10: releases that follow the emulators
+
+- [ ] #160 release emukeep automatically
+- [ ] #161 set up Renovate for the project's own dependencies
+- [ ] #162 have Renovate open a pull request when a supported emulator releases a new version
+- [ ] #163 check that version on its pull request before emukeep claims to support it
+
+**Done when** a new emulator version leads to a new emukeep release.
+
+## After v1
+
+- Native recomps (#164), and #150, repacking Switch XCIs as NSPs, which only they need.
 
 ## Open outside the tickets
 
-Listed under "Not yet specified" on map #1: checks on a real Steam Deck, retargeting Steam ROM
-Manager shortcuts, and what "v1 done" means for a release.
+Listed under "Not yet specified" on map #1: retargeting Steam ROM Manager shortcuts. #159, the
+checks on a real Steam Deck, waits for a Deck at hand and does not hold v1 back.
