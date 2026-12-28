@@ -24,7 +24,7 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
   PS3, #62 PS4 and #63 Wii U.
 - In progress: phase 8, finish. #48 `emukeep prune`, #70 layout refusal, #75 RPCS3 and
   shadPS4 patches, #76 the first run, #138 its check on real emulators and #50 the user docs are
-  done; #140 (a new RPCS3's config) and #49 are drafts.
+  done; #140 (a new RPCS3's config), #142 (Dolphin 2612) and #49 are drafts.
 
 ## Phase 0: import design (done)
 
@@ -104,6 +104,7 @@ scripts and padquit can be deleted.
 - [x] #50 README support table and user docs
 - [x] #138 script the check on real emulators, on decoy homes
 - [ ] #140 read the `config.yml` a new RPCS3 writes
+- [ ] #142 extend the Dolphin version tables to 2612
 
 ## Open outside the tickets
 

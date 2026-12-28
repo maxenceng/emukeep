@@ -24,8 +24,9 @@ adapters), RPCS3 and shadPS4 (adapters for their patches and declared files); PP
 
 *Out of scope*: RetroDECK, a Decky plugin or Game Mode UI, Android, Windows.
 
-*What stage it is at*: designed, not built. Every design decision is a closed issue under map
-#1; the build is a set of draft tickets. Start from [docs/roadmap.md](docs/roadmap.md).
+*What stage it is at*: built, except the last tickets of phase 8; the author's own setup is not
+moved to it yet. Every design decision is a closed issue under map #1. What is left is in
+[docs/roadmap.md](docs/roadmap.md).
 
 ## Commands
 
