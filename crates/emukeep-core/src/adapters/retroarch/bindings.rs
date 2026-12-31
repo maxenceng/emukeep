@@ -53,6 +53,7 @@ fn scan(bytes: &[u8]) -> Vec<Occurrence> {
             id: StoredId::Index(index),
             written: index.to_string(),
             spans: Vec::new(),
+            unplugged: false,
         })
         .collect()
 }

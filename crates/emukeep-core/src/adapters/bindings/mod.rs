@@ -72,6 +72,9 @@ pub struct StoredBinding {
     pub written: String,
     /// How many entries of the file hold it: a Qt config repeats a pad's id in every button.
     pub uses: usize,
+    /// Whether the config says the binding's player is unplugged, so the emulator does not read
+    /// its pad.
+    pub unplugged: bool,
 }
 
 /// A file the bindings of which could not be read.

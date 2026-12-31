@@ -2,6 +2,7 @@
 
 mod support;
 
+use emukeep_core::adapters::{Adapter, EdenAdapter, Host};
 use emukeep_core::apply::{Change, Status, json, text};
 use support::apply::{Flags, machine};
 use support::doctor::Fixture;
@@ -255,4 +256,59 @@ fn a_player_a_game_of_its_own_layout_plugs_in_is_unplugged_there_too() {
     );
     let again = run(&fixture, &pads_of(1), Flags::default());
     assert_eq!(again.targets[0].status, Status::Unchanged, "{again:?}");
+}
+
+/// Each binding of a player in the files of `adapter`'s install: the file's name, the player from
+/// 0 and whether it is read as unplugged.
+fn bound(fixture: &Fixture) -> Vec<(String, usize, bool)> {
+    let adapter = EdenAdapter::new(
+        "eden",
+        Host {
+            path: vec![fixture.home.path().join("usr/bin")],
+            flatpak_system: None,
+            ..Host::at(fixture.home.path())
+        },
+    );
+    let install = adapter.installs().remove(0);
+    adapter
+        .bindings(&install)
+        .expect("bindings")
+        .found
+        .into_iter()
+        .filter_map(|binding| {
+            let file = binding.file.file_name()?.to_string_lossy().into_owned();
+            Some((file, binding.slot?, binding.unplugged))
+        })
+        .collect()
+}
+
+#[test]
+fn the_bindings_of_an_unplugged_player_are_marked_in_the_config_and_in_a_games_file() {
+    let fixture = eden("[layout.switch]\n");
+    run(&fixture, &pads_of(2), Flags::default());
+    let pad = "\"engine:sdl,port:1,guid:050000004c050000cc09000000006800,button:1\"";
+    std::fs::write(
+        fixture.home.path().join(GAME),
+        format!(
+            "[Controls]\nplayer_1_profile_name=mine\nplayer_1_connected=false\nplayer_1_button_a={pad}\n"
+        ),
+    )
+    .expect("write the game file");
+    let before = bound(&fixture);
+    assert!(
+        before.contains(&("qt-config.ini".to_owned(), 1, false)),
+        "{before:?}"
+    );
+
+    run(&fixture, &pads_of(1), Flags::default());
+
+    let found = bound(&fixture);
+    for expected in [
+        ("qt-config.ini", 0, false),
+        ("qt-config.ini", 1, true),
+        ("01007300020FA000.ini", 1, true),
+    ] {
+        let expected = (expected.0.to_owned(), expected.1, expected.2);
+        assert!(found.contains(&expected), "{expected:?} in {found:?}");
+    }
 }

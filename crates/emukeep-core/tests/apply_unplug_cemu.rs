@@ -3,6 +3,7 @@
 
 mod support;
 
+use emukeep_core::adapters::{Adapter, CemuAdapter, Host};
 use emukeep_core::apply::{Change, Status};
 use support::apply::{Flags, machine};
 use support::doctor::Fixture;
@@ -193,4 +194,28 @@ fn a_game_of_its_own_layout_no_longer_selects_the_profile_of_an_unplugged_player
 
     run(&fixture, &pads_of(2), Flags::default());
     assert!(fixture.home.read(game).contains(selected));
+}
+
+#[test]
+fn an_unplugged_player_has_no_binding_left_to_judge() {
+    let fixture = cemu("[layout.wiiu]\n");
+    let slots = |fixture: &Fixture| {
+        let adapter = CemuAdapter::new(
+            "cemu",
+            Host {
+                path: vec![fixture.home.path().join("usr/bin")],
+                flatpak_system: None,
+                ..Host::at(fixture.home.path())
+            },
+        );
+        let install = adapter.installs().remove(0);
+        let found = adapter.bindings(&install).expect("bindings").found;
+        found.iter().filter_map(|b| b.slot).collect::<Vec<_>>()
+    };
+    run(&fixture, &pads_of(2), Flags::default());
+    assert_eq!(slots(&fixture), [0, 1]);
+
+    run(&fixture, &pads_of(1), Flags::default());
+
+    assert_eq!(slots(&fixture), [0]);
 }

@@ -27,6 +27,7 @@ pub(crate) fn scan(bytes: &[u8], active: bool) -> Vec<Occurrence> {
                 id: StoredId::Index(index),
                 written: format!("SDL-{index}"),
                 spans: Vec::new(),
+                unplugged: false,
             });
         }
     }

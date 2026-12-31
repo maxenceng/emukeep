@@ -42,6 +42,7 @@ fn toy(bytes: &[u8]) -> Result<Vec<Occurrence>, String> {
                 id: StoredId::Opaque(String::new()),
                 written: String::from_utf8_lossy(text).into_owned(),
                 spans: std::iter::once(start..start + text.len()).collect(),
+                unplugged: false,
             });
         }
         at += line.len();
@@ -51,6 +52,7 @@ fn toy(bytes: &[u8]) -> Result<Vec<Occurrence>, String> {
 
 fn binding(file: &std::path::Path, place: &str, written: &str) -> StoredBinding {
     StoredBinding {
+        unplugged: false,
         file: file.to_owned(),
         place: place.to_owned(),
         slot: Some(0),

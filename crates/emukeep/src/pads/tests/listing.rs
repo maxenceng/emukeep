@@ -180,3 +180,28 @@ fn an_emulator_that_reads_input_through_sdl2_is_flagged() {
         "{text}"
     );
 }
+
+#[test]
+fn the_old_pad_of_an_unplugged_player_is_no_failure_and_the_listing_says_unplugged() {
+    let home = tempfile::tempdir().expect("temp dir");
+    copy(&fixtures().join("homes/dolphin-native/home"), home.path());
+    let machine = Machine1 { home };
+
+    // The fixture's players 2 to 4 are a pad that is not connected, in ports that hold nothing.
+    let report = machine.pads_in(
+        &[("dolphin", "")],
+        &|_| Ok(Vec::new()),
+        vec![ds4_usb()],
+        &idle(),
+        &nothing(),
+        &REPORT,
+    );
+
+    let text = super::super::text(&report);
+    assert!(report.succeeded(), "{text}");
+    assert!(
+        text.contains("[GCPad2] Device (player 2, unplugged)"),
+        "{text}"
+    );
+    assert!(text.contains("[GCPad1] Device (player 1)"), "{text}");
+}

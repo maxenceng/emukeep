@@ -8,9 +8,12 @@
 
 use std::path::{Path, PathBuf};
 
+use super::plugging::Socket;
 use crate::adapters::bindings::{Occurrence, entries, lines, read_all, stage};
+use crate::adapters::codec::Format;
+use crate::adapters::player_slot;
 use crate::adapters::{
-    AdapterError, BindingFix, Bindings, Install, StagedFile, StoredId, Unreadable,
+    AdapterError, BindingFix, Bindings, Install, StagedFile, StoredBinding, StoredId, Unreadable,
 };
 
 const PAD_CONFIGS: [(&str, &str); 2] = [("GCPadNew.ini", "gcpad"), ("WiimoteNew.ini", "wiimote")];
@@ -60,7 +63,30 @@ pub(super) fn read(install: &Install) -> Bindings {
         all.found.extend(found.found);
         all.unreadable.extend(found.unreadable);
     }
+    mark_unplugged(install, &mut all.found);
     all
+}
+
+/// Marks each binding of a player whose GameCube port or Wii Remote holds nothing. A file that
+/// cannot be read marks none: its bindings are judged as plugged in.
+fn mark_unplugged(install: &Install, found: &mut [StoredBinding]) {
+    for (config, socket) in [
+        ("GCPadNew.ini", Socket::port as fn(usize) -> Socket),
+        ("WiimoteNew.ini", Socket::remote),
+    ] {
+        let Some(path) = install.files.get(config) else {
+            continue;
+        };
+        for binding in found.iter_mut().filter(|binding| binding.file == *path) {
+            let Some(socket) = binding.slot.map(socket) else {
+                continue;
+            };
+            binding.unplugged = install.files.get(socket.file).is_some_and(|path| {
+                player_slot::open("dolphin", socket.file, path, Format::Ini)
+                    .is_ok_and(|file| socket.is_empty(&file).is_ok_and(|empty| empty))
+            });
+        }
+    }
 }
 
 pub(super) fn stage_fixes(
@@ -114,6 +140,7 @@ fn scan(bytes: &[u8], prefix: Option<&str>) -> Vec<Occurrence> {
             id: id_of(&text),
             written: text,
             spans: vec![line.value],
+            unplugged: false,
         };
         // The last device of a section is the one Dolphin keeps.
         found.retain(|earlier| {

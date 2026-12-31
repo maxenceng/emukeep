@@ -3,6 +3,7 @@
 
 mod support;
 
+use emukeep_core::adapters::{Adapter, Host, RyubingAdapter};
 use emukeep_core::apply::{Change, Status};
 use support::apply::{Flags, machine};
 use support::doctor::Fixture;
@@ -179,4 +180,53 @@ fn a_games_own_input_list_loses_the_player_too() {
     );
     run(&fixture, &pads_of(2), Flags::default());
     assert_eq!(items(&fixture, game), ["Player1", "Player2"]);
+}
+
+#[test]
+fn what_is_assigned_to_a_player_with_no_item_is_marked_as_unplugged() {
+    let fixture = ryubing("[layout.switch]\n");
+    let assigned = |player: &str, pad: usize| {
+        format!(
+            "{{\"player_index\": \"{player}\", \"enable_dynamic_input_swap\": false, \"devices\": [{{\"type\": \"Controller\", \"id\": \"{pad}-00000003-054c-0000-cc09-000000006800\"}}]}}"
+        )
+    };
+    let list = format!(
+        "\"player_input_assignments\": [{}, {}],\n  \"input_config\"",
+        assigned("Player1", 0),
+        assigned("Player2", 1)
+    );
+    let text = fixture
+        .home
+        .read(CONFIG)
+        .replacen("\"input_config\"", &list, 1);
+    std::fs::write(fixture.home.path().join(CONFIG), text).expect("write the config");
+    run(&fixture, &pads_of(2), Flags::default());
+
+    run(&fixture, &pads_of(1), Flags::default());
+
+    let adapter = RyubingAdapter::new(
+        "ryubing",
+        Host {
+            path: vec![fixture.home.path().join("usr/bin")],
+            flatpak_system: None,
+            ..Host::at(fixture.home.path())
+        },
+    );
+    let install = adapter.installs().remove(0);
+    let found: Vec<(String, bool)> = adapter
+        .bindings(&install)
+        .expect("bindings")
+        .found
+        .into_iter()
+        .filter(|binding| binding.place.starts_with("player_input_assignments"))
+        .filter(|binding| binding.file == fixture.home.path().join(CONFIG))
+        .map(|binding| (binding.place, binding.unplugged))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("player_input_assignments[0].devices[0]".to_owned(), false),
+            ("player_input_assignments[1].devices[0]".to_owned(), true),
+        ]
+    );
 }

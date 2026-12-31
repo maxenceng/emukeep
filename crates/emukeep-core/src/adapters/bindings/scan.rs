@@ -17,6 +17,8 @@ pub(crate) struct Occurrence {
     pub written: String,
     /// The bytes that hold the id: each is handed to the adapter's renderer with the new id.
     pub spans: Vec<Range<usize>>,
+    /// As [`StoredBinding::unplugged`].
+    pub unplugged: bool,
 }
 
 /// The bindings of `files`, found by `scan`. A file that cannot be read is listed as such.
@@ -93,6 +95,7 @@ fn merge(found: &mut Vec<StoredBinding>, file: &Path, occurrences: Vec<Occurrenc
                 id: occurrence.id.clone(),
                 written: occurrence.written.clone(),
                 uses: occurrence.spans.len().max(1),
+                unplugged: occurrence.unplugged,
             }),
         }
     }

@@ -71,6 +71,7 @@ fn scan(bytes: &[u8]) -> Vec<Occurrence> {
             ),
             written: format!("guid:{guid},port:{port}"),
             spans: vec![entry.value],
+            unplugged: false,
         });
     }
     found
