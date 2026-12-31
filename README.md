@@ -60,7 +60,7 @@ it again after a reset, and your settings are back.
 |---|---|---|---|---|---|---|---|
 | Cemu | `wiiu` | yes | yes | yes | `wiiu` | 2.6 | no settings table |
 | Eden | `switch` | yes | Flathub | yes | `switch` | 0.2.1 | 0.0.3-rc1 to 0.2.1 |
-| Dolphin | `gamecube`, `wii` | yes | Flathub | yes | no | 2612 | 2407 to 2609b |
+| Dolphin | `gamecube`, `wii` | yes | Flathub | yes | no | 2612 | 2407 to 2612 |
 | RetroArch | `retropad` | yes | Flathub | yes | no | 1.22.2 | 1.19.1 to 1.22.2 |
 | Azahar | `3ds` | yes | yes | yes | no | 2128.0-alpha1 | 2120 to 2127.1.1 |
 | PCSX2 | `ps2` | yes | yes | yes | no | 2.9.253 | 1.7.2187 to 2.9 |
@@ -80,9 +80,8 @@ it again after a reset, and your settings are back.
 - **Settings read for**: the versions whose source was read for the names of values
   (`resolution_setup = "2x"`) and for renamed keys. On a newer version emukeep still writes plain
   values. If your intent has a name it cannot vouch for there, it refuses that emulator and writes
-  none of its settings. DuckStation's are taken to hold for newer builds. Dolphin 2612 and Azahar
-  2128.0-alpha1 are newer than their range, and on Dolphin 2612 a display profile's `aspect` is
-  such a name too.
+  none of its settings; on Dolphin, a display profile's `aspect` is such a name too. DuckStation's
+  are taken to hold for newer builds. Azahar 2128.0-alpha1 is newer than its range.
 - **No settings table**: values are written as you write them.
 
 PPSSPP and PrimeHack have no adapter of their own: your intent says where their files are, as it can

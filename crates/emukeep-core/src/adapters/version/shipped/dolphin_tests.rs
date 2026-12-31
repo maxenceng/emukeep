@@ -45,14 +45,28 @@ fn dolphin_enums_are_unknown_on_both_sides_of_the_releases_checked() {
     assert_eq!(lookup("AspectRatio", "2406"), Lookup::Unknown);
     assert_eq!(lookup("AspectRatio", "2407"), Lookup::Found(()));
     assert_eq!(lookup("AspectRatio", "2609b"), Lookup::Found(()));
-    assert_eq!(lookup("AspectRatio", "2611-9"), Lookup::Found(()));
-    assert_eq!(lookup("AspectRatio", "2612"), Lookup::Unknown);
-    assert_eq!(lookup("AspectRatio", "2612a"), Lookup::Unknown);
+    assert_eq!(lookup("AspectRatio", "2612"), Lookup::Found(()));
+    assert_eq!(lookup("AspectRatio", "2612a"), Lookup::Found(()));
+    assert_eq!(lookup("AspectRatio", "2612-114"), Lookup::Found(()));
+    assert_eq!(lookup("AspectRatio", "2701"), Lookup::Unknown);
+}
+
+#[test]
+fn dolphin_offers_twelve_times_the_resolution_up_to_the_last_release_checked() {
+    let largest = |at: &str| match dolphin().scale(&gfx("InternalResolution"), &version(at)) {
+        Lookup::Found(scale) => Some(scale.max),
+        _ => None,
+    };
+    for at in ["2407", "2609b", "2612", "2612a", "2612-114"] {
+        assert_eq!(largest(at), Some(12), "{at}");
+    }
+    assert_eq!(largest("2406"), None);
+    assert_eq!(largest("2701"), None);
 }
 
 #[test]
 fn dolphin_shader_compilation_mode_names_its_four_modes() {
-    let at = ["2407", "2609b", "2609-207"];
+    let at = ["2407", "2609b", "2609-207", "2612"];
     for version in at {
         let mode = |name| value("ShaderCompilationMode", version, name);
         assert_eq!(mode("synchronous"), Value::Integer(0));
@@ -61,7 +75,7 @@ fn dolphin_shader_compilation_mode_names_its_four_modes() {
         assert_eq!(mode("asynchronous_skip_rendering"), Value::Integer(3));
     }
     assert_eq!(lookup("ShaderCompilationMode", "2406"), Lookup::Unknown);
-    assert_eq!(lookup("ShaderCompilationMode", "2612"), Lookup::Unknown);
+    assert_eq!(lookup("ShaderCompilationMode", "2701"), Lookup::Unknown);
 }
 
 /// The version that dropped `key`, as the tables write it.
@@ -107,7 +121,7 @@ fn dolphin_dropped_each_key_in_the_first_release_whose_source_lacks_it() {
 }
 
 #[test]
-fn dolphin_dropped_bb_dump_port_in_a_dev_build_that_no_release_holds_yet() {
+fn dolphin_dropped_bb_dump_port_in_a_dev_build_before_the_release_that_lacks_it() {
     let at = |version| dropped_in("Dolphin.ini", "Core", "BBDumpPort", version);
     assert_eq!(at("2609"), None);
     assert_eq!(at("2609-206"), None, "one commit before the drop");
