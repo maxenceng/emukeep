@@ -40,5 +40,5 @@ real emulators, and the updates download them.
 | Use an emulator that was never run | `make check-real TARGETS="pcsx2"` | `passed`, and `the real home is unchanged` |
 | See their connected pads | `emukeep pads` | each pad connected, and its bindings as ok, drifted, stale or unknown; it writes nothing without `--fix` |
 | Learn what an update would do to their settings | `emukeep check-update pcsx2 --candidate` | each entry of the intent as kept, renamed, dropped, reset or changed; their files are not touched |
-| See which Flatpaks their own timer would update | `emukeep update --list-other-flatpaks` | one `user` or `system` ref per line, none of an emulator emukeep promotes; nothing is written |
+| See which Flatpaks their own timer would update | `emukeep update --list-other-flatpaks` | one `user` or `system` ref per line, none of an emulator the intent names and emukeep can test; nothing is written |
 | Update their emulators | `emukeep update pcsx2` | it changes the real install: only on a machine whose owner wants the update |

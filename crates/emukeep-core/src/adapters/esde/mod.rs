@@ -61,6 +61,10 @@ impl Adapter for EsDeAdapter {
         None
     }
 
+    fn flatpak_app(&self) -> Option<&'static str> {
+        None
+    }
+
     fn installs(&self) -> Vec<Install> {
         if !self.host.home.join(FOLDER).is_dir() {
             return Vec::new();

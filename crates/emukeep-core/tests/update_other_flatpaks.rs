@@ -122,7 +122,8 @@ fn every_other_copy_of_an_app_emukeep_promotes_is_withheld_with_the_reason() {
 
 /// Eden's AppImage is the one `launch` starts, and emukeep has no release to update it from.
 #[test]
-fn the_flatpak_beside_a_followed_appimage_is_withheld() {
+fn the_flatpak_beside_an_appimage_emukeep_cannot_update_is_withheld_and_neither_is_said_to_be_followed()
+ {
     let home = Home::empty();
     fs::create_dir_all(home.path().join("Applications")).expect("mkdir");
     emukeep_testkit::write_executable(&home.path().join("Applications/Eden.AppImage"), "");
@@ -133,6 +134,10 @@ fn the_flatpak_beside_a_followed_appimage_is_withheld() {
 
     assert_eq!(others.listed, []);
     assert_eq!(apps_withheld(&others), installed);
+    assert_eq!(
+        others.withheld[0].why,
+        "emukeep updates no copy of eden (eden publishes no AppImage release to update from): update this one by hand, or uninstall it"
+    );
 }
 
 #[test]

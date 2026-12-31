@@ -42,6 +42,10 @@ impl Adapter for GenericFileAdapter {
         None
     }
 
+    fn flatpak_app(&self) -> Option<&'static str> {
+        None
+    }
+
     fn installs(&self) -> Vec<Install> {
         vec![Install {
             kind: InstallKind::Declared,

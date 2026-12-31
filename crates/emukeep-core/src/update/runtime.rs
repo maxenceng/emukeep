@@ -77,10 +77,7 @@ pub(super) fn prepare(
     flatpak
         .install_runtime(deployment.installation, REMOTE, wanted)
         .map_err(|why| format!("runtime {name} could not be installed: {why}"))?;
-    let place = match deployment.installation {
-        crate::adapters::Installation::User => "user",
-        crate::adapters::Installation::System => "system",
-    };
+    let place = deployment.installation.name();
     Ok(found(&format!(
         "runtime {name}{size} was installed in the {place} installation: the candidate needs it"
     )))

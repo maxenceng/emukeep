@@ -76,6 +76,10 @@ impl Adapter for Rpcs3Adapter {
         None
     }
 
+    fn flatpak_app(&self) -> Option<&'static str> {
+        None
+    }
+
     fn installs(&self) -> Vec<Install> {
         let found = self.found();
         if found.is_none() && !self.declared.declares_anything() {

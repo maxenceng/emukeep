@@ -9,7 +9,7 @@ back the build an emulator had before its last update, with the config it had th
 emukeep update                  # every emulator the intent names
 emukeep update cemu eden        # these two
 emukeep update --install-timer  # a daily systemd user timer, acting once a week
-emukeep update --list-other-flatpaks  # the installed Flatpaks emukeep does not update
+emukeep update --list-other-flatpaks  # the installed Flatpaks another timer may update
 emukeep rollback cemu
 ```
 
@@ -128,10 +128,11 @@ system app/org.jellyfin.JellyfinDesktop/x86_64/stable
 The list covers the user and system installations only. An emulator your intent names and emukeep
 can test is never in it, even when the last run held its build back, failed or skipped it. That
 goes for every copy of its Flatpak: one in the other installation, on another branch, or beside an
-AppImage that `launch` starts instead. emukeep updates only the copy it follows, so each other copy
-is left off with the reason on stderr, and a full `emukeep update` says it too: update that copy by
-hand, or uninstall it. A copy emukeep cannot test (from a remote other than Flathub, or Ryubing's
-Flatpak) is listed.
+AppImage that `launch` starts instead. emukeep updates at most one copy, the one `launch` starts, so
+each other copy is left off with the reason on stderr, and a full `emukeep update` says it too:
+update that copy by hand, or uninstall it. With Eden's AppImage beside its Flatpak, emukeep updates
+neither, as it has no source to download Eden's AppImage from. A copy emukeep cannot test (from a
+remote other than Flathub, or Ryubing's Flatpak) is listed.
 
 When the intent or the installed apps cannot be read, it prints no app and exits 1. Without Flatpak installed, it prints nothing and exits 0.
 

@@ -152,10 +152,12 @@ impl<'a> SystemFlatpak<'a> {
             std::thread::sleep(POLL);
         };
         let read = |file: &mut File| {
-            let mut text = String::new();
+            // Lossy, as a call that went well did so whatever it printed; what is read from the
+            // text refuses the replacement character where it matters.
+            let mut bytes = Vec::new();
             file.seek(SeekFrom::Start(0))
-                .and_then(|_| file.read_to_string(&mut text))
-                .map(|_| text)
+                .and_then(|_| file.read_to_end(&mut bytes))
+                .map(|_| String::from_utf8_lossy(&bytes).into_owned())
         };
         if status.success() {
             read(&mut out)

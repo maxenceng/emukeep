@@ -202,10 +202,7 @@ fn choose(
             .ok_or_else(|| {
                 format!(
                     "{name} has no Flatpak install in the {} installation, which the candidate was pulled into",
-                    match installation {
-                        crate::adapters::Installation::User => "user",
-                        crate::adapters::Installation::System => "system",
-                    }
+                    installation.name()
                 )
             });
     }

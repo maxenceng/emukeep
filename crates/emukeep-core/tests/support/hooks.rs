@@ -176,6 +176,10 @@ impl Adapter for Hooked {
         self.inner.version_tables()
     }
 
+    fn flatpak_app(&self) -> Option<&'static str> {
+        self.inner.flatpak_app()
+    }
+
     fn installs(&self) -> Vec<Install> {
         self.inner.installs()
     }

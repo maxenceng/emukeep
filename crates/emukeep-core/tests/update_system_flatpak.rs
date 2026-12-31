@@ -131,6 +131,17 @@ fn a_deploy_updates_the_installation_to_the_probed_commit_and_asks_nothing() {
 }
 
 #[test]
+fn a_deploy_that_went_well_did_so_whatever_flatpak_printed() {
+    let dir = tempfile::tempdir().expect("dir");
+    let (flatpak, _) = logging(dir.path(), "printf '\\377\\n'");
+
+    let deployed =
+        system(&flatpak, Waits::default(), &|| false).deploy(Installation::User, REF, TIP);
+
+    assert_eq!(deployed, Ok(()));
+}
+
+#[test]
 fn a_deploy_polkit_refuses_is_the_error_with_what_flatpak_said() {
     let dir = tempfile::tempdir().expect("dir");
     let (flatpak, _) = logging(

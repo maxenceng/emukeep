@@ -17,10 +17,9 @@ const SELF_UPDATING: [&str; 2] = ["esde", "vita3k"];
 /// Why [`followed`] gives no install.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refusal {
-    /// emukeep does not promote this target as it is installed, so something else may update it.
+    /// emukeep never promotes this target as it is installed.
     Never(String),
-    /// It cannot be told now, or nothing of it is found: it may be one emukeep promotes, so
-    /// nothing else may update it.
+    /// It cannot be told now, or nothing of it is found: it may be one emukeep promotes.
     NotNow(String),
 }
 
