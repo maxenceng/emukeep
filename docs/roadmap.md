@@ -28,8 +28,8 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
 - In progress: phase 9, what v1 still needs. Its first fixes are done: #140, the `config.yml` a new
   RPCS3 writes, #142, the Dolphin version tables up to 2612, and #154, the Azahar and Ryubing ones up
   to 2128.0-alpha1 and Canary 1.4.18. So is #145, player 2 when only one pad is connected. The rest
-  are drafts, so nothing is ready to start: next in reading order is refining #146, swapped face
-  buttons on Nintendo-type pads.
+  are drafts, so nothing is ready to start: next in reading order is refining #170, which rules
+  of the Rust skill a check could hold, then #146, swapped face buttons on Nintendo-type pads.
 - Next: phase 10, releases. All its tickets are drafts.
 
 **v1 is done when** every supported emulator is feature complete and several pads are managed (#165).
@@ -120,6 +120,10 @@ Fixes (done):
 - [x] #140 read the `config.yml` a new RPCS3 writes
 - [x] #142 extend the Dolphin version tables to 2612
 - [x] #154 extend the Azahar and Ryubing version tables to the current releases
+
+Rules for the code, next to refine:
+
+- [ ] #170 find which rules of the `ddd-backend-rust` skill a check could enforce, to remove them from it
 
 Several pads:
 
