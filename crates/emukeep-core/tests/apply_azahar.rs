@@ -6,7 +6,8 @@ mod support;
 use std::fs;
 
 use emukeep_core::apply::Status;
-use support::apply::{Flags, machine, registry, run, run_admitted};
+use support::apply::{Flags, machine, registry, run, run_admitted, run_displayed};
+use support::display::Wanted;
 use support::doctor::Fixture;
 
 const CONFIG: &str = ".config/azahar-emu/qt-config.ini";
@@ -92,7 +93,7 @@ fn setting_resolution_factor_never_touches_screenshot_resolution_factor_or_the_o
 #[test]
 fn a_name_past_the_tables_is_refused_and_a_native_integer_is_written_with_a_warning() {
     let toml = "[\"qt-config.ini\".Layout]\nlayout_option = \"hybrid\"\n";
-    let past = at_version(toml, "2127.1.2");
+    let past = at_version(toml, "2128.0-alpha2");
     let before = past.home.read(CONFIG);
 
     let report = run_admitted(&past, &registry(&past), Flags::default());
@@ -103,14 +104,14 @@ fn a_name_past_the_tables_is_refused_and_a_native_integer_is_written_with_a_warn
             .reason
             .as_deref()
             .unwrap()
-            .contains("version 2127.1.2"),
+            .contains("version 2128.0-alpha2"),
         "{report:?}"
     );
     assert_eq!(past.home.read(CONFIG), before);
 
     let integer = at_version(
         "[\"qt-config.ini\".Layout]\nlayout_option = 3\n",
-        "2127.1.2",
+        "2128.0-alpha2",
     );
     let written = run_admitted(&integer, &registry(&integer), Flags::default());
     assert_eq!(written.targets[0].status, Status::Written, "{written:?}");
@@ -120,6 +121,88 @@ fn a_name_past_the_tables_is_refused_and_a_native_integer_is_written_with_a_warn
             "`qt-config.ini › Layout › layout_option` = 3 is written as it is: another version can give the number another meaning"
         ]
     );
+}
+
+#[test]
+fn the_newest_pre_release_read_takes_names_vsync_and_the_render_target_with_no_warning() {
+    let fixture = at_version(
+        "[\"qt-config.ini\".Layout]\nlayout_option = \"large\"\n\
+         [\"qt-config.ini\".Renderer]\ngraphics_api = \"opengl\"\ntexture_filter = \"xbrz\"\nantialiasing = \"msaa_4x\"\nuse_vsync = false\n",
+        "2128.0-alpha1",
+    );
+    let wanted = Wanted::nothing().height(2160);
+
+    let report = run_displayed(
+        &fixture,
+        &registry(&fixture),
+        &[],
+        Flags::default(),
+        Some(&wanted.matched()),
+    );
+
+    let outcome = &report.targets[0];
+    assert_eq!(outcome.status, Status::Written, "{report:?}");
+    assert!(outcome.warnings.is_empty(), "{report:?}");
+    let text = fixture.home.read(CONFIG);
+    for line in [
+        "layout_option=2",
+        "graphics_api=1",
+        "texture_filter=4",
+        "antialiasing=2",
+        "use_vsync=false",
+        // 240 lines a screen, so nine times reaches 2160.
+        "resolution_factor=9",
+    ] {
+        assert!(text.lines().any(|l| l == line), "{line}: {text}");
+    }
+}
+
+#[test]
+fn past_the_newest_version_read_any_vsync_value_is_refused_and_the_render_target_is_skipped() {
+    const FRAME_LIMIT: &str = "[\"qt-config.ini\".Renderer]\nframe_limit = 50\n";
+    let wanted = Wanted::nothing().height(2160).matched();
+    let apply = |toml: &str| {
+        let fixture = at_version(toml, "2128.0-alpha2");
+        let before = fixture.home.read(CONFIG);
+        let registry = registry(&fixture);
+        let report = run_displayed(&fixture, &registry, &[], Flags::default(), Some(&wanted));
+        (report, before, fixture.home.read(CONFIG))
+    };
+
+    for value in ["true", "false"] {
+        let (report, before, after) = apply(&format!("{FRAME_LIMIT}use_vsync = {value}\n"));
+        let outcome = &report.targets[0];
+        assert_eq!(outcome.status, Status::Refused, "{report:?}");
+        let reason = outcome.reason.as_deref().expect("a reason");
+        assert!(
+            reason.contains("use_vsync") && reason.contains("2128.0-alpha2"),
+            "{reason}"
+        );
+        assert!(
+            reason.contains("leave out a key that was renamed"),
+            "a plain value has no other to write instead: {reason}"
+        );
+        assert_eq!(after, before, "the plain frame_limit is not written either");
+    }
+
+    let (report, before, after) = apply(FRAME_LIMIT);
+    let outcome = &report.targets[0];
+    assert_eq!(outcome.status, Status::Written, "{report:?}");
+    assert!(
+        outcome
+            .warnings
+            .iter()
+            .any(|w| w.contains("2128.0-alpha2") && w.contains("the render target is not written")),
+        "{report:?}"
+    );
+    assert_ne!(after, before);
+    let factor = |text: &str| {
+        text.lines()
+            .filter(|l| l.starts_with("resolution_factor"))
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(factor(&after), factor(&before));
 }
 
 #[test]
@@ -146,12 +229,25 @@ fn a_native_integer_the_version_has_a_name_for_warns_with_the_name_globally_and_
 }
 
 #[test]
-fn antialiasing_names_are_refused_before_2127_0_and_written_from_it() {
+fn antialiasing_names_are_refused_before_2127_0_rc1_and_written_from_it() {
     let toml = "[\"qt-config.ini\".Renderer]\nantialiasing = \"msaa_8x\"\n";
-    for (version, status) in [("2126.2", Status::Refused), ("2127.0", Status::Written)] {
+    for (version, status) in [
+        ("2126.2", Status::Refused),
+        ("2127.0-alpha1", Status::Refused),
+        ("2127.0-alpha4", Status::Refused),
+        ("2127.0-rc1", Status::Written),
+        ("2127.0", Status::Written),
+    ] {
         let fixture = at_version(toml, version);
         let report = run_admitted(&fixture, &registry(&fixture), Flags::default());
         assert_eq!(report.targets[0].status, status, "{version}: {report:?}");
+        if status == Status::Refused {
+            let reason = report.targets[0].reason.as_deref().expect("a reason");
+            assert!(
+                reason.contains(&format!("at version {version}")),
+                "{reason}"
+            );
+        }
     }
 }
 
@@ -163,6 +259,7 @@ fn vsync_is_written_under_the_name_the_installs_release_reads() {
             "2123.4.1",
             "use_vsync_new=false\nuse_vsync_new\\default=false",
         ),
+        ("2124-rc1", "use_vsync=false\nuse_vsync\\default=false"),
         ("2124", "use_vsync=false\nuse_vsync\\default=false"),
     ] {
         let fixture = at_version(toml, version);
@@ -191,24 +288,25 @@ fn vsync_is_written_under_the_name_the_installs_release_reads() {
 }
 
 #[test]
-fn a_value_on_the_old_vsync_name_is_refused_from_2124_and_unset_passes() {
+fn a_value_on_the_old_vsync_name_is_refused_from_2124_rc1_and_unset_passes() {
     let set = at_version(
         "[\"qt-config.ini\".Renderer]\nuse_vsync_new = false\n",
-        "2124",
+        "2124-rc1",
     );
     let report = run_admitted(&set, &registry(&set), Flags::default());
     assert_eq!(report.targets[0].status, Status::Refused, "{report:?}");
+    // A pre-release is named with its minor number, though this one's tag has none.
     assert!(
         report.targets[0]
             .reason
             .as_deref()
             .unwrap()
-            .contains("was dropped in 2124")
+            .contains("was dropped in 2124.0-rc1")
     );
 
     let unset = at_version(
         "[\"qt-config.ini\".Renderer]\nuse_vsync_new = { unset = true }\n",
-        "2124",
+        "2124-rc1",
     );
     let report = run_admitted(&unset, &registry(&unset), Flags::default());
     assert_ne!(report.targets[0].status, Status::Refused, "{report:?}");

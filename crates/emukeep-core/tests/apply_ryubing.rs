@@ -4,7 +4,8 @@
 mod support;
 
 use emukeep_core::apply::Status;
-use support::apply::{Flags, machine, registry, run, run_admitted};
+use support::apply::{Flags, machine, registry, run, run_admitted, run_displayed};
+use support::display::Wanted;
 use support::doctor::{Fixture, snapshot};
 use support::ryubing::{CONFIG, build_native as build};
 
@@ -167,8 +168,51 @@ fn a_gamepad_backend_word_is_refused_on_1_3_3_inside_an_input_config_item() {
 }
 
 #[test]
+fn the_newest_canary_read_takes_listed_words_and_the_render_target_and_refuses_another_word() {
+    let fixture = ryubing(
+        "[\"Config.json\"]\naspect_ratio = \"Fixed21x9\"\n[\"Config.json\".hotkeys]\npause = \"F9\"\n",
+    );
+    build(&fixture.home, "1.4.18+abcdef0");
+    let wanted = Wanted::nothing().height(2160).matched();
+
+    let report = run_displayed(
+        &fixture,
+        &registry(&fixture),
+        &[],
+        Flags::default(),
+        Some(&wanted),
+    );
+
+    let outcome = &report.targets[0];
+    assert_eq!(outcome.status, Status::Written, "{report:?}");
+    // The warnings left are that the games' own files hold other values.
+    assert!(
+        !outcome
+            .warnings
+            .iter()
+            .any(|w| w.contains("without a check") || w.contains("1.4.18")),
+        "{report:?}"
+    );
+    let text = global(&fixture);
+    for held in [
+        "\"aspect_ratio\": \"Fixed21x9\"",
+        "\"pause\": \"F9\"",
+        "\"res_scale\": 2",
+    ] {
+        assert!(text.contains(held), "{held}: {text}");
+    }
+
+    let fixture = ryubing("[\"Config.json\"]\naspect_ratio = \"Fixed48x9\"\n");
+    build(&fixture.home, "1.4.18+abcdef0");
+    let before = global(&fixture);
+    let report = run_admitted(&fixture, &registry(&fixture), Flags::default());
+    assert_eq!(report.targets[0].status, Status::Refused, "{report:?}");
+    assert_eq!(global(&fixture), before);
+}
+
+#[test]
 fn a_word_on_a_newer_or_unknown_version_is_written_with_a_warning() {
-    for version in ["1.4.30+abcdef0", "1.2.0+abcdef0"] {
+    for version in ["1.4.19+abcdef0", "1.4.30+abcdef0", "1.2.0+abcdef0"] {
         let fixture = ryubing("[\"Config.json\"]\naspect_ratio = \"Fixed48x9\"\n");
         build(&fixture.home, version);
 

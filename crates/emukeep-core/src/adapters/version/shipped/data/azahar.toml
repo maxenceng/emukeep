@@ -1,15 +1,15 @@
 # Azahar (https://github.com/azahar-emu/azahar), checked against the source of the release tags
-# from 2120 to 2127.1.1, and 2128.0-alpha1 (`src/common/settings.h`, `src/common/settings.cpp`
+# from 2120 to 2127.1.1, and of 2128.0-alpha1 (`src/common/settings.h`, `src/common/settings.cpp`
 # and `src/citra_qt/configuration/config.cpp`). Azahar tags a release `<year>.<n>[.<m>]`
 # (`2127.1.1`), and its pre-releases `-alphaN`, `-betaN` and `-rcN`, which come before their
 # release (`2128.0-alpha1` is after 2127.1.1 and before 2128). A pre-release is a version, so a
-# probe can read it and guard a downgrade, but no range below goes past 2127.1.1, so the tables
-# know none after it and refuse a name on one.
+# range can start or end at one.
 #
 # A range runs from `from` up to, not including, `until`. The newest range of each key ends at
-# 2127.1.2, as nothing after 2127.1.1 is vouched for: 2128.0-alpha1 was read and has the same
-# enums, but a later release is unknown until its source is read and the range extended. The
-# first range starts at 2120, the oldest tag there is.
+# 2128.0-alpha2, the first version nobody has read: it is unknown, as is everything after it,
+# until its source is read and the range extended. A later bound such as 2128.0-beta1 would take
+# pre-releases unread, and `antialiasing` came between the alphas and the first release candidate
+# of 2127.0. The first range starts at 2120, the oldest tag there is.
 #
 # The enums are stored as the number of the enum's value, in `qt-config.ini` under their group and,
 # as Azahar switches them per game (`SwitchableSetting`), in `custom.ini`, the logical name of
@@ -28,7 +28,7 @@ file = "qt-config.ini"
 section = "Layout"
 key = "layout_option"
 from = "2120"
-until = "2127.1.2"
+until = "2128.0-alpha2"
 values = { default = 0, single = 1, large = 2, side_by_side = 3, separate_windows = 4, hybrid = 5, custom = 6 }
 
 [[enum]]
@@ -36,7 +36,7 @@ file = "custom.ini"
 section = "Layout"
 key = "layout_option"
 from = "2120"
-until = "2127.1.2"
+until = "2128.0-alpha2"
 values = { default = 0, single = 1, large = 2, side_by_side = 3, separate_windows = 4, hybrid = 5, custom = 6 }
 
 [[enum]]
@@ -44,7 +44,7 @@ file = "qt-config.ini"
 section = "Renderer"
 key = "graphics_api"
 from = "2120"
-until = "2127.1.2"
+until = "2128.0-alpha2"
 values = { software = 0, opengl = 1, vulkan = 2 }
 
 [[enum]]
@@ -52,7 +52,7 @@ file = "custom.ini"
 section = "Renderer"
 key = "graphics_api"
 from = "2120"
-until = "2127.1.2"
+until = "2128.0-alpha2"
 values = { software = 0, opengl = 1, vulkan = 2 }
 
 [[enum]]
@@ -60,7 +60,7 @@ file = "qt-config.ini"
 section = "Renderer"
 key = "texture_filter"
 from = "2120"
-until = "2127.1.2"
+until = "2128.0-alpha2"
 values = { none = 0, anime4k = 1, bicubic = 2, scaleforce = 3, xbrz = 4, mmpx = 5 }
 
 [[enum]]
@@ -68,31 +68,32 @@ file = "custom.ini"
 section = "Renderer"
 key = "texture_filter"
 from = "2120"
-until = "2127.1.2"
+until = "2128.0-alpha2"
 values = { none = 0, anime4k = 1, bicubic = 2, scaleforce = 3, xbrz = 4, mmpx = 5 }
 
 [[enum]]
 file = "qt-config.ini"
 section = "Renderer"
 key = "antialiasing"
-from = "2127.0"
-until = "2127.1.2"
+from = "2127.0-rc1"
+until = "2128.0-alpha2"
 values = { none = 0, msaa_2x = 1, msaa_4x = 2, msaa_8x = 3, msaa_16x = 4 }
 
 [[enum]]
 file = "custom.ini"
 section = "Renderer"
 key = "antialiasing"
-from = "2127.0"
-until = "2127.1.2"
+from = "2127.0-rc1"
+until = "2128.0-alpha2"
 values = { none = 0, msaa_2x = 1, msaa_4x = 2, msaa_8x = 3, msaa_16x = 4 }
 
 # [Renderer] use_vsync: 4574b9156 "Move VSync setting key from `use_vsync_new` to `use_vsync`",
 # 2025-11-29, moved it ("This resets the VSync setting for all existing user configurations"). The
 # tags 2120 to 2123.4.1 hold `SwitchableSetting<bool> use_vsync_new` in `settings.h`, and the first
-# tag that holds the commit is 2124-rc1, so 2124 is the first release with `use_vsync`. The intent
-# names the setting `use_vsync`, and an install before 2124 gets it written as `use_vsync_new`.
-# The old name is read by no release from 2124 on, so a value on it is refused there.
+# tag that holds the commit is 2124-rc1, so the ranges switch there. The
+# intent names the setting `use_vsync`, and an install before 2124-rc1 gets it written as
+# `use_vsync_new`.
+# The old name is read by no version from 2124-rc1 on, so a value on it is refused there.
 #
 # `turbo_speed` is not here: it is an Android string resource (`strings.xml`, 2120.3 only) and no
 # desktop release has ever had it as a setting.
@@ -103,7 +104,7 @@ section = "Renderer"
 key = "use_vsync"
 written_as = "use_vsync_new"
 from = "2120"
-until = "2124"
+until = "2124-rc1"
 
 [[rename]]
 file = "custom.ini"
@@ -111,35 +112,35 @@ section = "Renderer"
 key = "use_vsync"
 written_as = "use_vsync_new"
 from = "2120"
-until = "2124"
+until = "2124-rc1"
 
 [[rename]]
 file = "qt-config.ini"
 section = "Renderer"
 key = "use_vsync"
 written_as = "use_vsync"
-from = "2124"
-until = "2127.1.2"
+from = "2124-rc1"
+until = "2128.0-alpha2"
 
 [[rename]]
 file = "custom.ini"
 section = "Renderer"
 key = "use_vsync"
 written_as = "use_vsync"
-from = "2124"
-until = "2127.1.2"
+from = "2124-rc1"
+until = "2128.0-alpha2"
 
 [[dropped]]
 file = "qt-config.ini"
 section = "Renderer"
 key = "use_vsync_new"
-from = "2124"
+from = "2124-rc1"
 
 [[dropped]]
 file = "custom.ini"
 section = "Renderer"
 key = "use_vsync_new"
-from = "2124"
+from = "2124-rc1"
 
 # Azahar reads input through SDL2 (`src/input_common/sdl/sdl_impl.cpp`, which it inherits from
 # Citra) in every release. It sets no hint that changes which pads exist.
@@ -149,7 +150,8 @@ major = 2
 
 # The largest `resolution_factor` a display profile's render target is written as
 # (`SwitchableSetting<u32, true> resolution_factor{1, 0, <max>}`, `src/common/settings.h`): 10 up to
-# 2126.0, which has the last tag with it, and 18 from 2126.1, the first tag with it, to 2127.1.1.
+# 2126.0, which has the last tag with it, and 18 from 2126.1 to 2128.0-alpha1. The pre-releases of
+# 2126.1 offer 18 too, from its alpha1 on, and are held to 10, which they also take.
 [[scale]]
 file = "qt-config.ini"
 section = "Renderer"
@@ -163,5 +165,5 @@ file = "qt-config.ini"
 section = "Renderer"
 key = "resolution_factor"
 from = "2126.1"
-until = "2127.1.2"
+until = "2128.0-alpha2"
 max = 18

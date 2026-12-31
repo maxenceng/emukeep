@@ -62,7 +62,8 @@ pub(super) fn check(
         )
     } else {
         Check::new(check, Status::Missing, gaps.join("; ")).fix(
-            "write the native value instead of the name, or use an emukeep that knows this version",
+            "write the native value instead of a name, leave out a key that was renamed or dropped, \
+             or use an emukeep that knows this version",
         )
     })
 }

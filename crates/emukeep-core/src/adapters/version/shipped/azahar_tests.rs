@@ -51,9 +51,9 @@ fn a_layout_name_is_the_index_the_desktop_build_reads() {
 }
 
 #[test]
-fn the_graphics_api_and_the_texture_filter_keep_their_indexes_from_2120_to_2127_1_1() {
+fn the_graphics_api_and_the_texture_filter_keep_their_indexes_from_2120_to_2128_0_alpha1() {
     for file in FILES {
-        for at in ["2120", "2124", "2127.1.1"] {
+        for at in ["2120", "2124", "2127.1.1", "2128.0-alpha1"] {
             assert_eq!(
                 value(file, "Renderer", "graphics_api", at, "vulkan"),
                 Value::Integer(2)
@@ -67,26 +67,27 @@ fn the_graphics_api_and_the_texture_filter_keep_their_indexes_from_2120_to_2127_
 }
 
 #[test]
-fn antialiasing_has_names_from_2127_0_and_none_before() {
+fn antialiasing_has_names_from_2127_0_rc1_and_none_before() {
     for file in FILES {
         assert!(!found(file, "Renderer", "antialiasing", "2126.2"), "{file}");
         assert!(
-            !found(file, "Renderer", "antialiasing", "2126.1.2"),
+            !found(file, "Renderer", "antialiasing", "2127.0-alpha4"),
             "{file}"
         );
-        assert_eq!(
-            value(file, "Renderer", "antialiasing", "2127.0", "msaa_4x"),
-            Value::Integer(2)
-        );
-        assert_eq!(
-            value(file, "Renderer", "antialiasing", "2127.1.1", "msaa_16x"),
-            Value::Integer(4)
-        );
+        for at in ["2127.0-rc1", "2127.0", "2127.1.1", "2128.0-alpha1"] {
+            for (word, index) in [("msaa_4x", 2), ("msaa_16x", 4)] {
+                assert_eq!(
+                    value(file, "Renderer", "antialiasing", at, word),
+                    Value::Integer(index),
+                    "{file} {at}"
+                );
+            }
+        }
     }
 }
 
 #[test]
-fn names_end_after_2127_1_1_the_newest_release_read() {
+fn names_end_after_2128_0_alpha1_the_newest_version_read() {
     for file in FILES {
         for (section, name) in [
             ("Layout", "layout_option"),
@@ -94,9 +95,10 @@ fn names_end_after_2127_1_1_the_newest_release_read() {
             ("Renderer", "texture_filter"),
             ("Renderer", "antialiasing"),
         ] {
-            assert!(found(file, section, name, "2127.1.1"), "{file} {name}");
-            assert!(!found(file, section, name, "2127.1.2"), "{file} {name}");
-            assert!(!found(file, section, name, "2128"), "{file} {name}");
+            assert!(found(file, section, name, "2128.0-alpha1"), "{file} {name}");
+            for past in ["2128.0-alpha2", "2128.0-beta1", "2128"] {
+                assert!(!found(file, section, name, past), "{file} {name} {past}");
+            }
         }
     }
     assert!(!found("qt-config.ini", "Layout", "layout_option", "2119"));
@@ -110,25 +112,29 @@ fn written_as(file: &str, at: &str) -> String {
 }
 
 #[test]
-fn vsync_is_written_as_use_vsync_new_through_2123_4_1_and_use_vsync_from_2124() {
+fn vsync_is_written_as_use_vsync_new_through_2123_4_1_and_use_vsync_from_2124_rc1() {
     for file in FILES {
         assert_eq!(written_as(file, "2120"), "use_vsync_new", "{file}");
         assert_eq!(written_as(file, "2123.4.1"), "use_vsync_new", "{file}");
-        assert_eq!(written_as(file, "2124"), "use_vsync", "{file}");
-        assert_eq!(written_as(file, "2127.1.1"), "use_vsync", "{file}");
+        for at in ["2124-rc1", "2124", "2127.1.1", "2128.0-alpha1"] {
+            assert_eq!(written_as(file, at), "use_vsync", "{file} {at}");
+        }
         assert!(matches!(
-            azahar().rename(&key(file, "Renderer", "use_vsync"), &version("2127.1.2")),
+            azahar().rename(
+                &key(file, "Renderer", "use_vsync"),
+                &version("2128.0-alpha2")
+            ),
             Lookup::Unknown
         ));
     }
 }
 
 #[test]
-fn the_old_vsync_name_is_a_dropped_key_from_2124() {
+fn the_old_vsync_name_is_a_dropped_key_from_2124_rc1() {
     for file in FILES {
         let old = key(file, "Renderer", "use_vsync_new");
         assert!(azahar().dropped(&old, &version("2123.4.1")).is_none());
-        assert!(azahar().dropped(&old, &version("2124")).is_some());
+        assert!(azahar().dropped(&old, &version("2124-rc1")).is_some());
     }
 }
 
@@ -173,20 +179,8 @@ fn an_azahar_pre_release_is_written_back_as_its_tag_is() {
     ] {
         assert_eq!(azahar().scheme().format(&version(text)), text);
     }
-}
-
-#[test]
-fn an_azahar_pre_release_past_every_range_is_still_unknown_to_the_tables() {
-    let key = key("qt-config.ini", "Layout", "layout_option");
-
-    assert!(matches!(
-        azahar().enum_table(&key, &version("2127.1.1")),
-        Lookup::Found(_)
-    ));
-    assert!(matches!(
-        azahar().enum_table(&key, &version("2128.0-alpha1")),
-        Lookup::Unknown
-    ));
+    // The tags up to 2124 have no minor number, which a pre-release is always written with.
+    assert_eq!(azahar().scheme().format(&version("2124-rc1")), "2124.0-rc1");
 }
 
 #[test]
@@ -208,11 +202,9 @@ fn azahar_offers_ten_times_the_resolution_up_to_2126_0_and_eighteen_from_2126_1(
 
     assert_eq!(max("2120"), Some(10));
     assert_eq!(max("2126.0"), Some(10));
+    assert_eq!(max("2126.1-rc1"), Some(10), "held to what it also takes");
     assert_eq!(max("2126.1"), Some(18));
     assert_eq!(max("2127.1.1"), Some(18));
-    assert_eq!(
-        max("2127.1.2"),
-        None,
-        "nothing after 2127.1.1 is vouched for"
-    );
+    assert_eq!(max("2128.0-alpha1"), Some(18));
+    assert_eq!(max("2128.0-alpha2"), None, "nobody has read it");
 }
