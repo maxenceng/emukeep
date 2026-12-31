@@ -62,8 +62,9 @@ reicast_internal_resolution = "1280x960"
   translates for the installed version. A number on such a key is written with a warning, as another
   version can give it another meaning. In `GFX.ini`, `ShaderCompilationMode =
   "asynchronous_ubershaders"` is such a name. On a version newer than emukeep has read, a name is
-  refused, and none of that emulator's settings are written. So is any value, even a plain one, on a
-  key that was renamed in the past, such as Azahar's `use_vsync`: its name there is not known.
+  refused, and none of that emulator's settings are written. So is any entry, even a plain
+  value, on a key emukeep knows was renamed in the past, such as Azahar's `use_vsync`: its name there
+  is not known.
 
 | File | Files it names | Game id |
 |---|---|---|

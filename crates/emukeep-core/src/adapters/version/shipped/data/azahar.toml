@@ -90,8 +90,9 @@ values = { none = 0, msaa_2x = 1, msaa_4x = 2, msaa_8x = 3, msaa_16x = 4 }
 # [Renderer] use_vsync: 4574b9156 "Move VSync setting key from `use_vsync_new` to `use_vsync`",
 # 2025-11-29, moved it ("This resets the VSync setting for all existing user configurations"). The
 # tags 2120 to 2123.4.1 hold `SwitchableSetting<bool> use_vsync_new` in `settings.h`, and the first
-# tag that holds the commit is 2124-rc1, so the ranges switch there. The intent
-# names the setting `use_vsync`, and an install before 2124-rc1 gets it written as `use_vsync_new`.
+# tag that holds the commit is 2124-rc1, so the ranges switch there. The
+# intent names the setting `use_vsync`, and an install before 2124-rc1 gets it written as
+# `use_vsync_new`.
 # The old name is read by no version from 2124-rc1 on, so a value on it is refused there.
 #
 # `turbo_speed` is not here: it is an Android string resource (`strings.xml`, 2120.3 only) and no
@@ -149,7 +150,8 @@ major = 2
 
 # The largest `resolution_factor` a display profile's render target is written as
 # (`SwitchableSetting<u32, true> resolution_factor{1, 0, <max>}`, `src/common/settings.h`): 10 up to
-# 2126.0, which has the last tag with it, and 18 from 2126.1, the first release with it, to 2128.0-alpha1.
+# 2126.0, which has the last tag with it, and 18 from 2126.1 to 2128.0-alpha1. The pre-releases of
+# 2126.1 offer 18 too, from its alpha1 on, and are held to 10, which they also take.
 [[scale]]
 file = "qt-config.ini"
 section = "Renderer"

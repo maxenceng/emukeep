@@ -179,6 +179,8 @@ fn an_azahar_pre_release_is_written_back_as_its_tag_is() {
     ] {
         assert_eq!(azahar().scheme().format(&version(text)), text);
     }
+    // The tags up to 2124 have no minor number, which a pre-release is always written with.
+    assert_eq!(azahar().scheme().format(&version("2124-rc1")), "2124.0-rc1");
 }
 
 #[test]
@@ -200,6 +202,7 @@ fn azahar_offers_ten_times_the_resolution_up_to_2126_0_and_eighteen_from_2126_1(
 
     assert_eq!(max("2120"), Some(10));
     assert_eq!(max("2126.0"), Some(10));
+    assert_eq!(max("2126.1-rc1"), Some(10), "held to what it also takes");
     assert_eq!(max("2126.1"), Some(18));
     assert_eq!(max("2127.1.1"), Some(18));
     assert_eq!(max("2128.0-alpha1"), Some(18));

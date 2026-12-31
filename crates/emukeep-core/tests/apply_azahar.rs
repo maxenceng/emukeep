@@ -178,6 +178,10 @@ fn past_the_newest_version_read_any_vsync_value_is_refused_and_the_render_target
             reason.contains("use_vsync") && reason.contains("2128.0-alpha2"),
             "{reason}"
         );
+        assert!(
+            reason.contains("leave out a key that was renamed"),
+            "a plain value has no other to write instead: {reason}"
+        );
         assert_eq!(after, before, "the plain frame_limit is not written either");
     }
 
@@ -237,6 +241,13 @@ fn antialiasing_names_are_refused_before_2127_0_rc1_and_written_from_it() {
         let fixture = at_version(toml, version);
         let report = run_admitted(&fixture, &registry(&fixture), Flags::default());
         assert_eq!(report.targets[0].status, status, "{version}: {report:?}");
+        if status == Status::Refused {
+            let reason = report.targets[0].reason.as_deref().expect("a reason");
+            assert!(
+                reason.contains(&format!("at version {version}")),
+                "{reason}"
+            );
+        }
     }
 }
 

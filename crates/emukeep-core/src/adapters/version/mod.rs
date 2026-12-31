@@ -162,7 +162,8 @@ impl VersionScheme {
         match (self, version.0.as_slice()) {
             (Self::DottedPre, [major, minor, patch, stage, n]) => {
                 let name = PRE_RELEASES.get(usize::try_from(*stage).unwrap_or(usize::MAX));
-                // A pre-release keeps its minor number, as `2128.0-alpha1` is written.
+                // A pre-release keeps its minor number, as `2128.0-alpha1` is written. A tag with none,
+                // `2124-rc1`, is the same version and comes out as `2124.0-rc1`.
                 let kept = match (patch, minor, name) {
                     (0, 0, None) => 1,
                     (0, _, _) => 2,

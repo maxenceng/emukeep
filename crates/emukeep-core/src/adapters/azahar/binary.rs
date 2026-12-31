@@ -3,7 +3,8 @@
 //! A release build writes its version into `scm_rev.cpp` twice, as `BUILD_VERSION` and
 //! `BUILD_FULLNAME` (`src/common/scm_rev.cpp.in`): the bare release, `2127.1.1`, with no name
 //! before it. A dev build holds the repository's name and a commit there, which is no version.
-//! The first release of a series is the bare number (`2124`). Other strings of a binary are
+//! Up to 2124 the first release of a series is the bare number (`2124`), and so are its
+//! pre-releases (`2124-rc1`). Other strings of a binary are
 //! numbers too (`1.2.3`, `0100`), so a version here is one whose first number is a four-digit
 //! release series from 2100 on.
 
@@ -69,7 +70,7 @@ mod tests {
             version("2128.0-alpha1")
         );
         assert_eq!(scan(b"\x002127.1-rc1\0"), version("2127.1-rc1"));
-        // The first pre-release of a series has no dot.
+        // 2124's release candidates have no dot, as 2124 has none.
         assert_eq!(scan(b"\0\x002124-rc1\0"), version("2124-rc1"));
         assert_eq!(scan(b"\x002127.1.1-nightly\0"), None);
         assert_eq!(scan(b"\x002126-12-15\0"), None);

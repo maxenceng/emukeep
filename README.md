@@ -79,8 +79,8 @@ it again after a reset, and your settings are back.
   desktop in December 2026. That is all it covers: not the other commands, and not a Steam Deck.
 - **Settings read for**: the versions whose source was read for the names of values
   (`resolution_setup = "2x"`) and for renamed keys. On a newer version emukeep still writes plain
-  values, except on a key that was renamed in the past, such as Azahar's `use_vsync`: its name there
-  is not known. If your intent has such a key, or a name it cannot vouch for there, it refuses that
+  values, except on a key it knows was renamed in the past, such as Azahar's `use_vsync`: its name
+  there is not known. If your intent has such a key, or a name it cannot vouch for there, it refuses that
   emulator and writes none of its settings; on Dolphin, Eden and RetroArch, a display profile's
   `aspect` is such a name too. DuckStation's are taken to hold for newer builds.
 - **No settings table**: values are written as you write them.
