@@ -207,6 +207,9 @@ dependencies = [
 [[package]]
 name = "emukeep-testkit"
 version = "0.1.0"
+dependencies = [
+ "tempfile",
+]
 
 [[package]]
 name = "equivalent"

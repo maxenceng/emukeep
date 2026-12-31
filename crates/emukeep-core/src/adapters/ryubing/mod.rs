@@ -6,6 +6,7 @@
 //! names an enum key takes at each version, is checked before a value is written ([`entries`]).
 //! Mods and cheats are content ([`mods`], [`cheats`]).
 
+use crate::adapters::version::{ShippedTable, TableError};
 use crate::layout::Motion;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -24,7 +25,7 @@ use super::host::Host;
 use super::locate;
 use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::sdl::SdlSource;
-use super::version::{self, VersionTables};
+use super::version;
 use crate::display::Matched;
 use crate::intent::{Content, NativeEntry, NativeKey, Scope, SemanticEntry};
 use crate::layout::LayoutPlan;
@@ -132,8 +133,8 @@ impl Adapter for RyubingAdapter {
         &self.name
     }
 
-    fn version_tables(&self) -> Option<&VersionTables> {
-        Some(version::ryubing())
+    fn shipped_table(&self) -> Option<&'static ShippedTable> {
+        Some(&version::RYUBING)
     }
 
     fn flatpak_app(&self) -> Option<&'static str> {
@@ -147,9 +148,13 @@ impl Adapter for RyubingAdapter {
             .collect()
     }
 
-    fn sdl_source(&self, install: &Install) -> Option<SdlSource> {
-        let table = version::ryubing().sdl(install.version.as_ref())?;
-        Some(SdlSource::new(table, &self.location(install)?.shipped()))
+    fn sdl_source(&self, install: &Install) -> Result<Option<SdlSource>, TableError> {
+        let Some(table) = version::ryubing()?.sdl(install.version.as_ref()) else {
+            return Ok(None);
+        };
+        Ok(self
+            .location(install)
+            .map(|location| SdlSource::new(table, &location.shipped())))
     }
 
     fn open(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError> {
@@ -222,7 +227,7 @@ impl Adapter for RyubingAdapter {
             target: &self.name,
             location: &location,
             install,
-            tables: version::ryubing(),
+            tables: version::ryubing()?,
         }
         .check(entries)
     }
@@ -441,17 +446,16 @@ impl Adapter for RyubingAdapter {
         RyubingAdapter::stage_layout_game(self, install, game, plan, files)
     }
 
-    fn id_rules(&self, install: &Install) -> Result<IdRules, Unsupported> {
+    fn id_rules(&self, install: &Install) -> Result<IdRules, AdapterError> {
         // A build whose version is not known, or newer than the tables, takes the newest form.
+        let tables = version::ryubing()?;
         let form = install
             .version
             .as_ref()
-            .and_then(
-                |version| match version::ryubing().id_form("controller", version) {
-                    version::Lookup::Found(row) => Some(row.form.as_str()),
-                    _ => None,
-                },
-            )
+            .and_then(|version| match tables.id_form("controller", version) {
+                version::Lookup::Found(row) => Some(row.form.as_str()),
+                _ => None,
+            })
             .unwrap_or("sdl3");
         Ok(IdRules {
             controller: match form {

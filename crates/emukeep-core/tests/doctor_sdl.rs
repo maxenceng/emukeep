@@ -77,6 +77,16 @@ fn the_emulators_own_copy_that_loads_is_ready_under_launch_and_pads() {
 }
 
 #[test]
+fn an_sdl_that_cannot_be_told_is_missing_with_the_reason() {
+    let (report, _) = examine(SdlFinding::Unknown("the table does not parse".to_owned()));
+
+    let found = checks(&report, Feature::Launch);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].status, Status::Missing);
+    assert_eq!(found[0].detail, "the table does not parse");
+}
+
+#[test]
 fn it_is_not_a_check_of_apply() {
     let (report, _) = examine(SdlFinding::Installs(vec![install(
         "native",

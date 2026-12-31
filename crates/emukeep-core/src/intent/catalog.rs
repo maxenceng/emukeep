@@ -54,9 +54,9 @@ pub trait TargetCatalog {
 
     /// The key of `target` a write to `key` is copied to, when the target keeps the setting in two
     /// files; the loader refuses an intent that sets both. `None` for a key with no twin, and for
-    /// a target that does not say.
-    fn twin(&self, _target: &str, _key: &NativeKey) -> Option<NativeKey> {
-        None
+    /// a target that does not say; the reason, when which it is cannot be told.
+    fn twin(&self, _target: &str, _key: &NativeKey) -> Result<Option<NativeKey>, String> {
+        Ok(None)
     }
 
     /// The native keys `entry` writes in `target`'s configs.

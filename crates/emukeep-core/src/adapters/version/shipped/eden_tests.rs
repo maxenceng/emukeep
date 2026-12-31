@@ -6,15 +6,16 @@ use crate::adapters::version::Version;
 use crate::intent::NativeKey;
 
 fn version(text: &str) -> Version {
-    eden().version(text).expect("an Eden version")
+    eden().unwrap().version(text).expect("an Eden version")
 }
 
 /// The release that dropped the key, when `at` is at or after it.
 fn dropped(file: &str, section: &str, key: &str, at: &str) -> Option<String> {
     let key = NativeKey::new(file, Some(section), key);
     eden()
+        .unwrap()
         .dropped(&key, &version(at))
-        .map(|dropped| eden().scheme().format(&dropped.from))
+        .map(|dropped| eden().unwrap().scheme().format(&dropped.from))
 }
 
 /// Each key, its sections, and the first release without it; the keys Eden saves per game are in
@@ -80,21 +81,21 @@ fn the_keys_only_the_global_file_holds_are_dropped_from_the_first_release_after_
 
 #[test]
 fn eden_reads_sdl2_in_every_release_checked_and_sdl3_after_0_2_1() {
-    let major = |at: &str| eden().sdl(Some(&version(at))).map(|row| row.major);
+    let major = |at: &str| eden().unwrap().sdl(Some(&version(at))).map(|row| row.major);
 
     assert_eq!(major("0.0.3-rc1"), Some(2));
     assert_eq!(major("0.2.1"), Some(2));
     assert_eq!(major("0.2.2-rc1"), Some(3));
-    assert_eq!(eden().sdl(None).map(|row| row.major), Some(3));
+    assert_eq!(eden().unwrap().sdl(None).map(|row| row.major), Some(3));
 }
 
 #[test]
 fn eden_reads_compressed_files_from_0_2_2_rc0_and_not_in_any_release_before() {
-    let reads = |at: &str| eden().reads_compressed(Some(&version(at)));
+    let reads = |at: &str| eden().unwrap().reads_compressed(Some(&version(at)));
 
     assert!(!reads("0.0.3-rc1"));
     assert!(!reads("0.2.1"));
     assert!(reads("0.2.2-rc0"));
     assert!(reads("0.2.2"));
-    assert!(!eden().reads_compressed(None));
+    assert!(!eden().unwrap().reads_compressed(None));
 }

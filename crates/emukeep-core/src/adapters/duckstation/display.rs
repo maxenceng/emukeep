@@ -18,7 +18,7 @@ impl DuckstationAdapter {
         Ok(Console {
             adapter: &self.name,
             install,
-            tables: version::duckstation(),
+            tables: version::duckstation()?,
             base: BASE_HEIGHT,
             resolution: NativeKey::new(CONFIG, Some("GPU"), "ResolutionScale"),
             aspect: Ok(AspectKey {

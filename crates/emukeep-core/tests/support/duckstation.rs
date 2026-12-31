@@ -78,6 +78,7 @@ pub fn stage_run(
         for (section, key, value) in entries.iter() {
             game_files
                 .settings_file_mut()
+                .expect("one settings file")
                 .codec
                 .set(&NativeKey::new(FILE, Some(section), key), value)?;
         }
@@ -117,5 +118,9 @@ pub fn save(files: &GameFiles) {
 }
 
 pub fn settings(files: &GameFiles) -> &str {
-    files.settings_file().codec.render()
+    files
+        .settings_file()
+        .expect("one settings file")
+        .codec
+        .render()
 }

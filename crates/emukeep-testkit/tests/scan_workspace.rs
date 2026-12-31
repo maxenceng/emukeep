@@ -73,37 +73,54 @@ fn other_crates(workspace: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-#[test]
-fn the_testkit_is_only_ever_a_dev_dependency() {
-    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    for crate_dir in other_crates(&workspace) {
+/// The problem of a scan that found no crate, which would otherwise pass.
+fn no_crate(workspace: &Path) -> Vec<String> {
+    vec![format!(
+        "no crate to scan under {}: the scan looks in the wrong place",
+        workspace.join("crates").display()
+    )]
+}
+
+/// The crates that name the testkit outside `[dev-dependencies]`.
+fn dev_dependency_problems(workspace: &Path) -> Vec<String> {
+    let crates = other_crates(workspace);
+    if crates.is_empty() {
+        return no_crate(workspace);
+    }
+    let mut problems = Vec::new();
+    for crate_dir in crates {
         let manifest = fs::read_to_string(crate_dir.join("Cargo.toml")).expect("manifest");
         let mut table = String::new();
         for line in manifest.lines().map(str::trim) {
             if line.starts_with('[') {
                 table = line.to_owned();
-            } else if line.starts_with("emukeep-testkit") {
-                assert_eq!(
-                    table,
-                    "[dev-dependencies]",
+            } else if line.starts_with("emukeep-testkit") && table != "[dev-dependencies]" {
+                problems.push(format!(
                     "{} names emukeep-testkit outside [dev-dependencies]",
                     crate_dir.display()
-                );
+                ));
             }
         }
     }
+    problems
 }
 
-#[test]
-fn test_code_makes_files_executable_only_through_the_testkit() {
-    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+/// The calls in test code that set a mode which may be executable.
+fn executable_mode_problems(workspace: &Path) -> Vec<String> {
+    let crates = other_crates(workspace);
+    if crates.is_empty() {
+        return no_crate(workspace);
+    }
     let mut problems = Vec::new();
-    for crate_dir in other_crates(&workspace) {
+    for crate_dir in crates {
         let mut files = Vec::new();
         for sub in ["src", "tests"] {
             if crate_dir.join(sub).is_dir() {
                 rust_files(&crate_dir.join(sub), &mut files);
             }
+        }
+        if files.is_empty() {
+            problems.push(format!("no .rs file to scan in {}", crate_dir.display()));
         }
         for path in files {
             let source = fs::read_to_string(&path).expect("read source");
@@ -111,11 +128,49 @@ fn test_code_makes_files_executable_only_through_the_testkit() {
                 continue;
             };
             for (line, call) in executable_modes(text) {
-                let shown = path.strip_prefix(&workspace).expect("in workspace");
+                let shown = path.strip_prefix(workspace).expect("in workspace");
                 problems.push(format!("{}:{}: {call}", shown.display(), line + skipped));
             }
         }
     }
+    problems
+}
+
+#[test]
+fn a_workspace_with_no_crate_to_read_is_a_problem_for_both_scans() {
+    let empty = tempfile::tempdir().expect("dir");
+    fs::create_dir_all(empty.path().join("crates/emukeep-testkit")).expect("dirs");
+
+    assert_ne!(dev_dependency_problems(empty.path()), Vec::<String>::new());
+    assert_ne!(executable_mode_problems(empty.path()), Vec::<String>::new());
+}
+
+#[test]
+fn a_crate_with_no_source_is_a_problem_for_the_mode_scan() {
+    let workspace = tempfile::tempdir().expect("dir");
+    fs::create_dir_all(workspace.path().join("crates/a/src")).expect("dirs");
+
+    assert_ne!(
+        executable_mode_problems(workspace.path()),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn the_testkit_is_only_ever_a_dev_dependency() {
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+
+    let problems = dev_dependency_problems(&workspace);
+
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+#[test]
+fn test_code_makes_files_executable_only_through_the_testkit() {
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+
+    let problems = executable_mode_problems(&workspace);
+
     assert!(
         problems.is_empty(),
         "test code sets a file mode that may be executable; write executables with \

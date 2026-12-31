@@ -82,9 +82,8 @@ impl Gamelist {
     }
 
     /// A list with no game in it, for a system that has none yet.
-    pub fn empty() -> Self {
+    pub fn empty() -> Result<Self, AdapterError> {
         Self::parse("<?xml version=\"1.0\"?>\n<gameList>\n</gameList>\n")
-            .expect("an empty list parses")
     }
 
     /// Adds a game after the others: its `path` (`./Game.ps3`), its name, and the label of the
@@ -175,7 +174,7 @@ mod tests {
         for start in [
             Gamelist::parse("<?xml version=\"1.0\"?>\n<gameList />\n").unwrap(),
             Gamelist::parse("<?xml version=\"1.0\"?>\n<gameList>\n</gameList>\n").unwrap(),
-            Gamelist::empty(),
+            Gamelist::empty().unwrap(),
         ] {
             let mut list = start;
 

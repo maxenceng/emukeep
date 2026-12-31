@@ -21,7 +21,7 @@ impl Pcsx2Adapter {
         Ok(Console {
             adapter: &self.name,
             install,
-            tables: version::pcsx2(),
+            tables: version::pcsx2()?,
             base: BASE_HEIGHT,
             resolution: NativeKey::new(CONFIG, Some("EmuCore/GS"), "upscale_multiplier"),
             aspect: Ok(AspectKey {

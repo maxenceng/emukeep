@@ -3,7 +3,10 @@ use crate::adapters::version::{Lookup, TranslationGap, Version};
 use crate::intent::{NativeKey, Value};
 
 fn version(text: &str) -> Version {
-    duckstation().version(text).expect("a DuckStation version")
+    duckstation()
+        .unwrap()
+        .version(text)
+        .expect("a DuckStation version")
 }
 
 /// The files the tables are written for: the main config and a game's own file.
@@ -15,7 +18,7 @@ fn key(file: &str, section: &str, key: &str) -> NativeKey {
 
 /// The name the intent's `key` is written under at build `at`.
 fn written_as(key: &NativeKey, at: &str) -> Lookup<String> {
-    match duckstation().rename(key, &version(at)) {
+    match duckstation().unwrap().rename(key, &version(at)) {
         Lookup::Found(rename) => Lookup::Found(rename.written_as.clone()),
         Lookup::Unknown => Lookup::Unknown,
         Lookup::NotTabled => Lookup::NotTabled,
@@ -23,7 +26,7 @@ fn written_as(key: &NativeKey, at: &str) -> Lookup<String> {
 }
 
 fn is_dropped_at(key: &NativeKey, at: &str) -> bool {
-    duckstation().dropped(key, &version(at)).is_some()
+    duckstation().unwrap().dropped(key, &version(at)).is_some()
 }
 
 #[test]
@@ -94,15 +97,17 @@ fn each_key_the_source_stopped_reading_is_dropped_from_the_build_that_did() {
             );
             for at in [first_build, first_build + 1, 13119] {
                 let dropped = duckstation()
+                    .unwrap()
                     .dropped(&key, &version(&format!("0.1-{at}")))
                     .unwrap_or_else(|| panic!("{file} {name} at {at}"));
                 assert_eq!(
-                    duckstation().scheme().format(&dropped.from),
+                    duckstation().unwrap().scheme().format(&dropped.from),
                     format!("0.1-{first_build}"),
                     "{name}"
                 );
                 let translated = |value| {
                     duckstation()
+                        .unwrap()
                         .translate(&key, value, &version(&format!("0.1-{at}")))
                         .map(|_| ())
                 };
@@ -127,12 +132,20 @@ fn a_renamed_key_is_not_a_dropped_one_and_the_other_way_round() {
 
 #[test]
 fn duckstation_versions_are_read_as_commit_counts_since_its_tag() {
-    assert_eq!(duckstation().scheme(), VersionScheme::CommitsSinceTag);
+    assert_eq!(
+        duckstation().unwrap().scheme(),
+        VersionScheme::CommitsSinceTag
+    );
 }
 
 #[test]
 fn duckstation_reads_sdl3_from_build_8522_and_turns_the_xbox_driver_on_from_9484() {
-    let row = |at: &str| duckstation().sdl(Some(&version(at))).expect("a row");
+    let row = |at: &str| {
+        duckstation()
+            .unwrap()
+            .sdl(Some(&version(at)))
+            .expect("a row")
+    };
     let has_xbox = |at: &str| {
         row(at)
             .hints

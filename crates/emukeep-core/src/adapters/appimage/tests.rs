@@ -1,4 +1,5 @@
 use std::os::unix::fs::PermissionsExt;
+use std::time::Duration;
 
 use super::*;
 
@@ -116,6 +117,36 @@ fn an_image_whose_runtime_fails_is_an_error() {
     let image = script(dir.path(), "exit 3");
     let err = extract(&RunsImage, &image, "*").expect_err("refused");
     assert!(err.to_string().contains("exited"), "{err}");
+}
+
+#[test]
+fn an_image_whose_extraction_hangs_is_given_up_on_and_leaves_nothing_behind() {
+    #[derive(Debug)]
+    struct Impatient(std::sync::Mutex<Option<PathBuf>>);
+    impl AppImageRuntime for Impatient {
+        fn extract(&self, image: &Path, pattern: &str, into: &Path) -> io::Result<()> {
+            *self.0.lock().expect("lock") = Some(into.to_owned());
+            extract_within(image, pattern, into, Duration::from_millis(500))
+        }
+    }
+    let dir = tempfile::tempdir().expect("temp dir");
+    let image = script(
+        dir.path(),
+        "mkdir squashfs-root && : > squashfs-root/half\nexec sleep 5",
+    );
+    let runtime = Impatient(std::sync::Mutex::new(None));
+
+    let err = extract(&runtime, &image, "*").expect_err("a timeout");
+
+    assert_eq!(err.kind(), io::ErrorKind::TimedOut);
+    assert!(err.to_string().contains("within 500ms"), "{err}");
+    let scratch = runtime.0.lock().expect("lock").clone().expect("it ran");
+    assert!(!scratch.exists());
+    let left: Vec<_> = fs::read_dir(dir.path())
+        .expect("list")
+        .map(|entry| entry.expect("entry").file_name())
+        .collect();
+    assert_eq!(left, ["stand-in.AppImage"]);
 }
 
 #[test]

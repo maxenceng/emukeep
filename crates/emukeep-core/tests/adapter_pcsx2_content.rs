@@ -91,7 +91,11 @@ fn root(home: &Home) -> PathBuf {
 }
 
 fn settings(files: &GameFiles) -> &str {
-    files.settings_file().codec.render()
+    files
+        .settings_file()
+        .expect("one settings file")
+        .codec
+        .render()
 }
 
 #[test]
@@ -113,7 +117,7 @@ fn a_placed_file_is_written_as_the_games_pnach_in_the_patches_folder() {
     assert_eq!(staged.beside[0].path, destination);
     assert_eq!(staged.beside[0].codec.render(), PNACH);
     assert!(
-        !staged.settings_file().changed(),
+        !staged.settings_file().expect("one settings file").changed(),
         "the settings are only touched by an enable"
     );
     save(&staged);

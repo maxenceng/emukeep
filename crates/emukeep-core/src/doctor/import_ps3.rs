@@ -84,15 +84,19 @@ fn drive(rpcs3: &Rpcs3Facts) -> Check {
 
 fn ps3dec(machine: &Machine<'_>, rpcs3: &Rpcs3Facts) -> Check {
     let name = "PS3Dec";
-    let Some(lacks) = rpcs3.lacks(Ability::BootsEncryptedIso) else {
-        return Check::new(
-            name,
-            Status::Ready,
-            format!(
-                "not needed: RPCS3 {} boots encrypted disc images with their .dkey",
-                rpcs3.version_text().unwrap_or_default()
-            ),
-        );
+    let lacks = match rpcs3.lacks(Ability::BootsEncryptedIso) {
+        Ok(Some(lacks)) => lacks,
+        Ok(None) => {
+            return Check::new(
+                name,
+                Status::Ready,
+                format!(
+                    "not needed: RPCS3 {} boots encrypted disc images with their .dkey",
+                    rpcs3.version_text().unwrap_or_default()
+                ),
+            );
+        }
+        Err(err) => return Check::new(name, Status::Missing, err.to_string()),
     };
     match machine.import.ps3dec() {
         Ok(program) => Check::new(

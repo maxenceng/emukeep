@@ -1,5 +1,11 @@
 //! Test-only helpers shared by the emukeep crates' tests.
 
+#![allow(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a dev dependency only: a panic fails the test that called"
+)]
+
 pub mod ps3;
 pub mod ps4;
 mod scan;
@@ -43,6 +49,10 @@ pub fn write_executable(path: &Path, contents: impl AsRef<[u8]>) {
         );
     }
     drop(stdin);
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "its input was just closed, so the writer ends"
+    )]
     let status = child.wait().expect("wait for the writer");
     assert!(
         status.success(),

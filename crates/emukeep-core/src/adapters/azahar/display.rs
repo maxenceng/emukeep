@@ -20,7 +20,7 @@ impl AzaharAdapter {
         Ok(Console {
             adapter: &self.name,
             install,
-            tables: version::azahar(),
+            tables: version::azahar()?,
             base: BASE_HEIGHT,
             resolution: NativeKey::new(CONFIG, Some("Renderer"), "resolution_factor"),
             aspect: Err("desktop Azahar never reads `aspect_ratio`: its layout sets the shape"),

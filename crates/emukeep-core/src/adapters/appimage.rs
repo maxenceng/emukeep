@@ -14,10 +14,17 @@ use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
+use std::time::Duration;
+
+use crate::capped;
 
 /// The folder the runtime unpacks into, under the folder it runs in.
 const EXTRACTED: &str = "squashfs-root";
+
+/// How long an image may take to unpack: far past what a large one needs off a slow SD card, so it
+/// only ends an image that will never answer.
+const EXTRACT_WAIT: Duration = Duration::from_secs(600);
 
 /// What unpacks an AppImage's files. A seam, so no test depends on a real AppImage.
 pub trait AppImageRuntime: Send + Sync + fmt::Debug {
@@ -32,22 +39,37 @@ pub struct RunsImage;
 
 impl AppImageRuntime for RunsImage {
     fn extract(&self, image: &Path, pattern: &str, into: &Path) -> io::Result<()> {
-        let status = Command::new(image)
+        extract_within(image, pattern, into, EXTRACT_WAIT)
+    }
+}
+
+/// [`RunsImage`]'s extraction, the image killed once `limit` is over.
+fn extract_within(image: &Path, pattern: &str, into: &Path, limit: Duration) -> io::Result<()> {
+    let status = capped::output(
+        Command::new(image)
             .arg("--appimage-extract")
             .arg(pattern)
-            .current_dir(into)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()?;
-        if status.success() {
-            Ok(())
+            .current_dir(into),
+        limit,
+    )
+    .map_err(|err| {
+        if err.kind() == io::ErrorKind::TimedOut {
+            io::Error::new(
+                err.kind(),
+                format!("{} was stopped while extracting: {err}", image.display()),
+            )
         } else {
-            Err(io::Error::other(format!(
-                "{} exited with {status} when asked to extract",
-                image.display()
-            )))
+            err
         }
+    })?
+    .status;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(io::Error::other(format!(
+            "{} exited with {status} when asked to extract",
+            image.display()
+        )))
     }
 }
 

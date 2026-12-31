@@ -212,6 +212,7 @@ fn apply_doctor_and_the_adapters_name_no_detection() {
             .join(context);
         let mut files = Vec::new();
         rust_files(&dir, &mut files);
+        assert!(!files.is_empty(), "src/{context} has sources");
         for file in files {
             let text = fs::read_to_string(&file).expect("read a source file");
             let named: Vec<&str> = text

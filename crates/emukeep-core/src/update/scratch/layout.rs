@@ -59,8 +59,8 @@ impl Layout {
     pub fn rewrite(&self, text: &str) -> String {
         let mut out = String::with_capacity(text.len());
         let mut at = 0;
-        'scan: while at < text.len() {
-            // `at` is always on a character boundary: only whole characters are copied.
+        // `at` is always on a character boundary: only whole characters are copied.
+        'scan: while let Some(c) = text[at..].chars().next() {
             let rest = &text[at..];
             let before_ok = text[..at]
                 .chars()
@@ -83,7 +83,6 @@ impl Layout {
                     continue 'scan;
                 }
             }
-            let c = rest.chars().next().expect("at is inside the text");
             out.push(c);
             at += c.len_utf8();
         }

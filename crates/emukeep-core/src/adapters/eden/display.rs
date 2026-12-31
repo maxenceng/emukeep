@@ -19,7 +19,7 @@ impl EdenAdapter {
         matched: &Matched,
     ) -> Result<ProfileEntries, AdapterError> {
         let resolution = NativeKey::new(CONFIG, Some("Renderer"), "resolution_setup");
-        let tables = version::eden();
+        let tables = version::eden()?;
         Ok(Switch {
             adapter: &self.name,
             install,
@@ -43,7 +43,7 @@ impl EdenAdapter {
 /// is not known.
 fn largest(adapter: &str, install: &Install, key: &NativeKey) -> Result<u32, String> {
     let nothing = |why: String| format!("{adapter}: the render target is not written: {why}");
-    let tables = version::eden();
+    let tables = version::eden().map_err(|err| nothing(err.to_string()))?;
     let Some(at) = &install.version else {
         return Err(nothing(
             "its version could not be read, so the resolutions it names are not known".to_owned(),

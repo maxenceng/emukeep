@@ -19,6 +19,8 @@ pub enum SdlFinding {
     NotChecked,
     /// What each install of the target found.
     Installs(Vec<SdlInstall>),
+    /// Which SDL the installs read input through cannot be told, for this reason.
+    Unknown(String),
 }
 
 /// What loading the SDL3 of one install found.
@@ -55,10 +57,14 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Vec<Check> {
         let Some(adapter) = machine.adapters.adapter(name, target) else {
             continue;
         };
-        if let SdlFinding::Installs(installs) = (machine.sdl)(name, adapter.as_ref())
-            && !installs.is_empty()
-        {
-            checks.push(check(name, &installs).of(name));
+        match (machine.sdl)(name, adapter.as_ref()) {
+            SdlFinding::Installs(installs) if !installs.is_empty() => {
+                checks.push(check(name, &installs).of(name));
+            }
+            SdlFinding::Unknown(why) => {
+                checks.push(Check::new("SDL3 loadable", Status::Missing, why).of(name));
+            }
+            SdlFinding::Installs(_) | SdlFinding::NotApplicable | SdlFinding::NotChecked => {}
         }
     }
     checks

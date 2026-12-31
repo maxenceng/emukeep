@@ -191,10 +191,13 @@ impl TargetCatalog for AdapterRegistry {
     }
 
     /// EmuDeck copies some `settings.json` keys into `settings.sh`.
-    fn twin(&self, target: &str, key: &NativeKey) -> Option<NativeKey> {
-        match named(target)? {
-            Named::EmuDeck => super::version::emudeck().twin(key).cloned(),
-            _ => None,
+    fn twin(&self, target: &str, key: &NativeKey) -> Result<Option<NativeKey>, String> {
+        match named(target) {
+            Some(Named::EmuDeck) => {
+                let tables = super::version::emudeck().map_err(|err| err.to_string())?;
+                Ok(tables.twin(key).cloned())
+            }
+            _ => Ok(None),
         }
     }
 

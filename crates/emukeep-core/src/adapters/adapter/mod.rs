@@ -1,5 +1,6 @@
 //! The [`Adapter`] trait: what is known about one target and how to reach its files.
 
+use crate::adapters::version::{ShippedTable, TableError};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -364,15 +365,21 @@ pub trait Adapter {
     fn target(&self) -> &str;
 
     /// How this adapter's version strings parse and compare; `None` for a target with no version.
-    /// It is the [`scheme`](super::version::VersionTables::scheme) of the version tables, so the
+    /// It is the [`scheme`](super::version::ShippedTable::scheme) of the shipped table, so the
     /// two cannot disagree; only a target with a version and no tables overrides it.
     fn version_scheme(&self) -> Option<VersionScheme> {
-        self.version_tables().map(VersionTables::scheme)
+        self.shipped_table().map(|table| table.scheme)
     }
 
-    /// What is known of the target's enums, key renames and id forms per version; `None` for a
-    /// target with none, whose entries are written as they are.
-    fn version_tables(&self) -> Option<&VersionTables>;
+    /// The version table the target's entries are translated with; `None` when they are written as
+    /// they are, even if a table is shipped for something else (Cemu's SDL, what RPCS3 boots).
+    fn shipped_table(&self) -> Option<&'static ShippedTable>;
+
+    /// What is known of the target's enums, key renames and id forms per version, from
+    /// [`shipped_table`](Self::shipped_table).
+    fn version_tables(&self) -> Result<Option<&VersionTables>, TableError> {
+        self.shipped_table().map(ShippedTable::tables).transpose()
+    }
 
     /// The installs found on this machine.
     fn installs(&self) -> Vec<Install>;
@@ -401,8 +408,8 @@ pub trait Adapter {
     /// libSDL3 it ships, which `pads` enumerates the connected pads with. `None` for a target that
     /// reads no input through SDL: a frontend, a generic target, or RetroArch on a joypad driver
     /// that is not SDL's (`udev`, its default on Linux).
-    fn sdl_source(&self, _install: &Install) -> Option<SdlSource> {
-        None
+    fn sdl_source(&self, _install: &Install) -> Result<Option<SdlSource>, TableError> {
+        Ok(None)
     }
 
     /// A second config the emulator may read instead of the one `install` has, when one exists:
@@ -711,7 +718,7 @@ pub trait Adapter {
     }
 
     /// How `install` writes controller and game ids.
-    fn id_rules(&self, install: &Install) -> Result<IdRules, Unsupported>;
+    fn id_rules(&self, install: &Install) -> Result<IdRules, AdapterError>;
 
     /// The pad ids `install`'s configs hold: each active controller's and each saved profile's,
     /// with the file, the place in it and the player slot, which `pads` judges against the
@@ -726,7 +733,7 @@ pub trait Adapter {
     /// The id `install` writes for the connected pads at `members` (indexes into `pads`, which
     /// lists every connected pad in the order SDL listed them), in the form its version writes;
     /// `None` when it writes none for them: the install binds one pad where `members` are
-    /// several, or it does not write ids.
+    /// several, it does not write ids, or its [`id_rules`](Self::id_rules) cannot be told.
     fn written_id(
         &self,
         install: &Install,

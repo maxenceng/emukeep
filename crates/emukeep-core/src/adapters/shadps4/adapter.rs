@@ -1,5 +1,6 @@
 //! The shadPS4 adapter: native entries in the files its intent declares, and patches by game.
 
+use crate::adapters::version::ShippedTable;
 use std::path::{Path, PathBuf};
 
 use super::{Shadps4, Shadps4Install, content};
@@ -11,7 +12,6 @@ use crate::adapters::declared::Declared;
 use crate::adapters::host::Host;
 use crate::adapters::process::{ProcessList, worse};
 use crate::adapters::serial::{self, Serial, SerialForm};
-use crate::adapters::version::VersionTables;
 use crate::intent::{Content, NativeKey, Target};
 
 /// The adapter of the target called `name` in the intent.
@@ -64,7 +64,7 @@ impl Adapter for Shadps4Adapter {
         &self.name
     }
 
-    fn version_tables(&self) -> Option<&VersionTables> {
+    fn shipped_table(&self) -> Option<&'static ShippedTable> {
         None
     }
 
@@ -168,8 +168,8 @@ impl Adapter for Shadps4Adapter {
         })
     }
 
-    fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {
-        Err(Unsupported { what: "id rules" })
+    fn id_rules(&self, _: &Install) -> Result<IdRules, AdapterError> {
+        Err(Unsupported { what: "id rules" }.into())
     }
 
     fn content_destination(&self, files: &Path, relative: &Path) -> Result<PathBuf, AdapterError> {

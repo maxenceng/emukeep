@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use emukeep_core::adapters::Adapter;
 use emukeep_core::adapters::codec::{Codec, CodecError};
-use emukeep_core::adapters::version::VersionTables;
+use emukeep_core::adapters::version::ShippedTable;
 use emukeep_core::adapters::{
     AdapterError, AdapterRegistry, GameFiles, GameSettings, GlobalFiles, IdRules, Install,
     Mirrored, OpenFile, ProbeRecipe, ProcessList, Run, RunState, Unsupported,
@@ -172,8 +172,8 @@ impl Adapter for Hooked {
         self.inner.target()
     }
 
-    fn version_tables(&self) -> Option<&VersionTables> {
-        self.inner.version_tables()
+    fn shipped_table(&self) -> Option<&'static ShippedTable> {
+        self.inner.shipped_table()
     }
 
     fn flatpak_app(&self) -> Option<&'static str> {
@@ -258,7 +258,7 @@ impl Adapter for Hooked {
         self.inner.probe_recipe(install)
     }
 
-    fn id_rules(&self, install: &Install) -> Result<IdRules, Unsupported> {
+    fn id_rules(&self, install: &Install) -> Result<IdRules, AdapterError> {
         self.inner.id_rules(install)
     }
 

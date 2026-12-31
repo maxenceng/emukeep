@@ -33,9 +33,15 @@ test: ## Run every test
 fmt: ## Format the code (rewrites files; verify uses the check form via lint)
 	cargo fmt --all
 
+# What a test may do and shipped code may not. Clippy's own `allow-*-in-tests` settings miss a helper
+# function in `tests/`, and `disallowed_methods` has none, so the tests get a pass of their own.
+# An example is shipped code: people copy it.
+TEST_ALLOWS := -A clippy::expect_used -A clippy::panic -A clippy::disallowed_methods
+
 lint: ## Fail on a format diff or a clippy warning
 	cargo fmt --all --check
-	cargo clippy --workspace --all-targets --locked -- -D warnings
+	cargo clippy --workspace --lib --bins --examples --locked -- -D warnings
+	cargo clippy --workspace --all-targets --locked -- -D warnings $(TEST_ALLOWS)
 
 check-pins: ## Fail when rust-toolchain.toml and Cargo.toml rust-version differ
 	scripts/check-toolchain-pin.sh

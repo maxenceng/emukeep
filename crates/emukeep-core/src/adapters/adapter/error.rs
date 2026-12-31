@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use super::{Earlier, Unsupported};
 use crate::adapters::codec::CodecError;
+use crate::adapters::version::TableError;
 
 /// Why an adapter could not reach or edit a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,6 +93,12 @@ pub enum AdapterError {
         reason: String,
     },
     Unsupported(Unsupported),
+    /// A version table compiled into emukeep does not parse.
+    Tables(TableError),
+    /// A game that should have one settings file was built with `count` of them.
+    SettingsFiles {
+        count: usize,
+    },
 }
 
 impl fmt::Display for AdapterError {
@@ -188,6 +195,11 @@ impl fmt::Display for AdapterError {
                 reason,
             } => write!(f, "`{name}` of `{target}`: {reason}"),
             Self::Unsupported(err) => err.fmt(f),
+            Self::Tables(err) => err.fmt(f),
+            Self::SettingsFiles { count } => write!(
+                f,
+                "a game of this target has one settings file, not {count}"
+            ),
         }
     }
 }
@@ -197,6 +209,12 @@ impl std::error::Error for AdapterError {}
 impl From<CodecError> for AdapterError {
     fn from(err: CodecError) -> Self {
         Self::Codec(err)
+    }
+}
+
+impl From<TableError> for AdapterError {
+    fn from(err: TableError) -> Self {
+        Self::Tables(err)
     }
 }
 

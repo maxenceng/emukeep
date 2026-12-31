@@ -4,6 +4,7 @@
 //! intent places files there from its `files/`; ES-DE has no setting emukeep edits, so it has no
 //! logical file, and a native entry for it is refused when the intent loads.
 
+use crate::adapters::version::ShippedTable;
 use std::path::{Path, PathBuf};
 
 use crate::adapters::adapter::{
@@ -13,7 +14,6 @@ use crate::adapters::adapter::{
 use crate::adapters::content;
 use crate::adapters::host::Host;
 use crate::adapters::process::{ProcessList, run_state, worse};
-use crate::adapters::version::VersionTables;
 
 mod emulator;
 mod gamelist;
@@ -57,7 +57,7 @@ impl Adapter for EsDeAdapter {
         &self.name
     }
 
-    fn version_tables(&self) -> Option<&VersionTables> {
+    fn shipped_table(&self) -> Option<&'static ShippedTable> {
         None
     }
 
@@ -103,8 +103,8 @@ impl Adapter for EsDeAdapter {
         })
     }
 
-    fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {
-        Err(Unsupported { what: "id rules" })
+    fn id_rules(&self, _: &Install) -> Result<IdRules, AdapterError> {
+        Err(Unsupported { what: "id rules" }.into())
     }
 
     fn content_destination(&self, files: &Path, relative: &Path) -> Result<PathBuf, AdapterError> {

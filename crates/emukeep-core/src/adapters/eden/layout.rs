@@ -173,7 +173,14 @@ impl EdenAdapter {
         let Some(id) = player_slot::pad_id(self, install, plan, player) else {
             return Ok(None);
         };
-        let pad = player.pad.expect("a pad has an id");
+        let pad = player.pad.ok_or_else(|| AdapterError::FileRefused {
+            target: self.name.clone(),
+            file: CONFIG.to_owned(),
+            reason: format!(
+                "the pad of player {} is not among the connected ones",
+                player.slot + 1
+            ),
+        })?;
         let Some(mapping) = pad.mapping.clone() else {
             return Err(AdapterError::FileRefused {
                 target: self.name.clone(),

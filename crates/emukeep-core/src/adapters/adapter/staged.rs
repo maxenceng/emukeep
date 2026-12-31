@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use super::AdapterError;
 use crate::adapters::codec::Codec;
 use crate::adapters::content::PlacedFolder;
 use crate::intent::{Enabling, NativeEntry, NativeKey, Setting, Value};
@@ -160,31 +161,21 @@ impl GameFiles {
     }
 
     /// The game's one settings file, for a target whose games have exactly one: every target but
-    /// one that keeps a game's settings in several files.
-    ///
-    /// # Panics
-    ///
-    /// When the game has none or several: the adapter built it with [`GameFiles::new`].
-    pub fn settings_file(&self) -> &OpenFile {
+    /// one that keeps a game's settings in several files. An error when the game has none or
+    /// several: the adapter did not build it with [`GameFiles::new`].
+    pub fn settings_file(&self) -> Result<&OpenFile, AdapterError> {
         match self.settings.as_slice() {
-            [file] => file,
-            other => panic!(
-                "a game of this target has one settings file, not {}",
-                other.len()
-            ),
+            [file] => Ok(file),
+            other => Err(AdapterError::SettingsFiles { count: other.len() }),
         }
     }
 
     /// [`GameFiles::settings_file`], to edit.
-    ///
-    /// # Panics
-    ///
-    /// As [`GameFiles::settings_file`] does.
-    pub fn settings_file_mut(&mut self) -> &mut OpenFile {
+    pub fn settings_file_mut(&mut self) -> Result<&mut OpenFile, AdapterError> {
         let count = self.settings.len();
         match self.settings.as_mut_slice() {
-            [file] => file,
-            _ => panic!("a game of this target has one settings file, not {count}"),
+            [file] => Ok(file),
+            _ => Err(AdapterError::SettingsFiles { count }),
         }
     }
 

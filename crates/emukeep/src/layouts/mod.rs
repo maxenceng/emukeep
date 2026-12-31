@@ -80,11 +80,13 @@ impl Composed<'_> {
     }
 
     /// The roster of `install`, read with the SDL3 its adapter says it reads input through.
-    fn roster(&self, adapter: &dyn Adapter, install: &Install) -> Option<Roster> {
-        let source = adapter.sdl_source(install)?;
+    fn roster(&self, adapter: &dyn Adapter, install: &Install) -> Result<Option<Roster>, String> {
+        let Some(source) = adapter.sdl_source(install).map_err(|err| err.to_string())? else {
+            return Ok(None);
+        };
         let setup = sdl::setup(self.host, source.hints.clone());
-        let listed = self.resolver.enumerate(&source, &setup).ok()?;
-        Some(Roster::new(listed.pads, &Hardware::of(self.host)))
+        let listed = self.resolver.enumerate(&source, &setup).ok();
+        Ok(listed.map(|listed| Roster::new(listed.pads, &Hardware::of(self.host))))
     }
 }
 
@@ -99,7 +101,7 @@ impl Layouts for Composed<'_> {
         if let Some(reason) = self.automap_refusal(intent, target) {
             return Err(reason);
         }
-        let roster = self.roster(adapter, install);
+        let roster = self.roster(adapter, install)?;
         let systems = adapter.layout_systems();
         let entries: Vec<_> = intent
             .layout_entries()

@@ -72,6 +72,10 @@ pub fn check(
     {
         return Report::refused(target, why);
     }
+    let tables = match adapter.version_tables() {
+        Ok(tables) => tables,
+        Err(err) => return Report::refused(target, err.to_string()),
+    };
     let scheme = adapter.version_scheme();
     let mut build = build;
     if build.version.is_none() {
@@ -160,7 +164,7 @@ pub fn check(
         runtime.branch.as_deref(),
         staged,
         &Facts {
-            tables: adapter.version_tables(),
+            tables,
             installed: install.version.as_ref(),
             candidate: &candidate_version,
         },

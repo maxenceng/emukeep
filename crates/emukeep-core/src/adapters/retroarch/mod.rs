@@ -9,6 +9,7 @@
 //! wider entries into the narrower files the intent names ([`Adapter::mirror`] for folders,
 //! [`Adapter::inherited`] for games).
 
+use crate::adapters::version::{ShippedTable, TableError};
 use crate::layout::Motion;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -26,7 +27,7 @@ use super::host::Host;
 use super::locate;
 use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::sdl::SdlSource;
-use super::version::{self, VersionTables};
+use super::version;
 use crate::display::Matched;
 use crate::intent::{Content, NativeEntry, NativeKey, Scope, SemanticEntry, Value};
 use crate::layout::LayoutPlan;
@@ -119,8 +120,8 @@ impl Adapter for RetroArchAdapter {
         &self.name
     }
 
-    fn version_tables(&self) -> Option<&VersionTables> {
-        Some(version::retroarch())
+    fn shipped_table(&self) -> Option<&'static ShippedTable> {
+        Some(&version::RETROARCH)
     }
 
     fn flatpak_app(&self) -> Option<&'static str> {
@@ -137,23 +138,25 @@ impl Adapter for RetroArchAdapter {
     /// The SDL of the joypad driver `retroarch.cfg` names: `sdl2` or `sdl3`, else none. A config
     /// that cannot be read is taken to name `sdl2`, EmuDeck's, so `doctor` still checks it rather
     /// than going quiet; one that is not there yet is RetroArch's default, `udev`.
-    fn sdl_source(&self, install: &Install) -> Option<SdlSource> {
+    fn sdl_source(&self, install: &Install) -> Result<Option<SdlSource>, TableError> {
         let major = match self.joypad_driver(install) {
             Ok(Some(driver)) if driver == "sdl3" => 3,
             Ok(Some(driver)) if driver == "sdl2" => 2,
-            Ok(_) => return None,
+            Ok(_) => return Ok(None),
             Err(_) => 2,
         };
-        let table = version::retroarch().sdl(install.version.as_ref())?;
+        let Some(table) = version::retroarch()?.sdl(install.version.as_ref()) else {
+            return Ok(None);
+        };
         let location = locate::find(
             installs::locations(&self.host),
             install,
             self.runtime.as_ref(),
-        )?;
-        Some(SdlSource {
+        );
+        Ok(location.map(|location| SdlSource {
             major,
             ..SdlSource::new(table, &location.shipped())
-        })
+        }))
     }
 
     fn file_path(&self, install: &Install, file: &str) -> Result<PathBuf, AdapterError> {
@@ -391,8 +394,8 @@ impl Adapter for RetroArchAdapter {
         Ok(bindings::read(install))
     }
 
-    fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {
-        Err(Unsupported { what: "id rules" })
+    fn id_rules(&self, _: &Install) -> Result<IdRules, AdapterError> {
+        Err(Unsupported { what: "id rules" }.into())
     }
 
     fn content_destination(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {

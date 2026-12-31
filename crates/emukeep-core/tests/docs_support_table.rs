@@ -213,7 +213,7 @@ fn every_emulator_says_what_it_was_run_on_and_what_its_settings_were_read_for() 
             .expect("an adapter");
         assert_eq!(
             rows[shown]["Settings read for"] == "no settings table",
-            adapter.version_tables().is_none(),
+            adapter.shipped_table().is_none(),
             "{shown}"
         );
     }

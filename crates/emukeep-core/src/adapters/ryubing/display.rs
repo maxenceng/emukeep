@@ -15,7 +15,7 @@ impl RyubingAdapter {
         matched: &Matched,
     ) -> Result<ProfileEntries, AdapterError> {
         let resolution = NativeKey::new(CONFIG, None, "res_scale");
-        let tables = version::ryubing();
+        let tables = version::ryubing()?;
         Ok(Switch {
             adapter: &self.name,
             install,
