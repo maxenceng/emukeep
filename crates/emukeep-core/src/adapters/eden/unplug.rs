@@ -60,10 +60,37 @@ pub(super) fn binds_a_pad_in(
     }
 }
 
+/// The key Eden's own keyboard default has on each button a layout writes
+/// (`QtConfig::default_buttons`), as Qt numbers it; 0 is no key.
+const KEYBOARD_DEFAULTS: [(&str, u32); 17] = [
+    ("button_a", 67),
+    ("button_b", 88),
+    ("button_x", 86),
+    ("button_y", 90),
+    ("button_lstick", 70),
+    ("button_rstick", 71),
+    ("button_l", 81),
+    ("button_r", 69),
+    ("button_zl", 82),
+    ("button_zr", 84),
+    ("button_plus", 77),
+    ("button_minus", 78),
+    ("button_dleft", 0x0100_0012),
+    ("button_dup", 0x0100_0013),
+    ("button_dright", 0x0100_0014),
+    ("button_ddown", 0x0100_0015),
+    ("button_home", 0),
+];
+
+/// The keys Eden's own keyboard default has on each stick, up, down, left and right.
+const STICK_DEFAULTS: [(&str, [u32; 4]); 2] =
+    [("lstick", [87, 83, 65, 68]), ("rstick", [73, 75, 74, 76])];
+
 /// Whether the player is set to a pad and to nothing else: a button or stick the layout writes is
-/// a pad's and none is another device's. A key at Eden's default reads as absent, so the keyboard
-/// defaults Eden keeps on the keys a pad has no element for do not count, and neither do the keys
-/// the layout never writes.
+/// a pad's and none is another device's. A key at Eden's keyboard default does not count: the
+/// layout leaves it on a button the pad has no element for, and Eden saves it as a value of the
+/// player's own (`\default=false`), so it says nothing of what the person set. Neither do the
+/// keys the layout never writes.
 fn binds_a_pad(file: &OpenFile, prefix: &str) -> Result<bool, AdapterError> {
     let keys = BUTTONS
         .iter()
@@ -75,11 +102,36 @@ fn binds_a_pad(file: &OpenFile, prefix: &str) -> Result<bool, AdapterError> {
             Some(Value::String(pack)) if pack.split(',').any(|part| part == "engine:sdl") => {
                 pad = true;
             }
-            Some(Value::String(pack)) if pack.contains("engine:") => return Ok(false),
+            Some(Value::String(pack))
+                if pack.contains("engine:") && !is_keyboard_default(key, &pack) =>
+            {
+                return Ok(false);
+            }
             _ => {}
         }
     }
     Ok(pad)
+}
+
+/// Whether `pack` is what Eden itself puts on `key` when nothing was set.
+fn is_keyboard_default(key: &str, pack: &str) -> bool {
+    let parts: Vec<&str> = pack.split(',').collect();
+    if let Some((_, code)) = KEYBOARD_DEFAULTS.iter().find(|(name, _)| *name == key) {
+        return parts.contains(&"engine:keyboard") && parts.contains(&&*format!("code:{code}"));
+    }
+    STICK_DEFAULTS
+        .iter()
+        .find(|(name, _)| *name == key)
+        .is_some_and(|(_, codes)| {
+            parts.contains(&"engine:analog_from_button")
+                && ["up", "down", "left", "right"]
+                    .iter()
+                    .zip(codes)
+                    .all(|(direction, code)| {
+                        let start = format!("{direction}:engine$0keyboard$1code$0{code}$1");
+                        parts.iter().any(|part| part.starts_with(&start))
+                    })
+        })
 }
 
 fn held(file: &OpenFile, key: &str) -> Result<Option<Value>, AdapterError> {

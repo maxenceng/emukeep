@@ -104,15 +104,17 @@ fn a_keyboard_player_is_left_byte_for_byte() {
 fn a_key_at_edens_keyboard_default_does_not_make_a_pad_player_mixed() {
     let fixture = eden("[layout.switch]\n");
     run(&fixture, &pads_of(2), Flags::default());
-    let path = fixture.home.path().join(CONFIG);
-    let text = fixture.home.read(CONFIG).replacen(
-        "[Controls]\n",
-        &format!(
-            "[Controls]\nplayer_1_button_slleft\\default=true\nplayer_1_button_slleft={KEYBOARD}\n"
-        ),
-        1,
+    // What Eden 0.2.1 saves for a button and a stick nobody set, `\default=false` included.
+    set_key(
+        &fixture,
+        "player_1_button_dup",
+        "\"engine:keyboard,code:16777235,toggle:0\"",
     );
-    std::fs::write(path, text).expect("write the config");
+    set_key(
+        &fixture,
+        "player_1_rstick",
+        "\"engine:analog_from_button,up:engine$0keyboard$1code$073$1toggle$00,down:engine$0keyboard$1code$075$1toggle$00,left:engine$0keyboard$1code$074$1toggle$00,right:engine$0keyboard$1code$076$1toggle$00,modifier:engine$0keyboard$1code$00$1toggle$00,modifier_scale:0.500000\"",
+    );
 
     run(&fixture, &pads_of(1), Flags::default());
 
