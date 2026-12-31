@@ -129,6 +129,25 @@ fn the_real_systemctl_answers_with_its_exit_and_its_words() {
 }
 
 #[test]
+fn a_systemctl_that_leaves_something_holding_its_output_is_given_up_on() {
+    let dir = tempfile::tempdir().expect("dir");
+    let holds = script(dir.path(), "systemctl", "/bin/sleep 5 &");
+    let began = Instant::now();
+
+    let why = SystemSystemctl::at(&holds)
+        .waiting(Duration::from_millis(300))
+        .run(&["enable"])
+        .expect_err("given up");
+
+    assert!(why.contains("did not answer"), "{why}");
+    assert!(
+        began.elapsed() < Duration::from_secs(4),
+        "{:?}",
+        began.elapsed()
+    );
+}
+
+#[test]
 fn a_systemctl_that_hangs_is_given_up_on() {
     let dir = tempfile::tempdir().expect("dir");
     let hangs = script(dir.path(), "systemctl", "exec /bin/sleep 30");

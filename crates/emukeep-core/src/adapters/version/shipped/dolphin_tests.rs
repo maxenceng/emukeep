@@ -3,7 +3,7 @@ use crate::adapters::version::{Lookup, Version};
 use crate::intent::{NativeKey, Value};
 
 fn version(text: &str) -> Version {
-    dolphin().version(text).expect("a Dolphin version")
+    dolphin().unwrap().version(text).expect("a Dolphin version")
 }
 
 fn gfx(key: &str) -> NativeKey {
@@ -11,14 +11,14 @@ fn gfx(key: &str) -> NativeKey {
 }
 
 fn value(key: &str, at: &str, name: &str) -> Value {
-    match dolphin().enum_table(&gfx(key), &version(at)) {
+    match dolphin().unwrap().enum_table(&gfx(key), &version(at)) {
         Lookup::Found(table) => table.values[name].clone(),
         other => panic!("{key} at {at}: {other:?}"),
     }
 }
 
 fn lookup(key: &str, at: &str) -> Lookup<()> {
-    match dolphin().enum_table(&gfx(key), &version(at)) {
+    match dolphin().unwrap().enum_table(&gfx(key), &version(at)) {
         Lookup::Found(_) => Lookup::Found(()),
         Lookup::Unknown => Lookup::Unknown,
         Lookup::NotTabled => Lookup::NotTabled,
@@ -53,7 +53,10 @@ fn dolphin_enums_are_unknown_on_both_sides_of_the_releases_checked() {
 
 #[test]
 fn dolphin_offers_twelve_times_the_resolution_up_to_the_last_release_checked() {
-    let largest = |at: &str| match dolphin().scale(&gfx("InternalResolution"), &version(at)) {
+    let largest = |at: &str| match dolphin()
+        .unwrap()
+        .scale(&gfx("InternalResolution"), &version(at))
+    {
         Lookup::Found(scale) => Some(scale.max),
         _ => None,
     };
@@ -82,8 +85,9 @@ fn dolphin_shader_compilation_mode_names_its_four_modes() {
 fn dropped_in(file: &str, section: &str, key: &str, at: &str) -> Option<String> {
     let key = NativeKey::new(file, Some(section), key);
     dolphin()
+        .unwrap()
         .dropped(&key, &version(at))
-        .map(|dropped| dolphin().scheme().format(&dropped.from))
+        .map(|dropped| dolphin().unwrap().scheme().format(&dropped.from))
 }
 
 #[test]
@@ -136,7 +140,7 @@ fn dolphin_dropped_bb_dump_port_in_a_dev_build_before_the_release_that_lacks_it(
 
 #[test]
 fn dolphin_reads_sdl2_up_to_2506_and_sdl3_from_2509_with_the_hints_of_each_release() {
-    let row = |at: &str| dolphin().sdl(Some(&version(at))).expect("a row");
+    let row = |at: &str| dolphin().unwrap().sdl(Some(&version(at))).expect("a row");
     let names =
         |at: &str| -> Vec<String> { row(at).hints.iter().map(|(name, _)| name.clone()).collect() };
 
@@ -153,5 +157,5 @@ fn dolphin_reads_sdl2_up_to_2506_and_sdl3_from_2509_with_the_hints_of_each_relea
             "SDL_JOYSTICK_HIDAPI_GAMECUBE"
         ]
     );
-    assert_eq!(dolphin().sdl(None).map(|row| row.major), Some(3));
+    assert_eq!(dolphin().unwrap().sdl(None).map(|row| row.major), Some(3));
 }

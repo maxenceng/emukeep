@@ -4,6 +4,7 @@
 //! ids, per-game files or probing. A target may also declare the process that tells it runs
 //! and the folder it reads content from.
 
+use crate::adapters::version::ShippedTable;
 use std::path::{Path, PathBuf};
 
 use super::adapter::{
@@ -13,7 +14,6 @@ use super::adapter::{
 use super::content;
 use super::declared::Declared;
 use super::process::ProcessList;
-use super::version::VersionTables;
 use crate::intent::Target;
 
 /// The adapter of one generic target.
@@ -38,7 +38,7 @@ impl Adapter for GenericFileAdapter {
         &self.name
     }
 
-    fn version_tables(&self) -> Option<&VersionTables> {
+    fn shipped_table(&self) -> Option<&'static ShippedTable> {
         None
     }
 

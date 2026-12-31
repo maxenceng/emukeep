@@ -65,6 +65,10 @@ impl Hooks for SystemHooks {
                     let _ = kill_process_group(group, Signal::KILL);
                 }
                 let _ = child.kill();
+                #[expect(
+                    clippy::disallowed_methods,
+                    reason = "the child and its group were just sent SIGKILL, so this only reaps it"
+                )]
                 let _ = child.wait();
                 return HookEnd::TimedOut;
             }

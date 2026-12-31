@@ -35,14 +35,20 @@ pub(super) fn install(
             .map(|file| (file.file, file.reason))
             .collect(),
     };
-    let Some(source) = adapter.sdl_source(install) else {
-        // An install that reads input through no SDL has no list of pads to judge against.
-        report.not_listed = Some(
-            "it reads input through no SDL, so no pads are listed to check its bindings against"
-                .to_owned(),
-        );
-        report.lines = found.into_iter().map(unjudged).collect();
-        return Some(report);
+    let source = match adapter.sdl_source(install) {
+        Ok(Some(source)) => source,
+        other => {
+            // An install that reads input through no SDL has no list of pads to judge against.
+            report.not_listed = Some(other.err().map_or_else(
+                || {
+                    "it reads input through no SDL, so no pads are listed to check its bindings against"
+                        .to_owned()
+                },
+                |err| err.to_string(),
+            ));
+            report.lines = found.into_iter().map(unjudged).collect();
+            return Some(report);
+        }
     };
     let setup = sdl::setup(host, source.hints.clone());
     let listed = match resolver.enumerate(&source, &setup) {

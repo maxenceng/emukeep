@@ -79,20 +79,17 @@ pub fn facts_of(esde: Option<&EsDeAdapter>, eden: Option<&EdenAdapter>) -> Facts
         },
         EdenAdapter::switch_content,
     );
-    let eden = match content {
-        Ok(content) => Ok(EdenFacts {
+    let eden = match content.and_then(|content| Ok((content, crate::adapters::version::eden()?))) {
+        Ok((content, tables)) => Ok(EdenFacts {
             content_folder: content.content_folders.into_iter().next(),
             keys: content.keys,
             version: content
                 .version
-                .map(|version| crate::adapters::version::eden().scheme().format(&version)),
+                .map(|version| tables.scheme().format(&version)),
             reads_compressed: content.reads_compressed,
-            reads_compressed_from: {
-                let tables = crate::adapters::version::eden();
-                tables
-                    .reads_compressed_from()
-                    .map(|from| tables.scheme().format(from))
-            },
+            reads_compressed_from: tables
+                .reads_compressed_from()
+                .map(|from| tables.scheme().format(from)),
         }),
         Err(AdapterError::NoInstall { .. }) => Err("Eden was not found".to_owned()),
         Err(err) => Err(format!("Eden's settings cannot be read: {err}")),

@@ -87,12 +87,17 @@ pub fn setup(host: &Host, hints: Vec<(String, String)>) -> Setup {
 
 /// What loading the SDL3 of each of `adapter`'s installs found, with `resolver`.
 pub fn finding(host: &Host, adapter: &dyn Adapter, resolver: &Resolver<'_>) -> SdlFinding {
-    let found: Vec<SdlInstall> = adapter
-        .installs()
+    let mut sources = Vec::new();
+    for install in &adapter.installs() {
+        match adapter.sdl_source(install) {
+            Ok(source) => sources.extend(source.map(|source| (install.clone(), source))),
+            Err(err) => return SdlFinding::Unknown(err.to_string()),
+        }
+    }
+    let found: Vec<SdlInstall> = sources
         .iter()
-        .filter_map(|install| {
-            let source = adapter.sdl_source(install)?;
-            let result = match resolver.enumerate(&source, &setup(host, source.hints.clone())) {
+        .map(|(install, source)| {
+            let result = match resolver.enumerate(source, &setup(host, source.hints.clone())) {
                 Ok(listed) => match listed.library {
                     Used::Own(path) => SdlResult::OwnCopy {
                         library: path.display().to_string(),
@@ -110,11 +115,11 @@ pub fn finding(host: &Host, adapter: &dyn Adapter, resolver: &Resolver<'_>) -> S
                     tried: all.iter().map(tried).collect(),
                 },
             };
-            Some(SdlInstall {
+            SdlInstall {
                 label: label(adapter, install),
                 emulator_sdl_major: source.major,
                 result,
-            })
+            }
         })
         .collect();
     if found.is_empty() {

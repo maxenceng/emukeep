@@ -6,6 +6,7 @@
 //! AutoMap, the launchers' rewrite of three emulators' pad bindings, is read with
 //! [`EmuDeckAdapter::automap`].
 
+use crate::adapters::version::ShippedTable;
 use std::path::{Path, PathBuf};
 
 use super::adapter::{
@@ -15,7 +16,7 @@ use super::adapter::{
 use super::codec::{self, Format};
 use super::host::Host;
 use super::process::{ProcessList, run_state, worse};
-use super::version::{self, VersionTables};
+use super::version;
 use crate::intent::{NativeEntry, NativeKey, Value};
 
 mod automap;
@@ -64,7 +65,7 @@ impl EmuDeckAdapter {
             Err(err) => return Err(err),
         };
         let deck = self.host.is_steam_deck();
-        automap::read(version::emudeck(), json.codec.as_ref(), sh.as_ref(), deck).map(Some)
+        automap::read(version::emudeck()?, json.codec.as_ref(), sh.as_ref(), deck).map(Some)
     }
 
     /// The folder EmuDeck keeps the ROMs, BIOS and downloaded media under (`emulationPath` of its
@@ -101,8 +102,8 @@ impl Adapter for EmuDeckAdapter {
         &self.name
     }
 
-    fn version_tables(&self) -> Option<&VersionTables> {
-        Some(version::emudeck())
+    fn shipped_table(&self) -> Option<&'static ShippedTable> {
+        Some(&version::EMUDECK)
     }
 
     fn flatpak_app(&self) -> Option<&'static str> {
@@ -134,7 +135,7 @@ impl Adapter for EmuDeckAdapter {
     }
 
     fn mirror(&self, entries: &[NativeEntry]) -> Result<Mirrored, AdapterError> {
-        mirror::expand(&self.name, version::emudeck(), entries)
+        mirror::expand(&self.name, version::emudeck()?, entries)
     }
 
     fn game_file(&self, _: &Install, _: &str, _: &str) -> Result<PathBuf, Unsupported> {

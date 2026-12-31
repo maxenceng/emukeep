@@ -319,7 +319,9 @@ impl Rpcs3 {
                 .trim()
                 .strip_prefix("RPCS3 ")?;
             let word = rest.split_whitespace().next()?;
-            version::rpcs3().version(word.strip_prefix('v').unwrap_or(word))
+            version::RPCS3
+                .scheme
+                .parse(word.strip_prefix('v').unwrap_or(word))
         })
     }
 }

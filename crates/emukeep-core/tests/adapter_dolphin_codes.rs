@@ -112,14 +112,22 @@ fn a_code_in_the_users_own_game_settings_is_enabled_once() {
             .expect("staged");
     };
     on(&mut open);
-    let once = open.settings_file().codec.render().to_owned();
+    let once = open
+        .settings_file()
+        .expect("one settings file")
+        .codec
+        .render()
+        .to_owned();
     assert_eq!(
         once,
         "[Gecko]\n$My code\n04000000 00000001\n[Gecko_Enabled]\n$My code\n"
     );
     on(&mut open);
     assert_eq!(
-        open.settings_file().codec.render(),
+        open.settings_file()
+            .expect("one settings file")
+            .codec
+            .render(),
         once,
         "enabling twice changes nothing"
     );
@@ -148,6 +156,7 @@ fn a_code_placed_in_the_same_run_can_be_enabled() {
 
     assert!(
         open.settings_file()
+            .expect("one settings file")
             .codec
             .render()
             .ends_with("[ActionReplay_Enabled]\n$Infinite health\n")

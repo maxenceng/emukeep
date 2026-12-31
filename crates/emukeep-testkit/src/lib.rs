@@ -1,5 +1,12 @@
 //! Test-only helpers shared by the emukeep crates' tests.
 
+#![allow(
+    clippy::expect_used,
+    clippy::panic,
+    clippy::disallowed_methods,
+    reason = "a dev dependency only: a panic fails the test that called, and a child that hangs is seen there"
+)]
+
 pub mod ps3;
 pub mod ps4;
 mod scan;

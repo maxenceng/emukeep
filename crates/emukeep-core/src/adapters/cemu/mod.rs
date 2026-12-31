@@ -6,6 +6,7 @@
 //! has none. Graphic packs are global: placing one puts its folder under `graphicPacks/`, and
 //! enabling one is an `<Entry>` of `settings.xml`, with the presets chosen ([`packs`]).
 
+use crate::adapters::version::{ShippedTable, TableError};
 use crate::layout::Motion;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -23,7 +24,7 @@ use super::host::Host;
 use super::locate;
 use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::sdl::SdlSource;
-use super::version::{VersionScheme, VersionTables};
+use super::version::VersionScheme;
 use crate::display::Matched;
 use crate::intent::{Content, Enabling, NativeKey, SemanticEntry, Value};
 use crate::layout::LayoutPlan;
@@ -160,7 +161,7 @@ impl Adapter for CemuAdapter {
         &self.name
     }
 
-    fn version_tables(&self) -> Option<&VersionTables> {
+    fn shipped_table(&self) -> Option<&'static ShippedTable> {
         None
     }
 
@@ -179,9 +180,13 @@ impl Adapter for CemuAdapter {
             .collect()
     }
 
-    fn sdl_source(&self, install: &Install) -> Option<SdlSource> {
-        let table = super::version::cemu().sdl(install.version.as_ref())?;
-        Some(SdlSource::new(table, &self.location(install)?.shipped()))
+    fn sdl_source(&self, install: &Install) -> Result<Option<SdlSource>, TableError> {
+        let Some(table) = super::version::cemu()?.sdl(install.version.as_ref()) else {
+            return Ok(None);
+        };
+        Ok(self
+            .location(install)
+            .map(|location| SdlSource::new(table, &location.shipped())))
     }
 
     fn open(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError> {

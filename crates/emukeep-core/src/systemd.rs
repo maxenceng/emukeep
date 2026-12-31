@@ -6,9 +6,12 @@
 //! written by someone else, and is never replaced.
 
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::process::Command;
+use std::time::Duration;
+
+use crate::capped;
 
 /// The first line of every unit emukeep writes: the proof a unit is its own.
 pub const MARKER: &str =
@@ -17,7 +20,6 @@ pub const MARKER: &str =
 /// How long `systemctl` is waited for: with no user manager it waits on D-Bus, and a run does not
 /// wait with it.
 const SYSTEMCTL_WAIT: Duration = Duration::from_secs(60);
-const POLL: Duration = Duration::from_millis(20);
 
 /// What `systemctl` said: whether it exited 0, and its words (what it wrote on stderr, else on
 /// stdout).
@@ -153,33 +155,18 @@ impl SystemSystemctl {
 
     /// Runs it with `args`. `Err` when it cannot be run or does not answer in time.
     pub fn run(&self, args: &[&str]) -> Result<Answer, String> {
-        let mut child = Command::new(&self.program)
-            .args(args)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|err| format!("systemctl cannot be run: {err}"))?;
-        let began = Instant::now();
-        loop {
-            match child.try_wait() {
-                Ok(Some(_)) => break,
-                Ok(None) if began.elapsed() < self.wait => std::thread::sleep(POLL),
-                Ok(None) => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err(format!(
+        let output =
+            capped::output(Command::new(&self.program).args(args), self.wait).map_err(|err| {
+                if err.kind() == io::ErrorKind::TimedOut {
+                    format!(
                         "systemctl {} did not answer in {} seconds",
                         args.join(" "),
                         self.wait.as_secs()
-                    ));
+                    )
+                } else {
+                    format!("systemctl cannot be run: {err}")
                 }
-                Err(err) => return Err(format!("systemctl cannot be waited for: {err}")),
-            }
-        }
-        let output = child
-            .wait_with_output()
-            .map_err(|err| format!("systemctl's answer cannot be read: {err}"))?;
+            })?;
         let said = |bytes: &[u8]| String::from_utf8_lossy(bytes).trim().to_owned();
         let stderr = said(&output.stderr);
         Ok(Answer {

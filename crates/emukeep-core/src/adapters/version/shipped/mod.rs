@@ -2,136 +2,156 @@
 
 use std::sync::OnceLock;
 
-use super::{VersionScheme, VersionTables};
+use super::{TableError, VersionScheme, VersionTables};
 
 /// A table file shipped with the binary, and how its adapter reads versions.
 pub struct ShippedTable {
     pub name: &'static str,
     pub scheme: VersionScheme,
     pub text: &'static str,
+    parsed: OnceLock<Result<VersionTables, TableError>>,
 }
 
+impl ShippedTable {
+    const fn new(name: &'static str, scheme: VersionScheme, text: &'static str) -> Self {
+        Self {
+            name,
+            scheme,
+            text,
+            parsed: OnceLock::new(),
+        }
+    }
+
+    /// The tables of the file, parsed once. The error names the table that does not parse.
+    pub fn tables(&self) -> Result<&VersionTables, TableError> {
+        self.parsed
+            .get_or_init(|| {
+                VersionTables::parse(self.scheme, self.text).map_err(|err| TableError {
+                    message: format!(
+                        "{} (in the version table shipped for {})",
+                        err.message, self.name
+                    ),
+                    ..err
+                })
+            })
+            .as_ref()
+            .map_err(Clone::clone)
+    }
+}
+
+pub static AZAHAR: ShippedTable = ShippedTable::new(
+    "azahar",
+    VersionScheme::DottedPre,
+    include_str!("data/azahar.toml"),
+);
+pub static CEMU: ShippedTable = ShippedTable::new(
+    "cemu",
+    VersionScheme::Dotted,
+    include_str!("data/cemu.toml"),
+);
+pub static EDEN: ShippedTable = ShippedTable::new(
+    "eden",
+    VersionScheme::DottedRc,
+    include_str!("data/eden.toml"),
+);
+pub static DOLPHIN: ShippedTable = ShippedTable::new(
+    "dolphin",
+    VersionScheme::YearMonth,
+    include_str!("data/dolphin.toml"),
+);
+pub static DUCKSTATION: ShippedTable = ShippedTable::new(
+    "duckstation",
+    VersionScheme::CommitsSinceTag,
+    include_str!("data/duckstation.toml"),
+);
+pub static EMUDECK: ShippedTable = ShippedTable::new(
+    "emudeck",
+    VersionScheme::Dotted,
+    include_str!("data/emudeck.toml"),
+);
+pub static RETROARCH: ShippedTable = ShippedTable::new(
+    "retroarch",
+    VersionScheme::Dotted,
+    include_str!("data/retroarch.toml"),
+);
+pub static RPCS3: ShippedTable = ShippedTable::new(
+    "rpcs3",
+    VersionScheme::NumberedBuild,
+    include_str!("data/rpcs3.toml"),
+);
+pub static RYUBING: ShippedTable = ShippedTable::new(
+    "ryubing",
+    VersionScheme::Dotted,
+    include_str!("data/ryubing.toml"),
+);
+pub static PCSX2: ShippedTable = ShippedTable::new(
+    "pcsx2",
+    VersionScheme::DottedTag,
+    include_str!("data/pcsx2.toml"),
+);
+
 /// Every table file shipped.
-pub const SHIPPED: &[ShippedTable] = &[
-    ShippedTable {
-        name: "azahar",
-        scheme: VersionScheme::DottedPre,
-        text: include_str!("data/azahar.toml"),
-    },
-    ShippedTable {
-        name: "cemu",
-        scheme: VersionScheme::Dotted,
-        text: include_str!("data/cemu.toml"),
-    },
-    ShippedTable {
-        name: "eden",
-        scheme: VersionScheme::DottedRc,
-        text: include_str!("data/eden.toml"),
-    },
-    ShippedTable {
-        name: "dolphin",
-        scheme: VersionScheme::YearMonth,
-        text: include_str!("data/dolphin.toml"),
-    },
-    ShippedTable {
-        name: "duckstation",
-        scheme: VersionScheme::CommitsSinceTag,
-        text: include_str!("data/duckstation.toml"),
-    },
-    ShippedTable {
-        name: "emudeck",
-        scheme: VersionScheme::Dotted,
-        text: include_str!("data/emudeck.toml"),
-    },
-    ShippedTable {
-        name: "retroarch",
-        scheme: VersionScheme::Dotted,
-        text: include_str!("data/retroarch.toml"),
-    },
-    ShippedTable {
-        name: "rpcs3",
-        scheme: VersionScheme::NumberedBuild,
-        text: include_str!("data/rpcs3.toml"),
-    },
-    ShippedTable {
-        name: "ryubing",
-        scheme: VersionScheme::Dotted,
-        text: include_str!("data/ryubing.toml"),
-    },
-    ShippedTable {
-        name: "pcsx2",
-        scheme: VersionScheme::DottedTag,
-        text: include_str!("data/pcsx2.toml"),
-    },
+pub const SHIPPED: &[&ShippedTable] = &[
+    &AZAHAR,
+    &CEMU,
+    &EDEN,
+    &DOLPHIN,
+    &DUCKSTATION,
+    &EMUDECK,
+    &RETROARCH,
+    &RPCS3,
+    &RYUBING,
+    &PCSX2,
 ];
 
 /// Azahar's tables.
-pub fn azahar() -> &'static VersionTables {
-    static AZAHAR: OnceLock<VersionTables> = OnceLock::new();
-    AZAHAR.get_or_init(|| shipped("azahar"))
+pub fn azahar() -> Result<&'static VersionTables, TableError> {
+    AZAHAR.tables()
 }
 
 /// Cemu's tables, which hold only the SDL it reads input through.
-pub fn cemu() -> &'static VersionTables {
-    static CEMU: OnceLock<VersionTables> = OnceLock::new();
-    CEMU.get_or_init(|| shipped("cemu"))
+pub fn cemu() -> Result<&'static VersionTables, TableError> {
+    CEMU.tables()
 }
 
 /// Eden's tables.
-pub fn eden() -> &'static VersionTables {
-    static EDEN: OnceLock<VersionTables> = OnceLock::new();
-    EDEN.get_or_init(|| shipped("eden"))
+pub fn eden() -> Result<&'static VersionTables, TableError> {
+    EDEN.tables()
 }
 
 /// Dolphin's tables.
-pub fn dolphin() -> &'static VersionTables {
-    static DOLPHIN: OnceLock<VersionTables> = OnceLock::new();
-    DOLPHIN.get_or_init(|| shipped("dolphin"))
+pub fn dolphin() -> Result<&'static VersionTables, TableError> {
+    DOLPHIN.tables()
 }
 
 /// EmuDeck's tables.
-pub fn emudeck() -> &'static VersionTables {
-    static EMUDECK: OnceLock<VersionTables> = OnceLock::new();
-    EMUDECK.get_or_init(|| shipped("emudeck"))
+pub fn emudeck() -> Result<&'static VersionTables, TableError> {
+    EMUDECK.tables()
 }
 
 /// PCSX2's tables.
-pub fn pcsx2() -> &'static VersionTables {
-    static PCSX2: OnceLock<VersionTables> = OnceLock::new();
-    PCSX2.get_or_init(|| shipped("pcsx2"))
+pub fn pcsx2() -> Result<&'static VersionTables, TableError> {
+    PCSX2.tables()
 }
 
 /// DuckStation's tables.
-pub fn duckstation() -> &'static VersionTables {
-    static DUCKSTATION: OnceLock<VersionTables> = OnceLock::new();
-    DUCKSTATION.get_or_init(|| shipped("duckstation"))
+pub fn duckstation() -> Result<&'static VersionTables, TableError> {
+    DUCKSTATION.tables()
 }
 
 /// RetroArch's tables.
-pub fn retroarch() -> &'static VersionTables {
-    static RETROARCH: OnceLock<VersionTables> = OnceLock::new();
-    RETROARCH.get_or_init(|| shipped("retroarch"))
+pub fn retroarch() -> Result<&'static VersionTables, TableError> {
+    RETROARCH.tables()
 }
 
 /// RPCS3's tables, which hold only what `import` asks: the disc images it boots as they are.
-pub fn rpcs3() -> &'static VersionTables {
-    static RPCS3: OnceLock<VersionTables> = OnceLock::new();
-    RPCS3.get_or_init(|| shipped("rpcs3"))
+pub fn rpcs3() -> Result<&'static VersionTables, TableError> {
+    RPCS3.tables()
 }
 
 /// Ryubing's tables.
-pub fn ryubing() -> &'static VersionTables {
-    static RYUBING: OnceLock<VersionTables> = OnceLock::new();
-    RYUBING.get_or_init(|| shipped("ryubing"))
-}
-
-fn shipped(name: &str) -> VersionTables {
-    let table = SHIPPED
-        .iter()
-        .find(|table| table.name == name)
-        .expect("the tables are shipped");
-    VersionTables::parse(table.scheme, table.text)
-        .expect("the shipped tables parse; a test checks it")
+pub fn ryubing() -> Result<&'static VersionTables, TableError> {
+    RYUBING.tables()
 }
 
 #[cfg(test)]

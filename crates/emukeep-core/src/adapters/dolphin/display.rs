@@ -22,7 +22,7 @@ impl DolphinAdapter {
         Ok(Console {
             adapter: &self.name,
             install,
-            tables: version::dolphin(),
+            tables: version::dolphin()?,
             base: BASE_HEIGHT,
             resolution: NativeKey::new(FILE, Some("Settings"), "InternalResolution"),
             aspect: Ok(AspectKey {

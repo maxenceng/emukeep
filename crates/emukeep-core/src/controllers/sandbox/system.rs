@@ -1,85 +1,55 @@
 //! Running a command on the host.
 
-use std::io::Read as _;
-use std::process::{Command, Stdio};
-use std::thread;
-use std::time::{Duration, Instant};
+use std::io;
+use std::process::Command;
+use std::time::Duration;
 
 use super::{Output, Runner};
+use crate::capped;
 
 /// How long a Flatpak may take to start, run emukeep and print the pads.
 const TIMEOUT: Duration = Duration::from_secs(60);
 
 /// Runs `program` as a child process, killed when it takes longer than a minute.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct SystemRunner {
-    timeout: Option<Duration>,
+    timeout: Duration,
 }
 
 impl SystemRunner {
     pub fn flatpak() -> Self {
-        Self {
-            timeout: Some(TIMEOUT),
-        }
+        Self::with_timeout(TIMEOUT)
     }
 
     /// A runner that kills the command after `timeout`.
     pub fn with_timeout(timeout: Duration) -> Self {
-        Self {
-            timeout: Some(timeout),
-        }
+        Self { timeout }
     }
 }
 
 impl Runner for SystemRunner {
     fn run(&self, program: &str, args: &[String]) -> Result<Output, String> {
-        let mut child = Command::new(program)
-            .args(args)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|err| err.to_string())?;
-        let drain = |mut stream: Box<dyn std::io::Read + Send>| {
-            thread::spawn(move || {
-                let mut bytes = Vec::new();
-                let _ = stream.read_to_end(&mut bytes);
-                String::from_utf8_lossy(&bytes).into_owned()
-            })
-        };
-        let stdout = child.stdout.take().map(|s| drain(Box::new(s)));
-        let stderr = child.stderr.take().map(|s| drain(Box::new(s)));
-        let started = Instant::now();
-        let status = loop {
-            match child.try_wait() {
-                Ok(Some(status)) => break status,
-                Ok(None) if self.timeout.is_some_and(|limit| started.elapsed() > limit) => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err(format!(
-                        "it did not finish in {:?}",
-                        self.timeout.unwrap_or_default()
-                    ));
+        let output =
+            capped::output(Command::new(program).args(args), self.timeout).map_err(|err| {
+                if err.kind() == io::ErrorKind::TimedOut {
+                    format!("it did not finish in {:?}", self.timeout)
+                } else {
+                    err.to_string()
                 }
-                Ok(None) => thread::sleep(Duration::from_millis(20)),
-                Err(err) => return Err(err.to_string()),
-            }
-        };
-        let text = |reader: Option<thread::JoinHandle<String>>| {
-            reader
-                .and_then(|reader| reader.join().ok())
-                .unwrap_or_default()
-        };
+            })?;
+        let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
         Ok(Output {
-            success: status.success(),
-            stdout: text(stdout),
-            stderr: text(stderr),
+            success: output.status.success(),
+            stdout: text(&output.stdout),
+            stderr: text(&output.stderr),
         })
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::time::Instant;
+
     use super::*;
 
     fn sh(script: &str) -> (String, Vec<String>) {
@@ -90,7 +60,7 @@ mod tests {
     fn what_a_command_prints_and_how_it_ended_is_returned() {
         let (program, args) = sh("echo out; echo err >&2; exit 3");
 
-        let output = SystemRunner::default().run(&program, &args).expect("ran");
+        let output = SystemRunner::flatpak().run(&program, &args).expect("ran");
 
         assert_eq!(
             output,
@@ -104,7 +74,7 @@ mod tests {
 
     #[test]
     fn a_command_that_does_not_exist_is_an_error_with_why() {
-        let err = SystemRunner::default()
+        let err = SystemRunner::flatpak()
             .run("emukeep-no-such-program", &[])
             .expect_err("not found");
 
@@ -122,5 +92,18 @@ mod tests {
 
         assert!(err.contains("did not finish"), "{err}");
         assert!(started.elapsed() < Duration::from_secs(10));
+    }
+
+    #[test]
+    fn a_program_left_holding_the_output_is_not_waited_for() {
+        let (program, args) = sh("sleep 5 &");
+        let started = Instant::now();
+
+        let err = SystemRunner::with_timeout(Duration::from_millis(100))
+            .run(&program, &args)
+            .expect_err("a timeout");
+
+        assert!(err.contains("did not finish"), "{err}");
+        assert!(started.elapsed() < Duration::from_secs(4));
     }
 }

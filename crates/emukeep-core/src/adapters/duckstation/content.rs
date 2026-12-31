@@ -68,7 +68,7 @@ fn place(
 /// name, else under `[Cheats]`, which also turns cheats on for the game.
 fn enable(game: &Game<'_>, files: &mut GameFiles, name: &str) -> Result<(), AdapterError> {
     let kind = find(game, files, name)?;
-    let text = files.settings_file_mut().codec.render().to_owned();
+    let text = files.settings_file_mut()?.codec.render().to_owned();
     let text = with_enable_line(
         &ini::Dialect,
         &text,
@@ -76,11 +76,11 @@ fn enable(game: &Game<'_>, files: &mut GameFiles, name: &str) -> Result<(), Adap
         name,
         &ini::written(name),
     );
-    reopen(files.settings_file_mut(), &text)?;
+    reopen(files.settings_file_mut()?, &text)?;
     if kind == Kind::Cheat {
         let key = NativeKey::new(GAME_FILE, Some("Cheats"), "EnableCheats");
         files
-            .settings_file_mut()
+            .settings_file_mut()?
             .codec
             .set(&key, &Value::Boolean(true))?;
     }
@@ -94,8 +94,9 @@ fn enable(game: &Game<'_>, files: &mut GameFiles, name: &str) -> Result<(), Adap
 fn find(game: &Game<'_>, files: &GameFiles, name: &str) -> Result<Kind, AdapterError> {
     // Patches come first, so a name is only a cheat once it is known not to be a patch: shipped
     // patches that cannot be read stop the search rather than let a patch be enabled as a cheat.
+    let settings = files.settings_file()?.codec.render();
     for kind in [Kind::Patch, Kind::Cheat] {
-        match has(game, files, kind, name) {
+        match has(game, files, settings, kind, name) {
             Ok(true) => return Ok(kind),
             Ok(false) => {}
             Err(why) => return Err(not_found(game.target, game.id, name, Some(why))),
@@ -106,7 +107,13 @@ fn find(game: &Game<'_>, files: &GameFiles, name: &str) -> Result<Kind, AdapterE
 
 /// Whether a file of the game in the folder of `kind`, or the shipped file of that kind, has a
 /// code called `name`. The shipped file is only read when no file of the game has it.
-fn has(game: &Game<'_>, files: &GameFiles, kind: Kind, name: &str) -> Result<bool, Unreadable> {
+fn has(
+    game: &Game<'_>,
+    files: &GameFiles,
+    settings: &str,
+    kind: Kind,
+    name: &str,
+) -> Result<bool, Unreadable> {
     let (folder, archive) = match kind {
         Kind::Patch => (&game.folders.patches, Archive::Patches),
         Kind::Cheat => (&game.folders.cheats, Archive::Cheats),
@@ -119,13 +126,9 @@ fn has(game: &Game<'_>, files: &GameFiles, kind: Kind, name: &str) -> Result<boo
         return Ok(true);
     }
     // DuckStation reads the cheats it ships unless told not to; the game's settings come first.
-    let database = ini::first(
-        files.settings_file().codec.render(),
-        "Cheats",
-        "LoadCheatsFromDatabase",
-    )
-    .or_else(|| ini::first(&game.config, "Cheats", "LoadCheatsFromDatabase"))
-    .is_none_or(|value| ini::is_true(&value));
+    let database = ini::first(settings, "Cheats", "LoadCheatsFromDatabase")
+        .or_else(|| ini::first(&game.config, "Cheats", "LoadCheatsFromDatabase"))
+        .is_none_or(|value| ini::is_true(&value));
     if kind == Kind::Cheat && !database {
         return Ok(false);
     }

@@ -52,6 +52,10 @@ unsafe_code = "deny"
 dbg_macro = "deny"
 todo = "deny"
 unwrap_used = "warn"
+# Shipped code returns an error that says what failed. `make lint` allows these two, and the calls clippy.toml
+# disallows, in its pass over the tests only.
+expect_used = "warn"
+panic = "warn"
 
 [profile.release]
 lto = true

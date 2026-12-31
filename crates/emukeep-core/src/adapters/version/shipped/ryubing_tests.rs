@@ -6,7 +6,7 @@ use crate::adapters::version::{Lookup, Version};
 use crate::intent::NativeKey;
 
 fn version(text: &str) -> Version {
-    ryubing().version(text).expect("a Ryubing version")
+    ryubing().unwrap().version(text).expect("a Ryubing version")
 }
 
 fn key(section: Option<&str>, name: &str) -> NativeKey {
@@ -14,7 +14,7 @@ fn key(section: Option<&str>, name: &str) -> NativeKey {
 }
 
 fn words(key: &NativeKey, at: &str) -> Option<Vec<String>> {
-    match ryubing().words(key, &version(at)) {
+    match ryubing().unwrap().words(key, &version(at)) {
         Lookup::Found(table) => Some(table.words.clone()),
         Lookup::Unknown => None,
         Lookup::NotTabled => panic!("{key} has no words"),
@@ -117,7 +117,7 @@ fn every_key_with_words_and_the_resolution_are_read_at_1_4_18_as_at_1_4_17_and_n
     }
 
     let scale = key(None, "res_scale");
-    let max = |at: &str| match ryubing().scale(&scale, &version(at)) {
+    let max = |at: &str| match ryubing().unwrap().scale(&scale, &version(at)) {
         Lookup::Found(table) => Some(table.max),
         Lookup::Unknown | Lookup::NotTabled => None,
     };
@@ -130,20 +130,25 @@ fn every_key_with_words_and_the_resolution_are_read_at_1_4_18_as_at_1_4_17_and_n
 #[test]
 fn the_settings_stored_as_numbers_have_no_words() {
     for name in ["vsync_mode", "hide_cursor", "dram_size", "multiplayer_mode"] {
-        assert!(!ryubing().takes_words(&key(None, name)), "{name}");
+        assert!(!ryubing().unwrap().takes_words(&key(None, name)), "{name}");
     }
 }
 
 #[test]
 fn ryubing_reads_input_through_sdl2_before_1_4_0_and_sdl3_from_it_with_the_same_hints() {
-    let major = |at: &str| ryubing().sdl(Some(&version(at))).map(|row| row.major);
+    let major = |at: &str| {
+        ryubing()
+            .unwrap()
+            .sdl(Some(&version(at)))
+            .map(|row| row.major)
+    };
 
     assert_eq!(major("1.3.3"), Some(2));
     assert_eq!(major("1.3.9"), Some(2));
     assert_eq!(major("1.4.0"), Some(3));
     assert_eq!(major("1.4.17"), Some(3));
     for at in ["1.3.3", "1.4.0"] {
-        let row = ryubing().sdl(Some(&version(at))).expect("a row");
+        let row = ryubing().unwrap().sdl(Some(&version(at))).expect("a row");
         assert_eq!(
             row.hints,
             [

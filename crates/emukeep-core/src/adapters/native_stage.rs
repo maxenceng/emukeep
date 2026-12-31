@@ -134,7 +134,12 @@ pub fn stage_game<'a>(
         let (_, open) = files
             .iter_mut()
             .find(|(name, _)| *name == item.entry.key.file)
-            .expect("every entry's file was opened");
+            .ok_or_else(|| {
+                format!(
+                    "{} cannot be written: its file was not opened",
+                    item.entry.key
+                )
+            })?;
         edit(open, &item.entry)?;
     }
     Ok(GameStaged {

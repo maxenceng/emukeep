@@ -15,13 +15,16 @@ pub(super) fn check(
     installs: &[Install],
     intent: &Intent,
 ) -> Option<Check> {
-    let tables = adapter.version_tables()?;
+    let check = format!("translations of {name}");
+    let tables = match adapter.version_tables() {
+        Ok(tables) => tables?,
+        Err(err) => return Some(Check::new(check, Status::Missing, err.to_string())),
+    };
     let entries: Vec<&NativeEntry> = intent
         .entries()
         .iter()
         .filter(|entry| entry.target == name && tables.needs_version(&entry.key, set(entry)))
         .collect();
-    let check = format!("translations of {name}");
     if entries.is_empty() {
         return Some(Check::new(
             check,

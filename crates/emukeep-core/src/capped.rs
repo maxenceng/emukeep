@@ -3,12 +3,17 @@
 
 use std::io::{self, Read};
 use std::process::{Command, Output, Stdio};
-use std::thread::{self, JoinHandle};
+use std::sync::mpsc::{self, Receiver};
+use std::thread;
 use std::time::{Duration, Instant};
 
 const POLL: Duration = Duration::from_millis(10);
+/// The least given to the readers once the command has ended, so one that ended just inside the
+/// limit still has its output read.
+const DRAIN_GRACE: Duration = Duration::from_millis(100);
 
-/// What `command` printed and how it ended, or an [`io::ErrorKind::TimedOut`] once `limit` is over.
+/// What `command` printed and how it ended, or an [`io::ErrorKind::TimedOut`] once `limit` is over,
+/// which also holds for a program it started that keeps its output open after it ended.
 pub(crate) fn output(command: &mut Command, limit: Duration) -> io::Result<Output> {
     let mut child = command
         .stdin(Stdio::null())
@@ -33,28 +38,39 @@ pub(crate) fn output(command: &mut Command, limit: Duration) -> io::Result<Outpu
             Err(err) => err,
         };
         let _ = child.kill();
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the child was just sent SIGKILL, so this only reaps it"
+        )]
         let _ = child.wait();
         return Err(err);
     };
+    let left = || limit.saturating_sub(began.elapsed()).max(DRAIN_GRACE);
+    let read = |reader: Option<Receiver<Vec<u8>>>| match reader {
+        Some(reader) => reader.recv_timeout(left()).map_err(|_| {
+            io::Error::new(
+                io::ErrorKind::TimedOut,
+                format!("it ended, but its output was still held open after {limit:?}"),
+            )
+        }),
+        None => Ok(Vec::new()),
+    };
     Ok(Output {
         status,
-        stdout: read(stdout),
-        stderr: read(stderr),
+        stdout: read(stdout)?,
+        stderr: read(stderr)?,
     })
 }
 
-fn drain(mut stream: impl Read + Send + 'static) -> JoinHandle<Vec<u8>> {
+fn drain(mut stream: impl Read + Send + 'static) -> Receiver<Vec<u8>> {
+    let (sender, receiver) = mpsc::channel();
+    // Never joined: it ends when the last holder of the pipe does.
     thread::spawn(move || {
         let mut bytes = Vec::new();
         let _ = stream.read_to_end(&mut bytes);
-        bytes
-    })
-}
-
-fn read(reader: Option<JoinHandle<Vec<u8>>>) -> Vec<u8> {
-    reader
-        .and_then(|reader| reader.join().ok())
-        .unwrap_or_default()
+        let _ = sender.send(bytes);
+    });
+    receiver
 }
 
 #[cfg(test)]
@@ -80,6 +96,20 @@ mod tests {
 
         let err = output(Command::new("sleep").arg("30"), Duration::from_millis(100))
             .expect_err("a timeout");
+
+        assert_eq!(err.kind(), io::ErrorKind::TimedOut);
+        assert!(began.elapsed() < Duration::from_secs(10));
+    }
+
+    #[test]
+    fn a_program_it_started_that_keeps_the_output_open_is_not_waited_for() {
+        let began = Instant::now();
+
+        let err = output(
+            Command::new("sh").args(["-c", "sleep 30 &"]),
+            Duration::from_millis(100),
+        )
+        .expect_err("a timeout");
 
         assert_eq!(err.kind(), io::ErrorKind::TimedOut);
         assert!(began.elapsed() < Duration::from_secs(10));

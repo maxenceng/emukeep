@@ -1,5 +1,6 @@
 //! The PCSX2 adapter: PlayStation 2, as an AppImage, the Flatpak and a native install keep it.
 
+use crate::adapters::version::{ShippedTable, TableError};
 use crate::layout::Motion;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -18,7 +19,7 @@ use super::host::Host;
 use super::locate;
 use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::sdl::SdlSource;
-use super::version::{self, VersionTables};
+use super::version;
 use crate::display::Matched;
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 use crate::layout::LayoutPlan;
@@ -97,8 +98,8 @@ impl Adapter for Pcsx2Adapter {
         &self.name
     }
 
-    fn version_tables(&self) -> Option<&VersionTables> {
-        Some(version::pcsx2())
+    fn shipped_table(&self) -> Option<&'static ShippedTable> {
+        Some(&version::PCSX2)
     }
 
     fn flatpak_app(&self) -> Option<&'static str> {
@@ -112,9 +113,13 @@ impl Adapter for Pcsx2Adapter {
             .collect()
     }
 
-    fn sdl_source(&self, install: &Install) -> Option<SdlSource> {
-        let table = version::pcsx2().sdl(install.version.as_ref())?;
-        Some(SdlSource::new(table, &self.location(install)?.shipped()))
+    fn sdl_source(&self, install: &Install) -> Result<Option<SdlSource>, TableError> {
+        let Some(table) = version::pcsx2()?.sdl(install.version.as_ref()) else {
+            return Ok(None);
+        };
+        Ok(self
+            .location(install)
+            .map(|location| SdlSource::new(table, &location.shipped())))
     }
 
     fn open(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError> {

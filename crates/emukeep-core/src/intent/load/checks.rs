@@ -246,8 +246,17 @@ impl Loader<'_> {
     pub(super) fn check_mirrored_pairs(&mut self) {
         let mut found = Vec::new();
         for entry in &self.entries {
-            let Some(twin) = self.catalog.twin(&entry.target, &entry.key) else {
-                continue;
+            let twin = match self.catalog.twin(&entry.target, &entry.key) {
+                Ok(Some(twin)) => twin,
+                Ok(None) => continue,
+                Err(message) => {
+                    found.push(Problem {
+                        at: entry.at.clone(),
+                        message,
+                        also: None,
+                    });
+                    continue;
+                }
             };
             for other in &self.entries {
                 if other.target == entry.target && other.key == twin {

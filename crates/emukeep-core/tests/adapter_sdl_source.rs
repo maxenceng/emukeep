@@ -22,7 +22,9 @@ fn touch(path: &Path) -> PathBuf {
 fn source(adapter: &dyn Adapter) -> Option<SdlSource> {
     let installs = adapter.installs();
     assert_eq!(installs.len(), 1, "one install");
-    adapter.sdl_source(&installs[0])
+    adapter
+        .sdl_source(&installs[0])
+        .expect("the shipped tables")
 }
 
 fn flatpak_files(home: &Home, app: &str) -> PathBuf {
@@ -151,7 +153,7 @@ fn a_target_that_reads_no_input_has_no_sdl_source() {
     let adapter = emukeep_core::adapters::EmuDeckAdapter::new("emudeck", Host::at(home.path()));
 
     for install in adapter.installs() {
-        assert_eq!(adapter.sdl_source(&install), None);
+        assert_eq!(adapter.sdl_source(&install), Ok(None));
     }
 }
 

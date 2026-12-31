@@ -1,5 +1,6 @@
 //! The [`Adapter`] trait: what is known about one target and how to reach its files.
 
+use crate::adapters::version::{ShippedTable, TableError};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -364,15 +365,21 @@ pub trait Adapter {
     fn target(&self) -> &str;
 
     /// How this adapter's version strings parse and compare; `None` for a target with no version.
-    /// It is the [`scheme`](super::version::VersionTables::scheme) of the version tables, so the
+    /// It is the [`scheme`](super::version::ShippedTable::scheme) of the shipped table, so the
     /// two cannot disagree; only a target with a version and no tables overrides it.
     fn version_scheme(&self) -> Option<VersionScheme> {
-        self.version_tables().map(VersionTables::scheme)
+        self.shipped_table().map(|table| table.scheme)
     }
 
-    /// What is known of the target's enums, key renames and id forms per version; `None` for a
-    /// target with none, whose entries are written as they are.
-    fn version_tables(&self) -> Option<&VersionTables>;
+    /// The table file shipped for the target; `None` for a target with none, whose entries are
+    /// written as they are.
+    fn shipped_table(&self) -> Option<&'static ShippedTable>;
+
+    /// What is known of the target's enums, key renames and id forms per version, from
+    /// [`shipped_table`](Self::shipped_table).
+    fn version_tables(&self) -> Result<Option<&VersionTables>, TableError> {
+        self.shipped_table().map(ShippedTable::tables).transpose()
+    }
 
     /// The installs found on this machine.
     fn installs(&self) -> Vec<Install>;
@@ -401,8 +408,8 @@ pub trait Adapter {
     /// libSDL3 it ships, which `pads` enumerates the connected pads with. `None` for a target that
     /// reads no input through SDL: a frontend, a generic target, or RetroArch on a joypad driver
     /// that is not SDL's (`udev`, its default on Linux).
-    fn sdl_source(&self, _install: &Install) -> Option<SdlSource> {
-        None
+    fn sdl_source(&self, _install: &Install) -> Result<Option<SdlSource>, TableError> {
+        Ok(None)
     }
 
     /// A second config the emulator may read instead of the one `install` has, when one exists:

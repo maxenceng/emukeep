@@ -1,2 +1,11 @@
 # `unwrap_used` (Cargo.toml) keeps unwrap out of shipped code; tests may unwrap, a panic there is the failure report.
 allow-unwrap-in-tests = true
+
+# These wait for a child for as long as it runs, so one that hangs hangs emukeep. A call that cannot wait long,
+# such as one on a child already killed, carries #[expect(clippy::disallowed_methods, reason = "...")].
+disallowed-methods = [
+    { path = "std::process::Command::output", reason = "waits forever; use `capped::output` with a time limit" },
+    { path = "std::process::Command::status", reason = "waits forever; use `capped::output` with a time limit" },
+    { path = "std::process::Child::wait", reason = "waits forever; poll `try_wait` up to a deadline" },
+    { path = "std::process::Child::wait_with_output", reason = "waits forever; use `capped::output` with a time limit" },
+]

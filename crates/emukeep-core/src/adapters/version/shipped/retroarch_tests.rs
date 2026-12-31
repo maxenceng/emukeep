@@ -8,7 +8,10 @@ use crate::intent::{NativeKey, Value};
 const FILES: [&str; 2] = ["retroarch.cfg", "Flycast.cfg"];
 
 fn version(text: &str) -> Version {
-    retroarch().version(text).expect("a RetroArch version")
+    retroarch()
+        .unwrap()
+        .version(text)
+        .expect("a RetroArch version")
 }
 
 fn key(file: &str, name: &str) -> NativeKey {
@@ -16,14 +19,17 @@ fn key(file: &str, name: &str) -> NativeKey {
 }
 
 fn aspect(file: &str, at: &str, word: &str) -> Option<Value> {
-    match retroarch().enum_table(&key(file, "aspect_ratio_index"), &version(at)) {
+    match retroarch()
+        .unwrap()
+        .enum_table(&key(file, "aspect_ratio_index"), &version(at))
+    {
         Lookup::Found(table) => table.values.get(word).cloned(),
         other => panic!("{file} at {at}: {other:?}"),
     }
 }
 
 fn written_as(file: &str, name: &str, at: &str) -> String {
-    match retroarch().rename(&key(file, name), &version(at)) {
+    match retroarch().unwrap().rename(&key(file, name), &version(at)) {
         Lookup::Found(rename) => rename.written_as.clone(),
         other => panic!("{name} at {at}: {other:?}"),
     }
@@ -57,7 +63,9 @@ fn nothing_is_vouched_for_below_1_19_1_or_from_1_23() {
         for at in ["1.19.0", "1.23.0", "1.30.1"] {
             assert!(
                 matches!(
-                    retroarch().enum_table(&key(file, "aspect_ratio_index"), &version(at)),
+                    retroarch()
+                        .unwrap()
+                        .enum_table(&key(file, "aspect_ratio_index"), &version(at)),
                     Lookup::Unknown
                 ),
                 "{file} at {at}"
@@ -93,15 +101,24 @@ fn the_old_turbo_names_are_refused_from_1_21_0_and_not_before() {
         ] {
             let key = key(file, old);
             assert!(
-                retroarch().dropped(&key, &version("1.20.0")).is_none(),
+                retroarch()
+                    .unwrap()
+                    .dropped(&key, &version("1.20.0"))
+                    .is_none(),
                 "{old}"
             );
             assert!(
-                retroarch().dropped(&key, &version("1.21.0")).is_some(),
+                retroarch()
+                    .unwrap()
+                    .dropped(&key, &version("1.21.0"))
+                    .is_some(),
                 "{old}"
             );
             assert!(
-                retroarch().dropped(&key, &version("1.22.2")).is_some(),
+                retroarch()
+                    .unwrap()
+                    .dropped(&key, &version("1.22.2"))
+                    .is_some(),
                 "{old}"
             );
         }

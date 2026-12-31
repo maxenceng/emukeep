@@ -41,7 +41,7 @@ impl EdenAdapter {
             })?;
         let version = location.install(self.runtime.as_ref()).version;
         Ok(SwitchContent {
-            reads_compressed: version::eden().reads_compressed(version.as_ref()),
+            reads_compressed: version::eden()?.reads_compressed(version.as_ref()),
             version,
             keys: location.keys(),
             content_folders: content_folders(&location.config())?,

@@ -8,7 +8,7 @@ use crate::intent::{NativeKey, Value};
 const FILES: [&str; 2] = ["qt-config.ini", "custom.ini"];
 
 fn version(text: &str) -> Version {
-    azahar().version(text).expect("an Azahar version")
+    azahar().unwrap().version(text).expect("an Azahar version")
 }
 
 fn key(file: &str, section: &str, key: &str) -> NativeKey {
@@ -16,7 +16,10 @@ fn key(file: &str, section: &str, key: &str) -> NativeKey {
 }
 
 fn value(file: &str, section: &str, name: &str, at: &str, word: &str) -> Value {
-    match azahar().enum_table(&key(file, section, name), &version(at)) {
+    match azahar()
+        .unwrap()
+        .enum_table(&key(file, section, name), &version(at))
+    {
         Lookup::Found(table) => table.values[word].clone(),
         other => panic!("{name} at {at}: {other:?}"),
     }
@@ -24,7 +27,9 @@ fn value(file: &str, section: &str, name: &str, at: &str, word: &str) -> Value {
 
 fn found(file: &str, section: &str, name: &str, at: &str) -> bool {
     matches!(
-        azahar().enum_table(&key(file, section, name), &version(at)),
+        azahar()
+            .unwrap()
+            .enum_table(&key(file, section, name), &version(at)),
         Lookup::Found(_)
     )
 }
@@ -105,7 +110,10 @@ fn names_end_after_2128_0_alpha1_the_newest_version_read() {
 }
 
 fn written_as(file: &str, at: &str) -> String {
-    match azahar().rename(&key(file, "Renderer", "use_vsync"), &version(at)) {
+    match azahar()
+        .unwrap()
+        .rename(&key(file, "Renderer", "use_vsync"), &version(at))
+    {
         Lookup::Found(rename) => rename.written_as.clone(),
         other => panic!("{file} at {at}: {other:?}"),
     }
@@ -120,7 +128,7 @@ fn vsync_is_written_as_use_vsync_new_through_2123_4_1_and_use_vsync_from_2124_rc
             assert_eq!(written_as(file, at), "use_vsync", "{file} {at}");
         }
         assert!(matches!(
-            azahar().rename(
+            azahar().unwrap().rename(
                 &key(file, "Renderer", "use_vsync"),
                 &version("2128.0-alpha2")
             ),
@@ -133,15 +141,29 @@ fn vsync_is_written_as_use_vsync_new_through_2123_4_1_and_use_vsync_from_2124_rc
 fn the_old_vsync_name_is_a_dropped_key_from_2124_rc1() {
     for file in FILES {
         let old = key(file, "Renderer", "use_vsync_new");
-        assert!(azahar().dropped(&old, &version("2123.4.1")).is_none());
-        assert!(azahar().dropped(&old, &version("2124-rc1")).is_some());
+        assert!(
+            azahar()
+                .unwrap()
+                .dropped(&old, &version("2123.4.1"))
+                .is_none()
+        );
+        assert!(
+            azahar()
+                .unwrap()
+                .dropped(&old, &version("2124-rc1"))
+                .is_some()
+        );
     }
 }
 
 #[test]
 fn turbo_speed_is_not_a_desktop_key() {
     for file in FILES {
-        assert!(!azahar().is_tabled(&key(file, "Renderer", "turbo_speed")));
+        assert!(
+            !azahar()
+                .unwrap()
+                .is_tabled(&key(file, "Renderer", "turbo_speed"))
+        );
     }
 }
 
@@ -163,7 +185,7 @@ fn azahar_versions_are_dotted_numbers_and_a_pre_release_comes_before_its_release
         assert!(version(pair[0]) < version(pair[1]), "{pair:?}");
     }
     for text in ["2128.0-gamma1", "2128.0-alpha", "2128.0-rc1-2", "1.2.3.4"] {
-        assert!(azahar().version(text).is_none(), "{text}");
+        assert!(azahar().unwrap().version(text).is_none(), "{text}");
     }
 }
 
@@ -177,16 +199,19 @@ fn an_azahar_pre_release_is_written_back_as_its_tag_is() {
         "2127.0-rc5",
         "2126.1-beta2",
     ] {
-        assert_eq!(azahar().scheme().format(&version(text)), text);
+        assert_eq!(azahar().unwrap().scheme().format(&version(text)), text);
     }
     // The tags up to 2124 have no minor number, which a pre-release is always written with.
-    assert_eq!(azahar().scheme().format(&version("2124-rc1")), "2124.0-rc1");
+    assert_eq!(
+        azahar().unwrap().scheme().format(&version("2124-rc1")),
+        "2124.0-rc1"
+    );
 }
 
 #[test]
 fn azahar_reads_input_through_sdl2_in_every_release() {
     for at in ["2120", "2127.1.1", "2200"] {
-        let row = azahar().sdl(Some(&version(at))).expect("a row");
+        let row = azahar().unwrap().sdl(Some(&version(at))).expect("a row");
 
         assert_eq!((row.major, row.hints.len()), (2, 0), "{at}");
     }
@@ -195,7 +220,10 @@ fn azahar_reads_input_through_sdl2_in_every_release() {
 #[test]
 fn azahar_offers_ten_times_the_resolution_up_to_2126_0_and_eighteen_from_2126_1() {
     let key = NativeKey::new("qt-config.ini", Some("Renderer"), "resolution_factor");
-    let max = |at: &str| match azahar().scale(&key, &azahar().version(at).expect("a version")) {
+    let max = |at: &str| match azahar()
+        .unwrap()
+        .scale(&key, &azahar().unwrap().version(at).expect("a version"))
+    {
         Lookup::Found(table) => Some(table.max),
         Lookup::Unknown | Lookup::NotTabled => None,
     };

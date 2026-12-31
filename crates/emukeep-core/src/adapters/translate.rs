@@ -21,7 +21,7 @@ pub fn translate_entries(
     install: &Install,
     entries: &[&NativeEntry],
 ) -> Result<Translated, String> {
-    let Some(tables) = adapter.version_tables() else {
+    let Some(tables) = adapter.version_tables().map_err(|err| err.to_string())? else {
         return Ok(Translated {
             entries: entries.iter().map(|&entry| entry.clone()).collect(),
             ..Translated::default()

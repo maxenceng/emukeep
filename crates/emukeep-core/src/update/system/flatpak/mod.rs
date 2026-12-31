@@ -146,6 +146,11 @@ impl<'a> SystemFlatpak<'a> {
                 if let Some(pid) = Pid::from_raw(child.id().cast_signed()) {
                     let _ = kill_process_group(pid, Signal::KILL);
                 }
+                let _ = child.kill();
+                #[expect(
+                    clippy::disallowed_methods,
+                    reason = "the child and its group were just sent SIGKILL, so this only reaps it"
+                )]
                 let _ = child.wait();
                 return Err(format!("{name} {why} and was stopped").into());
             }

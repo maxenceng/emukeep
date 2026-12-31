@@ -1,5 +1,6 @@
 //! The Dolphin adapter: GameCube and Wii, as the Flatpak and a native install keep them.
 
+use crate::adapters::version::{ShippedTable, TableError};
 use crate::layout::Motion;
 use std::path::{Path, PathBuf};
 
@@ -14,7 +15,7 @@ use super::display::ProfileEntries;
 use super::host::Host;
 use super::process::{ProcessList, run_state, worse};
 use super::sdl::SdlSource;
-use super::version::{self, VersionTables};
+use super::version;
 use crate::display::Matched;
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 
@@ -87,8 +88,8 @@ impl Adapter for DolphinAdapter {
         &self.name
     }
 
-    fn version_tables(&self) -> Option<&VersionTables> {
-        Some(version::dolphin())
+    fn shipped_table(&self) -> Option<&'static ShippedTable> {
+        Some(&version::DOLPHIN)
     }
 
     fn flatpak_app(&self) -> Option<&'static str> {
@@ -102,9 +103,13 @@ impl Adapter for DolphinAdapter {
             .collect()
     }
 
-    fn sdl_source(&self, install: &Install) -> Option<SdlSource> {
-        let table = version::dolphin().sdl(install.version.as_ref())?;
-        Some(SdlSource::new(table, &self.found(install)?.sdl))
+    fn sdl_source(&self, install: &Install) -> Result<Option<SdlSource>, TableError> {
+        let Some(table) = version::dolphin()?.sdl(install.version.as_ref()) else {
+            return Ok(None);
+        };
+        Ok(self
+            .found(install)
+            .map(|found| SdlSource::new(table, &found.sdl)))
     }
 
     fn open(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError> {
@@ -234,7 +239,7 @@ impl Adapter for DolphinAdapter {
             &self.name,
             &found,
             game,
-            files.settings_file_mut(),
+            files.settings_file_mut()?,
             source,
             content,
         )

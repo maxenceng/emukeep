@@ -1,5 +1,6 @@
 //! The DuckStation adapter: PlayStation, as an AppImage, the Flatpak and a native install keep it.
 
+use crate::adapters::version::{ShippedTable, TableError};
 use crate::layout::Motion;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -18,7 +19,7 @@ use super::host::Host;
 use super::locate;
 use super::process::{ProcessList, run_state, runs_executable, worse};
 use super::sdl::SdlSource;
-use super::version::{self, VersionTables};
+use super::version;
 use crate::display::Matched;
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 use crate::layout::LayoutPlan;
@@ -147,8 +148,8 @@ impl Adapter for DuckstationAdapter {
         &self.name
     }
 
-    fn version_tables(&self) -> Option<&VersionTables> {
-        Some(version::duckstation())
+    fn shipped_table(&self) -> Option<&'static ShippedTable> {
+        Some(&version::DUCKSTATION)
     }
 
     fn flatpak_app(&self) -> Option<&'static str> {
@@ -171,12 +172,13 @@ impl Adapter for DuckstationAdapter {
         })
     }
 
-    fn sdl_source(&self, install: &Install) -> Option<SdlSource> {
-        let table = version::duckstation().sdl(install.version.as_ref())?;
-        Some(SdlSource::new(
-            table,
-            &self.location(install)?.sdl_shipped(),
-        ))
+    fn sdl_source(&self, install: &Install) -> Result<Option<SdlSource>, TableError> {
+        let Some(table) = version::duckstation()?.sdl(install.version.as_ref()) else {
+            return Ok(None);
+        };
+        Ok(self
+            .location(install)
+            .map(|location| SdlSource::new(table, &location.sdl_shipped())))
     }
 
     fn open(&self, install: &Install, file: &str) -> Result<OpenFile, AdapterError> {
@@ -279,7 +281,7 @@ impl Adapter for DuckstationAdapter {
     /// does not change, one with only a `.cht` placed, is fine.
     fn check_run(&self, install: &Install, run: &Run<'_>) -> Result<Vec<String>, AdapterError> {
         for (game, files) in run.games {
-            if files.settings_file().changed() {
+            if files.settings_file()?.changed() {
                 self.settings_file(install, game, &|path| run.text(path))?;
             }
         }

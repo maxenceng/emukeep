@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use crate::adapters::version::{self, Ability, Version};
+use crate::adapters::version::{self, Ability, TableError, Version};
 use crate::adapters::{AdapterError, EsDeAdapter, Rpcs3, Rpcs3Install, RunOutput};
 use crate::import::library::{RomFacts, rom_facts};
 use crate::import::tool;
@@ -23,8 +23,8 @@ pub struct Rpcs3Facts {
 
 impl Rpcs3Facts {
     /// Whether the installed build does `ability`: one whose version cannot be read does not.
-    pub fn has(&self, ability: Ability) -> bool {
-        version::rpcs3().has(ability, self.version.as_ref().ok())
+    pub fn has(&self, ability: Ability) -> Result<bool, TableError> {
+        Ok(version::rpcs3()?.has(ability, self.version.as_ref().ok()))
     }
 
     /// The installed build as RPCS3 names it, when it can be read.
@@ -32,29 +32,29 @@ impl Rpcs3Facts {
         self.version
             .as_ref()
             .ok()
-            .map(|version| version::rpcs3().scheme().format(version))
+            .map(|version| version::RPCS3.scheme.format(version))
     }
 
     /// Why the installed build does not do `ability`, as a sentence; `None` when it does.
-    pub fn lacks(&self, ability: Ability) -> Option<String> {
-        if self.has(ability) {
-            return None;
+    pub fn lacks(&self, ability: Ability) -> Result<Option<String>, TableError> {
+        if self.has(ability)? {
+            return Ok(None);
         }
-        let from = version::rpcs3()
+        let from = version::rpcs3()?
             .has_from(ability)
-            .map(|from| version::rpcs3().scheme().format(from))
+            .map(|from| version::RPCS3.scheme.format(from))
             .map_or_else(String::new, |from| format!(" (from {from} on)"));
         let what = match ability {
             Ability::BootsIso => "boot disc images",
             Ability::BootsEncryptedIso => "boot encrypted disc images",
         };
-        Some(match &self.version {
+        Ok(Some(match &self.version {
             Ok(_) => format!(
                 "RPCS3 {} does not {what}{from}",
                 self.version_text().unwrap_or_default()
             ),
             Err(why) => format!("{why}, so it is taken not to {what}"),
-        })
+        }))
     }
 }
 

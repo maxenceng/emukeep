@@ -149,7 +149,8 @@ impl Library {
         let mut list = match &was {
             Some(bytes) => Gamelist::parse(&String::from_utf8_lossy(bytes))
                 .map_err(|err| format!("{} cannot be read: {err}", path.display()))?,
-            None => Gamelist::empty(),
+            None => Gamelist::empty()
+                .map_err(|err| format!("a new {} cannot be started: {err}", path.display()))?,
         };
         list.add(&format!("./{file}"), title, emulator)
             .map_err(|err| format!("{} cannot be edited: {err}", path.display()))?;

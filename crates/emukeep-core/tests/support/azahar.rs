@@ -41,6 +41,7 @@ pub fn stage_with(
     for (section, key, value) in entries {
         game_files
             .settings_file_mut()
+            .expect("one settings file")
             .codec
             .set(&NativeKey::new(FILE, Some(section), key), value)?;
     }

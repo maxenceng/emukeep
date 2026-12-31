@@ -6,7 +6,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use emukeep_core::adapters::version::{self, VersionTables};
+use emukeep_core::adapters::version::{self, ShippedTable};
 use emukeep_core::adapters::{
     Adapter, AdapterError, AdapterRegistry, IdRules, Install, InstallKind, Installation, OpenFile,
     ProbeRecipe, ProcessList, RunState, Unsupported,
@@ -402,7 +402,12 @@ impl Adapters for WithEden {
 pub fn eden_install(kind: InstallKind, version: &str) -> Install {
     Install {
         kind,
-        version: Some(version::eden().version(version).expect("an Eden version")),
+        version: Some(
+            version::eden()
+                .expect("the shipped tables")
+                .version(version)
+                .expect("an Eden version"),
+        ),
         files: BTreeMap::new(),
         start: None,
     }
@@ -418,8 +423,8 @@ impl Adapter for FakeEden {
         "eden"
     }
 
-    fn version_tables(&self) -> Option<&VersionTables> {
-        Some(version::eden())
+    fn shipped_table(&self) -> Option<&'static ShippedTable> {
+        Some(&version::EDEN)
     }
 
     fn flatpak_app(&self) -> Option<&'static str> {

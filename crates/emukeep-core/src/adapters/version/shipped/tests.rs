@@ -3,12 +3,12 @@ use crate::adapters::version::{Lookup, Version};
 use crate::intent::{NativeKey, Value};
 
 fn eden_version(text: &str) -> Version {
-    eden().version(text).expect("an Eden version")
+    eden().unwrap().version(text).expect("an Eden version")
 }
 
 fn eden_value(key: &str, version: &str, name: &str) -> Value {
     let key = NativeKey::new("qt-config.ini", Some("Renderer"), key);
-    match eden().enum_table(&key, &eden_version(version)) {
+    match eden().unwrap().enum_table(&key, &eden_version(version)) {
         Lookup::Found(table) => table.values[name].clone(),
         other => panic!("{key} at {version}: {other:?}"),
     }
@@ -16,11 +16,20 @@ fn eden_value(key: &str, version: &str, name: &str) -> Value {
 
 fn eden_lookup(key: &str, version: &str) -> Lookup<()> {
     let key = NativeKey::new("qt-config.ini", Some("Renderer"), key);
-    match eden().enum_table(&key, &eden_version(version)) {
+    match eden().unwrap().enum_table(&key, &eden_version(version)) {
         Lookup::Found(_) => Lookup::Found(()),
         Lookup::Unknown => Lookup::Unknown,
         Lookup::NotTabled => Lookup::NotTabled,
     }
+}
+
+#[test]
+fn a_shipped_table_that_does_not_parse_is_an_error_that_names_it() {
+    let broken = ShippedTable::new("broken", VersionScheme::Dotted, "not toml [");
+
+    let why = broken.tables().expect_err("it does not parse");
+
+    assert!(why.to_string().contains("shipped for broken"), "{why}");
 }
 
 #[test]
@@ -65,11 +74,11 @@ fn eden_resolution_five_is_2x_before_the_5_4x_option_and_3_2x_after() {
 #[test]
 fn eden_resolution_has_no_5_4x_before_it_was_added() {
     let key = NativeKey::new("qt-config.ini", Some("Renderer"), "resolution_setup");
-    let Lookup::Found(old) = eden().enum_table(&key, &eden_version("0.0.4-rc1")) else {
+    let Lookup::Found(old) = eden().unwrap().enum_table(&key, &eden_version("0.0.4-rc1")) else {
         panic!("a table at 0.0.4-rc1");
     };
     assert!(old.values.contains_key("5_4x"));
-    let Lookup::Found(older) = eden().enum_table(&key, &eden_version("0.0.3")) else {
+    let Lookup::Found(older) = eden().unwrap().enum_table(&key, &eden_version("0.0.3")) else {
         panic!("a table at 0.0.3");
     };
     assert!(!older.values.contains_key("5_4x"));
@@ -112,7 +121,7 @@ fn eden_gpu_accuracy_is_renamed_between_the_last_candidate_and_the_release() {
 #[test]
 fn eden_gpu_accuracy_names_do_not_cross_the_boundary() {
     let key = NativeKey::new("qt-config.ini", Some("Renderer"), "gpu_accuracy");
-    let names = |version: &str| match eden().enum_table(&key, &eden_version(version)) {
+    let names = |version: &str| match eden().unwrap().enum_table(&key, &eden_version(version)) {
         Lookup::Found(table) => table.values.keys().cloned().collect::<Vec<_>>(),
         other => panic!("{version}: {other:?}"),
     };
@@ -135,7 +144,7 @@ fn eden_versions_newer_than_the_ones_checked_are_unknown_not_guessed() {
 
 #[test]
 fn eden_versions_are_read_the_way_its_tables_were() {
-    assert_eq!(eden().scheme(), VersionScheme::DottedRc);
+    assert_eq!(eden().unwrap().scheme(), VersionScheme::DottedRc);
     // Read as plain dotted numbers, 0.0.4 would sort before 0.0.4-rc1 and get the old table.
     assert!(eden_version("0.0.4-rc1") < eden_version("0.0.4"));
 }
@@ -155,7 +164,7 @@ fn emudeck_mirrors_each_automap_toggle_into_its_settings_sh_variable() {
         let key = NativeKey::new("settings.json", Some("automap"), json);
 
         assert_eq!(
-            emudeck().twin(&key),
+            emudeck().unwrap().twin(&key),
             Some(&NativeKey::new("settings.sh", None, var)),
             "{json}"
         );
@@ -165,10 +174,10 @@ fn emudeck_mirrors_each_automap_toggle_into_its_settings_sh_variable() {
 #[test]
 fn cemu_reads_sdl2_in_every_release_and_sdl3_from_the_next() {
     let version = |text: &str| VersionScheme::Dotted.parse(text).expect("a version");
-    let major = |at: &str| cemu().sdl(Some(&version(at))).map(|row| row.major);
+    let major = |at: &str| cemu().unwrap().sdl(Some(&version(at))).map(|row| row.major);
 
     assert_eq!(major("2.0"), Some(2));
     assert_eq!(major("2.6"), Some(2));
     assert_eq!(major("2.7"), Some(3));
-    assert_eq!(cemu().sdl(None).map(|row| row.major), Some(3));
+    assert_eq!(cemu().unwrap().sdl(None).map(|row| row.major), Some(3));
 }

@@ -90,7 +90,9 @@ Settled. Act on these rather than asking.
 - No personal paths (`/home/...`) in the repo: the repo is public.
 - Generic Rust guidance (such as the `rust-best-practices` skill) yields to this project where
   they differ. No `TODO(#n)` markers: code names no issue, and `clippy::todo` is denied; an
-  unfinished piece goes on its ticket. Lint policy lives in `Cargo.toml` and `clippy.toml`.
+  unfinished piece goes on its ticket. Lint policy lives in `Cargo.toml` and `clippy.toml`; what a
+  lint cannot see (file length, files outside the build, `mockall`) is in the testkit's
+  `tests/source_files.rs`.
 
 ## Where to look
 

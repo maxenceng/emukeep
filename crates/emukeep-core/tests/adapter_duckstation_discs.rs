@@ -40,7 +40,12 @@ fn open(home: &Home, game: &str) -> Result<PathBuf, AdapterError> {
         home,
         &[(game, &[("GPU", "ResolutionScale", Value::Integer(2))], &[])],
     )?;
-    Ok(games[0].1.settings_file().path.clone())
+    Ok(games[0]
+        .1
+        .settings_file()
+        .expect("one settings file")
+        .path
+        .clone())
 }
 
 fn run(home: &Home, games: &[RunGame<'_>]) -> Result<Vec<(String, GameFiles)>, AdapterError> {
@@ -214,7 +219,7 @@ fn a_later_disc_is_judged_by_what_the_same_run_writes_in_the_first_discs_file() 
             .find(|(game, _)| game == SECOND)
             .expect("staged");
         assert_eq!(
-            second.1.settings_file().path,
+            second.1.settings_file().expect("one settings file").path,
             games(&home).join("SCUS-94164.ini")
         );
     }

@@ -3,7 +3,7 @@ use crate::adapters::version::{Lookup, Version};
 use crate::intent::{NativeKey, Value};
 
 fn version(text: &str) -> Version {
-    pcsx2().version(text).expect("a PCSX2 version")
+    pcsx2().unwrap().version(text).expect("a PCSX2 version")
 }
 
 /// A key of `PCSX2.ini`; the tables hold each of the three enums for a game's own file as well.
@@ -12,14 +12,14 @@ fn key(file: &str, section: &str, key: &str) -> NativeKey {
 }
 
 fn value(key: &NativeKey, at: &str, name: &str) -> Value {
-    match pcsx2().enum_table(key, &version(at)) {
+    match pcsx2().unwrap().enum_table(key, &version(at)) {
         Lookup::Found(table) => table.values[name].clone(),
         other => panic!("{key} at {at}: {other:?}"),
     }
 }
 
 fn lookup(key: &NativeKey, at: &str) -> Lookup<()> {
-    match pcsx2().enum_table(key, &version(at)) {
+    match pcsx2().unwrap().enum_table(key, &version(at)) {
         Lookup::Found(_) => Lookup::Found(()),
         Lookup::Unknown => Lookup::Unknown,
         Lookup::NotTabled => Lookup::NotTabled,
@@ -32,7 +32,8 @@ const FILES: [&str; 2] = ["PCSX2.ini", "GameSettings.ini"];
 fn renderer_gains_vulkan_metal_and_direct3d_12_in_the_releases_that_added_them() {
     for file in FILES {
         let renderer = key(file, "EmuCore/GS", "Renderer");
-        let has = |at: &str, name: &str| match pcsx2().enum_table(&renderer, &version(at)) {
+        let has = |at: &str, name: &str| match pcsx2().unwrap().enum_table(&renderer, &version(at))
+        {
             Lookup::Found(table) => table.values.contains_key(name),
             other => panic!("{at}: {other:?}"),
         };
@@ -80,7 +81,7 @@ fn renderer_is_unknown_before_the_first_release_checked_and_from_2_10() {
 fn accurate_blending_unit_called_its_top_level_ultra_until_it_was_renamed_maximum() {
     for file in FILES {
         let unit = key(file, "EmuCore/GS", "accurate_blending_unit");
-        let names = |at: &str| match pcsx2().enum_table(&unit, &version(at)) {
+        let names = |at: &str| match pcsx2().unwrap().enum_table(&unit, &version(at)) {
             Lookup::Found(table) => table.values.keys().cloned().collect::<Vec<_>>(),
             other => panic!("{at}: {other:?}"),
         };
@@ -136,7 +137,7 @@ fn ee_cycle_rate_names_its_seven_rates_from_the_release_that_labelled_them() {
 /// The name the intent's `OutputVolume` is written under at `at`.
 fn written_as(at: &str) -> Lookup<String> {
     let volume = key("PCSX2.ini", "SPU2/Output", "OutputVolume");
-    match pcsx2().rename(&volume, &version(at)) {
+    match pcsx2().unwrap().rename(&volume, &version(at)) {
         Lookup::Found(rename) => Lookup::Found(rename.written_as.clone()),
         Lookup::Unknown => Lookup::Unknown,
         Lookup::NotTabled => Lookup::NotTabled,
@@ -163,8 +164,9 @@ fn mcd_folder_auto_manage_is_dropped_from_2_7_64() {
     let key = key("PCSX2.ini", "EmuCore", "McdFolderAutoManage");
     let dropped = |at: &str| {
         pcsx2()
+            .unwrap()
             .dropped(&key, &version(at))
-            .map(|dropped| pcsx2().scheme().format(&dropped.from))
+            .map(|dropped| pcsx2().unwrap().scheme().format(&dropped.from))
     };
     assert_eq!(dropped("2.7.63"), None);
     assert_eq!(dropped("2.7.64").as_deref(), Some("2.7.64"));
@@ -174,7 +176,12 @@ fn mcd_folder_auto_manage_is_dropped_from_2_7_64() {
 
 #[test]
 fn pcsx2_reads_sdl3_from_2_3_198() {
-    let major = |at: &str| pcsx2().sdl(Some(&version(at))).map(|row| row.major);
+    let major = |at: &str| {
+        pcsx2()
+            .unwrap()
+            .sdl(Some(&version(at)))
+            .map(|row| row.major)
+    };
 
     assert_eq!(major("2.0.0"), Some(2));
     assert_eq!(major("2.3.197"), Some(2));

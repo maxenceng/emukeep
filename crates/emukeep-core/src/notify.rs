@@ -97,6 +97,10 @@ impl Notify for SystemNotifier {
             std::thread::sleep(POLL);
         }
         let _ = child.kill();
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the child was just sent SIGKILL, so this only reaps it"
+        )]
         let _ = child.wait();
     }
 }

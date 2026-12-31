@@ -21,7 +21,10 @@ fn the_user_flatpak_is_an_install_with_its_version_and_its_files_under_var_app()
     assert_eq!(installs.len(), 1);
     let install = &installs[0];
     assert_eq!(install.kind, InstallKind::Flatpak);
-    assert_eq!(install.version, dolphin().version("2609b"));
+    assert_eq!(
+        install.version,
+        dolphin().expect("the shipped tables").version("2609b")
+    );
     let config = home
         .path()
         .join(".var/app/org.DolphinEmu.dolphin-emu/config/dolphin-emu");
@@ -151,10 +154,13 @@ fn a_system_flatpak_has_the_same_user_dir_as_a_user_one_and_both_are_installs() 
     assert_eq!(both.len(), 2);
     assert_eq!(
         both[0].version,
-        dolphin().version("2606"),
+        dolphin().expect("the shipped tables").version("2606"),
         "the user's first"
     );
-    assert_eq!(both[1].version, dolphin().version("2609b"));
+    assert_eq!(
+        both[1].version,
+        dolphin().expect("the shipped tables").version("2609b")
+    );
     assert_eq!(both[0].files, both[1].files, "one user dir for both");
 }
 
@@ -175,7 +181,10 @@ fn a_native_install_is_found_on_the_path_with_its_version_from_the_metainfo_besi
 
     assert_eq!(installs.len(), 1);
     assert_eq!(installs[0].kind, InstallKind::Native);
-    assert_eq!(installs[0].version, dolphin().version("2603a"));
+    assert_eq!(
+        installs[0].version,
+        dolphin().expect("the shipped tables").version("2603a")
+    );
     assert_eq!(
         installs[0].files["GFX.ini"],
         home.path().join(".config/dolphin-emu/GFX.ini"),

@@ -7,6 +7,7 @@
 
 use std::collections::BTreeSet;
 use std::fs;
+use std::io;
 use std::os::unix::process::CommandExt as _;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -14,6 +15,7 @@ use std::time::{Duration, Instant};
 
 use rustix::process::{Pid, Signal, kill_process, kill_process_group};
 
+use crate::capped;
 use crate::procs::tree_pids;
 use crate::update::ports::{Display, Exit, Launch, Launcher, Running};
 use crate::x11::{SystemWindows, Windows as _};
@@ -102,6 +104,11 @@ impl Launcher for SystemLauncher {
             }
             if began.elapsed() >= START_WAIT {
                 kill_group(child.id());
+                let _ = child.kill();
+                #[expect(
+                    clippy::disallowed_methods,
+                    reason = "the child and its group were just sent SIGKILL, so this only reaps it"
+                )]
                 let _ = child.wait();
                 return Err(format!(
                     "{} did not start within 15 s and was killed",
@@ -142,7 +149,8 @@ impl Launcher for SystemLauncher {
                 let mut args: Vec<String> = launch.args[..command].to_vec();
                 args.push("printenv".to_owned());
                 args.push((*name).to_owned());
-                let (code, out) = run_capped(Command::new(&launch.program).args(&args))?;
+                let (code, out) =
+                    run_capped(Command::new(&launch.program).args(&args), HELPER_WAIT)?;
                 match code {
                     Some(0) => Ok(Some(out.trim().to_owned()).filter(|value| !value.is_empty())),
                     // printenv's own answer for a variable that is not set.
@@ -169,34 +177,18 @@ fn is_assignment(arg: &str) -> bool {
 
 /// `command`'s exit code (`None` for a signal) and output, or the reason it gave none within
 /// [`HELPER_WAIT`].
-fn run_capped(command: &mut Command) -> Result<(Option<i32>, String), String> {
-    let mut child = command
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|err| format!("{:?} cannot be run: {err}", command.get_program()))?;
-    let began = Instant::now();
-    let status = loop {
-        let why = match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if began.elapsed() < HELPER_WAIT => {
-                std::thread::sleep(POLL);
-                continue;
-            }
-            Ok(None) => format!("did not answer within {} s", HELPER_WAIT.as_secs()),
-            Err(err) => format!("cannot be waited for: {err}"),
-        };
-        let _ = child.kill();
-        let _ = child.wait();
-        return Err(format!("{:?} {why}", command.get_program()));
-    };
-    let mut text = String::new();
-    if let Some(mut out) = child.stdout.take() {
-        std::io::Read::read_to_string(&mut out, &mut text)
-            .map_err(|err| format!("{:?}'s output cannot be read: {err}", command.get_program()))?;
-    }
-    Ok((status.code(), text))
+fn run_capped(command: &mut Command, limit: Duration) -> Result<(Option<i32>, String), String> {
+    let output = capped::output(command, limit).map_err(|err| {
+        let program = command.get_program();
+        if err.kind() == io::ErrorKind::TimedOut {
+            format!("{program:?}: {err}")
+        } else {
+            format!("{program:?} cannot be run: {err}")
+        }
+    })?;
+    let text = String::from_utf8(output.stdout)
+        .map_err(|err| format!("{:?}'s output cannot be read: {err}", command.get_program()))?;
+    Ok((output.status.code(), text))
 }
 
 struct Build {
@@ -230,6 +222,7 @@ impl Build {
         let app = self.flatpak_app.as_deref()?;
         let listing = match run_capped(
             Command::new("flatpak").args(["ps", "--columns=instance,pid,child-pid,application"]),
+            HELPER_WAIT,
         ) {
             Ok((Some(0), listing)) => listing,
             _ => return None,
@@ -333,6 +326,11 @@ impl Running for Build {
     fn kill(&mut self) {
         self.signal(Signal::KILL);
         kill_group(self.child.id());
+        let _ = self.child.kill();
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the child and its group were just sent SIGKILL, so this only reaps it"
+        )]
         let _ = self.child.wait();
         self.ended = Some(Exit { code: None });
     }
@@ -344,6 +342,11 @@ impl Drop for Build {
         if self.ended.is_none() && matches!(self.child.try_wait(), Ok(None)) {
             self.signal(Signal::KILL);
             kill_group(self.child.id());
+            let _ = self.child.kill();
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "the child and its group were just sent SIGKILL, so this only reaps it"
+            )]
             let _ = self.child.wait();
         }
     }
@@ -351,7 +354,24 @@ impl Drop for Build {
 
 #[cfg(test)]
 mod tests {
-    use super::{below, parse_ps};
+    use std::process::Command;
+    use std::time::{Duration, Instant};
+
+    use super::{below, parse_ps, run_capped};
+
+    #[test]
+    fn a_helper_that_leaves_something_holding_its_output_is_given_up_on() {
+        let began = Instant::now();
+
+        let why = run_capped(
+            Command::new("sh").args(["-c", "sleep 5 &"]),
+            Duration::from_millis(100),
+        )
+        .expect_err("a timeout");
+
+        assert!(why.contains("after 100ms"), "{why}");
+        assert!(began.elapsed() < Duration::from_secs(4));
+    }
 
     #[test]
     fn the_emulator_of_a_sandbox_is_what_runs_under_its_child_pid_and_never_that_pid() {

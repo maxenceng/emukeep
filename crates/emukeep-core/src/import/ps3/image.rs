@@ -123,16 +123,19 @@ impl Job<'_> {
                 ];
             }
         };
-        if rpcs3.has(Ability::BootsEncryptedIso) {
-            return self.place_image(
-                image,
-                Some(&key),
-                &title,
-                id.as_deref(),
-                " (encrypted, with its key)",
-            );
-        }
-        let lacks = rpcs3.lacks(Ability::BootsEncryptedIso).unwrap_or_default();
+        let lacks = match rpcs3.lacks(Ability::BootsEncryptedIso) {
+            Ok(Some(lacks)) => lacks,
+            Ok(None) => {
+                return self.place_image(
+                    image,
+                    Some(&key),
+                    &title,
+                    id.as_deref(),
+                    " (encrypted, with its key)",
+                );
+            }
+            Err(err) => return vec![fail(image, err.to_string())],
+        };
         let program = match &self.importer.options.ps3dec {
             Ok(program) => program.clone(),
             Err(missing) => {
@@ -199,10 +202,11 @@ impl Job<'_> {
         let Ok(rpcs3) = self.rpcs3() else {
             return vec![fail(source, "RPCS3 was not found")];
         };
-        if rpcs3.has(Ability::BootsIso) {
-            return self.place_image_from(image, source, None, title, id, how);
-        }
-        let lacks = rpcs3.lacks(Ability::BootsIso).unwrap_or_default();
+        let lacks = match rpcs3.lacks(Ability::BootsIso) {
+            Ok(Some(lacks)) => lacks,
+            Ok(None) => return self.place_image_from(image, source, None, title, id, how),
+            Err(err) => return vec![fail(source, err.to_string())],
+        };
         let Some(program) = &self.importer.options.seven_zip else {
             return vec![fail(
                 source,
