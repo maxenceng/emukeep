@@ -109,5 +109,44 @@ skipped with a warning, and an `EMUKEEP_PLAYER1` that names no family is left ou
 - With no pad listed, or SDL3 unavailable, PCSX2, DuckStation and RetroArch layouts are still
   written by position; Cemu, Eden, Azahar, Ryubing and Dolphin skip theirs with a warning and the
   rest of the target is written. `emukeep doctor` reports this need under `apply / prune`.
+- A layout owns where its players are plugged in: Dolphin's `SIDevice<n>` and `Source`, and the
+  `Type` of PCSX2 and DuckStation pads. A native entry on one beside the layout is refused.
+- A player whose pad is gone is [unplugged](#a-player-whose-pad-is-gone).
 - A file a layout wrote is read back after saving; if it does not read back as staged, every file of the target is put back.
 - A second `apply` with the same pads changes nothing.
+
+## A player whose pad is gone
+
+A layout can give a system up to four players. A player with no pad connected is an *absent
+player*. `apply`, and `launch` through it, unplug that player, so games do not wait for a missing
+controller. The next `apply` with the pad back plugs the player in again with its layout.
+
+This happens only for a system that has a `[layout.<system>]` table. A game with a layout of its
+own gets the same in its own files.
+
+Only a player set to a pad is unplugged. A player set to a keyboard, a mouse or another device
+is left byte for byte as it was. So is a mixed player, who reads one of those beside a pad.
+
+No player is unplugged when no pad is connected, or when the pads could not be listed.
+
+| Emulator | How a player is unplugged | What stays |
+|---|---|---|
+| Dolphin, GameCube | `Dolphin.ini [Core] SIDevice<n>` goes from 6 (standard controller) to 0 | a GameCube adapter, a GBA, bongos or any other device in the port |
+| Dolphin, Wii | `Source` of `[WiimoteN]` goes from 1 (emulated) to 0 | a real Wii Remote |
+| Eden | `player_N_connected=false` | a player with a button or stick you set to another device |
+| Cemu | `controllerN.xml` is written with no controller type and no controller | a profile with a keyboard or another device in it; a missing file stays missing |
+| Ryubing | the player's item leaves `input_config` | a keyboard item; a player Ryubing swaps devices for by itself |
+| PCSX2, DuckStation | `Type = None` in `[PadN]` | a pad section with any binding that is not SDL's |
+| RetroArch, Azahar | nothing to do | RetroArch gives every player a controller by its own default; Azahar has one player |
+
+Dolphin also plugs in every player a layout writes, up to four. It fills only an empty port or
+remote.
+
+Ryubing's item holds the player's own settings, such as its deadzones. They are not kept: the
+player gets a new item when the pad is back.
+
+`apply --dry-run` names each player it would unplug, and `apply` each one it did. With `--json`
+this is a change of kind `unplugged`, with `player`, `system` and `game`.
+
+`emukeep pads` still lists the old pad of an unplugged player, marks the player `unplugged`, and
+does not count it as a failure.
