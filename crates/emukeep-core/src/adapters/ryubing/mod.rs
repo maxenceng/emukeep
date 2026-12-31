@@ -50,6 +50,7 @@ mod layout;
 mod mods;
 mod prune;
 mod schema;
+mod unplug;
 
 /// The one logical file, which is the global config and, under a game, that game's.
 const CONFIG: &str = "Config.json";
