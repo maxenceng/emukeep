@@ -27,9 +27,10 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
   emukeep does not update.
 - In progress: phase 9, what v1 still needs. Its first fixes are done: #140, the `config.yml` a new
   RPCS3 writes, #142, the Dolphin version tables up to 2612, and #154, the Azahar and Ryubing ones up
-  to 2128.0-alpha1 and Canary 1.4.18. So is #145, player 2 when only one pad is connected. The rest
-  are drafts, so nothing is ready to start: next in reading order is refining #170, which rules
-  of the Rust skill a check could hold, then #146, swapped face buttons on Nintendo-type pads.
+  to 2128.0-alpha1 and Canary 1.4.18. So are #145, player 2 when only one pad is connected, and #170,
+  the rules of the Rust skill that `make verify` now holds. The rest are drafts, so nothing is ready
+  to start: the known bugs come first, and the next to refine is #181, the first `apply` that fails
+  for an Eden game with both a layout and a native entry.
 - Next: phase 10, releases. All its tickets are drafts.
 
 **v1 is done when** every supported emulator is feature complete and several pads are managed (#165).
@@ -121,14 +122,21 @@ Fixes (done):
 - [x] #142 extend the Dolphin version tables to 2612
 - [x] #154 extend the Azahar and Ryubing version tables to the current releases
 
-Rules for the code, next to refine:
+Rules for the code (done):
 
-- [ ] #170 find which rules of the `ddd-backend-rust` skill a check could enforce, to remove them from it
+- [x] #170 enforce rules of the `ddd-backend-rust` skill with checks, and remove them from it
 
-Several pads:
+Bugs, next, in this order:
+
+- [ ] #181 the first `apply` fails and is undone for an Eden game with both a layout and a native entry
+- [ ] #180 a controller layout for one game probably gives that game Eden's keyboard controls
+- [ ] #184 a helper command's output that could not be read to its end is taken as complete
+- [ ] #146 swapped face buttons on Nintendo-type pads in emulators that read SDL2
+- [ ] #176 `apply` reports Azahar's default `graphics_api` as written again after each run of Azahar
+
+Several pads (done):
 
 - [x] #145 unplug player 2 again when only one pad is connected
-- [ ] #146 swapped face buttons on Nintendo-type pads in emulators that read SDL2
 
 Controller layouts for the emulators without one:
 
