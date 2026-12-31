@@ -2,6 +2,7 @@
 //! source an element is, and a file of the target opened for editing in the run.
 
 pub(super) mod sdl_ini;
+pub(super) mod sdl_unplug;
 mod source;
 
 use std::path::Path;

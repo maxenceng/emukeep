@@ -10,7 +10,7 @@ use super::{CONFIG, GAME_FILE};
 
 /// The binding keys of a pad section `[PadN]`, as `PCSX2.ini` holds them for a DualShock 2
 /// (`PadDualshock2.cpp`, `s_bindings`): the buttons, the sticks and the two motors.
-const BINDINGS: &[&str] = &[
+pub(super) const BINDINGS: &[&str] = &[
     "Up",
     "Right",
     "Down",
@@ -85,6 +85,7 @@ pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
             let bindings = PADS.flat_map(|n| {
                 BINDINGS
                     .iter()
+                    .chain(&["Type"])
                     .map(move |key| NativeKey::new(CONFIG, Some(&format!("Pad{n}")), key))
             });
             let sources = ["SDL", "SDLControllerEnhancedMode"]

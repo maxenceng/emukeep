@@ -227,3 +227,24 @@ fn an_emulator_file_refused_for_its_own_reason_is_not_also_reported_missing() {
         "{found:?}"
     );
 }
+
+#[test]
+fn a_native_entry_on_a_pads_type_is_refused_beside_the_layout_that_writes_it() {
+    for (emulator, file, system) in [
+        ("pcsx2", "PCSX2.ini", "ps2"),
+        ("duckstation", "settings.ini", "ps1"),
+    ] {
+        let found = match load_files(
+            &format!("[layout.{system}]\n"),
+            &[(emulator, &format!("[\"{file}\".Pad2]\nType = \"None\"\n"))],
+        ) {
+            Ok(_) => panic!("expected the intent to be refused"),
+            Err(problems) => problems.iter().map(ToString::to_string).collect::<Vec<_>>(),
+        };
+
+        assert!(
+            found[0].contains(&format!("written by layout `{system}`")),
+            "{found:?}"
+        );
+    }
+}
