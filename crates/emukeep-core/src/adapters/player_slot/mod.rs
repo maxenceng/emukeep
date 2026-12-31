@@ -66,6 +66,22 @@ pub(super) fn players(plan: &LayoutPlan) -> Vec<PlayerSlot<'_>> {
         .collect()
 }
 
+/// The slots to unplug for `system`: the ones no pad fills, when some player has a layout of it.
+pub(super) fn absent<'a>(plan: &'a LayoutPlan, system: &str) -> &'a [usize] {
+    let named = players(plan)
+        .iter()
+        .any(|player| player.layout(system).is_some());
+    if named { &plan.absent } else { &[] }
+}
+
+/// [`absent`] in the files of game `id`, when the game has a layout of its own.
+pub(super) fn absent_in_game<'a>(plan: &'a LayoutPlan, system: &str, id: &str) -> &'a [usize] {
+    let own = players(plan)
+        .iter()
+        .any(|player| player.game_layout(system, id).is_some());
+    if own { &plan.absent } else { &[] }
+}
+
 /// The file at `path` among `files`, opened from the disk and added when the run has not staged
 /// it; a file that is not there is an empty one, which is created when saved.
 pub(super) fn own<'a>(

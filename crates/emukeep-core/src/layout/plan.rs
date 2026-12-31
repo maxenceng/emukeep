@@ -119,6 +119,9 @@ pub struct LayoutPlan {
     /// The players, up to four. Never empty: with no pad connected there is one player without a
     /// pad, for the targets that bind by position.
     pub players: Vec<PlayerPlan>,
+    /// The slots, from 0, that a player could have and no connected pad fills. Empty when no pad
+    /// is connected or SDL3 could not list them, which says that no player is to be unplugged.
+    pub absent: Vec<usize>,
     /// The hotkeys, when the intent has a `[hotkeys]` table.
     pub hotkeys: Option<HotkeySet>,
     /// Whether the Switch is docked, which the display profile says.

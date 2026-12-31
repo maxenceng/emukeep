@@ -189,15 +189,17 @@ pub(super) fn stage(
             Planned::Plan(plan) => Some(plan),
         };
         let before_own = layouts::texts(own.iter());
-        let (own, laid_out) = match &plan {
+        let (own, laid_out, mut unplugged) = match &plan {
             Some(plan) => {
-                let (own, found) = layouts::stage_global(adapter, &install, plan, own)?;
-                (
-                    own,
-                    found.into_iter().chain(plan.warnings.clone()).collect(),
-                )
+                let found = layouts::stage_global(adapter, &install, plan, own)?;
+                let warnings = found
+                    .warnings
+                    .into_iter()
+                    .chain(plan.warnings.clone())
+                    .collect();
+                (found.own, warnings, found.changes)
             }
-            None => (own, Vec::new()),
+            None => (own, Vec::new(), Vec::new()),
         };
         for warning in laid_out {
             if !warnings.contains(&warning) {
@@ -249,6 +251,10 @@ pub(super) fn stage(
                         layout_files.push(path);
                     }
                 }
+                unplugged.extend(layouts::unplugged(
+                    std::mem::take(&mut games[at].1.unplugged),
+                    Some(&id),
+                ));
                 for warning in std::mem::take(&mut games[at].1.warnings) {
                     if !warnings.contains(&warning) {
                         warnings.push(warning);
@@ -259,6 +265,7 @@ pub(super) fn stage(
         expected.extend(staged_games.expected);
         let mut content = global.changes;
         content.extend(staged_games.content);
+        content.extend(unplugged);
         staged.push(StagedInstall {
             install,
             own,

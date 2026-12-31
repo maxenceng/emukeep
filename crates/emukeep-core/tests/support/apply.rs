@@ -147,6 +147,7 @@ impl apply::Layouts for NoLayouts {
                 handheld: false,
                 systems: std::collections::BTreeMap::new(),
             }],
+            absent: Vec::new(),
             hotkeys: None,
             docked: false,
             warnings: Vec::new(),

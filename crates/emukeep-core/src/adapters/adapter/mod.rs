@@ -8,7 +8,7 @@ mod error;
 mod staged;
 
 pub use error::AdapterError;
-pub use staged::{GameFiles, GlobalFiles, Mirrored, OpenFile, Run};
+pub use staged::{GameFiles, GlobalFiles, Mirrored, OpenFile, Run, Unplugged};
 
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, PadFacts, StagedFile};
 use super::codec::{self, Format};

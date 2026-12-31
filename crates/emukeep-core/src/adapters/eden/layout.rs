@@ -2,8 +2,11 @@
 //! pad's own SDL mapping, and the input profile a game with a layout of its own selects.
 
 use super::mapping::{self, Raw};
+use super::unplug;
 use super::{CONFIG, EdenAdapter, GAME_FILE};
-use crate::adapters::adapter::{Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile};
+use crate::adapters::adapter::{
+    Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile, Unplugged,
+};
 use crate::adapters::codec::Format;
 use crate::adapters::player_slot::{self, PlayerSlot};
 use crate::intent::Value;
@@ -13,7 +16,7 @@ use crate::layout::{Hotkey, LayoutPlan, Motion, ResolvedLayout};
 pub(super) const SYSTEM: &str = "switch";
 
 /// The controls that are one button and the key each is.
-const BUTTONS: [(&str, &str); 17] = [
+pub(super) const BUTTONS: [(&str, &str); 17] = [
     ("a", "button_a"),
     ("b", "button_b"),
     ("x", "button_x"),
@@ -226,10 +229,17 @@ impl EdenAdapter {
         if wants {
             player_slot::put(config, "Controls", "mouse_panning", Value::Boolean(mouse))?;
         }
+        let mut unplugged = Vec::new();
+        for &slot in player_slot::absent(plan, SYSTEM) {
+            if unplug::config(config, slot)? {
+                unplugged.push(Unplugged::new(slot, SYSTEM));
+            }
+        }
         if let Some(combo) = quit {
             let warning = self.quit_shortcut(config, &players, combo)?;
             files.warnings.extend(warning);
         }
+        files.unplugged.extend(unplugged);
         Ok(())
     }
 
@@ -317,6 +327,17 @@ impl EdenAdapter {
                 .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
             selected.push((player.slot, stem));
         }
+        for &slot in player_slot::absent_in_game(plan, SYSTEM, id) {
+            let settings = self.game_settings_of(install, id, files)?;
+            let Some(name) = unplug::game_profile(settings, slot)? else {
+                continue;
+            };
+            let path = profile_path.with_file_name(format!("{name}.ini"));
+            if unplug::binds_a_pad_in(&self.name, files, &path)? {
+                unplug::set_off(self.game_settings_of(install, id, files)?, slot)?;
+                files.unplugged.push(Unplugged::new(slot, SYSTEM));
+            }
+        }
         if selected.is_empty() {
             return Ok(());
         }
@@ -332,6 +353,19 @@ impl EdenAdapter {
             )?;
         }
         Ok(())
+    }
+}
+
+impl EdenAdapter {
+    /// The settings file of game `id` among `files`.
+    fn game_settings_of<'a>(
+        &self,
+        install: &Install,
+        id: &str,
+        files: &'a mut GameFiles,
+    ) -> Result<&'a mut OpenFile, AdapterError> {
+        let path = self.game_file(install, id, GAME_FILE)?;
+        player_slot::settings_with(files, &path, || self.open_game(install, id, GAME_FILE))
     }
 }
 

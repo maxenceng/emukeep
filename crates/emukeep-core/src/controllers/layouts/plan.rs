@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use super::order::MAX_PLAYERS;
 use super::{Order, order, resolve};
 use crate::controllers::Roster;
 use crate::layout::{
@@ -30,6 +31,7 @@ pub fn plan(roster: Option<&Roster>, wanted: &Wanted<'_>) -> LayoutPlan {
         return LayoutPlan {
             connected: Vec::new(),
             players: vec![player(0, None, None, wanted, &mut Vec::new())],
+            absent: Vec::new(),
             hotkeys: wanted.hotkeys.cloned(),
             docked: wanted.docked,
             warnings: Vec::new(),
@@ -61,12 +63,19 @@ pub fn plan(roster: Option<&Roster>, wanted: &Wanted<'_>) -> LayoutPlan {
             player(slot, Some(pad), Some(first), wanted, &mut warnings)
         })
         .collect();
+    // Before the player with no pad is added: with no pad there is nothing to tell a slot by.
+    let absent = if players.is_empty() {
+        Vec::new()
+    } else {
+        (players.len()..MAX_PLAYERS).collect()
+    };
     if players.is_empty() {
         players.push(player(0, None, None, wanted, &mut warnings));
     }
     LayoutPlan {
         connected,
         players,
+        absent,
         hotkeys: wanted.hotkeys.cloned(),
         docked: wanted.docked,
         warnings,
@@ -177,6 +186,27 @@ mod tests {
             );
             assert!(plan.connected.is_empty());
         }
+    }
+
+    #[test]
+    fn the_slots_no_connected_pad_fills_are_absent_and_none_are_when_no_pad_is_known() {
+        let roster = |count| {
+            Roster::new(
+                (0..count)
+                    .map(|n| pad(n, 0x054c, 0x09cc, PadType::Ps4))
+                    .collect(),
+                &Hardware::other(),
+            )
+        };
+        let layouts = gamecube();
+        let absent = |roster: Option<Roster>| plan(roster.as_ref(), &wanted(&layouts)).absent;
+
+        assert_eq!(absent(Some(roster(1))), [1, 2, 3]);
+        assert_eq!(absent(Some(roster(3))), [3]);
+        assert!(absent(Some(roster(4))).is_empty());
+        assert!(absent(Some(roster(5))).is_empty());
+        assert!(absent(Some(roster(0))).is_empty());
+        assert!(absent(None).is_empty());
     }
 
     #[test]

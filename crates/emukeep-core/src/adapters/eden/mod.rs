@@ -43,6 +43,7 @@ mod mods;
 mod prune;
 mod sections;
 mod switch;
+mod unplug;
 
 /// The logical file of a game's own settings, which is `custom/<TITLEID>.ini` of the game.
 const GAME_FILE: &str = "custom.ini";

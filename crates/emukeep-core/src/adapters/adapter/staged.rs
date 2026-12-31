@@ -16,6 +16,25 @@ pub struct Mirrored {
     pub warnings: Vec<String>,
 }
 
+/// A player an adapter unplugged, as no connected pad fills its slot.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unplugged {
+    /// From 1.
+    pub player: usize,
+    /// The system whose controller the player was unplugged from.
+    pub system: String,
+}
+
+impl Unplugged {
+    /// The player in slot `slot`, from 0, of `system`.
+    pub fn new(slot: usize, system: &str) -> Self {
+        Self {
+            player: slot + 1,
+            system: system.to_owned(),
+        }
+    }
+}
+
 /// A logical file read from disk and opened with its codec.
 pub struct OpenFile {
     pub path: PathBuf,
@@ -63,6 +82,8 @@ pub struct GameFiles {
     /// target: a target whose intent decides a game's whole set re-decides it from these at each
     /// name, since a file placed for the game earlier in the run is staged but not yet decided.
     pub enabled: Vec<Enabling>,
+    /// The players the game's layout unplugged.
+    pub unplugged: Vec<Unplugged>,
     /// What was found and the run goes on despite, for a person to read: content placed that the
     /// target will not use as things stand, such as a texture pack with custom textures off.
     pub warnings: Vec<String>,
@@ -83,6 +104,7 @@ impl GameFiles {
             folders: Vec::new(),
             held: Vec::new(),
             enabled: Vec::new(),
+            unplugged: Vec::new(),
             warnings: Vec::new(),
         }
     }
@@ -144,6 +166,8 @@ pub struct GlobalFiles {
     /// Each is named by what the adapter resolved it to, not as the intent spells it: do not
     /// compare it with a name of the intent.
     pub enabled: Vec<Enabling>,
+    /// The players the layouts unplugged.
+    pub unplugged: Vec<Unplugged>,
     /// What was found and the run goes on despite, for a person to read.
     pub warnings: Vec<String>,
 }
@@ -156,6 +180,7 @@ impl GlobalFiles {
             folders: Vec::new(),
             held: Vec::new(),
             enabled: Vec::new(),
+            unplugged: Vec::new(),
             warnings: Vec::new(),
         }
     }

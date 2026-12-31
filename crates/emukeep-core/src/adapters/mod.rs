@@ -62,7 +62,7 @@ mod zip;
 pub use adapter::{
     Adapter, AdapterError, CloseMethod, Earlier, GameFiles, GameSettings, GlobalFiles, IdRules,
     Install, InstallKind, Mirrored, OpenFile, OtherConfig, ProbeLink, ProbeRecipe, Run, RunState,
-    StartCommand, StartMode, Unsupported, WriteMoment,
+    StartCommand, StartMode, Unplugged, Unsupported, WriteMoment,
 };
 pub use appimage::{
     AppImageRuntime, Extracted, RemembersImages, RunsImage, extract as extract_appimage,
