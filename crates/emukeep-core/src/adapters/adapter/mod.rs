@@ -371,8 +371,8 @@ pub trait Adapter {
         self.shipped_table().map(|table| table.scheme)
     }
 
-    /// The table file shipped for the target; `None` for a target with none, whose entries are
-    /// written as they are.
+    /// The version table the target's entries are translated with; `None` when they are written as
+    /// they are, even if a table is shipped for something else (Cemu's SDL, what RPCS3 boots).
     fn shipped_table(&self) -> Option<&'static ShippedTable>;
 
     /// What is known of the target's enums, key renames and id forms per version, from
@@ -718,7 +718,7 @@ pub trait Adapter {
     }
 
     /// How `install` writes controller and game ids.
-    fn id_rules(&self, install: &Install) -> Result<IdRules, Unsupported>;
+    fn id_rules(&self, install: &Install) -> Result<IdRules, AdapterError>;
 
     /// The pad ids `install`'s configs hold: each active controller's and each saved profile's,
     /// with the file, the place in it and the player slot, which `pads` judges against the
@@ -733,7 +733,7 @@ pub trait Adapter {
     /// The id `install` writes for the connected pads at `members` (indexes into `pads`, which
     /// lists every connected pad in the order SDL listed them), in the form its version writes;
     /// `None` when it writes none for them: the install binds one pad where `members` are
-    /// several, or it does not write ids.
+    /// several, it does not write ids, or its [`id_rules`](Self::id_rules) cannot be told.
     fn written_id(
         &self,
         install: &Install,

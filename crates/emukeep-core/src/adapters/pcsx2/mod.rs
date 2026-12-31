@@ -306,8 +306,8 @@ impl Adapter for Pcsx2Adapter {
         Ok(read_sdl_index(install, CONFIG))
     }
 
-    fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {
-        Err(Unsupported { what: "id rules" })
+    fn id_rules(&self, _: &Install) -> Result<IdRules, AdapterError> {
+        Err(Unsupported { what: "id rules" }.into())
     }
 
     fn content_destination(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {

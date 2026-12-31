@@ -4,6 +4,9 @@
 //!
 //! Each check takes the workspace root and returns what is wrong; one that finds nothing to read,
 //! or cannot read a file, is itself wrong.
+//!
+//! It follows `mod` lines from the crate roots Cargo finds by itself. A project that builds a file
+//! another way (`include!`, a `path` in its `Cargo.toml`) has to teach [`is_crate_root`] about it.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -22,6 +25,9 @@ struct Sources {
 
 /// Every crate under `crates/` and its sources; the problem, when there is nothing to check.
 fn sources(root: &Path) -> Result<Vec<Sources>, String> {
+    // With no `..` left in it, a file is spelled the same whether listed or named by a `#[path]`.
+    let root = fs::canonicalize(root)
+        .map_err(|err| format!("{} cannot be read: {err}", root.display()))?;
     let crates_dir = root.join("crates");
     let mut found = Vec::new();
     for crate_dir in entries(&crates_dir)? {
@@ -128,7 +134,7 @@ fn unbuilt_files(root: &Path) -> Vec<String> {
         }
         problems.extend(files.iter().filter(|file| !reached.contains(*file)).map(|file| {
             format!(
-                "{} is not part of the build: add its `mod` line to the parent module, or delete it",
+                "{} is not part of the build: no `mod` line leads to it. Add the line to its parent module, or delete the file",
                 file.display()
             )
         }));
@@ -164,12 +170,16 @@ fn modules(file: &Path, is_mod_rs: bool, text: &str) -> Vec<(PathBuf, bool)> {
     let mut found = Vec::new();
     // One entry for each open brace: the folder of the inline module it opens, if it opens one.
     let mut braces: Vec<Option<PathBuf>> = Vec::new();
-    let mut path_attribute: Option<&str> = None;
+    // The `path` attributes ahead of the next module, each with whether it always holds: one in a
+    // `cfg_attr` may not, so the usual places count beside it.
+    let mut path_attributes: Vec<(&str, bool)> = Vec::new();
     let mut at = 0;
     while at < tokens.len() {
         match &tokens[at..] {
             [Token::Word(path), Token::Punct('='), Token::Text(value), ..] if path == "path" => {
-                path_attribute = Some(value);
+                let before = &tokens[..at];
+                let always = matches!(before, [.., Token::Punct('#'), Token::Punct('[')]);
+                path_attributes.push((value, always));
                 at += 3;
                 continue;
             }
@@ -182,17 +192,25 @@ fn modules(file: &Path, is_mod_rs: bool, text: &str) -> Vec<(PathBuf, bool)> {
                 let inline = braces.iter().rev().flatten().next();
                 let folder = inline.unwrap_or(&own);
                 // A `#[path]` outside every inline module starts from the file's own folder.
-                let from_attribute = path_attribute
-                    .take()
-                    .map(|path| normal(&inline.map_or(beside, PathBuf::as_path).join(path)));
+                let start = inline.map_or(beside, PathBuf::as_path);
+                let mut always = None;
+                for (path, holds) in path_attributes.drain(..) {
+                    let path = normal(&start.join(path));
+                    if holds {
+                        always = Some(path);
+                    } else if *end == ';' && path.symlink_metadata().is_ok() {
+                        // Another platform's file may be absent here.
+                        found.push((path, true));
+                    }
+                }
                 if *end == '{' {
-                    braces.push(Some(from_attribute.unwrap_or_else(|| folder.join(name))));
-                } else if let Some(path) = from_attribute {
+                    braces.push(Some(always.unwrap_or_else(|| folder.join(name))));
+                } else if let Some(path) = always {
                     found.push((path, true));
                 } else {
                     let plain = folder.join(format!("{name}.rs"));
                     let nested = folder.join(name).join("mod.rs");
-                    // Neither is there only when the crate does not compile.
+                    // Neither is there when the crate does not compile, or a `cfg_attr` names the file.
                     if plain.symlink_metadata().is_ok() {
                         found.push((plain, false));
                     } else if nested.symlink_metadata().is_ok() {
@@ -204,13 +222,13 @@ fn modules(file: &Path, is_mod_rs: bool, text: &str) -> Vec<(PathBuf, bool)> {
             }
             [Token::Punct('{'), ..] => {
                 braces.push(None);
-                path_attribute = None;
+                path_attributes.clear();
             }
             [Token::Punct('}'), ..] => {
                 braces.pop();
-                path_attribute = None;
+                path_attributes.clear();
             }
-            [Token::Punct(';'), ..] => path_attribute = None,
+            [Token::Punct(';'), ..] => path_attributes.clear(),
             _ => {}
         }
         at += 1;
@@ -328,6 +346,8 @@ fn mockall_users(root: &Path) -> Vec<String> {
     let mut members = 0;
     let mut problems = Vec::new();
     for package in lock.split("[[package]]").skip(1) {
+        // The last one is followed by other tables, such as `[[patch.unused]]`.
+        let package = package.split("\n[").next().unwrap_or(package);
         let lines: Vec<&str> = package.lines().map(str::trim).collect();
         if lines.iter().any(|line| line.starts_with("source = ")) {
             continue;
@@ -483,6 +503,33 @@ fn modules_are_found_where_rustc_looks_for_them() {
 }
 
 #[test]
+fn a_path_attribute_is_followed_when_the_root_is_spelled_with_dots() {
+    let root = tree(&[
+        ("crates/a/src/lib.rs", "#[path = \"b.rs\"]\nmod a;"),
+        ("crates/a/src/b.rs", ""),
+    ]);
+
+    assert_no_problem(&unbuilt_files(&root.path().join("crates/a/../..")));
+}
+
+#[test]
+fn every_file_a_cfg_attr_may_choose_is_part_of_the_build() {
+    let root = tree(&[
+        (
+            "crates/a/src/lib.rs",
+            "#[cfg_attr(unix, path = \"unix.rs\")]\n#[cfg_attr(windows, path = \"windows.rs\")]\nmod imp;\n\
+             #[cfg_attr(windows, path = \"absent.rs\")]\nmod other;\n",
+        ),
+        ("crates/a/src/unix.rs", ""),
+        ("crates/a/src/windows.rs", ""),
+        ("crates/a/src/other.rs", "mod child;"),
+        ("crates/a/src/other/child.rs", ""),
+    ]);
+
+    assert_no_problem(&unbuilt_files(root.path()));
+}
+
+#[test]
 fn a_mod_line_in_a_comment_or_a_string_does_not_count() {
     let root = tree(&[
         (
@@ -505,6 +552,15 @@ fn a_member_that_depends_on_mockall_is_a_problem() {
     let lock = "version = 4\n\n[[package]]\nname = \"a\"\nversion = \"0.1.0\"\n\
                 dependencies = [\n \"mockall 0.13.0\",\n]\n\n\
                 [[package]]\nname = \"mockall\"\nversion = \"0.13.0\"\nsource = \"registry+x\"\n";
+    let root = tree(&[("Cargo.lock", lock)]);
+
+    assert_problem(&mockall_users(root.path()), "`a` depends on mockall");
+}
+
+#[test]
+fn a_table_after_the_last_package_does_not_hide_its_mockall() {
+    let lock = "[[package]]\nname = \"a\"\ndependencies = [\n \"mockall\",\n]\n\n\
+                [[patch.unused]]\nname = \"b\"\nsource = \"git+x\"\n";
     let root = tree(&[("Cargo.lock", lock)]);
 
     assert_problem(&mockall_users(root.path()), "`a` depends on mockall");

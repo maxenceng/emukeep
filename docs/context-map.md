@@ -26,4 +26,5 @@ none of them; `tests/context_dependencies.rs` holds it to that. `x11` (an emulat
 their close request, over x11rb) and `procs` (the process tree under a pid, by host pid) are shared
 the same way by `launch` and `update`, and name no context. So are `notify` (desktop notifications through
 `notify-send`) and `systemd` (user units, marked as emukeep's own, and `systemctl`), which `update` and
-`import` both use, and `civil` (a date and time of day in UTC).
+`import` both use, `civil` (a date and time of day in UTC), and `capped` (a helper
+command run under a time limit), which `adapters`, `controllers`, `update` and `systemd` use.

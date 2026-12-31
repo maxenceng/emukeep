@@ -176,7 +176,7 @@ fn is_assignment(arg: &str) -> bool {
 }
 
 /// `command`'s exit code (`None` for a signal) and output, or the reason it gave none within
-/// [`HELPER_WAIT`].
+/// `limit`.
 fn run_capped(command: &mut Command, limit: Duration) -> Result<(Option<i32>, String), String> {
     let output = capped::output(command, limit).map_err(|err| {
         let program = command.get_program();

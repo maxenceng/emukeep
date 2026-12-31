@@ -173,8 +173,8 @@ impl Adapter for Rpcs3Adapter {
         })
     }
 
-    fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {
-        Err(Unsupported { what: "id rules" })
+    fn id_rules(&self, _: &Install) -> Result<IdRules, AdapterError> {
+        Err(Unsupported { what: "id rules" }.into())
     }
 
     fn content_destination(&self, files: &Path, relative: &Path) -> Result<PathBuf, AdapterError> {

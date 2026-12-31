@@ -297,7 +297,7 @@ impl Adapter for DolphinAdapter {
         ))
     }
 
-    fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {
+    fn id_rules(&self, _: &Install) -> Result<IdRules, AdapterError> {
         Ok(IdRules {
             controller: ControllerIdForm::DolphinDevice,
         })

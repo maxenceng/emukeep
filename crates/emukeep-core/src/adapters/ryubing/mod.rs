@@ -446,11 +446,9 @@ impl Adapter for RyubingAdapter {
         RyubingAdapter::stage_layout_game(self, install, game, plan, files)
     }
 
-    fn id_rules(&self, install: &Install) -> Result<IdRules, Unsupported> {
+    fn id_rules(&self, install: &Install) -> Result<IdRules, AdapterError> {
         // A build whose version is not known, or newer than the tables, takes the newest form.
-        let tables = version::ryubing().map_err(|_| Unsupported {
-            what: "a pad id while the version table shipped for ryubing does not parse",
-        })?;
+        let tables = version::ryubing()?;
         let form = install
             .version
             .as_ref()

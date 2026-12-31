@@ -3,8 +3,7 @@
 #![allow(
     clippy::expect_used,
     clippy::panic,
-    clippy::disallowed_methods,
-    reason = "a dev dependency only: a panic fails the test that called, and a child that hangs is seen there"
+    reason = "a dev dependency only: a panic fails the test that called"
 )]
 
 pub mod ps3;
@@ -50,6 +49,10 @@ pub fn write_executable(path: &Path, contents: impl AsRef<[u8]>) {
         );
     }
     drop(stdin);
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "its input was just closed, so the writer ends"
+    )]
     let status = child.wait().expect("wait for the writer");
     assert!(
         status.success(),

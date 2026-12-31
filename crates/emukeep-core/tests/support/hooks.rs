@@ -258,7 +258,7 @@ impl Adapter for Hooked {
         self.inner.probe_recipe(install)
     }
 
-    fn id_rules(&self, install: &Install) -> Result<IdRules, Unsupported> {
+    fn id_rules(&self, install: &Install) -> Result<IdRules, AdapterError> {
         self.inner.id_rules(install)
     }
 

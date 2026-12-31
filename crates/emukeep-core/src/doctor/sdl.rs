@@ -64,7 +64,7 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Vec<Check> {
             SdlFinding::Unknown(why) => {
                 checks.push(Check::new("SDL3 loadable", Status::Missing, why).of(name));
             }
-            _ => {}
+            SdlFinding::Installs(_) | SdlFinding::NotApplicable | SdlFinding::NotChecked => {}
         }
     }
     checks

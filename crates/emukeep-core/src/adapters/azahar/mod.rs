@@ -322,7 +322,7 @@ impl Adapter for AzaharAdapter {
         AzaharAdapter::stage_layout_game(self, install, game, plan, files)
     }
 
-    fn id_rules(&self, _: &Install) -> Result<IdRules, Unsupported> {
+    fn id_rules(&self, _: &Install) -> Result<IdRules, AdapterError> {
         Ok(IdRules {
             controller: ControllerIdForm::AzaharParam,
         })
