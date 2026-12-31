@@ -158,7 +158,7 @@ SIDevice1 = 12
 ```
 
 This also means that `SIDevice1 = 6` keeps player 2 plugged in when the pad is gone, and games may
-wait for it. `emukeep pads` then counts the missing pad as a failure, as for any player who is plugged in.
+wait for it. `emukeep pads` can then fail on the missing pad, as for any player who is plugged in.
 In PCSX2 and DuckStation the value is used in the input profile of a game with a layout of its own too. In
 Eden, a game's own `player_N_connected` in the intent wins in that game.
 
