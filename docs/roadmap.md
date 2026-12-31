@@ -25,9 +25,10 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
 - In progress: phase 8, finish. #48 `emukeep prune`, #70 layout refusal, #75 RPCS3
   and shadPS4 patches, #76 the first run, #138 its check on real emulators and #50 the user docs are
   done; #151 is a draft.
-- In progress: phase 9, what v1 still needs. #140, the `config.yml` a new RPCS3 writes, and #142, the
-  Dolphin version tables up to 2612, are done. Next is #154, the Azahar and Ryubing version tables,
-  which is ready to start; the rest are drafts.
+- In progress: phase 9, what v1 still needs. Its first fixes are done: #140, the `config.yml` a new
+  RPCS3 writes, #142, the Dolphin version tables up to 2612, and #154, the Azahar and Ryubing ones up
+  to 2128.0-alpha1 and Canary 1.4.18. The rest are drafts, so nothing is ready to start: next in
+  reading order is refining #145, player 2 when only one pad is connected.
 - Next: phase 10, releases. All its tickets are drafts.
 
 **v1 is done when** every supported emulator is feature complete and several pads are managed (#165).
@@ -113,13 +114,11 @@ scripts and padquit can be deleted.
 
 ## Phase 9: every emulator complete, several pads
 
-Start with the fixes, which are small and touch what already works.
-
-Fixes:
+Fixes (done):
 
 - [x] #140 read the `config.yml` a new RPCS3 writes
 - [x] #142 extend the Dolphin version tables to 2612
-- [ ] #154 extend the Azahar and Ryubing version tables to the current releases
+- [x] #154 extend the Azahar and Ryubing version tables to the current releases
 
 Several pads:
 
