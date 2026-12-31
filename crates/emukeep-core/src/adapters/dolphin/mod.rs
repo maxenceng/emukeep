@@ -40,6 +40,7 @@ mod game;
 mod installs;
 mod keys;
 mod layout;
+mod plugging;
 mod prune;
 
 /// The native keys a semantic entry of Dolphin writes.

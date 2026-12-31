@@ -107,8 +107,8 @@ const WII: &[&str] = &[
 const PADS: [u8; 4] = [1, 2, 3, 4];
 
 /// The native keys `entry` writes. A profile owns the resolution it has a target for and the
-/// aspect it sets; a layout owns every binding of its system's pads and the per-game profile
-/// names that select them. A system Dolphin does not emulate owns none.
+/// aspect it sets; a layout owns every binding of its system's pads, where each is plugged in
+/// and the per-game profile names that select them. A system Dolphin does not emulate owns none.
 pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     match entry {
         SemanticEntry::Hotkeys(_) => std::iter::once("Device")
@@ -131,7 +131,16 @@ pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
                 .collect()
         }
         SemanticEntry::Layout(layout) => match layout.system.as_str() {
-            "gamecube" => bindings("GCPadNew.ini", "GCPad", GAMECUBE, "PadProfile"),
+            "gamecube" => {
+                let ports = PADS.iter().map(|n| {
+                    let key = format!("SIDevice{}", n - 1);
+                    NativeKey::new(super::plugging::PORTS, Some("Core"), &key)
+                });
+                bindings("GCPadNew.ini", "GCPad", GAMECUBE, "PadProfile")
+                    .into_iter()
+                    .chain(ports)
+                    .collect()
+            }
             "wii" => {
                 // The motion keys are the layout's only when it names a motion source: the Wii
                 // has none by default, and Dolphin's own are kept.
@@ -140,6 +149,7 @@ pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
                     .iter()
                     .copied()
                     .chain(motion.into_iter().flatten().map(|(key, _)| *key))
+                    .chain(["Source"])
                     .collect();
                 bindings("WiimoteNew.ini", "Wiimote", &keys, "WiimoteProfile")
             }

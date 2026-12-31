@@ -5,7 +5,10 @@ use std::path::{Path, PathBuf};
 
 use super::DolphinAdapter;
 use super::keys::GAME_FILE;
-use crate::adapters::adapter::{Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile};
+use super::plugging::{self, Socket};
+use crate::adapters::adapter::{
+    Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile, Unplugged,
+};
 use crate::adapters::codec::Format;
 use crate::adapters::player_slot::{self, Axis, PlayerSlot, Source, Stick};
 use crate::intent::Value;
@@ -120,6 +123,8 @@ struct System {
     places: &'static [(&'static str, Place)],
     /// Settings the layout needs beside the bindings.
     settings: &'static [(&'static str, &'static str)],
+    /// Where the player in a slot is plugged in.
+    socket: fn(usize) -> Socket,
 }
 
 const SYSTEMS: [System; 2] = [
@@ -130,6 +135,7 @@ const SYSTEMS: [System; 2] = [
         selector: "PadProfile",
         places: GAMECUBE,
         settings: &[("Rumble/Motor", "Strong")],
+        socket: Socket::port,
     },
     System {
         name: "wii",
@@ -138,6 +144,7 @@ const SYSTEMS: [System; 2] = [
         selector: "WiimoteProfile",
         places: WII,
         settings: &[("Rumble/Motor", "Strong"), ("IR/Relative Input", "True")],
+        socket: Socket::remote,
     },
 ];
 
@@ -364,6 +371,19 @@ impl DolphinAdapter {
                 let file = player_slot::own(files, &self.name, system.file, &path, Format::Ini)?;
                 let name = format!("{}{}", system.section, player.slot + 1);
                 section(file, system, &name, &device, layout)?;
+                let socket = (system.socket)(player.slot);
+                socket.plug(self.ini(install, files, socket.file)?)?;
+            }
+            for &slot in player_slot::absent(plan, system.name) {
+                let path = self.logical(install, system.file)?;
+                let file = player_slot::own(files, &self.name, system.file, &path, Format::Ini)?;
+                if !plugging::set_to_a_pad(file, &format!("{}{}", system.section, slot + 1)) {
+                    continue;
+                }
+                let socket = (system.socket)(slot);
+                if socket.unplug(self.ini(install, files, socket.file)?)? {
+                    files.unplugged.push(Unplugged::new(slot, system.name));
+                }
             }
         }
         if let (Some(set), Some(first)) = (plan.hotkeys.as_ref(), players.first())
@@ -429,6 +449,17 @@ impl DolphinAdapter {
             }
         }
         Ok(())
+    }
+
+    /// The logical INI file `file` among `files`.
+    fn ini<'a>(
+        &self,
+        install: &Install,
+        files: &'a mut GlobalFiles,
+        file: &str,
+    ) -> Result<&'a mut OpenFile, AdapterError> {
+        let path = self.logical(install, file)?;
+        player_slot::own(files, &self.name, file, &path, Format::Ini)
     }
 
     /// Where the logical file `file` is in `install`.
