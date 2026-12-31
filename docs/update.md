@@ -9,6 +9,7 @@ back the build an emulator had before its last update, with the config it had th
 emukeep update                  # every emulator the intent names
 emukeep update cemu eden        # these two
 emukeep update --install-timer  # a daily systemd user timer, acting once a week
+emukeep update --list-other-flatpaks  # the installed Flatpaks emukeep does not update
 emukeep rollback cemu
 ```
 
@@ -19,9 +20,16 @@ emukeep rollback cemu
 - A Flatpak installed from Flathub, from a commit of the branch it is installed on.
 
 Any other install is listed as *not updated by emukeep*: a tarball, native or portable install, a
-Flatpak from another remote, a target with no probe (RPCS3, shadPS4, a generic target) or a frontend (ES-DE). An update
-needs a probe first, and these installs have none. An emulator with no config yet is listed there
-too, as a probe needs one: run `emukeep apply` first, which makes its [first run](first-run.md).
+Flatpak from another remote, a target with no probe (RPCS3, shadPS4, a generic target such as
+PPSSPP or PrimeHack) or a frontend. An update needs a probe first, and these installs have none.
+An emulator with no config yet is listed there too, as a probe needs one: run `emukeep apply`
+first, which makes its [first run](first-run.md). ES-DE and Vita3K both update themselves, and the
+report says so when your intent names them as `esde` and `vita3k`. emukeep downloads and replaces
+neither.
+
+A run of every emulator, with none named, also lists each other installed Flatpak app as not
+updated by emukeep, in the user and the system installation, whether or not your intent names it.
+[Another timer can update those](#the-other-flatpaks).
 
 ## What a run does, per emulator
 
@@ -82,9 +90,89 @@ was measured on Arch with Flatpak 1.18). Otherwise it asks for a password, which
 update cannot give, and that emulator's update fails. `doctor` reports which case applies where
 it runs.
 
+## The other Flatpaks
+
+emukeep updates no Flatpak it cannot probe. `emukeep update --list-other-flatpaks` prints the
+installed apps that are left, one per line: the installation (`user` or `system`) and the full
+ref. It updates nothing, asks the network nothing and writes nothing.
+
+```
+user app/com.google.Chrome/x86_64/stable
+system app/org.jellyfin.JellyfinDesktop/x86_64/stable
+```
+
+The list covers the user and system installations only. A Flathub Flatpak of an emulator emukeep
+can promote, as your intent names it, is never in it, even when the last run held its build back,
+failed or skipped it. It is the ref `launch` starts that is left off: the same app in the other
+installation, or on another branch, is listed. When emukeep cannot tell which ref of an emulator
+it follows (its installed commit cannot be read, say), it lists none of that app and says why on
+stderr. When the intent or the installed apps cannot be read, it prints no app and exits 1.
+Without Flatpak installed, it prints nothing and exits 0.
+
+To have these apps updated weekly, write the two files below yourself; `--install-timer` installs
+only emukeep's own timer. They expect emukeep in `~/.local/bin`, so change the path if yours is
+elsewhere (`command -v emukeep` says where). systemd does not see the variables of your shell, so
+if your intent dir is not `~/.config/emukeep`, add `--intent <dir>` after
+`--list-other-flatpaks`.
+
+`~/.config/systemd/user/flatpak-update-others.service`:
+
+```ini
+[Unit]
+Description=Update the Flatpaks emukeep does not update
+
+[Service]
+Type=oneshot
+TimeoutStartSec=2h
+ExecStart=/bin/sh -c 'list=$$("%h/.local/bin/emukeep" update --list-other-flatpaks) || exit 1; \
+  failed=0; \
+  echo "$$list" | { \
+    while read -r installation ref; do \
+      [ -n "$$ref" ] || continue; \
+      flatpak update "--$$installation" --noninteractive "$$ref" </dev/null || failed=1; \
+    done; \
+    exit $$failed; }'
+```
+
+`~/.config/systemd/user/flatpak-update-others.timer`:
+
+```ini
+[Unit]
+Description=Weekly update of the Flatpaks emukeep does not update
+
+[Timer]
+OnCalendar=weekly
+Persistent=true
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target
+```
+
+Then enable the timer. To try it at once, start the service, which updates the listed apps now,
+and read what it did:
+
+```
+systemctl --user daemon-reload
+systemctl --user enable --now flatpak-update-others.timer
+systemctl --user start flatpak-update-others.service
+journalctl --user -u flatpak-update-others.service
+```
+
+The service updates only the refs on the list, one at a time. When the list fails or is empty, it
+updates nothing. Keep it that way if you change it: `flatpak update` with no ref updates every
+app, the emulators emukeep holds back included. When one app fails to update, the others are still
+updated and the unit ends as failed, which `systemctl --user --failed` shows.
+
+`flatpak update` of an app also updates the runtime it runs on when a newer one is there. Runtimes
+are shared, so this can change the runtime of an emulator emukeep follows, with no probe.
+
+A system app goes through polkit, as with [emukeep's own timer](#the-timer): where polkit would
+ask for a password, that app's update fails.
+
 ## Exit codes
 
 | Code | Meaning |
 | ---- | ------- |
 | 0 | no emulator failed (some may be held back, up to date or skipped) |
-| 1 | an emulator failed, and the report says what was put back |
+| 1 | an emulator failed, and the report says what was put back; with `--list-other-flatpaks`, the intent or the installed apps cannot be read |

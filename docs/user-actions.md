@@ -24,6 +24,7 @@ that changes nothing, ES-DE with a two-disc game, and a Wii U download. It is ke
 | Bring in a download | `make try ARGS="import"` | the game is in `roms/wiiu` and gone from `Downloads/wiiu` |
 | Update their emulators | `make try ARGS="update"` | a warning that GitHub is not reachable, and why PCSX2 is not one emukeep updates |
 | Learn what an update would do | `make try ARGS="check-update pcsx2 --candidate"` | refused, naming gamescope as missing |
+| List the Flatpaks emukeep does not update | `make try ARGS="update --list-other-flatpaks"` | nothing and exit 0, as the sandbox has no Flatpak |
 | Go back to the build before an update | `make try ARGS="rollback pcsx2"` | refused with the reason, as no update was made here |
 
 To try another case, edit the files of `target/try-home` between two commands. Unhappy cases worth
@@ -39,4 +40,5 @@ real emulators, and the updates download them.
 | Use an emulator that was never run | `make check-real TARGETS="pcsx2"` | `passed`, and `the real home is unchanged` |
 | See their connected pads | `emukeep pads` | each pad connected, and its bindings as ok, drifted, stale or unknown; it writes nothing without `--fix` |
 | Learn what an update would do to their settings | `emukeep check-update pcsx2 --candidate` | each entry of the intent as kept, renamed, dropped, reset or changed; their files are not touched |
+| See which Flatpaks their own timer would update | `emukeep update --list-other-flatpaks` | one `user` or `system` ref per line, none of an emulator emukeep promotes; nothing is written |
 | Update their emulators | `emukeep update pcsx2` | it changes the real install: only on a machine whose owner wants the update |
