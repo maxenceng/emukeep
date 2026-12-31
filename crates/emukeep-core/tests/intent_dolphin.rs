@@ -88,6 +88,21 @@ fn a_native_entry_on_a_binding_a_layout_owns_is_refused_at_load() {
 }
 
 #[test]
+fn a_native_entry_on_where_a_layout_plugs_a_controller_in_loads_beside_it() {
+    let gamecube = "[layout.gamecube]\na = \"south\"\n";
+    let wii = "[layout.wii]\na = \"south\"\n";
+    let port = "[\"Dolphin.ini\".Core]\nSIDevice1 = 12\n";
+    let source = "[\"WiimoteNew.ini\".Wiimote2]\nSource = 2\n";
+    let binding = "[\"GCPadNew.ini\".GCPad2]\nDevice = \"SDL/0/Pad\"\n";
+
+    assert!(files(gamecube, port).is_ok());
+    assert!(files(wii, source).is_ok());
+    assert!(
+        files(gamecube, binding).expect_err("refused")[0].contains("written by layout `gamecube`")
+    );
+}
+
+#[test]
 fn the_catalog_reports_the_keys_of_a_profile_and_a_layout_including_their_per_game_forms() {
     use emukeep_core::intent::{NativeKey, SemanticEntry, TargetCatalog};
     let registry = AdapterRegistry::new(Path::new("/path/to/home"));

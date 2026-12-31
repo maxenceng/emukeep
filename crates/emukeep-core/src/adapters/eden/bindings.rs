@@ -112,6 +112,14 @@ fn scan(bytes: &[u8], kind: Kind) -> Vec<Occurrence> {
             .iter()
             .any(|entry| entry.key == name && !bytes[entry.value.clone()].is_empty())
     };
+    // As Eden reads it: a player above the first is unplugged unless its file says otherwise.
+    let unplugged = |player: usize| {
+        let name = format!("player_{player}_connected");
+        entries
+            .iter()
+            .find(|entry| entry.key == name)
+            .map_or(player != 0, |entry| &bytes[entry.value.clone()] != b"true")
+    };
     let mut found = Vec::new();
     for entry in &entries {
         let slot = if kind == Kind::Profile {
@@ -138,6 +146,7 @@ fn scan(bytes: &[u8], kind: Kind) -> Vec<Occurrence> {
             ),
             written: format!("guid:{guid},port:{port}"),
             spans: vec![entry.value.clone()],
+            unplugged: slot.is_some_and(unplugged),
         });
     }
     found

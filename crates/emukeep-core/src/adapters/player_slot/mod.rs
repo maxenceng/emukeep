@@ -2,6 +2,7 @@
 //! source an element is, and a file of the target opened for editing in the run.
 
 pub(super) mod sdl_ini;
+pub(super) mod sdl_unplug;
 mod source;
 
 use std::path::Path;
@@ -9,7 +10,7 @@ use std::path::Path;
 pub(super) use source::{Axis, Source, Stick};
 
 use super::AdapterError;
-use super::adapter::{Adapter, GameFiles, GlobalFiles, Install, OpenFile, read_file};
+use super::adapter::{Adapter, GameFiles, GlobalFiles, Install, OpenFile, Unplugged, read_file};
 use super::bindings::PadFacts;
 use super::codec::{self, Format};
 use crate::intent::{NativeKey, Value};
@@ -64,6 +65,46 @@ pub(super) fn players(plan: &LayoutPlan) -> Vec<PlayerSlot<'_>> {
             player,
         })
         .collect()
+}
+
+/// The slots to unplug for `system`: the ones no pad fills, when some player has a layout of it.
+pub(super) fn absent<'a>(plan: &'a LayoutPlan, system: &str) -> &'a [usize] {
+    let named = players(plan)
+        .iter()
+        .any(|player| player.layout(system).is_some());
+    if named { &plan.absent } else { &[] }
+}
+
+/// [`absent`] in the files of game `id`, when the game has a layout of its own.
+pub(super) fn absent_in_game<'a>(plan: &'a LayoutPlan, system: &str, id: &str) -> &'a [usize] {
+    let own = players(plan)
+        .iter()
+        .any(|player| player.game_layout(system, id).is_some());
+    if own { &plan.absent } else { &[] }
+}
+
+/// Unplugs each of `slots` of `system` with `unplug`, which says whether it did. Returns the
+/// players unplugged, and a warning for each that could not be judged: an absent player's own
+/// state never keeps the players who have a pad from being written.
+pub(super) fn unplug_each(
+    slots: &[usize],
+    target: &str,
+    system: &str,
+    mut unplug: impl FnMut(usize) -> Result<bool, AdapterError>,
+) -> (Vec<Unplugged>, Vec<String>) {
+    let mut unplugged = Vec::new();
+    let mut warnings = Vec::new();
+    for &slot in slots {
+        match unplug(slot) {
+            Ok(true) => unplugged.push(Unplugged::new(slot, system)),
+            Ok(false) => {}
+            Err(err) => warnings.push(format!(
+                "player {} of {target} is not unplugged: {err}",
+                slot + 1
+            )),
+        }
+    }
+    (unplugged, warnings)
 }
 
 /// The file at `path` among `files`, opened from the disk and added when the run has not staged

@@ -227,3 +227,21 @@ fn an_emulator_file_refused_for_its_own_reason_is_not_also_reported_missing() {
         "{found:?}"
     );
 }
+
+#[test]
+fn a_native_entry_on_a_pads_type_loads_beside_the_layout_and_one_on_a_binding_is_refused() {
+    for (emulator, file, system) in [
+        ("pcsx2", "PCSX2.ini", "ps2"),
+        ("duckstation", "settings.ini", "ps1"),
+    ] {
+        let load = |line: &str| {
+            load_files(
+                &format!("[layout.{system}]\n"),
+                &[(emulator, &format!("[\"{file}\".Pad2]\n{line}\n"))],
+            )
+        };
+
+        assert!(load("Type = \"None\"").is_ok(), "{emulator}");
+        assert!(load("Cross = \"SDL-0/FaceSouth\"").is_err(), "{emulator}");
+    }
+}

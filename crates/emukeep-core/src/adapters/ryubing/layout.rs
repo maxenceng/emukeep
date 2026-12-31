@@ -2,7 +2,7 @@
 //! the button names SDL's labels give, and the same list in the file of a game whose layout is its
 //! own.
 
-use super::{CONFIG, RyubingAdapter};
+use super::{CONFIG, RyubingAdapter, unplug};
 use crate::adapters::adapter::{Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile};
 use crate::adapters::bindings::ControllerIdForm;
 use crate::adapters::codec::Format;
@@ -182,7 +182,7 @@ fn motion_values(motion: Option<Motion>) -> Vec<(&'static str, Value)> {
 }
 
 /// Whether item `index` of `input_config` is a pad's: its `backend` is one of the gamepad ones.
-fn is_gamepad(file: &OpenFile, index: usize) -> Result<bool, AdapterError> {
+pub(super) fn is_gamepad(file: &OpenFile, index: usize) -> Result<bool, AdapterError> {
     let key = NativeKey::new(CONFIG, Some(&format!("input_config/{index}")), "backend");
     Ok(matches!(
         file.codec.get(&key)?,
@@ -192,7 +192,7 @@ fn is_gamepad(file: &OpenFile, index: usize) -> Result<bool, AdapterError> {
 
 /// The index of the item of `player` in `input_config`, when the list has one; `Ok(None)` when it
 /// has not.
-fn item_of(file: &OpenFile, names: &[&str]) -> Result<Option<usize>, AdapterError> {
+pub(super) fn item_of(file: &OpenFile, names: &[&str]) -> Result<Option<usize>, AdapterError> {
     for index in 0..32 {
         let key = NativeKey::new(
             "Config.json",
@@ -337,6 +337,12 @@ impl RyubingAdapter {
                 ));
             }
         }
+        let absent = player_slot::absent(plan, SYSTEM);
+        let (unplugged, not) = player_slot::unplug_each(absent, &self.name, SYSTEM, |slot| {
+            unplug::player(file, slot)
+        });
+        warnings.extend(not);
+        files.unplugged.extend(unplugged);
         files.warnings.extend(warnings);
         Ok(())
     }
@@ -372,6 +378,12 @@ impl RyubingAdapter {
                 ));
             }
         }
+        let absent = player_slot::absent_in_game(plan, SYSTEM, id);
+        let (unplugged, not) = player_slot::unplug_each(absent, &self.name, SYSTEM, |slot| {
+            unplug::player(file, slot)
+        });
+        warnings.extend(not);
+        files.unplugged.extend(unplugged);
         files.warnings.extend(warnings);
         Ok(())
     }

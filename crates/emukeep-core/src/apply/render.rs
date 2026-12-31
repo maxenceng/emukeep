@@ -102,6 +102,17 @@ fn change_text(change: &Change, dry_run: bool) -> String {
         Change::Placed { path } => format!("placed {}", path.display()),
         Change::Layout { path } => format!("layout written to {}", path.display()),
         Change::Enabled { game, name } => format!("enabled `{name}` for game {game}"),
+        Change::Unplugged {
+            player,
+            system,
+            game,
+        } => {
+            let done = if dry_run { "would unplug" } else { "unplugged" };
+            let game = game
+                .as_ref()
+                .map_or_else(String::new, |game| format!(" for game {game}"));
+            format!("{done} player {player} ({system}){game}")
+        }
         Change::EnabledGlobally { name } => format!("enabled `{name}`"),
     }
 }
@@ -162,6 +173,15 @@ fn change_json(change: &Change) -> String {
             r#"{{"kind":"enabled","game":{},"name":{}}}"#,
             string(game),
             string(name)
+        ),
+        Change::Unplugged {
+            player,
+            system,
+            game,
+        } => format!(
+            r#"{{"kind":"unplugged","player":{player},"system":{},"game":{}}}"#,
+            string(system),
+            optional(game.as_deref())
         ),
         Change::EnabledGlobally { name } => {
             format!(r#"{{"kind":"enabled","name":{}}}"#, string(name))

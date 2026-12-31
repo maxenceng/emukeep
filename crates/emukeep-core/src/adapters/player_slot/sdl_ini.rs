@@ -3,7 +3,7 @@
 
 use super::{self as player_slot, Axis, PlayerSlot, Source, Stick};
 use crate::adapters::AdapterError;
-use crate::adapters::adapter::OpenFile;
+use crate::adapters::adapter::{OpenFile, Pins};
 use crate::intent::Value;
 use crate::layout::{Element, Hotkey, HotkeySet, ResolvedLayout};
 
@@ -69,21 +69,42 @@ pub(in crate::adapters) fn hotkeys(
     Ok(())
 }
 
-/// The bindings of one player's `[PadN]`.
+/// Whether a native entry of the config `config` sets the `Type` of the player in `slot`, which
+/// says whether a game sees a controller there.
+pub(in crate::adapters) fn is_pinned(pins: &Pins, config: &str, slot: usize) -> bool {
+    pins.has(config, &format!("Pad{}", slot + 1), "Type")
+}
+
+/// Gives the input profile `profile` the `Type` of each pad that a native entry of `config` sets: a
+/// game that selects the profile reads it there alone.
+pub(in crate::adapters) fn pinned_types(
+    profile: &mut OpenFile,
+    pins: &Pins,
+    config: &str,
+) -> Result<(), AdapterError> {
+    for n in 1..=8 {
+        let section = format!("Pad{n}");
+        if let Some(value) = pins.get(config, &section, "Type") {
+            player_slot::put_or_remove(profile, &section, "Type", value.cloned())?;
+        }
+    }
+    Ok(())
+}
+
+/// The bindings of one player's `[PadN]`, and its `Type` when `typed`.
 pub(in crate::adapters) fn pad(
     file: &mut OpenFile,
     player: &PlayerSlot<'_>,
     layout: &ResolvedLayout,
     kind: &PadKind,
+    typed: bool,
 ) -> Result<(), AdapterError> {
     let section = format!("Pad{}", player.slot + 1);
     let index = player.sdl_index();
-    player_slot::put(
-        file,
-        &section,
-        "Type",
-        Value::String(kind.pad_type.to_owned()),
-    )?;
+    if typed {
+        let kind = Value::String(kind.pad_type.to_owned());
+        player_slot::put(file, &section, "Type", kind)?;
+    }
     let keep = |line: &str| layout.keep_keyboard && is_keyboard(line);
     for (control, key) in kind.buttons {
         let ours: Vec<String> = layout

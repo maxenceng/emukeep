@@ -8,7 +8,7 @@ mod error;
 mod staged;
 
 pub use error::AdapterError;
-pub use staged::{GameFiles, GlobalFiles, Mirrored, OpenFile, Run};
+pub use staged::{GameFiles, GlobalFiles, Mirrored, OpenFile, Pins, Run, Unplugged};
 
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, PadFacts, StagedFile};
 use super::codec::{self, Format};
@@ -617,6 +617,12 @@ pub trait Adapter {
     /// players written removed unless the layout keeps them, and the profile files that games with
     /// a layout of their own select. A file the entries staged is edited here, and one the run has
     /// not staged yet is opened. Nothing is written: saving is the caller's. Nothing by default.
+    ///
+    /// A player the layout writes is plugged in. One no pad fills ([`LayoutPlan::absent`]) is
+    /// unplugged when the target would still give a game a controller for them and they are set to
+    /// a pad alone, and is then named in [`GlobalFiles::unplugged`]; any other is left as it is. A native entry on
+    /// where a player is plugged in ([`GlobalFiles::pins`]) wins: that player is neither plugged in
+    /// nor unplugged.
     fn stage_layout(
         &self,
         _install: &Install,
@@ -627,7 +633,9 @@ pub trait Adapter {
     }
 
     /// Makes game `game`'s settings file select the profile [`Adapter::stage_layout`] wrote for
-    /// its layout, for a game whose layout differs from the system's. Nothing by default.
+    /// its layout, for a game whose layout differs from the system's. A player is plugged in and
+    /// unplugged in the game's own files as in [`Adapter::stage_layout`], where those say it.
+    /// Nothing by default.
     fn stage_layout_game(
         &self,
         _install: &Install,

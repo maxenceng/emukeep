@@ -32,6 +32,14 @@ pub enum Change {
     Placed { path: PathBuf },
     /// A file the layouts and hotkeys write.
     Layout { path: PathBuf },
+    /// A player whose pad is gone, unplugged from `system`'s controller, in game `game`'s own
+    /// files when there is one.
+    Unplugged {
+        /// From 1.
+        player: usize,
+        system: String,
+        game: Option<String>,
+    },
     /// A code, patch or mod turned on for a game.
     Enabled { game: String, name: String },
     /// Something no game owns, such as a Cemu graphic pack, turned on.

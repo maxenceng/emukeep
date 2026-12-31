@@ -6,7 +6,7 @@ use super::layouts::{self, Layouts, Planned};
 use super::placements::{self, Placement};
 use super::{Change, games, global};
 use crate::adapters::display::ProfileEntries;
-use crate::adapters::{Adapter, GameFiles, Install, OpenFile, PlacedFolder, stage_global};
+use crate::adapters::{Adapter, GameFiles, Install, OpenFile, Pins, PlacedFolder, stage_global};
 use crate::display::Matched;
 use crate::intent::{Intent, NativeEntry, NativeKey, Scope};
 
@@ -32,7 +32,7 @@ pub(super) struct StagedInstall {
     pub expected: Vec<Expected>,
     /// The folders staged to be placed whole that no game owns, such as a Cemu graphic pack.
     pub global_folders: Vec<PlacedFolder>,
-    /// The content placed or enabled, which the settings keys do not say.
+    /// The content placed or enabled and the players unplugged, which the settings keys do not say.
     pub content: Vec<Change>,
     /// The files the layouts and hotkeys wrote, whole or in part: each is read back as the text
     /// that was saved, as a layout has no key list to read back.
@@ -189,15 +189,18 @@ pub(super) fn stage(
             Planned::Plan(plan) => Some(plan),
         };
         let before_own = layouts::texts(own.iter());
-        let (own, laid_out) = match &plan {
+        let (own, laid_out, mut unplugged) = match &plan {
             Some(plan) => {
-                let (own, found) = layouts::stage_global(adapter, &install, plan, own)?;
-                (
-                    own,
-                    found.into_iter().chain(plan.warnings.clone()).collect(),
-                )
+                let found =
+                    layouts::stage_global(adapter, &install, plan, own, Pins::of(&entries))?;
+                let warnings = found
+                    .warnings
+                    .into_iter()
+                    .chain(plan.warnings.clone())
+                    .collect();
+                (found.own, warnings, found.changes)
             }
-            None => (own, Vec::new()),
+            None => (own, Vec::new(), Vec::new()),
         };
         for warning in laid_out {
             if !warnings.contains(&warning) {
@@ -242,6 +245,11 @@ pub(super) fn stage(
                         games.len() - 1
                     }
                 };
+                games[at].1.pins = Pins::of(&entries);
+                games[at].1.own_pins = Pins::of(intent.entries().iter().filter(|entry| {
+                    entry.target == name
+                        && matches!(&entry.scope, Scope::Game { id: game, .. } if *game == id)
+                }));
                 let before = layouts::texts(games[at].1.changed());
                 layouts::stage_game(adapter, &install, &id, plan, &mut games[at].1)?;
                 for path in layouts::written(&before, games[at].1.changed()) {
@@ -249,6 +257,10 @@ pub(super) fn stage(
                         layout_files.push(path);
                     }
                 }
+                unplugged.extend(layouts::unplugged(
+                    std::mem::take(&mut games[at].1.unplugged),
+                    Some(&id),
+                ));
                 for warning in std::mem::take(&mut games[at].1.warnings) {
                     if !warnings.contains(&warning) {
                         warnings.push(warning);
@@ -259,6 +271,7 @@ pub(super) fn stage(
         expected.extend(staged_games.expected);
         let mut content = global.changes;
         content.extend(staged_games.content);
+        content.extend(unplugged);
         staged.push(StagedInstall {
             install,
             own,

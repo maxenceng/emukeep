@@ -6,8 +6,9 @@
 
 use std::path::PathBuf;
 
+use super::Change;
 use super::stage::describe;
-use crate::adapters::{Adapter, GameFiles, GlobalFiles, Install, OpenFile};
+use crate::adapters::{Adapter, GameFiles, GlobalFiles, Install, OpenFile, Pins, Unplugged};
 use crate::intent::Intent;
 use crate::layout::LayoutPlan;
 
@@ -79,22 +80,45 @@ pub(super) fn write_in(
     )
 }
 
-/// Stages the layouts and hotkeys of `plan` in `own`, the files the entries staged. The reason,
+/// What staging the layouts in a target's own files left.
+pub(super) struct LaidOut {
+    pub own: Vec<OpenFile>,
+    pub warnings: Vec<String>,
+    pub changes: Vec<Change>,
+}
+
+/// The change each of `unplugged` is, in the files of `game` when they are a game's.
+pub(super) fn unplugged(unplugged: Vec<Unplugged>, game: Option<&str>) -> Vec<Change> {
+    unplugged
+        .into_iter()
+        .map(|one| Change::Unplugged {
+            player: one.player,
+            system: one.system,
+            game: game.map(str::to_owned),
+        })
+        .collect()
+}
+
+/// Stages the layouts and hotkeys of `plan` in `own`, the files the entries staged, whose keys and
+/// values are `pins`. The reason,
 /// when the adapter refuses.
 pub(super) fn stage_global(
     adapter: &dyn Adapter,
     install: &Install,
     plan: &LayoutPlan,
     own: Vec<OpenFile>,
-) -> Result<(Vec<OpenFile>, Vec<String>), String> {
+    pins: Pins,
+) -> Result<LaidOut, String> {
     let mut files = GlobalFiles::new(own);
+    files.pins = pins;
     adapter
         .stage_layout(install, plan, &mut files)
         .map_err(describe)?;
-    Ok((
-        files.own.into_iter().filter(OpenFile::changed).collect(),
-        files.warnings,
-    ))
+    Ok(LaidOut {
+        own: files.own.into_iter().filter(OpenFile::changed).collect(),
+        warnings: files.warnings,
+        changes: unplugged(files.unplugged, None),
+    })
 }
 
 /// The native ids of the games whose layouts differ from their system's, among those `adapter`

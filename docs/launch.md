@@ -16,6 +16,9 @@ emukeep launch cemu -- -f -g "/roms/wiiu/Mario Kart 8.wua"
 2. **Applies the target**: a full `apply` of that one target, with the display profile that matches
    the display now, the layouts and the order of the players. Only the keys that differ are
    written. An emulator that was never run is [started once](first-run.md) first.
+   A player whose pad is gone is [unplugged](layouts.md#a-player-whose-pad-is-gone) here, for a
+   system with a layout. A keyboard or mixed player is left alone, and nothing is unplugged when
+   no pad is listed.
 3. **Fixes drifted pad bindings** (what `pads --fix` does for the target). A target AutoMap is on
    for in EmuDeck gets none, and that is logged: AutoMap on is EmuDeck's claim on those bindings,
    as it is for `pads --fix`. AutoMap itself runs only from EmuDeck's launchers, never under

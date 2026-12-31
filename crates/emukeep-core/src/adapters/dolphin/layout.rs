@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use super::DolphinAdapter;
 use super::keys::GAME_FILE;
+use super::plugging::{self, Socket};
 use crate::adapters::adapter::{Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile};
 use crate::adapters::codec::Format;
 use crate::adapters::player_slot::{self, Axis, PlayerSlot, Source, Stick};
@@ -120,6 +121,8 @@ struct System {
     places: &'static [(&'static str, Place)],
     /// Settings the layout needs beside the bindings.
     settings: &'static [(&'static str, &'static str)],
+    /// Where the player in a slot is plugged in.
+    socket: fn(usize) -> Socket,
 }
 
 const SYSTEMS: [System; 2] = [
@@ -130,6 +133,7 @@ const SYSTEMS: [System; 2] = [
         selector: "PadProfile",
         places: GAMECUBE,
         settings: &[("Rumble/Motor", "Strong")],
+        socket: Socket::port,
     },
     System {
         name: "wii",
@@ -138,6 +142,7 @@ const SYSTEMS: [System; 2] = [
         selector: "WiimoteProfile",
         places: WII,
         settings: &[("Rumble/Motor", "Strong"), ("IR/Relative Input", "True")],
+        socket: Socket::remote,
     },
 ];
 
@@ -364,7 +369,37 @@ impl DolphinAdapter {
                 let file = player_slot::own(files, &self.name, system.file, &path, Format::Ini)?;
                 let name = format!("{}{}", system.section, player.slot + 1);
                 section(file, system, &name, &device, layout)?;
+                let socket = (system.socket)(player.slot);
+                if socket.is_pinned(&files.pins) {
+                    continue;
+                }
+                // The bindings are of use without it: the player can be plugged in in Dolphin.
+                if let Err(err) = self
+                    .ini(install, files, socket.file)
+                    .and_then(|file| socket.plug(file))
+                {
+                    files.warnings.push(format!(
+                        "player {} of {} is not plugged in: {err}",
+                        player.slot + 1,
+                        self.name
+                    ));
+                }
             }
+            let absent = player_slot::absent(plan, system.name);
+            let (unplugged, not) =
+                player_slot::unplug_each(absent, &self.name, system.name, |slot| {
+                    let socket = (system.socket)(slot);
+                    if socket.is_pinned(&files.pins) {
+                        return Ok(false);
+                    }
+                    let file = self.ini(install, files, system.file)?;
+                    if !plugging::set_to_a_pad(file, &format!("{}{}", system.section, slot + 1)) {
+                        return Ok(false);
+                    }
+                    socket.unplug(self.ini(install, files, socket.file)?)
+                });
+            files.unplugged.extend(unplugged);
+            files.warnings.extend(not);
         }
         if let (Some(set), Some(first)) = (plan.hotkeys.as_ref(), players.first())
             && let Some(device) = device(first, &plan.connected)
@@ -429,6 +464,17 @@ impl DolphinAdapter {
             }
         }
         Ok(())
+    }
+
+    /// The logical INI file `file` among `files`.
+    fn ini<'a>(
+        &self,
+        install: &Install,
+        files: &'a mut GlobalFiles,
+        file: &str,
+    ) -> Result<&'a mut OpenFile, AdapterError> {
+        let path = self.logical(install, file)?;
+        player_slot::own(files, &self.name, file, &path, Format::Ini)
     }
 
     /// Where the logical file `file` is in `install`.

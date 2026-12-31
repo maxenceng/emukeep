@@ -89,8 +89,7 @@ scripts and padquit can be deleted.
 - [x] #46 Flatpak candidates
 - [x] #47 `emukeep update` and rollback
 
-**Done when** emu-update.sh and its timer can be deleted. Needs phases 2–3, not 4–5. One piece is
-left for phase 9: emu-update.sh still updates Eden, so #153 comes before #49 deletes it.
+**Done when** emu-update.sh and its timer can be deleted. Needs phases 2–3, not 4–5.
 
 ## Phase 7: import and multi-disc
 
@@ -135,8 +134,7 @@ Controller layouts for the emulators without one:
 The other gaps in the README's emulator table:
 
 - [ ] #152 `check-update` and `update` for RPCS3, shadPS4, PPSSPP and PrimeHack
-- [ ] #153 update Eden, Dolphin and RetroArch when they are not Flatpaks; Eden's AppImage has to be
-  updated by emukeep before #49 retires emu-update.sh
+- [ ] #153 update Eden's AppImage, for users who play on it; #49 does not wait for it
 - [ ] #155 settings tables for Cemu, RPCS3, shadPS4, PPSSPP and PrimeHack
 - [ ] #156 per-game settings and `prune` for RPCS3 and shadPS4
 - [ ] #157 import Switch updates and DLC for Ryubing

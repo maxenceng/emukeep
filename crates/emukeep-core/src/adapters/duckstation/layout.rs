@@ -1,11 +1,13 @@
 //! DuckStation's controller layout: the bindings of `[PadN]`, the `[Hotkeys]`, and the input profile a
 //! game with a layout of its own selects.
 
+use super::keys::BINDINGS;
 use super::{CONFIG, DuckstationAdapter, GAME_FILE};
 use crate::adapters::adapter::{Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile};
 use crate::adapters::codec::Format;
 use crate::adapters::player_slot;
 use crate::adapters::player_slot::sdl_ini::{self, PadKind};
+use crate::adapters::player_slot::sdl_unplug::unplug;
 use crate::intent::Value;
 use crate::layout::{Hotkey, LayoutPlan};
 
@@ -54,11 +56,13 @@ impl DuckstationAdapter {
                 target: self.name.clone(),
                 file: CONFIG.to_owned(),
             })?;
+        let pins = files.pins.clone();
         let config = player_slot::own(files, &self.name, CONFIG, path, Format::Ini)?;
         sources(config)?;
         for player in &players {
             if let Some(layout) = player.layout(SYSTEM) {
-                sdl_ini::pad(config, player, layout, &KIND)?;
+                let typed = !sdl_ini::is_pinned(&pins, CONFIG, player.slot);
+                sdl_ini::pad(config, player, layout, &KIND, typed)?;
             }
         }
         if let (Some(set), Some(first)) = (hotkeys, players.first()) {
@@ -68,6 +72,12 @@ impl DuckstationAdapter {
                 .is_some_and(|layout| layout.keep_keyboard);
             sdl_ini::hotkeys(config, first, set, keep, &KIND)?;
         }
+        let absent = player_slot::absent(plan, SYSTEM);
+        let (unplugged, not) = player_slot::unplug_each(absent, &self.name, SYSTEM, |slot| {
+            Ok(!sdl_ini::is_pinned(&pins, CONFIG, slot) && unplug(config, slot, &KIND, BINDINGS)?)
+        });
+        files.unplugged.extend(unplugged);
+        files.warnings.extend(not);
         Ok(())
     }
 
@@ -93,6 +103,7 @@ impl DuckstationAdapter {
             .folders()?;
         let name = profile_name(id);
         let profile_path = folders.input_profiles.join(format!("{name}.ini"));
+        let pins = files.pins.clone();
         let profile = player_slot::beside(
             files,
             &self.name,
@@ -102,7 +113,8 @@ impl DuckstationAdapter {
         )?;
         for player in &players {
             if let Some(layout) = player.game_layout(SYSTEM, id) {
-                sdl_ini::pad(profile, player, layout, &KIND)?;
+                let typed = !sdl_ini::is_pinned(&pins, CONFIG, player.slot);
+                sdl_ini::pad(profile, player, layout, &KIND, typed)?;
             }
         }
         if let (Some(set), Some(first)) = (plan.hotkeys.as_ref(), players.first()) {
@@ -111,6 +123,13 @@ impl DuckstationAdapter {
                 .is_some_and(|layout| layout.keep_keyboard);
             sdl_ini::hotkeys(profile, first, set, keep, &KIND)?;
         }
+        sdl_ini::pinned_types(profile, &pins, CONFIG)?;
+        let absent = player_slot::absent_in_game(plan, SYSTEM, id);
+        let (unplugged, not) = player_slot::unplug_each(absent, &self.name, SYSTEM, |slot| {
+            Ok(!sdl_ini::is_pinned(&pins, CONFIG, slot) && unplug(profile, slot, &KIND, BINDINGS)?)
+        });
+        files.unplugged.extend(unplugged);
+        files.warnings.extend(not);
         let game = self.game_file(install, id, GAME_FILE)?;
         let settings = player_slot::beside(files, &self.name, GAME_FILE, &game, Format::Ini)?;
         player_slot::put(

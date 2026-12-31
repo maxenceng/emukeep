@@ -11,7 +11,15 @@ use super::scan::Occurrence;
 /// section is a player's, and in a saved profile none is.
 pub(crate) fn scan(bytes: &[u8], active: bool) -> Vec<Occurrence> {
     let mut found = Vec::new();
-    for line in lines(bytes) {
+    let lines = lines(bytes);
+    let unplugged: Vec<String> = lines
+        .iter()
+        .filter(|line| {
+            line.key.eq_ignore_ascii_case("Type") && &bytes[line.value.clone()] == b"None"
+        })
+        .map(|line| line.section.to_ascii_lowercase())
+        .collect();
+    for line in &lines {
         let section = line.section.to_ascii_lowercase();
         let Some(Ok(player @ 1..=8)) = section.strip_prefix("pad").map(str::parse::<usize>) else {
             continue;
@@ -27,6 +35,7 @@ pub(crate) fn scan(bytes: &[u8], active: bool) -> Vec<Occurrence> {
                 id: StoredId::Index(index),
                 written: format!("SDL-{index}"),
                 spans: Vec::new(),
+                unplugged: active && unplugged.contains(&section),
             });
         }
     }
@@ -53,4 +62,23 @@ pub(crate) fn read(install: &crate::adapters::Install, config: &str) -> super::B
         all.unreadable.extend(found.unreadable);
     }
     all
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_player_of_a_pad_set_to_none_is_unplugged_in_the_active_config_alone() {
+        let text = b"[Pad1]\nType = DualShock2\nCross = SDL-0/FaceSouth\n[Pad2]\nType = None\nCross = SDL-1/FaceSouth\n";
+        let unplugged = |active| {
+            scan(text, active)
+                .iter()
+                .map(|found| found.unplugged)
+                .collect::<Vec<_>>()
+        };
+
+        assert_eq!(unplugged(true), [false, true]);
+        assert_eq!(unplugged(false), [false, false]);
+    }
 }

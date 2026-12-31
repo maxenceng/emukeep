@@ -108,7 +108,8 @@ const PADS: [u8; 4] = [1, 2, 3, 4];
 
 /// The native keys `entry` writes. A profile owns the resolution it has a target for and the
 /// aspect it sets; a layout owns every binding of its system's pads and the per-game profile
-/// names that select them. A system Dolphin does not emulate owns none.
+/// names that select them, but not where each is plugged in, where a native entry wins. A system
+/// Dolphin does not emulate owns none.
 pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     match entry {
         SemanticEntry::Hotkeys(_) => std::iter::once("Device")

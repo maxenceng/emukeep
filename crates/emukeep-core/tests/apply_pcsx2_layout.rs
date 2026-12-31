@@ -35,12 +35,18 @@ fn with_keyboard(fixture: &support::doctor::Fixture) {
 
 #[test]
 fn the_default_layout_is_what_the_dualshock_script_wrote_to_the_fixture() {
-    // The fixture is the script's own result for a DualShock 4: nothing changes.
+    // The fixture is the script's own result for a DualShock 4, with a second pad bound: with
+    // one connected nothing changes but that the second player is unplugged.
     let fixture = pcsx2("[layout.ps2]\n");
+    let before = fixture.home.read(CONFIG);
 
     let report = run(&fixture, &pads(), Flags::default());
 
-    assert_eq!(report.targets[0].status, Status::Unchanged, "{report:?}");
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    assert_eq!(
+        fixture.home.read(CONFIG),
+        before.replacen("[Pad2]\nType = DualShock2", "[Pad2]\nType = None", 1)
+    );
 }
 
 #[test]

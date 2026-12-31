@@ -94,7 +94,14 @@ fn listing_text(out: &mut String, listing: &Listing) {
 fn line_text(out: &mut String, line: &Line) {
     let slot = line.binding.slot.map_or_else(
         || "saved profile".to_owned(),
-        |slot| format!("player {}", slot + 1),
+        |slot| {
+            let unplugged = if line.binding.unplugged {
+                ", unplugged"
+            } else {
+                ""
+            };
+            format!("player {}{unplugged}", slot + 1)
+        },
     );
     let place = format!(
         "{} {} ({slot})",

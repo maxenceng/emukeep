@@ -91,6 +91,7 @@ fn scan(bytes: &[u8], slot: Option<usize>) -> Vec<Occurrence> {
             id: id_of(&text),
             written: text,
             spans: vec![uuid],
+            unplugged: false,
         });
     }
     found

@@ -12,7 +12,7 @@ use super::{CONFIG, GAME_FILE};
 /// The binding keys of a pad section `[PadN]` for the digital and the analog controller
 /// (`digital_controller.cpp` and `analog_controller.cpp`, `s_binding_info`): the buttons, the
 /// sticks and the two motors. The analog LED is a light, not a binding to a pad.
-const BINDINGS: &[&str] = &[
+pub(super) const BINDINGS: &[&str] = &[
     "Up",
     "Right",
     "Down",

@@ -100,6 +100,12 @@ fn scan(bytes: &[u8], kind: Kind) -> Result<Vec<Occurrence>, String> {
         *path.last_mut()? = name.to_owned();
         by_path.get(&path.join("/")).copied()
     };
+    // The players with an item: the others are unplugged, whatever is assigned to them.
+    let plugged: Vec<usize> = by_path
+        .iter()
+        .filter(|(path, _)| path.starts_with("input_config/") && path.ends_with("/player_index"))
+        .filter_map(|(_, player)| slot_of(Some(player)))
+        .collect();
     let mut found = Vec::new();
     for string in &strings {
         let path: Vec<&str> = string.path.iter().map(String::as_str).collect();
@@ -135,6 +141,7 @@ fn scan(bytes: &[u8], kind: Kind) -> Result<Vec<Occurrence>, String> {
             id: id_of(&string.value),
             written: string.value.clone(),
             spans: vec![string.span.clone()],
+            unplugged: slot.is_some_and(|slot| !plugged.contains(&slot)),
         });
     }
     Ok(found)

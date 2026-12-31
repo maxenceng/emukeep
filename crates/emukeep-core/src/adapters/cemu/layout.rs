@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use super::{CemuAdapter, GAME_FILE, installs};
+use super::{CemuAdapter, GAME_FILE, installs, unplug};
 use crate::adapters::adapter::{Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile};
 use crate::adapters::codec::{self, Format};
 use crate::adapters::player_slot::{self, Axis, PlayerSlot, Source};
@@ -311,6 +311,15 @@ impl CemuAdapter {
                 ));
             }
         }
+        // A profile that cannot be read stays as it is: only its own player is concerned.
+        let absent = player_slot::absent(plan, SYSTEM);
+        let (unplugged, not) = player_slot::unplug_each(absent, &self.name, SYSTEM, |slot| {
+            let path = self.profile_path(install, &format!("controller{slot}"))?;
+            player_slot::own(files, &self.name, "controllerProfiles", &path, Format::Xml)
+                .and_then(unplug::profile)
+        });
+        files.unplugged.extend(unplugged);
+        files.warnings.extend(not);
         Ok(())
     }
 
@@ -334,10 +343,26 @@ impl CemuAdapter {
                 selected.push(player.slot);
             }
         }
+        let game = self.game_file(install, id, GAME_FILE)?;
+        let absent = player_slot::absent_in_game(plan, SYSTEM, id);
+        let (unplugged, not) = player_slot::unplug_each(absent, &self.name, SYSTEM, |slot| {
+            let settings = player_slot::settings_with(files, &game, || {
+                self.open_game(install, id, GAME_FILE)
+            })?;
+            let key = format!("controller{}", slot + 1);
+            let at = player_slot::key_of(settings, Some("Controller"), &key);
+            // Only emukeep's own profile for the slot, which would plug the player back in.
+            let ours = settings.codec.get(&at)? == Some(Value::String(profile_name(id, slot)));
+            if ours {
+                settings.codec.unset(&at)?;
+            }
+            Ok(ours)
+        });
+        files.unplugged.extend(unplugged);
+        files.warnings.extend(not);
         if selected.is_empty() {
             return Ok(());
         }
-        let game = self.game_file(install, id, GAME_FILE)?;
         let settings =
             player_slot::settings_with(files, &game, || self.open_game(install, id, GAME_FILE))?;
         for slot in selected {
