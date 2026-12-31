@@ -153,6 +153,10 @@ this is a change of kind `unplugged`, with `player`, `system` and `game`.
 bindings, and does not count that pad as a failure. Cemu's emptied profile and Ryubing's removed
 item hold no pad, so there is nothing to list there.
 
+In Eden a player whose A or B has no input of a pad is left too, such as one whose layout puts A on
+an element the pad does not have. A game's own `player_N_connected = true` in the intent does not keep a player whose
+pad is gone plugged in; `false` keeps the player unplugged when the pad is there.
+
 A player `apply` cannot judge, such as one with a key twice in the file, is left as it is with a
 warning, and the rest of the layout is written.
 

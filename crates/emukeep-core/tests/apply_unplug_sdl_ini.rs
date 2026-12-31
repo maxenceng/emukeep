@@ -234,3 +234,19 @@ fn a_light_gun_on_the_mouse_is_left_with_the_lines_of_the_pad_that_was_there() {
         assert_eq!(fixture.home.read(emulator.config), gun);
     }
 }
+
+#[test]
+fn a_pad_player_with_a_line_a_light_gun_left_is_unplugged() {
+    for emulator in [PCSX2, DUCKSTATION] {
+        let fixture = emulator.with(&emulator.layout());
+        run(&fixture, &pads_of(2), Flags::default());
+        let text = fixture.home.read(emulator.config);
+        let left = text.replacen("[Pad2]\n", "[Pad2]\nTrigger = Pointer-0/LeftButton\n", 1);
+        assert_ne!(left, text);
+        std::fs::write(fixture.home.path().join(emulator.config), &left).expect("write");
+
+        run(&fixture, &pads_of(1), Flags::default());
+
+        assert_eq!(emulator.kind_of(&fixture, emulator.config, 2), "None");
+    }
+}

@@ -1,6 +1,7 @@
 //! DuckStation's controller layout: the bindings of `[PadN]`, the `[Hotkeys]`, and the input profile a
 //! game with a layout of its own selects.
 
+use super::keys::BINDINGS;
 use super::{CONFIG, DuckstationAdapter, GAME_FILE};
 use crate::adapters::adapter::{Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile};
 use crate::adapters::codec::Format;
@@ -70,8 +71,9 @@ impl DuckstationAdapter {
             sdl_ini::hotkeys(config, first, set, keep, &KIND)?;
         }
         let absent = player_slot::absent(plan, SYSTEM);
-        let (unplugged, not) =
-            player_slot::unplug_each(absent, &self.name, SYSTEM, |slot| unplug(config, slot));
+        let (unplugged, not) = player_slot::unplug_each(absent, &self.name, SYSTEM, |slot| {
+            unplug(config, slot, &KIND, BINDINGS)
+        });
         files.unplugged.extend(unplugged);
         files.warnings.extend(not);
         Ok(())
@@ -118,8 +120,9 @@ impl DuckstationAdapter {
             sdl_ini::hotkeys(profile, first, set, keep, &KIND)?;
         }
         let absent = player_slot::absent_in_game(plan, SYSTEM, id);
-        let (unplugged, not) =
-            player_slot::unplug_each(absent, &self.name, SYSTEM, |slot| unplug(profile, slot));
+        let (unplugged, not) = player_slot::unplug_each(absent, &self.name, SYSTEM, |slot| {
+            unplug(profile, slot, &KIND, BINDINGS)
+        });
         files.unplugged.extend(unplugged);
         files.warnings.extend(not);
         let game = self.game_file(install, id, GAME_FILE)?;

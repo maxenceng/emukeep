@@ -345,6 +345,7 @@ impl EdenAdapter {
         let game = self.game_file(install, id, GAME_FILE)?;
         let settings =
             player_slot::settings_with(files, &game, || self.open_game(install, id, GAME_FILE))?;
+        let mut not_plugged = Vec::new();
         for (slot, stem) in selected {
             player_slot::put(
                 settings,
@@ -352,8 +353,15 @@ impl EdenAdapter {
                 &format!("player_{slot}_profile_name"),
                 Value::String(stem),
             )?;
-            unplug::plug_in_game(settings, slot)?;
+            if let Err(err) = unplug::plug_in_game(settings, slot) {
+                not_plugged.push(format!(
+                    "player {} of {} is not plugged in in game {id}: {err}",
+                    slot + 1,
+                    self.name
+                ));
+            }
         }
+        files.warnings.extend(not_plugged);
         Ok(())
     }
 }
