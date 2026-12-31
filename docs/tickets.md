@@ -5,6 +5,7 @@ The early drafts that were here have been replaced by GitHub issues:
 - **Map #1** charts every design decision as a closed decision ticket (#2–#25), each with its resolution.
 - **Build tickets #26–#50** turn those decisions into work, with dependencies between them. Each ticket's Notes name the decisions it comes from.
 
-The tickets #26 to #76, #138 and #140 are done except #49 (port the author's emuscripts setup). The
-rest are drafts, from #142 on: what v1 still needs, then automatic releases. [The roadmap](roadmap.md) lists
-them and says what comes next; #49 is off it for now, as it depends on phase 9.
+The tickets #26 to #76, #138, #140 and #142 are done except #49 (port the author's emuscripts setup).
+#154 is ready to start. The rest are drafts, from #144 on: what v1 still needs, then automatic
+releases. [The roadmap](roadmap.md) lists them and says what comes next; #49 is off it for now, as it
+depends on phase 9.
