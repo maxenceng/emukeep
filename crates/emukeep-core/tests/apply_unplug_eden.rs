@@ -289,21 +289,34 @@ fn a_game_file_as_eden_saves_an_unplugged_player_is_plugged_in_once() {
 }
 
 #[test]
-fn a_player_the_intent_unplugs_in_a_game_stays_unplugged_there() {
-    let fixture = eden(GAME_LAYOUT);
-    run(&fixture, &pads_of(2), Flags::default());
-    fixture.intent_file(
-        "emulators/eden.toml",
-        "[game.01007300020FA000.\"custom.ini\".Controls]\nplayer_1_connected = false\n",
-    );
+fn what_the_intent_says_of_a_player_in_a_game_wins_there() {
+    for wanted in ["true", "false"] {
+        let fixture = eden(GAME_LAYOUT);
+        run(&fixture, &pads_of(2), Flags::default());
+        fixture.intent_file(
+            "emulators/eden.toml",
+            &format!(
+                "[game.01007300020FA000.\"custom.ini\".Controls]\nplayer_1_connected = {wanted}\n"
+            ),
+        );
 
-    let report = run(&fixture, &pads_of(2), Flags::default());
+        for count in [2, 1] {
+            let report = run(&fixture, &pads_of(count), Flags::default());
 
-    assert_eq!(
-        game_plug(&fixture),
-        ["player_1_connected=false"],
-        "{report:?}"
-    );
+            assert_eq!(
+                game_plug(&fixture),
+                [format!("player_1_connected={wanted}")],
+                "{report:?}"
+            );
+            assert!(
+                !report.targets[0]
+                    .changes
+                    .iter()
+                    .any(|change| matches!(change, Change::Unplugged { game: Some(_), .. })),
+                "{report:?}"
+            );
+        }
+    }
 }
 
 #[test]

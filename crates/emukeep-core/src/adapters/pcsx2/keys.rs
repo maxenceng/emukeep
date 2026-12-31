@@ -85,7 +85,6 @@ pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
             let bindings = PADS.flat_map(|n| {
                 BINDINGS
                     .iter()
-                    .chain(&["Type"])
                     .map(move |key| NativeKey::new(CONFIG, Some(&format!("Pad{n}")), key))
             });
             let sources = ["SDL", "SDLControllerEnhancedMode"]

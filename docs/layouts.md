@@ -109,9 +109,7 @@ skipped with a warning, and an `EMUKEEP_PLAYER1` that names no family is left ou
 - With no pad listed, or SDL3 unavailable, PCSX2, DuckStation and RetroArch layouts are still
   written by position; Cemu, Eden, Azahar, Ryubing and Dolphin skip theirs with a warning and the
   rest of the target is written. `emukeep doctor` reports this need under `apply / prune`.
-- A layout owns where its players are plugged in: Dolphin's `SIDevice<n>` and `Source`, and the
-  `Type` of PCSX2 and DuckStation pads. A native entry on one beside the layout is refused: remove
-  the entry. Dolphin keeps another device you set there, such as a GameCube adapter or a real Wii Remote.
+- A native entry on a key the layout writes is refused, except on a [plug key](#a-line-of-your-own-wins).
 - A player whose pad is gone is [unplugged](#a-player-whose-pad-is-gone).
 - A file a layout wrote is read back after saving; if it does not read back as staged, every file of the target is put back.
 - A second `apply` with the same pads changes nothing.
@@ -146,6 +144,24 @@ remote.
 Ryubing's item holds the player's own settings, such as its deadzones. They are not kept: the
 player gets a new item when the pad is back.
 
+### A line of your own wins
+
+A *plug key* says whether a game sees a controller for a player: Dolphin's `SIDevice<n>` and
+`Source`, and the `Type` of a PCSX2 or DuckStation pad. A native entry may set one beside a layout. Then
+`apply` writes your value, and the layout neither plugs that player in nor unplugs them. It still
+writes the player's buttons.
+
+```toml
+# emulators/dolphin.toml: port 2 is a GameCube adapter, whatever pads are connected
+["Dolphin.ini".Core]
+SIDevice1 = 12
+```
+
+This also means that `SIDevice1 = 6` keeps player 2 plugged in when the pad is gone, and games may
+wait for it. `emukeep pads` then counts the missing pad as a failure, as for any player who is plugged in.
+In PCSX2 and DuckStation the value is used in the input profile of a game with a layout of its own too. In
+Eden, a game's own `player_N_connected` in the intent wins in that game.
+
 `apply --dry-run` names each player it would unplug, and `apply` each one it did. With `--json`
 this is a change of kind `unplugged`, with `player`, `system` and `game`.
 
@@ -154,9 +170,7 @@ bindings, and does not count that pad as a failure. Cemu's emptied profile and R
 item hold no pad, so there is nothing to list there.
 
 In Eden a player whose A or B has no input of a pad is left too, such as one whose layout puts A on
-an element the pad does not have. A game's own `player_N_connected = true` in the intent does not keep a player whose
-pad is gone plugged in; `false` keeps the player unplugged when the pad is there.
-
+an element the pad does not have. 
 A player `apply` cannot judge, such as one with a key twice in the file, is left as it is with a
 warning, and the rest of the layout is written.
 

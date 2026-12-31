@@ -326,6 +326,9 @@ impl EdenAdapter {
         }
         let absent = player_slot::absent_in_game(plan, SYSTEM, id);
         let (unplugged, not) = player_slot::unplug_each(absent, &self.name, SYSTEM, |slot| {
+            if unplug::is_pinned_in_game(&files.own_pins, slot) {
+                return Ok(false);
+            }
             let settings = self.game_settings_of(install, id, files)?;
             let Some(name) = unplug::game_profile(settings, slot)? else {
                 return Ok(false);
@@ -342,6 +345,7 @@ impl EdenAdapter {
         if selected.is_empty() {
             return Ok(());
         }
+        let pins = files.own_pins.clone();
         let game = self.game_file(install, id, GAME_FILE)?;
         let settings =
             player_slot::settings_with(files, &game, || self.open_game(install, id, GAME_FILE))?;
@@ -353,6 +357,9 @@ impl EdenAdapter {
                 &format!("player_{slot}_profile_name"),
                 Value::String(stem),
             )?;
+            if unplug::is_pinned_in_game(&pins, slot) {
+                continue;
+            }
             if let Err(err) = unplug::plug_in_game(settings, slot) {
                 not_plugged.push(format!(
                     "player {} of {} is not plugged in in game {id}: {err}",

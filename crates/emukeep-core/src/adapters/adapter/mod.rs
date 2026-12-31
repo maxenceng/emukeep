@@ -8,7 +8,7 @@ mod error;
 mod staged;
 
 pub use error::AdapterError;
-pub use staged::{GameFiles, GlobalFiles, Mirrored, OpenFile, Run, Unplugged};
+pub use staged::{GameFiles, GlobalFiles, Mirrored, OpenFile, Pins, Run, Unplugged};
 
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, PadFacts, StagedFile};
 use super::codec::{self, Format};
@@ -620,7 +620,9 @@ pub trait Adapter {
     ///
     /// A player the layout writes is plugged in. One no pad fills ([`LayoutPlan::absent`]) is
     /// unplugged when the target would still give a game a controller for them and they are set to
-    /// a pad alone, and is then named in [`GlobalFiles::unplugged`]; any other is left as it is.
+    /// a pad alone, and is then named in [`GlobalFiles::unplugged`]; any other is left as it is. A native entry on
+    /// where a player is plugged in ([`GlobalFiles::pins`]) wins: that player is neither plugged in
+    /// nor unplugged.
     fn stage_layout(
         &self,
         _install: &Install,

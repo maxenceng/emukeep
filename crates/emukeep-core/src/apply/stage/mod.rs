@@ -6,7 +6,7 @@ use super::layouts::{self, Layouts, Planned};
 use super::placements::{self, Placement};
 use super::{Change, games, global};
 use crate::adapters::display::ProfileEntries;
-use crate::adapters::{Adapter, GameFiles, Install, OpenFile, PlacedFolder, stage_global};
+use crate::adapters::{Adapter, GameFiles, Install, OpenFile, Pins, PlacedFolder, stage_global};
 use crate::display::Matched;
 use crate::intent::{Intent, NativeEntry, NativeKey, Scope};
 
@@ -191,7 +191,8 @@ pub(super) fn stage(
         let before_own = layouts::texts(own.iter());
         let (own, laid_out, mut unplugged) = match &plan {
             Some(plan) => {
-                let found = layouts::stage_global(adapter, &install, plan, own)?;
+                let found =
+                    layouts::stage_global(adapter, &install, plan, own, Pins::of(&entries))?;
                 let warnings = found
                     .warnings
                     .into_iter()
@@ -244,6 +245,11 @@ pub(super) fn stage(
                         games.len() - 1
                     }
                 };
+                games[at].1.pins = Pins::of(&entries);
+                games[at].1.own_pins = Pins::of(intent.entries().iter().filter(|entry| {
+                    entry.target == name
+                        && matches!(&entry.scope, Scope::Game { id: game, .. } if *game == id)
+                }));
                 let before = layouts::texts(games[at].1.changed());
                 layouts::stage_game(adapter, &install, &id, plan, &mut games[at].1)?;
                 for path in layouts::written(&before, games[at].1.changed()) {

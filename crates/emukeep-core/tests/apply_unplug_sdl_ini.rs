@@ -250,3 +250,37 @@ fn a_pad_player_with_a_line_a_light_gun_left_is_unplugged() {
         assert_eq!(emulator.kind_of(&fixture, emulator.config, 2), "None");
     }
 }
+
+#[test]
+fn a_type_the_intent_sets_is_left_to_it_in_the_config_and_in_a_games_profile() {
+    for (emulator, file) in [(PCSX2, "PCSX2.ini"), (DUCKSTATION, "settings.ini")] {
+        for kind in [emulator.kind, "None"] {
+            let fixture = emulator.with(&format!(
+                "{}[layout.{}.game.{}]\ncross = \"east\"\ncircle = \"south\"\n",
+                emulator.layout(),
+                emulator.system,
+                emulator.game
+            ));
+            // The profile holds what the layout wrote before the entry was there.
+            run(&fixture, &pads_of(2), Flags::default());
+            run(&fixture, &pads_of(1), Flags::default());
+            fixture.intent_file(
+                &format!("emulators/{}.toml", emulator.name),
+                &format!("[\"{file}\".Pad2]\nType = \"{kind}\"\n"),
+            );
+
+            for count in [1, 2, 1] {
+                let report = run(&fixture, &pads_of(count), Flags::default());
+
+                assert_eq!(emulator.kind_of(&fixture, emulator.config, 2), kind);
+                assert_eq!(emulator.kind_of(&fixture, emulator.profile, 2), kind);
+                assert!(
+                    unplugged(&report.targets[0].changes).is_empty(),
+                    "{report:?}"
+                );
+                let again = run(&fixture, &pads_of(count), Flags::default());
+                assert_eq!(again.targets[0].status, Status::Unchanged, "{again:?}");
+            }
+        }
+    }
+}

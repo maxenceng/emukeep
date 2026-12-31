@@ -266,3 +266,42 @@ fn a_port_that_cannot_be_read_is_a_warning_and_the_bindings_are_written() {
         "{report:?}"
     );
 }
+
+#[test]
+fn a_port_or_remote_the_intent_sets_is_left_to_it_with_two_pads_and_with_one() {
+    for (port, source) in [("6", "1"), ("0", "0"), ("12", "2")] {
+        let fixture = dolphin("[layout.gamecube]\n[layout.wii]\n");
+        fixture.intent_file(
+            "emulators/dolphin.toml",
+            &format!(
+                "[\"Dolphin.ini\".Core]\nSIDevice1 = {port}\n[\"WiimoteNew.ini\".Wiimote2]\nSource = {source}\n"
+            ),
+        );
+
+        for (count, third) in [(1, "0"), (3, "6"), (2, "0"), (1, "0")] {
+            let dry = Flags {
+                dry_run: true,
+                force: false,
+            };
+            for flags in [dry, Flags::default()] {
+                let report = run(&fixture, &pads_of(count), flags);
+                assert!(
+                    !report.targets[0]
+                        .changes
+                        .iter()
+                        .any(|change| matches!(change, Change::Unplugged { player: 2, .. })),
+                    "{report:?}"
+                );
+            }
+            assert_eq!(ports(&fixture)[1].as_deref(), Some(port), "{count} pads");
+            assert_eq!(
+                sources(&fixture)[1].as_deref(),
+                Some(source),
+                "{count} pads"
+            );
+            assert_eq!(ports(&fixture)[2].as_deref().unwrap_or("0"), third);
+            let again = run(&fixture, &pads_of(count), Flags::default());
+            assert_eq!(again.targets[0].status, Status::Unchanged, "{again:?}");
+        }
+    }
+}

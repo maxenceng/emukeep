@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use crate::adapters::codec::Codec;
 use crate::adapters::content::PlacedFolder;
-use crate::intent::{Enabling, NativeEntry};
+use crate::intent::{Enabling, NativeEntry, NativeKey, Setting, Value};
 
 /// What a write of some entries also needs, as [`Adapter::mirror`] says.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -32,6 +32,50 @@ impl Unplugged {
             player: slot + 1,
             system: system.to_owned(),
         }
+    }
+}
+
+/// What the native entries of a run set, by key. A layout reads it where a hand-written entry wins
+/// over it: the keys that say whether a player is plugged in.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Pins(Vec<(NativeKey, Option<Value>)>);
+
+impl Pins {
+    pub fn of<'a>(entries: impl IntoIterator<Item = &'a NativeEntry>) -> Self {
+        Self(
+            entries
+                .into_iter()
+                .map(|entry| {
+                    let value = match &entry.setting {
+                        Setting::Set(value) => Some(value.clone()),
+                        Setting::Unset => None,
+                    };
+                    (entry.key.clone(), value)
+                })
+                .collect(),
+        )
+    }
+
+    /// What an entry sets `key` of `section` of the logical file `file` to: `Some(None)` when one
+    /// says the key must be absent, `None` when no entry names it. Names are compared without
+    /// case, as the emulators read them.
+    pub fn get(&self, file: &str, section: &str, key: &str) -> Option<Option<&Value>> {
+        self.0
+            .iter()
+            .find(|(named, _)| {
+                named.file == file
+                    && named
+                        .section
+                        .as_deref()
+                        .is_some_and(|named| named.eq_ignore_ascii_case(section))
+                    && named.key.eq_ignore_ascii_case(key)
+            })
+            .map(|(_, value)| value.as_ref())
+    }
+
+    /// Whether an entry names the key, whatever it sets.
+    pub fn has(&self, file: &str, section: &str, key: &str) -> bool {
+        self.get(file, section, key).is_some()
     }
 }
 
@@ -82,6 +126,10 @@ pub struct GameFiles {
     /// target: a target whose intent decides a game's whole set re-decides it from these at each
     /// name, since a file placed for the game earlier in the run is staged but not yet decided.
     pub enabled: Vec<Enabling>,
+    /// What the run's entries for every game set.
+    pub pins: Pins,
+    /// What the entries of this game alone set.
+    pub own_pins: Pins,
     /// The players the game's layout unplugged.
     pub unplugged: Vec<Unplugged>,
     /// What was found and the run goes on despite, for a person to read: content placed that the
@@ -104,6 +152,8 @@ impl GameFiles {
             folders: Vec::new(),
             held: Vec::new(),
             enabled: Vec::new(),
+            pins: Pins::default(),
+            own_pins: Pins::default(),
             unplugged: Vec::new(),
             warnings: Vec::new(),
         }
@@ -166,6 +216,8 @@ pub struct GlobalFiles {
     /// Each is named by what the adapter resolved it to, not as the intent spells it: do not
     /// compare it with a name of the intent.
     pub enabled: Vec<Enabling>,
+    /// What the run's entries for every game set.
+    pub pins: Pins,
     /// The players the layouts unplugged.
     pub unplugged: Vec<Unplugged>,
     /// What was found and the run goes on despite, for a person to read.
@@ -180,6 +232,7 @@ impl GlobalFiles {
             folders: Vec::new(),
             held: Vec::new(),
             enabled: Vec::new(),
+            pins: Pins::default(),
             unplugged: Vec::new(),
             warnings: Vec::new(),
         }

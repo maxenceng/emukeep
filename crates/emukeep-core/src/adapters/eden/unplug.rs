@@ -3,10 +3,10 @@
 
 use std::path::Path;
 
-use super::CONFIG;
 use super::layout::BUTTONS;
+use super::{CONFIG, GAME_FILE};
 use crate::adapters::AdapterError;
-use crate::adapters::adapter::{GameFiles, OpenFile};
+use crate::adapters::adapter::{GameFiles, OpenFile, Pins};
 use crate::adapters::codec::{self, Format};
 use crate::adapters::player_slot;
 use crate::intent::{NativeKey, Value};
@@ -22,6 +22,11 @@ pub(super) fn config(file: &mut OpenFile, slot: usize) -> Result<bool, AdapterEr
     let key = format!("player_{slot}_connected");
     player_slot::put(file, "Controls", &key, Value::Boolean(false))?;
     Ok(true)
+}
+
+/// Whether an entry of the game says whether the player in `slot` is plugged in there.
+pub(super) fn is_pinned_in_game(pins: &Pins, slot: usize) -> bool {
+    pins.has(GAME_FILE, "Controls", &format!("player_{slot}_connected"))
 }
 
 /// Unplugs the player in `slot` in a game's file, by removing the key: with a profile and no

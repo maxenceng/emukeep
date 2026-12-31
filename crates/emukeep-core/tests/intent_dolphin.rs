@@ -88,18 +88,18 @@ fn a_native_entry_on_a_binding_a_layout_owns_is_refused_at_load() {
 }
 
 #[test]
-fn a_native_entry_on_where_a_layout_plugs_a_controller_in_is_refused_at_load() {
+fn a_native_entry_on_where_a_layout_plugs_a_controller_in_loads_beside_it() {
     let gamecube = "[layout.gamecube]\na = \"south\"\n";
     let wii = "[layout.wii]\na = \"south\"\n";
     let port = "[\"Dolphin.ini\".Core]\nSIDevice1 = 12\n";
     let source = "[\"WiimoteNew.ini\".Wiimote2]\nSource = 2\n";
+    let binding = "[\"GCPadNew.ini\".GCPad2]\nDevice = \"SDL/0/Pad\"\n";
 
+    assert!(files(gamecube, port).is_ok());
+    assert!(files(wii, source).is_ok());
     assert!(
-        files(gamecube, port).expect_err("refused")[0].contains("written by layout `gamecube`")
+        files(gamecube, binding).expect_err("refused")[0].contains("written by layout `gamecube`")
     );
-    assert!(files(wii, source).expect_err("refused")[0].contains("written by layout `wii`"));
-    assert!(files(wii, port).is_ok());
-    assert!(files(gamecube, source).is_ok());
 }
 
 #[test]

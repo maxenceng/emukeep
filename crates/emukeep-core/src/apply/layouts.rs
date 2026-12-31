@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use super::Change;
 use super::stage::describe;
-use crate::adapters::{Adapter, GameFiles, GlobalFiles, Install, OpenFile, Unplugged};
+use crate::adapters::{Adapter, GameFiles, GlobalFiles, Install, OpenFile, Pins, Unplugged};
 use crate::intent::Intent;
 use crate::layout::LayoutPlan;
 
@@ -99,15 +99,18 @@ pub(super) fn unplugged(unplugged: Vec<Unplugged>, game: Option<&str>) -> Vec<Ch
         .collect()
 }
 
-/// Stages the layouts and hotkeys of `plan` in `own`, the files the entries staged. The reason,
+/// Stages the layouts and hotkeys of `plan` in `own`, the files the entries staged, whose keys and
+/// values are `pins`. The reason,
 /// when the adapter refuses.
 pub(super) fn stage_global(
     adapter: &dyn Adapter,
     install: &Install,
     plan: &LayoutPlan,
     own: Vec<OpenFile>,
+    pins: Pins,
 ) -> Result<LaidOut, String> {
     let mut files = GlobalFiles::new(own);
+    files.pins = pins;
     adapter
         .stage_layout(install, plan, &mut files)
         .map_err(describe)?;

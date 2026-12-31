@@ -4,13 +4,13 @@
 //! fill it with is emptied: a GameCube adapter, a GBA, bongos or a real Wii Remote stay.
 
 use crate::adapters::AdapterError;
-use crate::adapters::adapter::OpenFile;
+use crate::adapters::adapter::{OpenFile, Pins};
 use crate::adapters::bindings::{lines, unquoted};
 use crate::adapters::player_slot;
 use crate::intent::Value;
 
 /// The logical file of the GameCube ports.
-pub(super) const PORTS: &str = "Dolphin.ini";
+const PORTS: &str = "Dolphin.ini";
 
 /// Where one player's controller is plugged in.
 pub(super) struct Socket {
@@ -60,6 +60,11 @@ impl Socket {
             Some(Value::String(text)) => text.trim().parse().ok(),
             Some(_) => None,
         })
+    }
+
+    /// Whether a native entry says what is plugged in, which a layout leaves as it is.
+    pub fn is_pinned(&self, pins: &Pins) -> bool {
+        pins.has(self.file, &self.section, &self.key)
     }
 
     /// Whether nothing is plugged in, as Dolphin reads `file`.
