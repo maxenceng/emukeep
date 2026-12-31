@@ -30,17 +30,23 @@ fn an_enum_name_is_written_as_the_native_value_of_the_installs_version() {
     );
 }
 
+/// Replaces `from`, which must be there, in a file of the fixture home.
+fn replace_in(fixture: &Fixture, file: &str, from: &str, to: &str) {
+    let path = fixture.home.path().join(file);
+    let text = std::fs::read_to_string(&path).expect("read the file");
+    assert!(text.contains(from), "{from} is not in {text}");
+    std::fs::write(&path, text.replace(from, to)).expect("write the file");
+}
+
 /// Dolphin's fixture home with its release set to `version`.
 fn dolphin_at(version: &str, emulator: &str) -> Fixture {
     let fixture = machine("dolphin-native", "dolphin", emulator);
-    let metainfo = fixture
-        .home
-        .path()
-        .join("usr/share/metainfo/org.DolphinEmu.dolphin-emu.metainfo.xml");
-    let text = std::fs::read_to_string(&metainfo).expect("read the metainfo");
-    assert!(text.contains("version=\"2603a\""), "{text}");
-    let text = text.replace("version=\"2603a\"", &format!("version=\"{version}\""));
-    std::fs::write(&metainfo, text).expect("write the metainfo");
+    replace_in(
+        &fixture,
+        "usr/share/metainfo/org.DolphinEmu.dolphin-emu.metainfo.xml",
+        "version=\"2603a\"",
+        &format!("version=\"{version}\""),
+    );
     fixture
 }
 
@@ -110,6 +116,52 @@ fn dolphin_past_the_last_release_read_refuses_a_name_and_skips_the_render_target
         "{plain:?}"
     );
     assert_eq!(after, before.replace("SSAA = False", "SSAA = True"));
+}
+
+/// The README and docs/intent.md name these three emulators, and RetroArch as the one whose
+/// `target` is still written.
+#[test]
+fn a_profiles_aspect_is_refused_past_the_last_release_read_and_a_target_is_not() {
+    let eden = || {
+        let fixture = machine("eden-native", "eden", "");
+        let metainfo = "usr/share/metainfo/dev.eden_emu.eden.metainfo.xml";
+        replace_in(&fixture, metainfo, "v0.2.1", "v0.2.2");
+        fixture
+    };
+    let retroarch = || {
+        let fixture = machine("retroarch-native", "retroarch", "");
+        replace_in(&fixture, "usr/bin/retroarch", "1.22.2", "1.23.0");
+        fixture
+    };
+    let apply = |fixture: &Fixture, wanted: &Wanted| {
+        let matched = wanted.matched();
+        let registry = registry(fixture);
+        run_displayed(fixture, &registry, &[], Flags::default(), Some(&matched))
+    };
+
+    for fixture in [dolphin_at("2701", ""), eden(), retroarch()] {
+        let report = apply(&fixture, &Wanted::nothing().aspect(Aspect::Display));
+        assert_eq!(report.targets[0].status, Status::Refused, "{report:?}");
+        let reason = report.targets[0].reason.as_deref().expect("a reason");
+        assert!(reason.contains("has no translation at version"), "{reason}");
+    }
+
+    for (fixture, skipped) in [
+        (dolphin_at("2701", ""), true),
+        (eden(), true),
+        (retroarch(), false),
+    ] {
+        let report = apply(&fixture, &Wanted::nothing().height(2160));
+        let outcome = &report.targets[0];
+        assert_ne!(outcome.status, Status::Refused, "{report:?}");
+        let warned = outcome
+            .warnings
+            .iter()
+            .any(|w| w.contains("the render target is not written"));
+        assert_eq!(warned, skipped, "{report:?}");
+        let written = format!("{:?}", outcome.changes).to_lowercase();
+        assert_eq!(written.contains("resolution"), !skipped, "{report:?}");
+    }
 }
 
 const DROPPED: &str = "[\"Dolphin.ini\".Core]\nAudioStretch = false\nSkipIPL = true\n";

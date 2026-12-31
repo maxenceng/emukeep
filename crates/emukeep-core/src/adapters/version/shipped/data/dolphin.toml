@@ -6,8 +6,9 @@
 # A range runs from `from` up to, not including, `until`. The newest range of each key ends at
 # 2701, the month after the last release read. That takes in the hotfixes and dev builds of 2612, as
 # a dev build `2612-114` counts as a version of its own month, and leaves out the next release
-# however early it comes: a newer Dolphin is unknown until its source is read and the range
-# extended. Versions before 2407 (`5.0-NNNNN` builds) are not vouched for.
+# however early it comes: a newer release is unknown until its source is read and the range
+# extended. A dev build of 2612 made after that master commit is inside the range unread, taken to
+# hold the same values. Versions before 2407 (`5.0-NNNNN` builds) are not vouched for.
 #
 # Names are the enum's, lower-cased with `_` between words.
 

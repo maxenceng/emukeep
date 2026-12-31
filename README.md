@@ -80,8 +80,9 @@ it again after a reset, and your settings are back.
 - **Settings read for**: the versions whose source was read for the names of values
   (`resolution_setup = "2x"`) and for renamed keys. On a newer version emukeep still writes plain
   values. If your intent has a name it cannot vouch for there, it refuses that emulator and writes
-  none of its settings; on Dolphin, a display profile's `aspect` is such a name too. DuckStation's
-  are taken to hold for newer builds. Azahar 2128.0-alpha1 is newer than its range.
+  none of its settings; on Dolphin, Eden and RetroArch, a display profile's `aspect` is such a name
+  too. DuckStation's are taken to hold for newer builds. Azahar 2128.0-alpha1 is newer than its
+  range.
 - **No settings table**: values are written as you write them.
 
 PPSSPP and PrimeHack have no adapter of their own: your intent says where their files are, as it can
