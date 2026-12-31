@@ -22,9 +22,9 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
   `emukeep update` and rollback.
 - Done: phase 7, import and multi-disc: #58 `merge-discs`, #59 `import` core, #60 Switch, #61
   PS3, #62 PS4 and #63 Wii U.
-- In progress: phase 8, finish. #48 `emukeep prune`, #70 layout refusal, #75 RPCS3
-  and shadPS4 patches, #76 the first run, #138 its check on real emulators and #50 the user docs are
-  done; #151 is a draft.
+- Done: phase 8, finish: #48 `emukeep prune`, #70 layout refusal, #75 RPCS3 and shadPS4 patches,
+  #76 the first run, #138 its check on real emulators, #50 the user docs and #151 the Flatpaks
+  emukeep does not update.
 - In progress: phase 9, what v1 still needs. Its first fixes are done: #140, the `config.yml` a new
   RPCS3 writes, #142, the Dolphin version tables up to 2612, and #154, the Azahar and Ryubing ones up
   to 2128.0-alpha1 and Canary 1.4.18. The rest are drafts, so nothing is ready to start: next in
@@ -89,7 +89,8 @@ scripts and padquit can be deleted.
 - [x] #46 Flatpak candidates
 - [x] #47 `emukeep update` and rollback
 
-**Done when** emu-update.sh and its timer can be deleted. Needs phases 2–3, not 4–5.
+**Done when** emu-update.sh and its timer can be deleted. Needs phases 2–3, not 4–5. One piece is
+left for phase 9: emu-update.sh still updates Eden, so #153 comes before #49 deletes it.
 
 ## Phase 7: import and multi-disc
 
@@ -102,7 +103,7 @@ scripts and padquit can be deleted.
 
 **Done when** emu_import.py, m3u_merge.py and ps3_install_pkgs.sh can be deleted.
 
-## Phase 8: finish
+## Phase 8: finish (done)
 
 - [x] #48 `emukeep prune`
 - [x] #70 refuse layouts for an emulated system no adapter knows
@@ -110,7 +111,7 @@ scripts and padquit can be deleted.
 - [x] #76 open emulators for configuration so their config files exist
 - [x] #50 README support table and user docs
 - [x] #138 script the check on real emulators, on decoy homes
-- [ ] #151 decide what updates ES-DE, Vita3K and the Flatpaks emukeep does not know
+- [x] #151 decide what updates ES-DE, Vita3K and the Flatpaks emukeep does not know
 
 ## Phase 9: every emulator complete, several pads
 
@@ -134,7 +135,8 @@ Controller layouts for the emulators without one:
 The other gaps in the README's emulator table:
 
 - [ ] #152 `check-update` and `update` for RPCS3, shadPS4, PPSSPP and PrimeHack
-- [ ] #153 update Eden, Dolphin and RetroArch when they are not Flatpaks
+- [ ] #153 update Eden, Dolphin and RetroArch when they are not Flatpaks; Eden's AppImage has to be
+  updated by emukeep before #49 retires emu-update.sh
 - [ ] #155 settings tables for Cemu, RPCS3, shadPS4, PPSSPP and PrimeHack
 - [ ] #156 per-game settings and `prune` for RPCS3 and shadPS4
 - [ ] #157 import Switch updates and DLC for Ryubing
