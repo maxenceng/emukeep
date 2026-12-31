@@ -456,8 +456,27 @@ pub fn examine(machine: &Machine<'_>) -> Report {
 
 const INTENT_CHECK: &str = "intent dir";
 
+/// The intent alone, for a command that only reads it and so runs none of the checks; the check
+/// `doctor` reports when it cannot be read.
+pub fn load_intent(
+    intent_flag: Option<&Path>,
+    env: &dyn Fn(&str) -> Option<OsString>,
+    catalog: &dyn TargetCatalog,
+) -> Result<Intent, Box<Check>> {
+    let (check, intent) = read_intent(intent_flag, env, catalog);
+    intent.ok_or_else(|| Box::new(check))
+}
+
 fn check_intent(machine: &Machine<'_>) -> (Check, Option<Intent>) {
-    let dir = match intent::locate(machine.intent_flag, machine.env) {
+    read_intent(machine.intent_flag, machine.env, machine.adapters)
+}
+
+fn read_intent(
+    intent_flag: Option<&Path>,
+    env: &dyn Fn(&str) -> Option<OsString>,
+    catalog: &dyn TargetCatalog,
+) -> (Check, Option<Intent>) {
+    let dir = match intent::locate(intent_flag, env) {
         Ok(dir) => dir,
         Err(err) => {
             let check = Check::new(INTENT_CHECK, Status::Missing, err.to_string())
@@ -465,7 +484,7 @@ fn check_intent(machine: &Machine<'_>) -> (Check, Option<Intent>) {
             return (check, None);
         }
     };
-    match intent::load(&dir.path, machine.adapters) {
+    match intent::load(&dir.path, catalog) {
         Ok(intent) => {
             let check = Check::new(INTENT_CHECK, Status::Ready, dir.path.display().to_string());
             (check, Some(intent))

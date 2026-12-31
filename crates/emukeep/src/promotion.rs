@@ -18,8 +18,8 @@ use emukeep_core::intent::Intent;
 use emukeep_core::notify::SystemNotifier;
 use emukeep_core::systemd::SystemSystemctl;
 use emukeep_core::update::{
-    self, Age, Candidate, Followed, Interrupt, Obtained, Report, Schedule, Store, SystemFlatpak,
-    UpdateMachine, UpdateRequest, UpdateSteps,
+    self, Age, Candidate, Followed, HandledFlatpaks, Interrupt, Obtained, Report, Schedule, Store,
+    SystemFlatpak, UpdateMachine, UpdateRequest, UpdateSteps,
 };
 
 use crate::first_run::Runner;
@@ -278,9 +278,14 @@ impl UpdateSteps for CliSteps<'_> {
         }
     }
 
+    fn handled_flatpaks(&self) -> HandledFlatpaks {
+        update::handled_flatpaks(self.intent, &|name| self.adapter(name))
+    }
+
     fn followed(&self, emulator: &str) -> Result<Followed, String> {
         let mut followed =
-            update::followed(self.intent, emulator, self.adapter(emulator).as_deref())?;
+            update::followed(self.intent, emulator, self.adapter(emulator).as_deref())
+                .map_err(update::Refusal::into_reason)?;
         // What apply would write besides the logical and per-game files: content files and
         // folders. A target that cannot be staged is no update: apply would refuse it after the
         // promotion.

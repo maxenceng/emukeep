@@ -8,7 +8,7 @@ use std::fs;
 use std::path::Path;
 
 use emukeep_core::adapters::Installation;
-use emukeep_core::update::{Flatpak, Lookup, Remote};
+use emukeep_core::update::{Flatpak, InstalledApp, Lookup, Remote};
 
 /// What a checkout writes into the folder it is given.
 pub type Checkout = Box<dyn Fn(&Path)>;
@@ -33,6 +33,8 @@ pub struct FakeFlatpak {
     /// Run after a pull, for a test that is interrupted then.
     pub after_pull: Box<dyn Fn()>,
     pub pulled: Cell<bool>,
+    /// The apps installed, in both installations; `None` when there is no `flatpak`.
+    pub apps: Option<Vec<InstalledApp>>,
 }
 
 impl Default for FakeFlatpak {
@@ -52,6 +54,7 @@ impl Default for FakeFlatpak {
             }),
             after_pull: Box::new(|| {}),
             pulled: Cell::new(false),
+            apps: None,
         }
     }
 }
@@ -83,6 +86,21 @@ impl FakeFlatpak {
 }
 
 impl Flatpak for FakeFlatpak {
+    fn installed_apps(&self, installation: Installation) -> Result<Option<Vec<String>>, String> {
+        self.record("installed_apps", Some(installation), "");
+        // One installation fails and not the other.
+        let step = format!("installed_apps {}", installation.flag());
+        if let Some(why) = self.fails.borrow().get(step.as_str()) {
+            return Err(why.clone());
+        }
+        Ok(self.apps.as_ref().map(|apps| {
+            apps.iter()
+                .filter(|app| app.installation == installation)
+                .map(|app| app.app_ref.clone())
+                .collect()
+        }))
+    }
+
     fn branches(
         &self,
         installation: Installation,

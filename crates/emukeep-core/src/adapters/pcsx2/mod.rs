@@ -101,6 +101,10 @@ impl Adapter for Pcsx2Adapter {
         Some(version::pcsx2())
     }
 
+    fn flatpak_app(&self) -> Option<&'static str> {
+        Some(installs::FLATPAK_ID)
+    }
+
     fn installs(&self) -> Vec<Install> {
         installs::locations(&self.host)
             .iter()

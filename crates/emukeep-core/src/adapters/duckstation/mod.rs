@@ -151,6 +151,10 @@ impl Adapter for DuckstationAdapter {
         Some(version::duckstation())
     }
 
+    fn flatpak_app(&self) -> Option<&'static str> {
+        Some(installs::APP_ID)
+    }
+
     fn installs(&self) -> Vec<Install> {
         installs::locations(&self.host)
             .iter()

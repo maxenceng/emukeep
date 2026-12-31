@@ -384,6 +384,13 @@ pub trait Adapter {
         true
     }
 
+    /// The id of the Flatpak app this target is, for a target emukeep can promote one of:
+    /// `update` keeps that app from being listed as not its own when it cannot tell which install
+    /// it follows.
+    fn flatpak_app(&self) -> Option<&'static str> {
+        None
+    }
+
     /// The install `launch` starts, and so the one an update follows: the first that has a way to
     /// be started, in the order of [`installs`](Self::installs): Ryubing's tarball, an AppImage, a
     /// Flatpak, then a native one.

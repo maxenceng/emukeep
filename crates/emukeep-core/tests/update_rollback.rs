@@ -10,8 +10,8 @@ use std::path::PathBuf;
 use emukeep_core::adapters::Installation;
 use emukeep_core::notify::{Notify, Urgency};
 use emukeep_core::update::{
-    self, Age, Builds, Candidate, Followed, Installed, Obtained, Promotable, Report, Store,
-    UpdateRequest, UpdateSteps,
+    self, Age, Builds, Candidate, Followed, HandledFlatpaks, Installed, Obtained, Promotable,
+    Report, Store, UpdateRequest, UpdateSteps,
 };
 use support::flatpak::FakeFlatpak;
 
@@ -95,6 +95,10 @@ impl UpdateSteps for Rig {
 
     fn running(&self, emulator: &str) -> Option<String> {
         self.running.then(|| format!("{emulator} is running"))
+    }
+
+    fn handled_flatpaks(&self) -> HandledFlatpaks {
+        HandledFlatpaks::default()
     }
 
     fn followed(&self, emulator: &str) -> Result<Followed, String> {
