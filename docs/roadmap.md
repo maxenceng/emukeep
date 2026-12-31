@@ -27,8 +27,9 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
   emukeep does not update.
 - In progress: phase 9, what v1 still needs. Its first fixes are done: #140, the `config.yml` a new
   RPCS3 writes, #142, the Dolphin version tables up to 2612, and #154, the Azahar and Ryubing ones up
-  to 2128.0-alpha1 and Canary 1.4.18. The rest are drafts, so nothing is ready to start: next in
-  reading order is refining #145, player 2 when only one pad is connected.
+  to 2128.0-alpha1 and Canary 1.4.18. So is #145, player 2 when only one pad is connected. The rest
+  are drafts, so nothing is ready to start: next in reading order is refining #146, swapped face
+  buttons on Nintendo-type pads.
 - Next: phase 10, releases. All its tickets are drafts.
 
 **v1 is done when** every supported emulator is feature complete and several pads are managed (#165).
@@ -122,7 +123,7 @@ Fixes (done):
 
 Several pads:
 
-- [ ] #145 unplug player 2 again when only one pad is connected
+- [x] #145 unplug player 2 again when only one pad is connected
 - [ ] #146 swapped face buttons on Nintendo-type pads in emulators that read SDL2
 
 Controller layouts for the emulators without one:
