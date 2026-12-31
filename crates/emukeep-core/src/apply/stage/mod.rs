@@ -32,7 +32,7 @@ pub(super) struct StagedInstall {
     pub expected: Vec<Expected>,
     /// The folders staged to be placed whole that no game owns, such as a Cemu graphic pack.
     pub global_folders: Vec<PlacedFolder>,
-    /// The content placed or enabled, which the settings keys do not say.
+    /// The content placed or enabled and the players unplugged, which the settings keys do not say.
     pub content: Vec<Change>,
     /// The files the layouts and hotkeys wrote, whole or in part: each is read back as the text
     /// that was saved, as a layout has no key list to read back.

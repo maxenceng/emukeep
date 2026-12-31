@@ -4,9 +4,7 @@
 use super::mapping::{self, Raw};
 use super::unplug;
 use super::{CONFIG, EdenAdapter, GAME_FILE};
-use crate::adapters::adapter::{
-    Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile, Unplugged,
-};
+use crate::adapters::adapter::{Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile};
 use crate::adapters::codec::Format;
 use crate::adapters::player_slot::{self, PlayerSlot};
 use crate::intent::Value;
@@ -229,17 +227,16 @@ impl EdenAdapter {
         if wants {
             player_slot::put(config, "Controls", "mouse_panning", Value::Boolean(mouse))?;
         }
-        let mut unplugged = Vec::new();
-        for &slot in player_slot::absent(plan, SYSTEM) {
-            if unplug::config(config, slot)? {
-                unplugged.push(Unplugged::new(slot, SYSTEM));
-            }
-        }
+        let absent = player_slot::absent(plan, SYSTEM);
+        let (unplugged, not) = player_slot::unplug_each(absent, &self.name, SYSTEM, |slot| {
+            unplug::config(config, slot)
+        });
         if let Some(combo) = quit {
             let warning = self.quit_shortcut(config, &players, combo)?;
             files.warnings.extend(warning);
         }
         files.unplugged.extend(unplugged);
+        files.warnings.extend(not);
         Ok(())
     }
 
@@ -327,17 +324,21 @@ impl EdenAdapter {
                 .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
             selected.push((player.slot, stem));
         }
-        for &slot in player_slot::absent_in_game(plan, SYSTEM, id) {
+        let absent = player_slot::absent_in_game(plan, SYSTEM, id);
+        let (unplugged, not) = player_slot::unplug_each(absent, &self.name, SYSTEM, |slot| {
             let settings = self.game_settings_of(install, id, files)?;
             let Some(name) = unplug::game_profile(settings, slot)? else {
-                continue;
+                return Ok(false);
             };
             let path = profile_path.with_file_name(format!("{name}.ini"));
-            if unplug::binds_a_pad_in(&self.name, files, &path)? {
-                unplug::set_off(self.game_settings_of(install, id, files)?, slot)?;
-                files.unplugged.push(Unplugged::new(slot, SYSTEM));
+            if !unplug::binds_a_pad_in(&self.name, files, &path)? {
+                return Ok(false);
             }
-        }
+            unplug::unplug_in_game(self.game_settings_of(install, id, files)?, slot)?;
+            Ok(true)
+        });
+        files.unplugged.extend(unplugged);
+        files.warnings.extend(not);
         if selected.is_empty() {
             return Ok(());
         }
@@ -351,6 +352,7 @@ impl EdenAdapter {
                 &format!("player_{slot}_profile_name"),
                 Value::String(stem),
             )?;
+            unplug::plug_in_game(settings, slot)?;
         }
         Ok(())
     }

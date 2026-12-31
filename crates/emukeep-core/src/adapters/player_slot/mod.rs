@@ -10,7 +10,7 @@ use std::path::Path;
 pub(super) use source::{Axis, Source, Stick};
 
 use super::AdapterError;
-use super::adapter::{Adapter, GameFiles, GlobalFiles, Install, OpenFile, read_file};
+use super::adapter::{Adapter, GameFiles, GlobalFiles, Install, OpenFile, Unplugged, read_file};
 use super::bindings::PadFacts;
 use super::codec::{self, Format};
 use crate::intent::{NativeKey, Value};
@@ -81,6 +81,30 @@ pub(super) fn absent_in_game<'a>(plan: &'a LayoutPlan, system: &str, id: &str) -
         .iter()
         .any(|player| player.game_layout(system, id).is_some());
     if own { &plan.absent } else { &[] }
+}
+
+/// Unplugs each of `slots` of `system` with `unplug`, which says whether it did. Returns the
+/// players unplugged, and a warning for each that could not be judged: an absent player's own
+/// state never keeps the players who have a pad from being written.
+pub(super) fn unplug_each(
+    slots: &[usize],
+    target: &str,
+    system: &str,
+    mut unplug: impl FnMut(usize) -> Result<bool, AdapterError>,
+) -> (Vec<Unplugged>, Vec<String>) {
+    let mut unplugged = Vec::new();
+    let mut warnings = Vec::new();
+    for &slot in slots {
+        match unplug(slot) {
+            Ok(true) => unplugged.push(Unplugged::new(slot, system)),
+            Ok(false) => {}
+            Err(err) => warnings.push(format!(
+                "player {} of {target} is not unplugged: {err}",
+                slot + 1
+            )),
+        }
+    }
+    (unplugged, warnings)
 }
 
 /// The file at `path` among `files`, opened from the disk and added when the run has not staged

@@ -203,9 +203,34 @@ fn the_input_profile_of_a_game_with_a_layout_of_its_own_is_unplugged_too() {
         let report = run(&fixture, &pads_of(1), Flags::default());
 
         assert_eq!(emulator.kind_of(&fixture, emulator.profile, 2), "None");
+        run(&fixture, &pads_of(2), Flags::default());
+        assert_eq!(
+            emulator.kind_of(&fixture, emulator.profile, 2),
+            emulator.kind
+        );
         assert!(
             unplugged(&report.targets[0].changes).contains(&(2, Some(emulator.game.to_owned()))),
             "{report:?}"
         );
+    }
+}
+
+#[test]
+fn a_light_gun_on_the_mouse_is_left_with_the_lines_of_the_pad_that_was_there() {
+    for (emulator, kind) in [(PCSX2, "Guitar"), (DUCKSTATION, "GunCon")] {
+        let fixture = emulator.with(&emulator.layout());
+        run(&fixture, &pads_of(2), Flags::default());
+        let text = fixture.home.read(emulator.config);
+        let gun = text.replacen(
+            &format!("[Pad2]\nType = {}\n", emulator.kind),
+            &format!("[Pad2]\nType = {kind}\nTrigger = Pointer-0/LeftButton\n"),
+            1,
+        );
+        assert_ne!(gun, text);
+        std::fs::write(fixture.home.path().join(emulator.config), &gun).expect("write");
+
+        run(&fixture, &pads_of(1), Flags::default());
+
+        assert_eq!(fixture.home.read(emulator.config), gun);
     }
 }

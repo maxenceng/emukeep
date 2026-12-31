@@ -19,23 +19,40 @@ pub(super) fn config(file: &mut OpenFile, slot: usize) -> Result<bool, AdapterEr
     if connected != Some(Value::Boolean(true)) || !binds_a_pad(file, &format!("player_{slot}_"))? {
         return Ok(false);
     }
-    set_off(file, slot)?;
+    let key = format!("player_{slot}_connected");
+    player_slot::put(file, "Controls", &key, Value::Boolean(false))?;
     Ok(true)
 }
 
-/// Writes the player in `slot` as unplugged.
-pub(super) fn set_off(file: &mut OpenFile, slot: usize) -> Result<(), AdapterError> {
+/// Unplugs the player in `slot` in a game's file, by removing the key: with a profile and no
+/// `connected`, Eden reads a player above the first as unplugged. A `false` kept in the file is
+/// then one the person or the intent set, which [`plug_in_game`] leaves.
+pub(super) fn unplug_in_game(file: &mut OpenFile, slot: usize) -> Result<(), AdapterError> {
+    player_slot::remove(file, "Controls", &format!("player_{slot}_connected"))
+}
+
+/// Plugs the player in `slot` in, in a game's file that selects a profile for them, where Eden
+/// does not take it from `qt-config.ini`. A file that sets it already is left.
+pub(super) fn plug_in_game(file: &mut OpenFile, slot: usize) -> Result<(), AdapterError> {
     let key = format!("player_{slot}_connected");
-    player_slot::put(file, "Controls", &key, Value::Boolean(false))
+    if slot == 0 || held_in_game(file, &key)?.is_some() {
+        return Ok(());
+    }
+    player_slot::put(file, "Controls", &key, Value::Boolean(true))
+}
+
+/// The value of `key` in a game's file, read as Eden reads a player's keys, which carry no
+/// `use_global`.
+fn held_in_game(file: &OpenFile, key: &str) -> Result<Option<Value>, AdapterError> {
+    let codec = codec::open(Format::QtIni, CONFIG, file.codec.render())?;
+    Ok(codec.get(&NativeKey::new(CONFIG, Some("Controls"), key))?)
 }
 
 /// The input profile the player in `slot` selects in a game's file that says it is plugged in.
 /// Eden reads a game's `connected` only for a player with a profile; the others it takes from
 /// `qt-config.ini`.
 pub(super) fn game_profile(file: &OpenFile, slot: usize) -> Result<Option<String>, AdapterError> {
-    // Read as Eden reads a player's keys, which carry no `use_global`.
-    let codec = codec::open(Format::QtIni, CONFIG, file.codec.render())?;
-    let get = |key: &str| codec.get(&NativeKey::new(CONFIG, Some("Controls"), key));
+    let get = |key: &str| held_in_game(file, key);
     if get(&format!("player_{slot}_connected"))? != Some(Value::Boolean(true)) {
         return Ok(None);
     }
@@ -86,22 +103,23 @@ const KEYBOARD_DEFAULTS: [(&str, u32); 17] = [
 const STICK_DEFAULTS: [(&str, [u32; 4]); 2] =
     [("lstick", [87, 83, 65, 68]), ("rstick", [73, 75, 74, 76])];
 
-/// Whether the player is set to a pad and to nothing else: a button or stick the layout writes is
-/// a pad's and none is another device's. A key at Eden's keyboard default does not count: the
-/// layout leaves it on a button the pad has no element for, and Eden saves it as a value of the
-/// player's own (`\default=false`), so it says nothing of what the person set. Neither do the
-/// keys the layout never writes.
+/// The buttons every pad has. One of them on its keyboard default is a keyboard player's.
+const ON_EVERY_PAD: [&str; 2] = ["button_a", "button_b"];
+
+/// Whether the player is set to a pad and to nothing else: A and B are a pad's, and no button or
+/// stick the layout writes is another device's. Any other key at Eden's keyboard default does not
+/// count: the layout leaves it on a button the pad has no element for, and Eden saves it as a
+/// value of the player's own (`\default=false`), so it says nothing of what the person set.
+/// Neither do the keys the layout never writes.
 fn binds_a_pad(file: &OpenFile, prefix: &str) -> Result<bool, AdapterError> {
     let keys = BUTTONS
         .iter()
         .map(|(_, key)| *key)
         .chain(["lstick", "rstick"]);
-    let mut pad = false;
+    let mut on_a_pad = Vec::new();
     for key in keys {
         match held(file, &format!("{prefix}{key}"))? {
-            Some(Value::String(pack)) if pack.split(',').any(|part| part == "engine:sdl") => {
-                pad = true;
-            }
+            Some(Value::String(pack)) if is_a_pads(&pack) => on_a_pad.push(key),
             Some(Value::String(pack))
                 if pack.contains("engine:") && !is_keyboard_default(key, &pack) =>
             {
@@ -110,7 +128,19 @@ fn binds_a_pad(file: &OpenFile, prefix: &str) -> Result<bool, AdapterError> {
             _ => {}
         }
     }
-    Ok(pad)
+    Ok(ON_EVERY_PAD.iter().all(|key| on_a_pad.contains(key)))
+}
+
+/// Whether `pack` reads a pad: an input of one, or a stick made of a pad's buttons.
+fn is_a_pads(pack: &str) -> bool {
+    let parts: Vec<&str> = pack.split(',').collect();
+    parts.contains(&"engine:sdl")
+        || (parts.contains(&"engine:analog_from_button")
+            && ["up:", "down:", "left:", "right:"].iter().all(|direction| {
+                parts
+                    .iter()
+                    .any(|part| part.starts_with(direction) && part.contains("engine$0sdl"))
+            }))
 }
 
 /// Whether `pack` is what Eden itself puts on `key` when nothing was set.

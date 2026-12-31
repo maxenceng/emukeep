@@ -246,3 +246,23 @@ fn an_apply_that_only_unplugs_tells_dolphin_ini_as_a_file_to_back_up() {
         "{writes:?}"
     );
 }
+
+#[test]
+fn a_port_that_cannot_be_read_is_a_warning_and_the_bindings_are_written() {
+    let fixture = dolphin("[layout.gamecube]\na = \"west\"\n");
+    let text = fixture.home.read(MAIN);
+    let twice = text.replacen("[Core]\n", "[Core]\nSIDevice0 = 6\nSIDevice0 = 6\n", 1);
+    assert_ne!(twice, text);
+    std::fs::write(fixture.home.path().join(MAIN), twice).expect("write");
+
+    let report = run(&fixture, &pads_of(1), Flags::default());
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    assert!(
+        report.targets[0]
+            .warnings
+            .iter()
+            .any(|warning| warning.starts_with("player 1 of dolphin is not plugged in: ")),
+        "{report:?}"
+    );
+}

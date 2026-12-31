@@ -1,11 +1,8 @@
 //! PCSX2's controller layout: the bindings of `[PadN]`, the `[Hotkeys]`, and the input profile a
 //! game with a layout of its own selects.
 
-use super::keys::BINDINGS;
 use super::{CONFIG, GAME_FILE, Pcsx2Adapter};
-use crate::adapters::adapter::{
-    Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile, Unplugged,
-};
+use crate::adapters::adapter::{Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile};
 use crate::adapters::codec::Format;
 use crate::adapters::player_slot;
 use crate::adapters::player_slot::sdl_ini::{self, PadKind};
@@ -72,13 +69,11 @@ impl Pcsx2Adapter {
                 .is_some_and(|layout| layout.keep_keyboard);
             sdl_ini::hotkeys(config, first, set, keep, &KIND)?;
         }
-        let mut unplugged = Vec::new();
-        for &slot in player_slot::absent(plan, SYSTEM) {
-            if unplug(config, slot, BINDINGS)? {
-                unplugged.push(Unplugged::new(slot, SYSTEM));
-            }
-        }
+        let absent = player_slot::absent(plan, SYSTEM);
+        let (unplugged, not) =
+            player_slot::unplug_each(absent, &self.name, SYSTEM, |slot| unplug(config, slot));
         files.unplugged.extend(unplugged);
+        files.warnings.extend(not);
         Ok(())
     }
 
@@ -122,13 +117,11 @@ impl Pcsx2Adapter {
                 .is_some_and(|layout| layout.keep_keyboard);
             sdl_ini::hotkeys(profile, first, set, keep, &KIND)?;
         }
-        let mut unplugged = Vec::new();
-        for &slot in player_slot::absent_in_game(plan, SYSTEM, id) {
-            if unplug(profile, slot, BINDINGS)? {
-                unplugged.push(Unplugged::new(slot, SYSTEM));
-            }
-        }
+        let absent = player_slot::absent_in_game(plan, SYSTEM, id);
+        let (unplugged, not) =
+            player_slot::unplug_each(absent, &self.name, SYSTEM, |slot| unplug(profile, slot));
         files.unplugged.extend(unplugged);
+        files.warnings.extend(not);
         let game = self.game_file(install, id, GAME_FILE)?;
         let settings = player_slot::beside(files, &self.name, GAME_FILE, &game, Format::Ini)?;
         player_slot::put(settings, "EmuCore", "InputProfileName", Value::String(name))?;

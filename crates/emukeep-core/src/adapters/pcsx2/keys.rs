@@ -10,7 +10,7 @@ use super::{CONFIG, GAME_FILE};
 
 /// The binding keys of a pad section `[PadN]`, as `PCSX2.ini` holds them for a DualShock 2
 /// (`PadDualshock2.cpp`, `s_bindings`): the buttons, the sticks and the two motors.
-pub(super) const BINDINGS: &[&str] = &[
+const BINDINGS: &[&str] = &[
     "Up",
     "Right",
     "Down",

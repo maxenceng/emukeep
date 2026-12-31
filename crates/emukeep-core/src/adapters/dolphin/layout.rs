@@ -6,9 +6,7 @@ use std::path::{Path, PathBuf};
 use super::DolphinAdapter;
 use super::keys::GAME_FILE;
 use super::plugging::{self, Socket};
-use crate::adapters::adapter::{
-    Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile, Unplugged,
-};
+use crate::adapters::adapter::{Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile};
 use crate::adapters::codec::Format;
 use crate::adapters::player_slot::{self, Axis, PlayerSlot, Source, Stick};
 use crate::intent::Value;
@@ -372,19 +370,30 @@ impl DolphinAdapter {
                 let name = format!("{}{}", system.section, player.slot + 1);
                 section(file, system, &name, &device, layout)?;
                 let socket = (system.socket)(player.slot);
-                socket.plug(self.ini(install, files, socket.file)?)?;
-            }
-            for &slot in player_slot::absent(plan, system.name) {
-                let path = self.logical(install, system.file)?;
-                let file = player_slot::own(files, &self.name, system.file, &path, Format::Ini)?;
-                if !plugging::set_to_a_pad(file, &format!("{}{}", system.section, slot + 1)) {
-                    continue;
+                // The bindings are of use without it: the player can be plugged in in Dolphin.
+                if let Err(err) = self
+                    .ini(install, files, socket.file)
+                    .and_then(|file| socket.plug(file))
+                {
+                    files.warnings.push(format!(
+                        "player {} of {} is not plugged in: {err}",
+                        player.slot + 1,
+                        self.name
+                    ));
                 }
-                let socket = (system.socket)(slot);
-                if socket.unplug(self.ini(install, files, socket.file)?)? {
-                    files.unplugged.push(Unplugged::new(slot, system.name));
-                }
             }
+            let absent = player_slot::absent(plan, system.name);
+            let (unplugged, not) =
+                player_slot::unplug_each(absent, &self.name, system.name, |slot| {
+                    let file = self.ini(install, files, system.file)?;
+                    if !plugging::set_to_a_pad(file, &format!("{}{}", system.section, slot + 1)) {
+                        return Ok(false);
+                    }
+                    let socket = (system.socket)(slot);
+                    socket.unplug(self.ini(install, files, socket.file)?)
+                });
+            files.unplugged.extend(unplugged);
+            files.warnings.extend(not);
         }
         if let (Some(set), Some(first)) = (plan.hotkeys.as_ref(), players.first())
             && let Some(device) = device(first, &plan.connected)

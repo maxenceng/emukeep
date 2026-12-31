@@ -3,9 +3,7 @@
 //! own.
 
 use super::{CONFIG, RyubingAdapter, unplug};
-use crate::adapters::adapter::{
-    Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile, Unplugged,
-};
+use crate::adapters::adapter::{Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile};
 use crate::adapters::bindings::ControllerIdForm;
 use crate::adapters::codec::Format;
 use crate::adapters::player_slot::{self, PlayerSlot, Source, Stick};
@@ -339,12 +337,11 @@ impl RyubingAdapter {
                 ));
             }
         }
-        let mut unplugged = Vec::new();
-        for &slot in player_slot::absent(plan, SYSTEM) {
-            if unplug::player(file, slot)? {
-                unplugged.push(Unplugged::new(slot, SYSTEM));
-            }
-        }
+        let absent = player_slot::absent(plan, SYSTEM);
+        let (unplugged, not) = player_slot::unplug_each(absent, &self.name, SYSTEM, |slot| {
+            unplug::player(file, slot)
+        });
+        warnings.extend(not);
         files.unplugged.extend(unplugged);
         files.warnings.extend(warnings);
         Ok(())
@@ -381,12 +378,11 @@ impl RyubingAdapter {
                 ));
             }
         }
-        let mut unplugged = Vec::new();
-        for &slot in player_slot::absent_in_game(plan, SYSTEM, id) {
-            if unplug::player(file, slot)? {
-                unplugged.push(Unplugged::new(slot, SYSTEM));
-            }
-        }
+        let absent = player_slot::absent_in_game(plan, SYSTEM, id);
+        let (unplugged, not) = player_slot::unplug_each(absent, &self.name, SYSTEM, |slot| {
+            unplug::player(file, slot)
+        });
+        warnings.extend(not);
         files.unplugged.extend(unplugged);
         files.warnings.extend(warnings);
         Ok(())

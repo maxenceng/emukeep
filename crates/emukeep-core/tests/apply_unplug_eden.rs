@@ -231,23 +231,24 @@ fn a_dry_run_names_the_player_it_would_unplug_and_a_run_the_one_it_did() {
 const GAME: &str = ".config/eden/custom/01007300020FA000.ini";
 const GAME_LAYOUT: &str = "[layout.switch]\n[layout.switch.game.01007300020FA000]\na = \"south\"\n";
 
+/// The lines of the game's file that say whether player 2 is plugged in.
+fn game_plug(fixture: &Fixture) -> Vec<String> {
+    let text = fixture.home.read(GAME);
+    text.lines()
+        .filter(|line| line.starts_with("player_1_connected="))
+        .map(str::to_owned)
+        .collect()
+}
+
 #[test]
-fn a_player_a_game_of_its_own_layout_plugs_in_is_unplugged_there_too() {
+fn a_player_a_game_of_its_own_layout_plugs_in_is_unplugged_there_too_and_back_with_the_pad() {
     let fixture = eden(GAME_LAYOUT);
     run(&fixture, &pads_of(2), Flags::default());
-    let path = fixture.home.path().join(GAME);
-    let connected = "player_1_connected\\default=false\nplayer_1_connected=true\n";
-    let text =
-        fixture
-            .home
-            .read(GAME)
-            .replacen("[Controls]\n", &format!("[Controls]\n{connected}"), 1);
-    std::fs::write(path, text).expect("write the game file");
+    assert_eq!(game_plug(&fixture), ["player_1_connected=true"]);
 
     let report = run(&fixture, &pads_of(1), Flags::default());
 
-    let game = fixture.home.read(GAME);
-    assert!(game.contains("player_1_connected=false\n"), "{game}");
+    assert!(game_plug(&fixture).is_empty(), "{:?}", game_plug(&fixture));
     assert!(
         report.targets[0].changes.contains(&Change::Unplugged {
             player: 2,
@@ -258,6 +259,120 @@ fn a_player_a_game_of_its_own_layout_plugs_in_is_unplugged_there_too() {
     );
     let again = run(&fixture, &pads_of(1), Flags::default());
     assert_eq!(again.targets[0].status, Status::Unchanged, "{again:?}");
+    run(&fixture, &pads_of(2), Flags::default());
+    assert_eq!(game_plug(&fixture), ["player_1_connected=true"]);
+    let again = run(&fixture, &pads_of(2), Flags::default());
+    assert_eq!(again.targets[0].status, Status::Unchanged, "{again:?}");
+}
+
+#[test]
+fn a_game_file_as_eden_saves_an_unplugged_player_is_plugged_in_once() {
+    let fixture = eden(GAME_LAYOUT);
+    run(&fixture, &pads_of(2), Flags::default());
+    let text: String = fixture
+        .home
+        .read(GAME)
+        .lines()
+        .filter(|line| !line.starts_with("player_1_connected"))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    let saved = "[Controls]\nplayer_1_connected\\default=true\nplayer_1_connected=false\n";
+    std::fs::write(
+        fixture.home.path().join(GAME),
+        text.replacen("[Controls]\n", saved, 1),
+    )
+    .expect("write the game file");
+
+    run(&fixture, &pads_of(2), Flags::default());
+
+    assert_eq!(game_plug(&fixture), ["player_1_connected=true"]);
+}
+
+#[test]
+fn a_player_the_intent_unplugs_in_a_game_stays_unplugged_there() {
+    let fixture = eden(GAME_LAYOUT);
+    run(&fixture, &pads_of(2), Flags::default());
+    fixture.intent_file(
+        "emulators/eden.toml",
+        "[game.01007300020FA000.\"custom.ini\".Controls]\nplayer_1_connected = false\n",
+    );
+
+    let report = run(&fixture, &pads_of(2), Flags::default());
+
+    assert_eq!(
+        game_plug(&fixture),
+        ["player_1_connected=false"],
+        "{report:?}"
+    );
+}
+
+#[test]
+fn a_keyboard_player_on_edens_own_keys_with_one_stick_on_a_pad_is_left() {
+    let fixture = eden("[layout.switch]\n");
+    run(&fixture, &pads_of(2), Flags::default());
+    set_key(
+        &fixture,
+        "player_1_button_a",
+        "\"engine:keyboard,code:67,toggle:0\"",
+    );
+    let before = fixture.home.read(CONFIG);
+
+    run(&fixture, &pads_of(1), Flags::default());
+
+    assert_eq!(fixture.home.read(CONFIG), before);
+}
+
+#[test]
+fn a_stick_made_of_a_pads_buttons_is_the_pads() {
+    let fixture = eden("[layout.switch]\n");
+    run(&fixture, &pads_of(2), Flags::default());
+    let of = |direction: &str, button: u8| {
+        format!(
+            "{direction}:engine$0sdl$1port$01$1guid$0050000004c050000cc09000000006800$1button$0{button}"
+        )
+    };
+    let stick = [
+        of("up", 11),
+        of("down", 12),
+        of("left", 13),
+        of("right", 14),
+    ]
+    .join(",");
+    set_key(
+        &fixture,
+        "player_1_lstick",
+        &format!("\"engine:analog_from_button,{stick},modifier_scale:0.500000\""),
+    );
+
+    run(&fixture, &pads_of(1), Flags::default());
+
+    assert!(has(&fixture, "player_1_connected=false"));
+}
+
+#[test]
+fn an_absent_player_that_cannot_be_read_is_a_warning_and_the_others_are_written() {
+    let fixture = eden("[layout.switch]\n");
+    run(&fixture, &pads_of(3), Flags::default());
+    let text = fixture.home.read(CONFIG);
+    let twice = "[Controls]\nplayer_1_button_a=1\n";
+    std::fs::write(
+        fixture.home.path().join(CONFIG),
+        text.replacen("[Controls]\n", twice, 1),
+    )
+    .expect("write the config");
+
+    let report = run(&fixture, &pads_of(1), Flags::default());
+
+    assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+    assert!(has(&fixture, "player_1_connected=true"));
+    assert!(has(&fixture, "player_2_connected=false"));
+    assert!(
+        report.targets[0]
+            .warnings
+            .iter()
+            .any(|warning| warning.starts_with("player 2 of eden is not unplugged: ")),
+        "{report:?}"
+    );
 }
 
 /// Each binding of a player in the files of `adapter`'s install: the file's name, the player from

@@ -5,9 +5,7 @@
 use std::path::PathBuf;
 
 use super::{CemuAdapter, GAME_FILE, installs, unplug};
-use crate::adapters::adapter::{
-    Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile, Unplugged,
-};
+use crate::adapters::adapter::{Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile};
 use crate::adapters::codec::{self, Format};
 use crate::adapters::player_slot::{self, Axis, PlayerSlot, Source};
 use crate::intent::Value;
@@ -313,21 +311,15 @@ impl CemuAdapter {
                 ));
             }
         }
-        for &slot in player_slot::absent(plan, SYSTEM) {
+        // A profile that cannot be read stays as it is: only its own player is concerned.
+        let absent = player_slot::absent(plan, SYSTEM);
+        let (unplugged, not) = player_slot::unplug_each(absent, &self.name, SYSTEM, |slot| {
             let path = self.profile_path(install, &format!("controller{slot}"))?;
-            // A profile that cannot be read stays as it is: only its own player is concerned.
-            match player_slot::own(files, &self.name, "controllerProfiles", &path, Format::Xml)
+            player_slot::own(files, &self.name, "controllerProfiles", &path, Format::Xml)
                 .and_then(unplug::profile)
-            {
-                Ok(true) => files.unplugged.push(Unplugged::new(slot, SYSTEM)),
-                Ok(false) => {}
-                Err(err) => files.warnings.push(format!(
-                    "player {} of {} is not unplugged: {err}",
-                    slot + 1,
-                    self.name
-                )),
-            }
-        }
+        });
+        files.unplugged.extend(unplugged);
+        files.warnings.extend(not);
         Ok(())
     }
 
@@ -352,18 +344,22 @@ impl CemuAdapter {
             }
         }
         let game = self.game_file(install, id, GAME_FILE)?;
-        for &slot in player_slot::absent_in_game(plan, SYSTEM, id) {
+        let absent = player_slot::absent_in_game(plan, SYSTEM, id);
+        let (unplugged, not) = player_slot::unplug_each(absent, &self.name, SYSTEM, |slot| {
             let settings = player_slot::settings_with(files, &game, || {
                 self.open_game(install, id, GAME_FILE)
             })?;
             let key = format!("controller{}", slot + 1);
             let at = player_slot::key_of(settings, Some("Controller"), &key);
             // Only emukeep's own profile for the slot, which would plug the player back in.
-            if settings.codec.get(&at)? == Some(Value::String(profile_name(id, slot))) {
+            let ours = settings.codec.get(&at)? == Some(Value::String(profile_name(id, slot)));
+            if ours {
                 settings.codec.unset(&at)?;
-                files.unplugged.push(Unplugged::new(slot, SYSTEM));
             }
-        }
+            Ok(ours)
+        });
+        files.unplugged.extend(unplugged);
+        files.warnings.extend(not);
         if selected.is_empty() {
             return Ok(());
         }

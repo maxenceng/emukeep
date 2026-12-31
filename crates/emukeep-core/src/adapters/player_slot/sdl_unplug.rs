@@ -5,20 +5,14 @@
 use super as player_slot;
 use crate::adapters::AdapterError;
 use crate::adapters::adapter::OpenFile;
+use crate::adapters::bindings::lines;
 use crate::intent::Value;
 
 const NONE: &str = "None";
 
-/// The macro buttons both emulators have, which bind like a button.
-const MACROS: std::ops::RangeInclusive<u8> = 1..=16;
-
-/// Unplugs the player in `slot`, when the pad section has a controller and every one of its
-/// `bindings` that is set, at least one of them, is an SDL pad's. Whether it was.
-pub(in crate::adapters) fn unplug(
-    file: &mut OpenFile,
-    slot: usize,
-    bindings: &[&str],
-) -> Result<bool, AdapterError> {
+/// Unplugs the player in `slot`, when the pad section has a controller and is set to an SDL pad
+/// alone. Whether it was.
+pub(in crate::adapters) fn unplug(file: &mut OpenFile, slot: usize) -> Result<bool, AdapterError> {
     let section = format!("Pad{}", slot + 1);
     let kind = file
         .codec
@@ -27,28 +21,30 @@ pub(in crate::adapters) fn unplug(
         Some(Value::String(kind)) if kind != NONE => {}
         _ => return Ok(false),
     }
-    let macros = MACROS.map(|n| format!("Macro{n}"));
-    let keys = bindings.iter().copied().map(str::to_owned).chain(macros);
+    if !is_a_pads(file.codec.render(), &section) {
+        return Ok(false);
+    }
+    player_slot::put(file, &section, "Type", Value::String(NONE.to_owned()))?;
+    Ok(true)
+}
+
+/// Whether `section` binds an SDL pad and no other device. Every key counts, whatever its name: a
+/// light gun or a mouse has bindings of its own, and choosing one in the emulator keeps the lines
+/// of the pad that was there. A binding is `<device>/<input>`, several of them in a chord joined
+/// with `&`; a path has a `/` too and leaves the player alone.
+fn is_a_pads(text: &str, section: &str) -> bool {
     let mut bound = false;
-    for key in keys {
-        let at = player_slot::key_of(file, Some(&section), &key);
-        for value in file.codec.get_all(&at)? {
-            let value = player_slot::text(&value);
-            if value.is_empty() {
-                continue;
+    for line in lines(text.as_bytes()) {
+        if !line.section.eq_ignore_ascii_case(section) {
+            continue;
+        }
+        for input in text[line.value].split('&').map(str::trim) {
+            if input.starts_with("SDL-") {
+                bound = true;
+            } else if input.contains('/') {
+                return false;
             }
-            // A chord is several inputs joined with `&`.
-            if !value
-                .split('&')
-                .all(|input| input.trim().starts_with("SDL-"))
-            {
-                return Ok(false);
-            }
-            bound = true;
         }
     }
-    if bound {
-        player_slot::put(file, &section, "Type", Value::String(NONE.to_owned()))?;
-    }
-    Ok(bound)
+    bound
 }

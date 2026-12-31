@@ -110,7 +110,8 @@ skipped with a warning, and an `EMUKEEP_PLAYER1` that names no family is left ou
   written by position; Cemu, Eden, Azahar, Ryubing and Dolphin skip theirs with a warning and the
   rest of the target is written. `emukeep doctor` reports this need under `apply / prune`.
 - A layout owns where its players are plugged in: Dolphin's `SIDevice<n>` and `Source`, and the
-  `Type` of PCSX2 and DuckStation pads. A native entry on one beside the layout is refused.
+  `Type` of PCSX2 and DuckStation pads. A native entry on one beside the layout is refused: remove
+  the entry. Dolphin keeps another device you set there, such as a GameCube adapter or a real Wii Remote.
 - A player whose pad is gone is [unplugged](#a-player-whose-pad-is-gone).
 - A file a layout wrote is read back after saving; if it does not read back as staged, every file of the target is put back.
 - A second `apply` with the same pads changes nothing.
@@ -133,7 +134,7 @@ No player is unplugged when no pad is connected, or when the pads could not be l
 |---|---|---|
 | Dolphin, GameCube | `Dolphin.ini [Core] SIDevice<n>` goes from 6 (standard controller) to 0 | a GameCube adapter, a GBA, bongos or any other device in the port |
 | Dolphin, Wii | `Source` of `[WiimoteN]` goes from 1 (emulated) to 0 | a real Wii Remote |
-| Eden | `player_N_connected=false` | a player with a button or stick you set to another device |
+| Eden | `player_N_connected=false`; in a game's own file the key is removed, which Eden reads as unplugged | a player with A, B or any button or stick you set to another device; a key Eden itself puts on another button does not count |
 | Cemu | `controllerN.xml` is written with no controller type and no controller | a profile with a keyboard or another device in it; a missing file stays missing |
 | Ryubing | the player's item leaves `input_config` | a keyboard item; a player Ryubing swaps devices for by itself |
 | PCSX2, DuckStation | `Type = None` in `[PadN]` | a pad section with any binding that is not SDL's |
@@ -148,5 +149,12 @@ player gets a new item when the pad is back.
 `apply --dry-run` names each player it would unplug, and `apply` each one it did. With `--json`
 this is a change of kind `unplugged`, with `player`, `system` and `game`.
 
-`emukeep pads` still lists the old pad of an unplugged player, marks the player `unplugged`, and
-does not count it as a failure.
+`emukeep pads` marks an unplugged player `unplugged` where the emulator keeps the old pad's
+bindings, and does not count that pad as a failure. Cemu's emptied profile and Ryubing's removed
+item hold no pad, so there is nothing to list there.
+
+A player `apply` cannot judge, such as one with a key twice in the file, is left as it is with a
+warning, and the rest of the layout is written.
+
+Dolphin's ports and remotes are the same for every game: a player on a pad is unplugged in a game
+that gives them a keyboard profile too.

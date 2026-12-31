@@ -121,6 +121,8 @@ pub struct LayoutPlan {
     pub players: Vec<PlayerPlan>,
     /// The slots, from 0, that a player could have and no connected pad fills. Empty when no pad
     /// is connected or SDL3 could not list them, which says that no player is to be unplugged.
+    /// It is of every system: adapters read it through `player_slot`, which keeps it to a system
+    /// with a layout.
     pub absent: Vec<usize>,
     /// The hotkeys, when the intent has a `[hotkeys]` table.
     pub hotkeys: Option<HotkeySet>,
