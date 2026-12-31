@@ -20,10 +20,10 @@ const NAME: BuildName = BuildName {
     accepts: is_release_series,
 };
 
-/// Whether `text` starts with a release series, a four-digit number from 2100, as `2124` and
-/// `2127.1.1` do.
+/// Whether `text` starts with a release series, a four-digit number from 2100, as `2124`,
+/// `2124-rc1` and `2127.1.1` do.
 fn is_release_series(text: &str) -> bool {
-    let series = text.split('.').next().unwrap_or_default();
+    let series = text.split(['.', '-']).next().unwrap_or_default();
     series.len() == 4
         && series.bytes().all(|b| b.is_ascii_digit())
         && series
@@ -69,7 +69,10 @@ mod tests {
             version("2128.0-alpha1")
         );
         assert_eq!(scan(b"\x002127.1-rc1\0"), version("2127.1-rc1"));
+        // The first pre-release of a series has no dot.
+        assert_eq!(scan(b"\0\x002124-rc1\0"), version("2124-rc1"));
         assert_eq!(scan(b"\x002127.1.1-nightly\0"), None);
+        assert_eq!(scan(b"\x002126-12-15\0"), None);
     }
 
     #[test]
