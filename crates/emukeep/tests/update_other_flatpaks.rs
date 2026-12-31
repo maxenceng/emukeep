@@ -249,8 +249,9 @@ fn es_de_and_vita3k_are_said_to_update_themselves_only_when_the_intent_names_the
     let named = stdout(&emukeep(home.path(), &["update"]));
 
     for name in ["esde", "vita3k"] {
-        let line =
-            format!("{name}: not updated by emukeep: it updates itself, with its own updater");
+        let line = format!(
+            "{name}: not updated by emukeep: it updates itself, while the update check in its settings is on"
+        );
         assert!(named.contains(&line), "{named}");
         assert!(!unnamed.contains(&format!("{name}:")), "{unnamed}");
     }

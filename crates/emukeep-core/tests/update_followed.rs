@@ -292,7 +292,7 @@ fn es_de_and_vita3k_are_said_to_update_themselves() {
         assert_eq!(
             refused(&registry, &intent, name),
             Err(Refusal::Never(
-                "it updates itself, with its own updater".to_owned()
+                "it updates itself, while the update check in its settings is on".to_owned()
             )),
             "{name}"
         );

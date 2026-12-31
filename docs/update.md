@@ -23,9 +23,11 @@ Any other install is listed as *not updated by emukeep*: a tarball, native or po
 Flatpak from another remote, a target with no probe (RPCS3, shadPS4, a generic target such as
 PPSSPP or PrimeHack) or a frontend. An update needs a probe first, and these installs have none.
 An emulator with no config yet is listed there too, as a probe needs one: run `emukeep apply`
-first, which makes its [first run](first-run.md). ES-DE and Vita3K both update themselves, and the
-report says so when your intent names them as `esde` and `vita3k`. emukeep downloads and replaces
-neither.
+first, which makes its [first run](first-run.md).
+
+ES-DE and Vita3K update themselves, and the report says so when your intent names them as `esde`
+and `vita3k`. emukeep downloads and replaces neither.
+[Check that their updaters are on](#es-de-and-vita3k): EmuDeck turns Vita3K's off.
 
 A run of every emulator, with none named, also lists each other installed Flatpak app as not
 updated by emukeep, in the user and the system installation, whether or not your intent names it.
@@ -89,6 +91,28 @@ prompt in an active local session, and also from the timer while your session is
 was measured on Arch with Flatpak 1.18). Otherwise it asks for a password, which an unattended
 update cannot give, and that emulator's update fails. `doctor` reports which case applies where
 it runs.
+
+## ES-DE and Vita3K
+
+Each checks for a new version when it starts, and asks before it installs one.
+
+| | Where the setting is | In its file | When it is on |
+|---|---|---|---|
+| ES-DE | *Other settings*, *Check for application updates* | `ApplicationUpdaterFrequency` in `es_settings.xml` | any value but *Never*; the default is *Always* |
+| Vita3K | *Emulator* tab of the settings, *Update Check Mode* | `check-for-updates-mode` in `~/.config/Vita3K/config.yml` | *Check* (`1`), its own default |
+
+The config EmuDeck gives Vita3K has `check-for-updates-mode: 0`, which is *Don't Check*: Vita3K
+then says nothing of a new version until you ask it with *Help*, *Check for updates*. To turn the
+check on and keep it on when EmuDeck writes its config again, name it in your intent:
+
+```toml
+# emulators/vita3k.toml
+[paths]
+"config.yml" = { path = "~/.config/Vita3K/config.yml", format = "yaml" }
+
+["config.yml"]
+check-for-updates-mode = 1
+```
 
 ## The other Flatpaks
 

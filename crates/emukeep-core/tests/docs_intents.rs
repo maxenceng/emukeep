@@ -15,9 +15,10 @@ use emukeep_core::intent::{AdapterKind, Intent, Scope, TargetCatalog as _, load}
 use emukeep_core::layout::SYSTEMS;
 use support::homes::Home;
 
-const PAGES: [(&str, &str); 2] = [
+const PAGES: [(&str, &str); 3] = [
     ("intent.md", include_str!("../../../docs/intent.md")),
     ("emudeck.md", include_str!("../../../docs/emudeck.md")),
+    ("update.md", include_str!("../../../docs/update.md")),
 ];
 
 /// The blocks of one section: where each is written in the intent dir, and its text.

@@ -50,7 +50,9 @@ pub fn followed(
         return Err(Never(format!("the intent names no emulator {emulator}")));
     };
     if updates_itself(emulator) {
-        return Err(Never("it updates itself, with its own updater".to_owned()));
+        return Err(Never(
+            "it updates itself, while the update check in its settings is on".to_owned(),
+        ));
     }
     match target.kind {
         TargetKind::Emulator => {}
