@@ -178,8 +178,11 @@ docked = true
 
 All the rules of a `match` must hold. A setting may be in a profile or in the emulator's file, not
 in both, and neither may set a key that `target`, `aspect`, `docked` or a layout already writes.
-On a Dolphin newer than emukeep has read, such as 2612, `aspect` makes `apply` refuse Dolphin, so
-leave it out of the profile there, and `target` is skipped with a warning. RPCS3, shadPS4 and generic targets have no scale emukeep knows: give them the settings themselves.
+On a version newer than emukeep has read
+([the README](https://github.com/maxenceng/emukeep#supported-emulators) says up to which), `aspect`
+makes `apply` refuse Dolphin, Eden and RetroArch, so leave it out of the profile there. `target` is
+skipped with a warning, except on RetroArch, which still gets it. RPCS3, shadPS4 and generic targets
+have no scale emukeep knows: give them the settings themselves.
 
 ## Controllers
 

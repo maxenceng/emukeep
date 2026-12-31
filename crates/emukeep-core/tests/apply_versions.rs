@@ -4,7 +4,10 @@
 mod support;
 
 use emukeep_core::apply::Status;
-use support::apply::{Flags, machine, registry, run, run_admitted};
+use emukeep_core::intent::Aspect;
+use support::apply::{Flags, machine, registry, run, run_admitted, run_displayed};
+use support::display::Wanted;
+use support::doctor::Fixture;
 
 const GFX: &str = ".config/dolphin-emu/GFX.ini";
 const DOLPHIN: &str = ".config/dolphin-emu/Dolphin.ini";
@@ -25,6 +28,140 @@ fn an_enum_name_is_written_as_the_native_value_of_the_installs_version() {
         fixture.home.read(GFX),
         before.replace("AspectRatio = 0", "AspectRatio = 3")
     );
+}
+
+/// Replaces `from`, which must be there, in a file of the fixture home.
+fn replace_in(fixture: &Fixture, file: &str, from: &str, to: &str) {
+    let path = fixture.home.path().join(file);
+    let text = std::fs::read_to_string(&path).expect("read the file");
+    assert!(text.contains(from), "{from} is not in {text}");
+    std::fs::write(&path, text.replace(from, to)).expect("write the file");
+}
+
+/// Dolphin's fixture home with its release set to `version`.
+fn dolphin_at(version: &str, emulator: &str) -> Fixture {
+    let fixture = machine("dolphin-native", "dolphin", emulator);
+    replace_in(
+        &fixture,
+        "usr/share/metainfo/org.DolphinEmu.dolphin-emu.metainfo.xml",
+        "version=\"2603a\"",
+        &format!("version=\"{version}\""),
+    );
+    fixture
+}
+
+const COMPILATION: &str =
+    "[\"GFX.ini\".Settings]\nShaderCompilationMode = \"asynchronous_skip_rendering\"\n";
+
+#[test]
+fn dolphin_takes_a_profile_and_a_named_value_at_every_build_of_the_last_release_read() {
+    for version in ["2609b", "2612", "2612a", "2612-114"] {
+        let fixture = dolphin_at(version, COMPILATION);
+        let before = fixture.home.read(GFX);
+        let wanted = Wanted::nothing().height(2160).aspect(Aspect::Display);
+
+        let report = run_displayed(
+            &fixture,
+            &registry(&fixture),
+            &[],
+            Flags::default(),
+            Some(&wanted.matched()),
+        );
+
+        let outcome = &report.targets[0];
+        assert_eq!(outcome.status, Status::Written, "{version}: {report:?}");
+        assert!(outcome.warnings.is_empty(), "{version}: {report:?}");
+        let after = fixture.home.read(GFX);
+        for (key, value) in [
+            ("InternalResolution", "5"),
+            ("AspectRatio", "3"),
+            ("ShaderCompilationMode", "3"),
+        ] {
+            let line = format!("{key} = {value}");
+            assert!(!before.contains(&line), "{line} is there before");
+            assert!(after.lines().any(|l| l == line), "{version}: {after}");
+        }
+    }
+}
+
+#[test]
+fn dolphin_past_the_last_release_read_refuses_a_name_and_skips_the_render_target() {
+    let wanted = Wanted::nothing().height(2160);
+    let apply = |emulator: &str| {
+        let fixture = dolphin_at("2701", emulator);
+        let before = fixture.home.read(GFX);
+        let report = run_displayed(
+            &fixture,
+            &registry(&fixture),
+            &[],
+            Flags::default(),
+            Some(&wanted.matched()),
+        );
+        (report, before, fixture.home.read(GFX))
+    };
+
+    let (named, before, after) = apply(&format!("{COMPILATION}SSAA = true\n"));
+    assert_eq!(named.targets[0].status, Status::Refused, "{named:?}");
+    let reason = named.targets[0].reason.as_deref().expect("a reason");
+    assert!(reason.contains("version 2701"), "{reason}");
+    assert_eq!(after, before, "the plain SSAA is not written either");
+
+    let (plain, before, after) = apply("[\"GFX.ini\".Settings]\nSSAA = true\n");
+    assert_eq!(plain.targets[0].status, Status::Written, "{plain:?}");
+    assert!(
+        plain.targets[0]
+            .warnings
+            .iter()
+            .any(|w| w.contains("2701") && w.contains("largest resolution")),
+        "{plain:?}"
+    );
+    assert_eq!(after, before.replace("SSAA = False", "SSAA = True"));
+}
+
+/// The README and docs/intent.md name these three emulators, and RetroArch as the one whose
+/// `target` is still written.
+#[test]
+fn a_profiles_aspect_is_refused_past_the_last_release_read_and_a_target_is_not() {
+    let eden = || {
+        let fixture = machine("eden-native", "eden", "");
+        let metainfo = "usr/share/metainfo/dev.eden_emu.eden.metainfo.xml";
+        replace_in(&fixture, metainfo, "v0.2.1", "v0.2.2");
+        fixture
+    };
+    let retroarch = || {
+        let fixture = machine("retroarch-native", "retroarch", "");
+        replace_in(&fixture, "usr/bin/retroarch", "1.22.2", "1.23.0");
+        fixture
+    };
+    let apply = |fixture: &Fixture, wanted: &Wanted| {
+        let matched = wanted.matched();
+        let registry = registry(fixture);
+        run_displayed(fixture, &registry, &[], Flags::default(), Some(&matched))
+    };
+
+    for fixture in [dolphin_at("2701", ""), eden(), retroarch()] {
+        let report = apply(&fixture, &Wanted::nothing().aspect(Aspect::Display));
+        assert_eq!(report.targets[0].status, Status::Refused, "{report:?}");
+        let reason = report.targets[0].reason.as_deref().expect("a reason");
+        assert!(reason.contains("has no translation at version"), "{reason}");
+    }
+
+    for (fixture, skipped) in [
+        (dolphin_at("2701", ""), true),
+        (eden(), true),
+        (retroarch(), false),
+    ] {
+        let report = apply(&fixture, &Wanted::nothing().height(2160));
+        let outcome = &report.targets[0];
+        assert_ne!(outcome.status, Status::Refused, "{report:?}");
+        let warned = outcome
+            .warnings
+            .iter()
+            .any(|w| w.contains("the render target is not written"));
+        assert_eq!(warned, skipped, "{report:?}");
+        let written = format!("{:?}", outcome.changes).to_lowercase();
+        assert_eq!(written.contains("resolution"), !skipped, "{report:?}");
+    }
 }
 
 const DROPPED: &str = "[\"Dolphin.ini\".Core]\nAudioStretch = false\nSkipIPL = true\n";
