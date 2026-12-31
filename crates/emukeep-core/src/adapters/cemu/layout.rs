@@ -4,8 +4,10 @@
 
 use std::path::PathBuf;
 
-use super::{CemuAdapter, GAME_FILE, installs};
-use crate::adapters::adapter::{Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile};
+use super::{CemuAdapter, GAME_FILE, installs, unplug};
+use crate::adapters::adapter::{
+    Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile, Unplugged,
+};
 use crate::adapters::codec::{self, Format};
 use crate::adapters::player_slot::{self, Axis, PlayerSlot, Source};
 use crate::intent::Value;
@@ -311,6 +313,21 @@ impl CemuAdapter {
                 ));
             }
         }
+        for &slot in player_slot::absent(plan, SYSTEM) {
+            let path = self.profile_path(install, &format!("controller{slot}"))?;
+            // A profile that cannot be read stays as it is: only its own player is concerned.
+            match player_slot::own(files, &self.name, "controllerProfiles", &path, Format::Xml)
+                .and_then(unplug::profile)
+            {
+                Ok(true) => files.unplugged.push(Unplugged::new(slot, SYSTEM)),
+                Ok(false) => {}
+                Err(err) => files.warnings.push(format!(
+                    "player {} of {} is not unplugged: {err}",
+                    slot + 1,
+                    self.name
+                )),
+            }
+        }
         Ok(())
     }
 
@@ -334,10 +351,22 @@ impl CemuAdapter {
                 selected.push(player.slot);
             }
         }
+        let game = self.game_file(install, id, GAME_FILE)?;
+        for &slot in player_slot::absent_in_game(plan, SYSTEM, id) {
+            let settings = player_slot::settings_with(files, &game, || {
+                self.open_game(install, id, GAME_FILE)
+            })?;
+            let key = format!("controller{}", slot + 1);
+            let at = player_slot::key_of(settings, Some("Controller"), &key);
+            // Only emukeep's own profile for the slot, which would plug the player back in.
+            if settings.codec.get(&at)? == Some(Value::String(profile_name(id, slot))) {
+                settings.codec.unset(&at)?;
+                files.unplugged.push(Unplugged::new(slot, SYSTEM));
+            }
+        }
         if selected.is_empty() {
             return Ok(());
         }
-        let game = self.game_file(install, id, GAME_FILE)?;
         let settings =
             player_slot::settings_with(files, &game, || self.open_game(install, id, GAME_FILE))?;
         for slot in selected {

@@ -40,6 +40,7 @@ mod packs;
 mod profile;
 mod prune;
 mod rules;
+mod unplug;
 mod wiiu;
 
 pub use choose::{AspectRatio, ChosenPresets, PixelSize, PresetChoice, PresetPick};
