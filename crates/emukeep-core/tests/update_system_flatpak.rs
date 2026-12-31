@@ -131,6 +131,17 @@ fn a_deploy_updates_the_installation_to_the_probed_commit_and_asks_nothing() {
 }
 
 #[test]
+fn a_deploy_that_went_well_did_so_whatever_flatpak_printed() {
+    let dir = tempfile::tempdir().expect("dir");
+    let (flatpak, _) = logging(dir.path(), "printf '\\377\\n'");
+
+    let deployed =
+        system(&flatpak, Waits::default(), &|| false).deploy(Installation::User, REF, TIP);
+
+    assert_eq!(deployed, Ok(()));
+}
+
+#[test]
 fn a_deploy_polkit_refuses_is_the_error_with_what_flatpak_said() {
     let dir = tempfile::tempdir().expect("dir");
     let (flatpak, _) = logging(
@@ -299,4 +310,66 @@ fn an_interruption_stops_the_call_and_kills_what_it_started() {
         !Path::new("/proc").join(pid.trim()).exists(),
         "the script was left running"
     );
+}
+
+#[test]
+fn the_installed_apps_are_listed_by_their_refs_in_one_installation() {
+    let dir = tempfile::tempdir().expect("dir");
+    let (flatpak, log) = logging(
+        dir.path(),
+        "printf 'org.DolphinEmu.dolphin-emu/x86_64/stable\\ncom.google.Chrome/x86_64/beta\\n'",
+    );
+
+    let apps = system(&flatpak, Waits::default(), &|| false).installed_apps(Installation::System);
+
+    assert_eq!(
+        apps,
+        Ok(Some(vec![
+            REF.to_owned(),
+            "app/com.google.Chrome/x86_64/beta".to_owned(),
+        ]))
+    );
+    assert_eq!(logged(&log), ["C|list --system --app --columns=ref"]);
+}
+
+#[test]
+fn an_installation_with_no_app_lists_nothing_and_no_flatpak_is_no_error() {
+    let dir = tempfile::tempdir().expect("dir");
+    let (flatpak, _) = logging(dir.path(), "exit 0");
+    let absent = dir.path().join("absent");
+
+    let none = system(&flatpak, Waits::default(), &|| false).installed_apps(Installation::User);
+    let no_flatpak =
+        system(&absent, Waits::default(), &|| false).installed_apps(Installation::User);
+
+    assert_eq!(none, Ok(Some(Vec::new())));
+    assert_eq!(no_flatpak, Ok(None));
+}
+
+#[test]
+fn a_listing_that_fails_or_cannot_be_read_whole_is_an_error() {
+    let good = "printf 'com.google.Chrome/x86_64/stable\\n'";
+    for (what, reply) in [
+        (
+            "fails after a line",
+            format!("{good}\necho boom >&2; exit 1"),
+        ),
+        ("not a ref", format!("{good}\necho 'Looking for matches'")),
+        (
+            "an empty part",
+            "echo 'com.google.Chrome//stable'".to_owned(),
+        ),
+        (
+            "a space",
+            "echo 'com.google.Chrome/x86_64/stable user'".to_owned(),
+        ),
+        ("not UTF-8", format!("{good}\nprintf '\\377\\n'")),
+    ] {
+        let dir = tempfile::tempdir().expect("dir");
+        let (flatpak, _) = logging(dir.path(), &reply);
+
+        let apps = system(&flatpak, Waits::default(), &|| false).installed_apps(Installation::User);
+
+        assert!(apps.is_err(), "{what}: {apps:?}");
+    }
 }

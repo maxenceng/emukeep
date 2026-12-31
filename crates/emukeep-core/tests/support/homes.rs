@@ -21,6 +21,13 @@ impl Home {
         Self { dir }
     }
 
+    /// A home with nothing in it.
+    pub fn empty() -> Self {
+        Self {
+            dir: tempfile::tempdir().expect("temp dir"),
+        }
+    }
+
     pub fn path(&self) -> &Path {
         self.dir.path()
     }

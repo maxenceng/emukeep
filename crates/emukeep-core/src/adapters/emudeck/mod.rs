@@ -105,6 +105,10 @@ impl Adapter for EmuDeckAdapter {
         Some(version::emudeck())
     }
 
+    fn flatpak_app(&self) -> Option<&'static str> {
+        None
+    }
+
     fn installs(&self) -> Vec<Install> {
         installs::detect(&self.host).into_iter().collect()
     }

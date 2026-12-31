@@ -9,9 +9,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use emukeep_core::adapters::version::VersionScheme;
-use emukeep_core::adapters::{AdapterRegistry, Host, Installation};
+use emukeep_core::adapters::{AdapterRegistry, AppImageRuntime, Host, Installation};
 use emukeep_core::intent::{self, Intent};
-use emukeep_core::update::{self, Age, Candidate, Promotable};
+use emukeep_core::update::{self, Age, Candidate, Promotable, Refusal};
 use support::appimage::StandIn;
 use support::homes::Home;
 
@@ -46,6 +46,14 @@ fn followed(
     intent: &Intent,
     name: &str,
 ) -> Result<update::Followed, String> {
+    refused(registry, intent, name).map_err(Refusal::into_reason)
+}
+
+fn refused(
+    registry: &AdapterRegistry,
+    intent: &Intent,
+    name: &str,
+) -> Result<update::Followed, Refusal> {
     let target = &intent.targets()[name];
     let adapter = registry.adapter(name, target);
     update::followed(intent, name, adapter.as_deref())
@@ -161,7 +169,7 @@ fn a_generic_target_and_a_frontend_are_not_updated_by_emukeep() {
     let frontend = followed(&registry, &intent, "esde").expect_err("frontend");
 
     assert!(generic.contains("generic"), "{generic}");
-    assert!(frontend.contains("frontend"), "{frontend}");
+    assert!(frontend.contains("itself"), "{frontend}");
 }
 
 #[test]
@@ -184,5 +192,136 @@ fn a_candidate_older_than_the_installed_build_is_told_by_its_version() {
     assert_eq!(
         update::age(adapter.as_ref(), newer.as_ref(), &candidate),
         Age::Newer(Some("2.5".to_owned()))
+    );
+}
+
+const DOLPHIN: &str = "org.DolphinEmu.dolphin-emu";
+
+fn metadata(app: &str) -> String {
+    format!("[Application]\nname={app}\nruntime=org.kde.Platform/x86_64/6.9\n")
+}
+
+#[test]
+fn what_emukeep_never_promotes_is_told_from_what_it_cannot_tell_now() {
+    let home = Home::from_fixture("ryubing-flatpak");
+    home.deploy_flatpak(
+        "io.github.ryubing.Ryujinx",
+        "stable",
+        &"cd".repeat(32),
+        &metadata("io.github.ryubing.Ryujinx"),
+    );
+    let registry = registry(home.path(), StandIn::new());
+    let (_dir, intent) = intent(
+        &registry,
+        &[
+            ("emulators/ryubing.toml", ""),
+            ("emulators/dolphin.toml", ""),
+        ],
+    );
+
+    let unprobed = refused(&registry, &intent, "ryubing");
+    let absent = refused(&registry, &intent, "dolphin");
+
+    assert!(matches!(unprobed, Err(Refusal::Never(_))), "{unprobed:?}");
+    assert!(matches!(absent, Err(Refusal::NotNow(_))), "{absent:?}");
+}
+
+#[test]
+fn a_flatpak_whose_installed_commit_cannot_be_read_is_not_refused_for_good() {
+    let home = tempfile::tempdir().expect("home");
+    // A deployment that is not under `<arch>/<branch>/<commit>`.
+    fs::create_dir_all(
+        home.path()
+            .join(".local/share/flatpak/app")
+            .join(DOLPHIN)
+            .join("current/active"),
+    )
+    .expect("mkdir");
+    let registry = registry(home.path(), StandIn::new());
+    let (_dir, intent) = intent(&registry, &[("emulators/dolphin.toml", "")]);
+
+    let why = refused(&registry, &intent, "dolphin");
+
+    assert!(
+        matches!(&why, Err(Refusal::NotNow(why)) if why.contains("installed commit")),
+        "{why:?}"
+    );
+}
+
+#[test]
+fn a_flathub_emulator_with_no_config_yet_is_one_emukeep_promotes() {
+    for (name, app) in [
+        ("dolphin", DOLPHIN),
+        ("eden", "dev.eden_emu.eden"),
+        ("retroarch", "org.libretro.RetroArch"),
+    ] {
+        let home = Home::empty();
+        fs::create_dir_all(
+            home.path()
+                .join(".local/share/flatpak/app")
+                .join(app)
+                .join("current/active"),
+        )
+        .expect("mkdir");
+        home.deploy_flatpak(app, "stable", &"ab".repeat(32), &metadata(app));
+        let registry = registry(home.path(), StandIn::new());
+        let (_dir, intent) = intent(&registry, &[(&format!("emulators/{name}.toml"), "")]);
+
+        let followed = followed(&registry, &intent, name);
+
+        assert!(followed.is_ok(), "{name}: {followed:?}");
+    }
+}
+
+#[test]
+fn es_de_and_vita3k_are_said_to_update_themselves() {
+    let home = tempfile::tempdir().expect("home");
+    let registry = registry(home.path(), StandIn::new());
+    let (_dir, intent) = intent(
+        &registry,
+        &[
+            (
+                "emulators/vita3k.toml",
+                "[paths]\n\"config.yml\" = { path = \"~/.config/Vita3K/config.yml\", format = \"yaml\" }\n",
+            ),
+            ("emukeep.toml", "[frontend.esde]\n"),
+        ],
+    );
+
+    for name in ["esde", "vita3k"] {
+        assert_eq!(
+            refused(&registry, &intent, name),
+            Err(Refusal::Never(
+                "it updates itself, while the update check in its settings is on".to_owned()
+            )),
+            "{name}"
+        );
+    }
+}
+
+/// A runtime that removes the image it is asked to read, as an AppImage deleted or replaced while
+/// emukeep looks at it.
+#[derive(Debug)]
+struct Vanishing;
+
+impl AppImageRuntime for Vanishing {
+    fn extract(&self, image: &Path, _: &str, _: &Path) -> std::io::Result<()> {
+        fs::remove_file(image)
+    }
+}
+
+#[test]
+fn an_install_that_goes_away_while_it_is_read_is_not_refused_for_good() {
+    let home = Home::from_fixture("cemu-appimage");
+    let loaded = registry(home.path(), StandIn::new());
+    let (_dir, intent) = intent(&loaded, &[("emulators/cemu.toml", "")]);
+    let registry =
+        AdapterRegistry::on(Host::at(home.path())).with_appimage_runtime(Arc::new(Vanishing));
+
+    let why = refused(&registry, &intent, "cemu");
+
+    assert!(
+        matches!(&why, Err(Refusal::NotNow(why)) if why.contains("gone")),
+        "{why:?}"
     );
 }

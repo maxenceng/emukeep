@@ -9,7 +9,9 @@ use std::path::Path;
 use sha2::{Digest, Sha256};
 
 use super::backup::Backup;
+use super::followed::updates_itself;
 use super::installed::{Installed, InstalledBuild, UNKNOWN};
+use super::others::other_flatpaks;
 use super::outcome::{Done, Outcome, UpdateReport};
 use super::program::{promote_program, restore_program};
 use super::steps::{Age, Followed, Promotable, UpdateSteps};
@@ -65,6 +67,7 @@ pub fn update_all(request: &UpdateRequest<'_>, machine: &UpdateMachine<'_>) -> U
                     outcome: Outcome::Failed(format!("the installed record cannot be read: {why}")),
                 })
                 .collect();
+            list_others(request, machine, &mut report);
             notify(&report, machine);
             return report;
         }
@@ -93,8 +96,26 @@ pub fn update_all(request: &UpdateRequest<'_>, machine: &UpdateMachine<'_>) -> U
             .notes
             .push(format!("old config backups could not be deleted: {why}"));
     }
+    list_others(request, machine, &mut report);
     notify(&report, machine);
     report
+}
+
+/// Lists the installed Flatpaks emukeep does not promote, in a run of every target.
+fn list_others(
+    request: &UpdateRequest<'_>,
+    machine: &UpdateMachine<'_>,
+    report: &mut UpdateReport,
+) {
+    if !request.emulators.is_empty() {
+        return;
+    }
+    match other_flatpaks(machine.flatpak, &machine.steps.handled_flatpaks()) {
+        Ok(others) => report.other_flatpaks = others,
+        Err(why) => report.notes.push(format!(
+            "the other installed Flatpaks cannot be listed: {why}"
+        )),
+    }
 }
 
 fn names(request: &UpdateRequest<'_>, machine: &UpdateMachine<'_>) -> Vec<String> {
@@ -138,7 +159,10 @@ struct Promotion<'a> {
 impl Run<'_> {
     fn one(&self, emulator: &str, installed: &mut Installed) -> Outcome {
         let steps = self.machine.steps;
-        if let Some(why) = steps.running(emulator) {
+        // What updates itself is never written, so whether it runs does not matter.
+        if !updates_itself(emulator)
+            && let Some(why) = steps.running(emulator)
+        {
             return Outcome::Running(why);
         }
         let followed = match steps.followed(emulator) {

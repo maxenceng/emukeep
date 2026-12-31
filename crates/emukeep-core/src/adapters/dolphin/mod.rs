@@ -90,6 +90,10 @@ impl Adapter for DolphinAdapter {
         Some(version::dolphin())
     }
 
+    fn flatpak_app(&self) -> Option<&'static str> {
+        Some(installs::FLATPAK_ID)
+    }
+
     fn installs(&self) -> Vec<Install> {
         installs::detect(&self.host)
             .into_iter()

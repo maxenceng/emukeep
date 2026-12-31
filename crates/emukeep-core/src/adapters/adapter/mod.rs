@@ -384,6 +384,10 @@ pub trait Adapter {
         true
     }
 
+    /// The id of the target's Flatpak app; `None` only for a target whose builds cannot be probed.
+    /// It has no default: one left out would let an update no probe has seen through.
+    fn flatpak_app(&self) -> Option<&'static str>;
+
     /// The install `launch` starts, and so the one an update follows: the first that has a way to
     /// be started, in the order of [`installs`](Self::installs): Ryubing's tarball, an AppImage, a
     /// Flatpak, then a native one.

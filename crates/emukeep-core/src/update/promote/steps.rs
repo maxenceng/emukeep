@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 use crate::adapters::Installation;
 use crate::update::candidate::{Candidate, Obtained};
+use crate::update::promote::others::HandledFlatpaks;
 use crate::update::report::Report;
 
 /// How an install's build is replaced.
@@ -56,6 +57,9 @@ pub trait UpdateSteps {
 
     /// Why `emulator` is skipped, when it runs or whether it runs cannot be told.
     fn running(&self, emulator: &str) -> Option<String>;
+
+    /// What of the installed Flatpak apps `update` promotes, or may.
+    fn handled_flatpaks(&self) -> HandledFlatpaks;
 
     /// The install `update` follows, or why emukeep does not update `emulator`.
     fn followed(&self, emulator: &str) -> Result<Followed, String>;

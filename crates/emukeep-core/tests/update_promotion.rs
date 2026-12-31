@@ -12,8 +12,8 @@ use std::path::PathBuf;
 use emukeep_core::adapters::Installation;
 use emukeep_core::notify::{Notify, Urgency};
 use emukeep_core::update::{
-    self, Backup, Builds, Candidate, Followed, Installed, Obtained, Outcome, Promotable, Report,
-    Store, UpdateRequest, UpdateSteps,
+    self, Backup, Builds, Candidate, Followed, HandledFlatpaks, Installed, InstalledApp, Obtained,
+    Outcome, Promotable, Report, Store, UpdateRequest, UpdateSteps,
 };
 use support::flatpak::FakeFlatpak;
 
@@ -151,6 +151,10 @@ impl UpdateSteps for Rig {
             .iter()
             .any(|name| name == emulator)
             .then(|| format!("{emulator} is running"))
+    }
+
+    fn handled_flatpaks(&self) -> HandledFlatpaks {
+        HandledFlatpaks::default()
     }
 
     fn followed(&self, emulator: &str) -> Result<Followed, String> {
@@ -736,4 +740,74 @@ fn an_allowed_downgrade_restores_the_backup_from_its_version_before_apply() {
     );
     assert_eq!(rig.installed(), b"cemu 2.7");
     assert_eq!(*rig.config_seen.borrow(), [b"<written by 2.5/>".to_vec()]);
+}
+
+/// A `flatpak` with one app installed that no step of [`Rig`] handles.
+fn with_a_browser() -> FakeFlatpak {
+    FakeFlatpak {
+        apps: Some(vec![InstalledApp {
+            installation: Installation::User,
+            app_ref: "app/com.google.Chrome/x86_64/stable".to_owned(),
+        }]),
+        ..FakeFlatpak::default()
+    }
+}
+
+#[test]
+fn a_full_run_lists_the_other_flatpaks_as_not_updated_and_stays_good() {
+    let rig = Rig::new();
+
+    let report = rig.run(&[], &with_a_browser());
+
+    assert!(
+        report
+            .text()
+            .contains("flatpak user app/com.google.Chrome/x86_64/stable: not updated by emukeep\n"),
+        "{}",
+        report.text()
+    );
+    assert!(report.good(), "{report:?}");
+}
+
+#[test]
+fn a_run_of_named_emulators_lists_no_other_flatpak() {
+    let rig = Rig::new();
+    let flatpak = with_a_browser();
+
+    let report = rig.run(&["cemu"], &flatpak);
+
+    assert!(!report.text().contains("Chrome"), "{}", report.text());
+    assert_eq!(flatpak.calls_of("installed_apps"), Vec::<String>::new());
+}
+
+#[test]
+fn flatpaks_that_cannot_be_listed_are_a_note_and_not_a_failure() {
+    let rig = Rig::new();
+    let flatpak = with_a_browser().failing("installed_apps --system", "flatpak ended with code 1");
+
+    let report = rig.run(&[], &flatpak);
+
+    assert!(
+        report.text().contains(
+            "note: the other installed Flatpaks cannot be listed: flatpak ended with code 1\n"
+        ),
+        "{}",
+        report.text()
+    );
+    assert!(!report.text().contains("Chrome"), "{}", report.text());
+    assert_eq!(report.exit_code(), 0);
+    assert!(report.good(), "{report:?}");
+}
+
+#[test]
+fn a_target_that_updates_itself_is_said_to_even_while_it_runs() {
+    let rig = Rig::new();
+    rig.running.borrow_mut().push("vita3k".to_owned());
+
+    let report = rig.run(&["vita3k"], &FakeFlatpak::default());
+
+    assert!(
+        matches!(outcome(&report, "vita3k"), Outcome::NotUpdated(_)),
+        "{report:?}"
+    );
 }

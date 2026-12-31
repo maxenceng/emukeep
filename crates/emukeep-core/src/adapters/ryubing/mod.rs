@@ -135,6 +135,10 @@ impl Adapter for RyubingAdapter {
         Some(version::ryubing())
     }
 
+    fn flatpak_app(&self) -> Option<&'static str> {
+        Some(installs::FLATPAK_ID)
+    }
+
     fn installs(&self) -> Vec<Install> {
         installs::locations(&self.host)
             .iter()

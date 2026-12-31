@@ -19,6 +19,7 @@ mod import;
 mod launch;
 mod layouts;
 mod merge_discs;
+mod other_flatpaks;
 mod pads;
 mod paths;
 mod promotion;
@@ -163,7 +164,8 @@ enum Command {
     Update {
         /// The emulators to update; every one the intent names when none is named. Only AppImage
         /// installs of emulators that publish releases, and Flathub installs, are updated; the
-        /// others are listed as not updated by emukeep.
+        /// others are listed as not updated by emukeep, as is every other installed Flatpak app
+        /// when none is named.
         #[arg(value_name = "EMULATOR")]
         emulators: Vec<String>,
         /// Also update when check-update cannot tell whether the candidate keeps the intent.
@@ -177,6 +179,11 @@ enum Command {
         /// update nothing now.
         #[arg(long, conflicts_with_all = ["emulators", "scheduled"])]
         install_timer: bool,
+        /// Print the installed Flatpak apps your own timer may update, one `user <ref>` or `system
+        /// <ref>` per line: all but those of an emulator the intent names and emukeep can test.
+        /// Fetch, update and write nothing.
+        #[arg(long, conflicts_with_all = ["emulators", "install_timer", "scheduled"])]
+        list_other_flatpaks: bool,
         /// Update only when the last good run is 7 days old or more: what the timer runs.
         #[arg(long, hide = true)]
         scheduled: bool,
@@ -322,10 +329,14 @@ fn main() -> ExitCode {
             accept_inconclusive,
             allow_downgrade,
             install_timer,
+            list_other_flatpaks,
             scheduled,
             timeout,
         } => {
             let registry = registry();
+            if list_other_flatpaks {
+                return other_flatpaks::run(&registry, cli.intent.as_deref());
+            }
             promotion::run(
                 &host(),
                 &registry,

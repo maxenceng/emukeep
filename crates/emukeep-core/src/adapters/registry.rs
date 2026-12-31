@@ -398,6 +398,11 @@ mod tests {
                 .adapter(name, &Target::bare(TargetKind::Emulator))
                 .expect("a named emulator");
             assert_eq!(registry.probes(name), adapter.can_probe(), "{name}");
+            assert_eq!(
+                adapter.flatpak_app().is_some(),
+                adapter.can_probe(),
+                "{name}: `update` guards the Flatpak of every emulator it can probe"
+            );
         }
     }
 }

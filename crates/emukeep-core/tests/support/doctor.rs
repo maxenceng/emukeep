@@ -422,6 +422,10 @@ impl Adapter for FakeEden {
         Some(version::eden())
     }
 
+    fn flatpak_app(&self) -> Option<&'static str> {
+        Some("dev.eden_emu.eden")
+    }
+
     fn installs(&self) -> Vec<Install> {
         self.installs.clone()
     }

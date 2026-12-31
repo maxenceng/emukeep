@@ -23,6 +23,11 @@ impl Installation {
             Self::System => "--system",
         }
     }
+
+    /// The installation as a person is told of it: its [`flag`](Self::flag) without the dashes.
+    pub fn name(self) -> &'static str {
+        self.flag().trim_start_matches('-')
+    }
 }
 
 /// The ref a deployment holds, as its place under the installation says.

@@ -2,15 +2,19 @@
 //! pull that never ends, is a failure of the probe and not a hang, and every call can be stopped by
 //! Ctrl-C or SIGTERM: the program runs in a process group of its own, which is killed whole.
 
+mod read;
+
 use std::ffi::OsStr;
 use std::fs::File;
-use std::io::{Read as _, Seek as _, SeekFrom};
+use std::io::{ErrorKind, Read as _, Seek as _, SeekFrom};
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use rustix::process::{Pid, Signal, kill_process_group};
+
+use read::{apps_of, branches_of, field, is_missing, parse_size, remote_of};
 
 use crate::adapters::Installation;
 use crate::update::flatpak::{Flatpak, Lookup, Remote};
@@ -41,6 +45,28 @@ impl Default for Waits {
 }
 
 const POLL: Duration = Duration::from_millis(20);
+
+/// Why a program gave no output.
+enum Failed {
+    /// There is no such program.
+    Absent(String),
+    /// It ran badly, or what it printed cannot be read.
+    Said(String),
+}
+
+impl From<Failed> for String {
+    fn from(failed: Failed) -> Self {
+        match failed {
+            Failed::Absent(why) | Failed::Said(why) => why,
+        }
+    }
+}
+
+impl From<String> for Failed {
+    fn from(why: String) -> Self {
+        Self::Said(why)
+    }
+}
 
 /// The machine's `flatpak` and `ostree`.
 pub struct SystemFlatpak<'a> {
@@ -79,7 +105,7 @@ impl<'a> SystemFlatpak<'a> {
         program: &Path,
         args: &[S],
         wait: Duration,
-    ) -> Result<String, String> {
+    ) -> Result<String, Failed> {
         let name = program.file_name().map_or_else(
             || "program".to_owned(),
             |name| name.to_string_lossy().into_owned(),
@@ -94,13 +120,20 @@ impl<'a> SystemFlatpak<'a> {
             .stderr(Stdio::from(err.try_clone().map_err(|err| err.to_string())?))
             .process_group(0)
             .spawn()
-            .map_err(|why| format!("{name} cannot be run: {why}"))?;
+            .map_err(|why| {
+                let said = format!("{name} cannot be run: {why}");
+                if why.kind() == ErrorKind::NotFound {
+                    Failed::Absent(said)
+                } else {
+                    Failed::Said(said)
+                }
+            })?;
         let began = Instant::now();
         let status = loop {
             match child.try_wait() {
                 Ok(Some(status)) => break status,
                 Ok(None) => {}
-                Err(why) => return Err(format!("{name} cannot be waited for: {why}")),
+                Err(why) => return Err(format!("{name} cannot be waited for: {why}").into()),
             }
             let stop = if (self.interrupted)() {
                 Some("was interrupted".to_owned())
@@ -114,22 +147,25 @@ impl<'a> SystemFlatpak<'a> {
                     let _ = kill_process_group(pid, Signal::KILL);
                 }
                 let _ = child.wait();
-                return Err(format!("{name} {why} and was stopped"));
+                return Err(format!("{name} {why} and was stopped").into());
             }
             std::thread::sleep(POLL);
         };
-        let said = |file: &mut File| {
-            let mut text = String::new();
-            let _ = file.seek(SeekFrom::Start(0));
-            let _ = file.read_to_string(&mut text);
-            text
+        let read = |file: &mut File| {
+            // Lossy, as a call that went well did so whatever it printed; what is read from the
+            // text refuses the replacement character where it matters.
+            let mut bytes = Vec::new();
+            file.seek(SeekFrom::Start(0))
+                .and_then(|_| file.read_to_end(&mut bytes))
+                .map(|_| String::from_utf8_lossy(&bytes).into_owned())
         };
         if status.success() {
-            Ok(said(&mut out))
+            read(&mut out)
+                .map_err(|why| format!("what {name} printed cannot be read: {why}").into())
         } else {
-            let mut why = said(&mut err);
+            let mut why = read(&mut err).unwrap_or_default();
             if why.trim().is_empty() {
-                why = said(&mut out);
+                why = read(&mut out).unwrap_or_default();
             }
             Err(format!(
                 "{name} ended with {}: {}",
@@ -137,16 +173,26 @@ impl<'a> SystemFlatpak<'a> {
                     .code()
                     .map_or("a signal".to_owned(), |code| format!("code {code}")),
                 why.trim()
-            ))
+            )
+            .into())
         }
     }
 
-    fn flatpak<S: AsRef<OsStr>>(&self, args: &[S], wait: Duration) -> Result<String, String> {
+    fn flatpak<S: AsRef<OsStr>>(&self, args: &[S], wait: Duration) -> Result<String, Failed> {
         self.run(&self.flatpak, args, wait)
     }
 }
 
 impl Flatpak for SystemFlatpak<'_> {
+    fn installed_apps(&self, installation: Installation) -> Result<Option<Vec<String>>, String> {
+        let args = ["list", installation.flag(), "--app", "--columns=ref"];
+        match self.flatpak(&args, self.waits.ask) {
+            Ok(listing) => apps_of(&listing).map(Some),
+            Err(Failed::Absent(_)) => Ok(None),
+            Err(Failed::Said(why)) => Err(why),
+        }
+    }
+
     fn branches(
         &self,
         installation: Installation,
@@ -181,6 +227,7 @@ impl Flatpak for SystemFlatpak<'_> {
         ];
         args.extend(commit.map(|commit| format!("--commit={commit}")));
         let info = self.flatpak(&args, self.waits.ask).map_err(|why| {
+            let why = String::from(why);
             if is_missing(&why) {
                 Lookup::Missing(why)
             } else {
@@ -211,7 +258,10 @@ impl Flatpak for SystemFlatpak<'_> {
     }
 
     fn has_runtime(&self, runtime: &str) -> Result<bool, String> {
-        match self.flatpak(&["info", &format!("runtime/{runtime}")], self.waits.ask) {
+        match self
+            .flatpak(&["info", &format!("runtime/{runtime}")], self.waits.ask)
+            .map_err(String::from)
+        {
             Ok(_) => Ok(true),
             // `flatpak info` ends with 1 and says it is not installed.
             Err(why) if why.contains("not installed") => Ok(false),
@@ -232,6 +282,7 @@ impl Flatpak for SystemFlatpak<'_> {
             self.waits.pull,
         )
         .map(drop)
+        .map_err(String::from)
     }
 
     fn deploy(
@@ -252,6 +303,7 @@ impl Flatpak for SystemFlatpak<'_> {
             self.waits.pull,
         )
         .map(drop)
+        .map_err(String::from)
     }
 
     fn install_runtime(
@@ -271,6 +323,7 @@ impl Flatpak for SystemFlatpak<'_> {
             self.waits.install,
         )
         .map(drop)
+        .map_err(String::from)
     }
 
     fn checkout(&self, repo: &Path, commit: &str, to: &Path) -> Result<(), String> {
@@ -286,107 +339,6 @@ impl Flatpak for SystemFlatpak<'_> {
             self.waits.checkout,
         )
         .map(drop)
-    }
-}
-
-/// The branches `app_id` has in a `remote-ls` listing of `application<TAB>branch` lines.
-fn branches_of(listing: &str, app_id: &str) -> Vec<String> {
-    listing
-        .lines()
-        .filter_map(|line| {
-            let (id, branch) = line.split_once('\t')?;
-            (id.trim() == app_id).then(|| branch.trim().to_owned())
-        })
-        .collect()
-}
-
-/// Whether `flatpak` failed because the remote has no such commit or ref, as against failing to
-/// ask it. Flatpak 1.18 says `Server returned status 404` for a commit Flathub does not have and
-/// `No such ref` for a ref; older ones `Can't find ref`. The status is matched whole: what Flatpak
-/// says when Flathub cannot be reached names the commit's URL, whose digits may hold `404`.
-fn is_missing(why: &str) -> bool {
-    why.contains("status 404") || why.contains("No such ref") || why.contains("Can't find ref")
-}
-
-/// The value of the `name:` line of a `remote-info` text.
-fn field<'t>(info: &'t str, name: &str) -> Option<&'t str> {
-    info.lines().find_map(|line| {
-        let (key, value) = line.split_once(':')?;
-        (key.trim() == name).then(|| value.trim())
-    })
-}
-
-/// The commit and runtime a `remote-info` text names.
-fn remote_of(info: &str) -> Option<Remote> {
-    Some(Remote {
-        commit: field(info, "Commit")?.to_owned(),
-        runtime: field(info, "Runtime").map(str::to_owned),
-    })
-}
-
-/// The bytes of a size as Flatpak writes it: `512 bytes`, `22.1 MB`, `1.1 GB`.
-fn parse_size(text: &str) -> Option<u64> {
-    let (number, unit) = text.trim().split_once(' ')?;
-    let number: f64 = number.parse().ok()?;
-    let scale = match unit {
-        "bytes" => 1.0,
-        "kB" => 1e3,
-        "MB" => 1e6,
-        "GB" => 1e9,
-        "TB" => 1e12,
-        _ => return None,
-    };
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    Some((number * scale).round() as u64)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const INFO: &str = "Dolphin Emulator\n\n            ID: org.DolphinEmu.dolphin-emu\n Download Size: 22.1 MB\n       Runtime: org.kde.Platform/x86_64/6.11\n           Sdk: org.kde.Sdk/x86_64/6.11\n\n        Commit: 27b6ccc\n        Parent: d9d4e09\n";
-
-    #[test]
-    fn a_remote_info_text_names_its_commit_and_its_runtime() {
-        assert_eq!(
-            remote_of(INFO),
-            Some(Remote {
-                commit: "27b6ccc".to_owned(),
-                runtime: Some("org.kde.Platform/x86_64/6.11".to_owned()),
-            })
-        );
-        assert_eq!(remote_of("no commit here"), None);
-    }
-
-    #[test]
-    fn only_a_missing_commit_or_ref_is_missing_and_not_a_url_holding_404() {
-        assert!(is_missing("error: Server returned status 404"));
-        assert!(is_missing(
-            "error: No such ref 'app/org.DolphinEmu.dolphin-emu/x86_64/nosuch' in remote flathub"
-        ));
-        let pin = format!("ab404{}", "0".repeat(59));
-        assert!(!is_missing(&format!(
-            "error: While fetching https://dl.flathub.org/repo/objects/{}/{}.commit: Could not resolve hostname",
-            &pin[..2],
-            &pin[2..]
-        )));
-    }
-
-    #[test]
-    fn sizes_are_read_as_flatpak_writes_them() {
-        assert_eq!(parse_size("413.3 MB"), Some(413_300_000));
-        assert_eq!(parse_size("1.1 GB"), Some(1_100_000_000));
-        assert_eq!(parse_size("512 bytes"), Some(512));
-        assert_eq!(parse_size("22,1 MB"), None);
-    }
-
-    #[test]
-    fn the_branches_of_an_app_are_the_second_column_of_its_lines() {
-        let listing = "org.DolphinEmu.dolphin-emu\tstable\norg.DolphinEmu.dolphin-emu\tbeta\norg.kde.dolphin\tstable\n";
-
-        assert_eq!(
-            branches_of(listing, "org.DolphinEmu.dolphin-emu"),
-            ["stable", "beta"]
-        );
+        .map_err(String::from)
     }
 }

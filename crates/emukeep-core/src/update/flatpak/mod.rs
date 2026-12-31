@@ -29,6 +29,10 @@ pub enum Lookup {
 
 /// Flatpak and OSTree, as far as a candidate goes.
 pub trait Flatpak {
+    /// The ref (`app/<id>/<arch>/<branch>`) of every app in the installation; `None` when there is
+    /// no `flatpak`. An error when what is installed cannot be told whole.
+    fn installed_apps(&self, installation: Installation) -> Result<Option<Vec<String>>, String>;
+
     /// The branches the remote has of the app `app_id`.
     fn branches(
         &self,

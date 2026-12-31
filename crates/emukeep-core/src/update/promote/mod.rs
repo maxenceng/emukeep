@@ -8,6 +8,7 @@ mod backup;
 mod flat_toml;
 mod followed;
 mod installed;
+mod others;
 mod outcome;
 mod program;
 mod rollback;
@@ -17,8 +18,11 @@ mod steps;
 mod store;
 
 pub use backup::{Backup, PruneRun};
-pub use followed::{age, followed};
+pub use followed::{Refusal, age, followed};
 pub use installed::{Installed, InstalledBuild, UNKNOWN};
+pub use others::{
+    HandledFlatpaks, InstalledApp, OtherFlatpaks, Withheld, handled_flatpaks, other_flatpaks,
+};
 pub use outcome::{Done, Outcome, UpdateReport};
 pub use program::{promote_program, restore_program};
 pub use rollback::rollback;
