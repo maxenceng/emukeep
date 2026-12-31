@@ -54,7 +54,8 @@ Read the decision's issue before changing anything it settled. The gist:
   the emulator's own copy; X11 close helper via x11rb.
 - **Intent** (#8): TOML intent dir (`emukeep.toml`, `emulators/<name>.toml`, `files/`). Native
   entries name a logical file / section / key; semantic entries are only display profiles and
-  controller layouts; a native and a semantic entry on the same key is refused. Enum names are
+  controller layouts; a native and a semantic entry on the same key is refused, except on a
+  plug key (where a player is plugged in), where the native one wins (ADR 15). Enum names are
   translated per version; `unset` removes a key; Qt-INI keys get `\default=false`; per-game by
   native id; content files (patches, codes, graphic packs, mods) for every target; everything
   in the intent is pinned.
