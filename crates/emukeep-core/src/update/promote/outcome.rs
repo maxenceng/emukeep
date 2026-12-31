@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 
-use super::others::InstalledApp;
+use super::others::OtherFlatpaks;
 
 /// What became of one emulator.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,8 +51,8 @@ pub struct UpdateReport {
     /// Why nothing was done at all: a frontend runs.
     pub postponed: Option<String>,
     pub emulators: Vec<Done>,
-    /// The installed Flatpak apps that are not emukeep's, when every target was gone through.
-    pub other_flatpaks: Vec<InstalledApp>,
+    /// The installed Flatpak apps emukeep does not promote, when every target was gone through.
+    pub other_flatpaks: OtherFlatpaks,
     /// What went wrong outside any emulator and did not stop the run.
     pub notes: Vec<String>,
 }
@@ -99,8 +99,16 @@ impl UpdateReport {
             out.push_str(&line);
             out.push('\n');
         }
-        for app in &self.other_flatpaks {
+        for app in &self.other_flatpaks.listed {
             let _ = writeln!(out, "flatpak {}: not updated by emukeep", app.line());
+        }
+        for withheld in &self.other_flatpaks.withheld {
+            let _ = writeln!(
+                out,
+                "flatpak {}: not updated by emukeep: {}",
+                withheld.app.line(),
+                withheld.why
+            );
         }
         for note in &self.notes {
             let _ = writeln!(out, "note: {note}");

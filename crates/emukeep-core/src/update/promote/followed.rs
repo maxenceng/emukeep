@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use super::steps::{Age, Followed, Promotable};
 use crate::adapters::version::Version;
-use crate::adapters::{Adapter, InstallKind, StartCommand};
+use crate::adapters::{Adapter, Install, InstallKind, StartCommand};
 use crate::intent::{Intent, Scope, TargetKind};
 use crate::update::candidate::{Candidate, has_release};
 use crate::update::flatpak::REMOTE;
@@ -76,30 +76,9 @@ pub fn followed(
             Never(why)
         }
     })?;
-    // Nothing is promoted without `check-update`'s gate, so an install it cannot probe is not
-    // updated, whatever its kind.
-    if let Err(unsupported) = adapter.probe_recipe(&install) {
-        let why = format!(
-            "check-update cannot probe this install of {emulator} ({unsupported}), and nothing is updated without it"
-        );
-        // An adapter also refuses an install that went away since it was found.
-        return Err(if adapter.launched().as_ref() == Some(&install) {
-            Never(why)
-        } else {
-            NotNow(why)
-        });
-    }
+    refused_as_installed(emulator, adapter, &install)?;
     let promotable = match (&install.start, install.deployment()) {
         (Some(StartCommand::Flatpak { .. }), Some(deployment)) => {
-            if let Some(origin) = deployment
-                .origin
-                .as_deref()
-                .filter(|origin| *origin != REMOTE)
-            {
-                return Err(Never(format!(
-                    "{emulator} is installed from the remote \"{origin}\", and emukeep updates a Flatpak only from {REMOTE}"
-                )));
-            }
             let deployed = deployment.deployed.as_ref().ok_or_else(|| {
                 NotNow(format!("the installed commit of {emulator} cannot be read"))
             })?;
@@ -156,6 +135,37 @@ pub fn followed(
         files: files.into_iter().collect(),
         folders: Vec::new(),
     })
+}
+
+/// Refuses an install of `emulator` that `check-update` cannot probe, or a Flatpak from a remote
+/// emukeep does not update from.
+pub(super) fn refused_as_installed(
+    emulator: &str,
+    adapter: &dyn Adapter,
+    install: &Install,
+) -> Result<(), Refusal> {
+    // Nothing is promoted without `check-update`'s gate, so an install it cannot probe is not
+    // updated, whatever its kind.
+    if let Err(unsupported) = adapter.probe_recipe(install) {
+        let why = format!(
+            "check-update cannot probe this install of {emulator} ({unsupported}), and nothing is updated without it"
+        );
+        // An adapter also refuses an install that went away since it was found.
+        return Err(if adapter.installs().contains(install) {
+            Refusal::Never(why)
+        } else {
+            Refusal::NotNow(why)
+        });
+    }
+    match install
+        .deployment()
+        .and_then(|deployment| deployment.origin.as_deref())
+    {
+        Some(origin) if origin != REMOTE => Err(Refusal::Never(format!(
+            "{emulator} is installed from the remote \"{origin}\", and emukeep updates a Flatpak only from {REMOTE}"
+        ))),
+        _ => Ok(()),
+    }
 }
 
 /// The candidate's version against `installed`: the build's own, else its release's tag.

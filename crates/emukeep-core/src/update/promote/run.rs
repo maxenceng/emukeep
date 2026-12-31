@@ -101,7 +101,7 @@ pub fn update_all(request: &UpdateRequest<'_>, machine: &UpdateMachine<'_>) -> U
     report
 }
 
-/// Lists the installed Flatpaks that are not emukeep's, in a run of every target.
+/// Lists the installed Flatpaks emukeep does not promote, in a run of every target.
 fn list_others(
     request: &UpdateRequest<'_>,
     machine: &UpdateMachine<'_>,
@@ -111,7 +111,7 @@ fn list_others(
         return;
     }
     match other_flatpaks(machine.flatpak, &machine.steps.handled_flatpaks()) {
-        Ok(others) => report.other_flatpaks = others.listed,
+        Ok(others) => report.other_flatpaks = others,
         Err(why) => report.notes.push(format!(
             "the other installed Flatpaks cannot be listed: {why}"
         )),

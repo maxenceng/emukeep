@@ -31,7 +31,7 @@ and `vita3k`. emukeep downloads and replaces neither.
 
 A run of every emulator, with none named, also lists each other installed Flatpak app as not
 updated by emukeep, in the user and the system installation, whether or not your intent names it.
-[Another timer can update those](#the-other-flatpaks).
+[Another timer can update most of those](#the-other-flatpaks).
 
 ## What a run does, per emulator
 
@@ -117,21 +117,23 @@ check-for-updates-mode = 1
 ## The other Flatpaks
 
 emukeep updates no Flatpak it cannot probe. `emukeep update --list-other-flatpaks` prints the
-installed apps that are left, one per line: the installation (`user` or `system`) and the full
-ref. It updates nothing, asks the network nothing and writes nothing.
+installed apps something else may update, one per line: the installation (`user` or `system`) and
+the full ref. It updates nothing, asks the network nothing and writes nothing.
 
 ```
 user app/com.google.Chrome/x86_64/stable
 system app/org.jellyfin.JellyfinDesktop/x86_64/stable
 ```
 
-The list covers the user and system installations only. A Flathub Flatpak of an emulator emukeep
-can promote, as your intent names it, is never in it, even when the last run held its build back,
-failed or skipped it. It is the ref `launch` starts that is left off: the same app in the other
-installation, or on another branch, is listed. When emukeep cannot tell which ref of an emulator
-it follows (its installed commit cannot be read, say), it lists none of that app and says why on
-stderr. When the intent or the installed apps cannot be read, it prints no app and exits 1.
-Without Flatpak installed, it prints nothing and exits 0.
+The list covers the user and system installations only. An emulator your intent names and emukeep
+can test is never in it, even when the last run held its build back, failed or skipped it. That
+goes for every copy of its Flatpak: one in the other installation, on another branch, or beside an
+AppImage that `launch` starts instead. emukeep updates only the copy it follows, so each other copy
+is left off with the reason on stderr, and a full `emukeep update` says it too: update that copy by
+hand, or uninstall it. A copy emukeep cannot test (from a remote other than Flathub, or Ryubing's
+Flatpak) is listed.
+
+When the intent or the installed apps cannot be read, it prints no app and exits 1. Without Flatpak installed, it prints nothing and exits 0.
 
 To have these apps updated weekly, write the two files below yourself; `--install-timer` installs
 only emukeep's own timer. They expect emukeep in `~/.local/bin`, so change the path if yours is

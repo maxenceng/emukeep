@@ -16,8 +16,10 @@ const USER_APPS: &str = "printf 'com.google.Chrome/x86_64/stable\\norg.DolphinEm
 const SYSTEM_APPS: &str = "printf 'org.DolphinEmu.dolphin-emu/x86_64/stable\\n'";
 
 const OTHERS: &str = "user app/com.google.Chrome/x86_64/stable\n\
-                      user app/org.ppsspp.PPSSPP/x86_64/stable\n\
-                      system app/org.DolphinEmu.dolphin-emu/x86_64/stable\n";
+                      user app/org.ppsspp.PPSSPP/x86_64/stable\n";
+
+/// What is said of the Dolphin of the system installation, beside the one that is followed.
+const SECOND_COPY: &str = "the intent names dolphin and emukeep follows another copy of it: update this one by hand, or uninstall it";
 
 const PPSSPP: &str = "[paths]\n\"ppsspp.ini\" = { path = \"~/.config/ppsspp/PSP/SYSTEM/ppsspp.ini\", format = \"ini\" }\n";
 
@@ -115,7 +117,12 @@ fn the_option_prints_the_other_apps_and_only_reads() {
 
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert_eq!(stdout(&output), OTHERS);
-    assert_eq!(stderr(&output), "");
+    assert_eq!(
+        stderr(&output),
+        format!(
+            "flatpak system app/org.DolphinEmu.dolphin-emu/x86_64/stable: left off the list: {SECOND_COPY}\n"
+        )
+    );
     assert_eq!(
         calls(home.path()),
         "list --user --app --columns=ref\nlist --system --app --columns=ref\n"
@@ -140,6 +147,9 @@ fn a_full_update_lists_them_and_not_the_dolphin_it_failed_to_update() {
         OTHERS
             .lines()
             .map(|app| format!("flatpak {app}: not updated by emukeep"))
+            .chain([format!(
+                "flatpak system app/org.DolphinEmu.dolphin-emu/x86_64/stable: not updated by emukeep: {SECOND_COPY}"
+            )])
             .collect::<Vec<_>>(),
         "{said}"
     );
@@ -177,7 +187,7 @@ fn an_app_of_an_emulator_that_cannot_be_read_is_left_off_and_said_on_stderr() {
     let said = stderr(&output);
     assert!(
         said.contains(
-            "flatpak system app/org.DolphinEmu.dolphin-emu/x86_64/stable: left off the list, as emukeep may update it: the installed commit of dolphin cannot be read"
+            "flatpak system app/org.DolphinEmu.dolphin-emu/x86_64/stable: left off the list: the installed commit of dolphin cannot be read"
         ),
         "{said}"
     );

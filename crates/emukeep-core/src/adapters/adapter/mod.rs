@@ -384,9 +384,8 @@ pub trait Adapter {
         true
     }
 
-    /// The id of the Flatpak app this target is, for a target emukeep can promote one of:
-    /// `update` keeps that app from being listed as not its own when it cannot tell which install
-    /// it follows.
+    /// The id of the Flatpak app this target is, for a target emukeep can test: `update` keeps
+    /// every copy of that app from being listed for something else to update.
     fn flatpak_app(&self) -> Option<&'static str> {
         None
     }

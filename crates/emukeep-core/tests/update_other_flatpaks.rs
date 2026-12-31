@@ -18,6 +18,8 @@ use Installation::{System, User};
 const DOLPHIN: &str = "org.DolphinEmu.dolphin-emu";
 const PPSSPP: &str = "org.ppsspp.PPSSPP";
 const PRIMEHACK: &str = "io.github.shiiion.primehack";
+const EDEN: &str = "dev.eden_emu.eden";
+const RYUBING: &str = "io.github.ryubing.Ryujinx";
 const BROWSER: &str = "com.google.Chrome";
 
 const GENERIC: &str =
@@ -91,24 +93,80 @@ fn listed(apps: &[InstalledApp]) -> OtherFlatpaks {
     }
 }
 
+fn apps_withheld(others: &OtherFlatpaks) -> Vec<InstalledApp> {
+    others.withheld.iter().map(|one| one.app.clone()).collect()
+}
+
 #[test]
-fn only_the_followed_ref_of_the_followed_installation_is_left_off() {
+fn every_other_copy_of_an_app_emukeep_promotes_is_withheld_with_the_reason() {
     let home = dolphin_home();
     let installed = [
+        app(User, BROWSER, "stable"),
         app(User, DOLPHIN, "beta"),
         app(User, DOLPHIN, "stable"),
         app(System, DOLPHIN, "stable"),
     ];
 
-    let others = others(&home, &[("dolphin", "")], &flatpak(&installed));
+    let others = others(&home, &[("dolphin", "")], &flatpak(&installed)).expect("listed");
+
+    assert_eq!(others.listed, [app(User, BROWSER, "stable")]);
+    assert_eq!(
+        apps_withheld(&others),
+        [app(User, DOLPHIN, "beta"), app(System, DOLPHIN, "stable")]
+    );
+    assert_eq!(
+        others.withheld[0].why,
+        "the intent names dolphin and emukeep follows another copy of it: update this one by hand, or uninstall it"
+    );
+}
+
+/// Eden's AppImage is the one `launch` starts, and emukeep has no release to update it from.
+#[test]
+fn the_flatpak_beside_a_followed_appimage_is_withheld() {
+    let home = Home::empty();
+    fs::create_dir_all(home.path().join("Applications")).expect("mkdir");
+    emukeep_testkit::write_executable(&home.path().join("Applications/Eden.AppImage"), "");
+    deploy(&home, EDEN);
+    let installed = [app(User, EDEN, "stable")];
+
+    let others = others(&home, &[("eden", "")], &flatpak(&installed)).expect("listed");
+
+    assert_eq!(others.listed, []);
+    assert_eq!(apps_withheld(&others), installed);
+}
+
+#[test]
+fn an_emulator_the_intent_does_not_name_is_listed() {
+    let home = dolphin_home();
+    let installed = [app(User, DOLPHIN, "stable")];
 
     assert_eq!(
-        others,
-        Ok(listed(&[
-            app(User, DOLPHIN, "beta"),
-            app(System, DOLPHIN, "stable"),
-        ]))
+        others(&home, &[], &flatpak(&installed)),
+        Ok(listed(&installed))
     );
+}
+
+#[test]
+fn a_named_flatpak_emukeep_cannot_test_is_listed() {
+    let home = dolphin_home();
+    fs::write(
+        home.path()
+            .join(".local/share/flatpak/app")
+            .join(DOLPHIN)
+            .join("current/active/deploy"),
+        b"fedora\0",
+    )
+    .expect("write the origin");
+    deploy(&home, RYUBING);
+    let installed = [app(User, RYUBING, "stable"), app(User, DOLPHIN, "stable")];
+
+    let others = others(
+        &home,
+        &[("dolphin", ""), ("ryubing", "")],
+        &flatpak(&installed),
+    );
+
+    assert_eq!(others, Ok(listed(&installed)));
 }
 
 #[test]

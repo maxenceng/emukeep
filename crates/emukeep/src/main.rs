@@ -179,8 +179,9 @@ enum Command {
         /// update nothing now.
         #[arg(long, conflicts_with_all = ["emulators", "scheduled"])]
         install_timer: bool,
-        /// Print the installed Flatpak apps emukeep does not update, one `user <ref>` or `system
-        /// <ref>` per line, for your own timer to update; fetch, update and write nothing.
+        /// Print the installed Flatpak apps your own timer may update, one `user <ref>` or `system
+        /// <ref>` per line: all but those of an emulator the intent names and emukeep can test.
+        /// Fetch, update and write nothing.
         #[arg(long, conflicts_with_all = ["emulators", "install_timer", "scheduled"])]
         list_other_flatpaks: bool,
         /// Update only when the last good run is 7 days old or more: what the timer runs.

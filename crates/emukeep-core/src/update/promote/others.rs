@@ -1,10 +1,11 @@
-//! The installed Flatpak apps `update` does not promote, which something else may then update: every
-//! app of the user and the system installation but those [`followed`] promotes. Whether the last
-//! run promoted one does not count, or a build it held back would be updated from outside. An app
-//! of an emulator whose install cannot be told now is withheld too.
+//! The installed Flatpak apps `update` leaves to something else: every app of the user and the
+//! system installation but those of an emulator the intent names and emukeep can test. Of such an
+//! emulator, the copy [`followed`] promotes is emukeep's, and any other copy is withheld with the
+//! reason, as nothing else may put an untested build of it in place. Whether the last run
+//! promoted one does not count, or a build it held back would be updated from outside.
 
-use super::followed::{Refusal, followed};
-use super::steps::Promotable;
+use super::followed::{Refusal, followed, refused_as_installed};
+use super::steps::{Followed, Promotable};
 use crate::adapters::{Adapter, Installation};
 use crate::intent::Intent;
 use crate::update::flatpak::Flatpak;
@@ -35,13 +36,24 @@ impl InstalledApp {
     }
 }
 
-/// What of the installed apps is emukeep's, as the intent and the installs say.
+/// What of the installed apps is not for something else to update, as the intent and the installs
+/// say.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HandledFlatpaks {
     /// The refs emukeep promotes.
     promoted: Vec<InstalledApp>,
-    /// Apps emukeep may promote, by id, with why it cannot say which ref.
-    unsettled: Vec<(&'static str, String)>,
+    /// The apps of the named emulators emukeep can test.
+    guarded: Vec<Guarded>,
+}
+
+/// An app no ref of which is listed, but those emukeep cannot test.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Guarded {
+    id: &'static str,
+    /// Why a ref emukeep does not promote is withheld.
+    why: String,
+    /// Refs installed in a way `update` always refuses, so nothing is lost by listing them.
+    untestable: Vec<InstalledApp>,
 }
 
 /// Reads, for every target of the intent, what [`followed`] says of it.
@@ -51,47 +63,79 @@ pub fn handled_flatpaks(
 ) -> HandledFlatpaks {
     let mut handled = HandledFlatpaks::default();
     for name in intent.targets().keys() {
-        let adapter = adapter(name);
-        match followed(intent, name, adapter.as_deref()) {
-            Ok(followed) => {
-                if let Promotable::Flatpak {
-                    installation,
-                    app_ref,
+        let Some(adapter) = adapter(name) else {
+            continue;
+        };
+        let Some(id) = adapter.flatpak_app() else {
+            continue;
+        };
+        let why = match followed(intent, name, Some(adapter.as_ref())) {
+            Err(Refusal::NotNow(why)) => why,
+            followed => {
+                if let Ok(Followed {
+                    promotable:
+                        Promotable::Flatpak {
+                            installation,
+                            app_ref,
+                            ..
+                        },
                     ..
-                } = followed.promotable
+                }) = followed
                 {
                     handled.promoted.push(InstalledApp {
                         installation,
                         app_ref,
                     });
                 }
+                format!(
+                    "the intent names {name} and emukeep follows another copy of it: update this one by hand, or uninstall it"
+                )
             }
-            Err(Refusal::NotNow(why)) => {
-                if let Some(id) = adapter.and_then(|adapter| adapter.flatpak_app()) {
-                    handled.unsettled.push((id, why));
-                }
-            }
-            Err(Refusal::Never(_)) => {}
-        }
+        };
+        handled.guarded.push(Guarded {
+            id,
+            why,
+            untestable: untestable(name, adapter.as_ref()),
+        });
     }
     handled
 }
 
-/// An installed app left off the list although it is not known to be promoted.
+/// The installed refs of `name` that `update` always refuses.
+fn untestable(name: &str, adapter: &dyn Adapter) -> Vec<InstalledApp> {
+    adapter
+        .installs()
+        .iter()
+        .filter_map(|install| {
+            let app = InstalledApp {
+                installation: install.deployment()?.installation,
+                app_ref: install.app_ref()?,
+            };
+            matches!(
+                refused_as_installed(name, adapter, install),
+                Err(Refusal::Never(_))
+            )
+            .then_some(app)
+        })
+        .collect()
+}
+
+/// An installed app nothing else may update, although emukeep does not promote it or cannot tell.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Withheld {
     pub app: InstalledApp,
     pub why: String,
 }
 
-/// The installed apps that are not emukeep's.
+/// The installed apps emukeep does not promote.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct OtherFlatpaks {
+    /// Those something else may update.
     pub listed: Vec<InstalledApp>,
     pub withheld: Vec<Withheld>,
 }
 
-/// The installed apps `handled` does not claim. None without Flatpak; an error, and no app, when
+/// The installed apps emukeep does not promote, as `handled` says. None without Flatpak; an error, and no app, when
 /// an installation cannot be listed.
 pub fn other_flatpaks(
     flatpak: &dyn Flatpak,
@@ -111,12 +155,12 @@ pub fn other_flatpaks(
                 continue;
             }
             match handled
-                .unsettled
+                .guarded
                 .iter()
-                .find(|(id, _)| app.id() == Some(*id))
+                .find(|guarded| app.id() == Some(guarded.id) && !guarded.untestable.contains(&app))
             {
-                Some((_, why)) => others.withheld.push(Withheld {
-                    why: why.clone(),
+                Some(guarded) => others.withheld.push(Withheld {
+                    why: guarded.why.clone(),
                     app,
                 }),
                 None => others.listed.push(app),

@@ -1,5 +1,5 @@
-//! `emukeep update --list-other-flatpaks`: the installed Flatpak apps emukeep does not promote,
-//! for whatever updates them to read. It reads the intent and the installs, asks `flatpak` what is
+//! `emukeep update --list-other-flatpaks`: the installed Flatpak apps something else
+//! may update, for whatever does to read. It reads the intent and the installs, asks `flatpak` what is
 //! installed, and writes nothing. It asks the network nothing, so it runs none of the doctor's
 //! checks: only the intent has to load.
 
@@ -36,7 +36,7 @@ pub fn run(registry: &AdapterRegistry, intent_flag: Option<&Path>) -> ExitCode {
     };
     for withheld in &others.withheld {
         eprintln!(
-            "flatpak {}: left off the list, as emukeep may update it: {}",
+            "flatpak {}: left off the list: {}",
             withheld.app.line(),
             withheld.why
         );
