@@ -65,7 +65,7 @@ it again after a reset, and your settings are back.
 | Azahar | `3ds` | yes | yes | yes | no | 2128.0-alpha1 | 2120 to 2128.0-alpha1 |
 | PCSX2 | `ps2` | yes | yes | yes | no | 2.9.253 | 1.7.2187 to 2.9 |
 | DuckStation | `ps1` | yes | yes | yes | no | 0.1-13330 | up to 0.1-13173 |
-| Ryubing | `switch` | yes | yes | yes | no | 1.4.0 | 1.3.3 to Canary 1.4.18 |
+| Ryubing | `switch` | yes | yes | yes | no | Canary 1.4.18 | 1.3.3 to Canary 1.4.18 |
 | RPCS3 | no | no | no | no | `ps3` | 0.0.42-19759 | no settings table |
 | shadPS4 | no | no | no | no | `ps4` | 0.21.0 | no settings table |
 | PPSSPP | no | no | no | no | no | 2.0.2 | no settings table |
