@@ -1,0 +1,37 @@
+# 23. What cannot be applied as written is refused or left unknown, never guessed
+
+Status: accepted
+
+## Context
+
+emukeep writes the intent into the user's emulator configs. A value picked between two inputs, or
+for a display it did not detect, would be written as if the user had asked for it.
+
+## Decision
+
+- **The intent loads whole or reports every problem** in one run. Only `intent::load` builds an
+  `Intent`, so one never holds a refused conflict.
+- **A problem is not echoed by the checks across files.** A file with a TOML syntax error gives
+  only its syntax errors. A target whose emulator file was refused, or a generic file in a refused
+  `[paths]` entry, is not reported again by the entries that name it (`intent/load`).
+- **Emulator files are read first**, as they declare the generic targets the other files may name.
+- **A key has one owner across all display profiles**, even two profiles that never apply
+  together: every profile's semantic keys count against every native entry of the target
+  (`intent/load/checks.rs`). An `enable` preset category that a profile also chooses is compared
+  ignoring ASCII case, as a pack's author may write it either way.
+- **A placed file must resolve inside `files/`.** The path is canonicalised, so a symlink under
+  `files/` cannot reach outside it (`intent/load/emulators.rs`).
+- **A layout is refused when no target of the intent renders its system**, as nothing would write
+  it. An emulator file that was refused still counts as declared.
+- **A Steam Deck outside gamescope has an unknown device, not `desktop`.** Only gamescope says
+  whether it is handheld or docked, and Desktop Mode can be either (`display/read.rs`).
+- **`default` is the fallback, tried last wherever it sits, and its own `match` table is not
+  read** (`display/matching.rs`, `match_profile`). A rule that fails settles a profile, whatever
+  inputs are unknown.
+- **Absent players are listed for every system at once** (`LayoutPlan::absent`). An adapter reads
+  them through `adapters/player_slot`, which returns none for a system with no layout.
+
+## Consequences
+
+One bad line stops `apply` for every target. Two profiles cannot give one key to a semantic entry
+in one and a native entry in the other, even when they could never both apply.

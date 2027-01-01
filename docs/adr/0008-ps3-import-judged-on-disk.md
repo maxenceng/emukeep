@@ -22,9 +22,13 @@ whole was a warning.
 
 - **RPCS3's exit status is ignored.** An install has happened when `game/<title id>/PARAM.SFO`
   was written during the run (and `USRDIR/EBOOT.BIN` is there for a base game). Otherwise the item
-  fails with RPCS3's last `·E` line and the path of its log, and what the run made is removed.
+  fails with RPCS3's last `·E` or `·F` line and the path of its log, and what the run made is removed.
 - **A package is a base game by its header's content type** (`5`, game executable, or no content
   type), read before RPCS3 runs, not by the `PARAM.SFO` it leaves.
+- **Installed games come first among the packages of one item,** then updates and DLC, each kind in name
+  order.
+- **An item is held before RPCS3 is read:** running programs are checked first, as reading RPCS3 starts
+  it once for its version.
 - **The version is read with `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` in scratch,** so asking it
   never touches the user's RPCS3 folders, **else from the first line of RPCS3's log**
   (`RPCS3 v0.0.42-19759-ffc50905 Alpha | master`). `--version` builds RPCS3's Qt window code first

@@ -42,3 +42,7 @@ gave 65–77 ETXTBSY failures per round and child-process writes gave none, over
   `fs::write` + `set_permissions` without the scan refusing it.
 - Production writes of executables (fetching a candidate, promoting a build) keep in-process
   writes. They close the file before anything runs it, and nothing forks concurrently with them.
+- Copying an executable in a test has the same race as writing one, so a test that needs a program under
+  another name links it (`running` in `crates/emukeep/tests/launch.rs` symlinks `sleep`).
+- The scan sees only modes set through the permissions API. Running `chmod` or copying an executable
+  gets past it.

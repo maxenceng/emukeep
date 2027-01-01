@@ -23,6 +23,8 @@ or `.rmp`, not a stack; Ryubing loads a game's `Config.json` whole.
   (`[ControllerPorts]`, `[Pad<n>]`, `[InputSources]`, `[Hotkeys]`) come from the profile, the game's
   file or `settings.ini`, never layered, so a game's own controller key is read from nothing else;
   PCSX2's hotkeys leave the input profile out unless it sets `UseProfileHotkeyBindings`.
+- **Values are compared as the emulator reads them,** so `1` and `1.0` are the same. A key repeated in a
+  file is a list (a binding, a patch name) and is not judged line by line.
 - **Cemu** judges a game profile against compiled-in built-in values, and keeps an emptied profile
   when Cemu ships one for the title or that cannot be told, as deleting it would make Cemu read the
   shipped one.

@@ -35,6 +35,13 @@ Observed on never-run installs of eight emulators, on decoy homes:
   take the emulator for one already run. Only files that did not exist before the run are removed,
   and the folders it made only when empty. A link that leads nowhere counts as a config: it is the
   user's.
+- **No window of a first run may reach the user's desktop.** In the nested display the child gets a Wayland
+  socket that does not exist, Qt and GTK are kept to X11, a Flatpak gets
+  `--nosocket=wayland --socket=x11`, and a program gets no session bus (`first_run/launch.rs` in the CLI).
+- **A Flatpak's first run ends only when Flatpak no longer lists the app** (`gone` in `first_run/mod.rs`).
+  It stays listed for most of a second after it ends, and the next step would take the target for running.
+- **One pair of signal handlers covers a first run from its seeds to its clean-up**
+  (`FirstRun::guarded`), as a signal that ended emukeep in the middle would leave the seeds as a config.
 - **`launch` does not repeat a first run that failed.** It would hold up every game for up to 60 s.
   The failure is kept in `first-run-failed/<target>` in the state folder; `apply` tries again, and it
   is forgotten once the target has a config. A stop is not remembered, nor is a missing gamescope,

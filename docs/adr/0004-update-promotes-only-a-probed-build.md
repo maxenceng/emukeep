@@ -33,6 +33,8 @@ not.
   on. The previous build is hard-linked into the rollback store (or copied, across filesystems)
   before the rename. An install that is a symlink is refused: the link is the user's, and its
   target may belong to another install.
+- **The copied build is synced to disk and made executable before the rename,** so the install's path
+  never names a half-written or unrunnable file.
 - **The candidate is the installed build when its sha256 (or commit) is the installed one's.** That
   is no update, and no probe runs. A rolling tag republished with new bytes (DuckStation's
   `latest`) is a new build even under the same tag.
