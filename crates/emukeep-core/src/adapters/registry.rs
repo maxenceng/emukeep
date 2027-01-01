@@ -53,6 +53,12 @@ impl AdapterRegistry {
         }
     }
 
+    /// The names of the targets that have an adapter of their own; any other name is a generic
+    /// target.
+    pub fn named_targets() -> impl Iterator<Item = &'static str> {
+        NAMED.iter().map(|(name, _)| *name)
+    }
+
     /// The adapter of `target`, called `name` in the intent.
     pub fn adapter(&self, name: &str, target: &Target) -> Option<Box<dyn Adapter>> {
         match (target.kind, named(name)) {
@@ -307,10 +313,9 @@ impl TargetCatalog for AdapterRegistry {
     }
 }
 
-/// The targets that have a named adapter, by the name the intent gives them.
 /// Each named emulator that renders layouts: the systems it renders, by the names the intent gives
 /// them, and the motion sources it reads. A new adapter that renders a layout is added here as
-/// well as to [`named`].
+/// well as to [`NAMED`].
 const LAYOUT_TARGETS: [(&str, &[&str], &[Motion]); 8] = [
     ("dolphin", dolphin::LAYOUT_SYSTEMS, dolphin::MOTION_SOURCES),
     ("pcsx2", pcsx2::LAYOUT_SYSTEMS, pcsx2::MOTION_SOURCES),
@@ -339,6 +344,7 @@ fn layout_targets(system: &str) -> Vec<(&'static str, &'static [Motion])> {
         .collect()
 }
 
+#[derive(Clone, Copy)]
 enum Named {
     Dolphin,
     Pcsx2,
@@ -359,22 +365,27 @@ pub(crate) fn is_emulator(target: &str) -> bool {
     !matches!(named(target), None | Some(Named::EmuDeck | Named::EsDe))
 }
 
+/// Each target that has a named adapter, by the name the intent gives it.
+const NAMED: [(&str, Named); 12] = [
+    ("dolphin", Named::Dolphin),
+    ("pcsx2", Named::Pcsx2),
+    ("duckstation", Named::Duckstation),
+    ("eden", Named::Eden),
+    ("cemu", Named::Cemu),
+    ("azahar", Named::Azahar),
+    ("retroarch", Named::RetroArch),
+    ("ryubing", Named::Ryubing),
+    ("rpcs3", Named::Rpcs3),
+    ("shadps4", Named::Shadps4),
+    ("emudeck", Named::EmuDeck),
+    ("esde", Named::EsDe),
+];
+
 fn named(target: &str) -> Option<Named> {
-    match target {
-        "dolphin" => Some(Named::Dolphin),
-        "pcsx2" => Some(Named::Pcsx2),
-        "duckstation" => Some(Named::Duckstation),
-        "eden" => Some(Named::Eden),
-        "cemu" => Some(Named::Cemu),
-        "azahar" => Some(Named::Azahar),
-        "retroarch" => Some(Named::RetroArch),
-        "ryubing" => Some(Named::Ryubing),
-        "rpcs3" => Some(Named::Rpcs3),
-        "shadps4" => Some(Named::Shadps4),
-        "emudeck" => Some(Named::EmuDeck),
-        "esde" => Some(Named::EsDe),
-        _ => None,
-    }
+    NAMED
+        .iter()
+        .find(|(name, _)| *name == target)
+        .map(|(_, named)| *named)
 }
 
 #[cfg(test)]
