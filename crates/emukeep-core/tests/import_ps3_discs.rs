@@ -1,7 +1,3 @@
-//! Game folders and disc images: a game laid out as on the drive goes into `dev_hdd0`, a disc folder
-//! and an image into ES-DE's `ps3` folder, and an encrypted image is placed with its key or
-//! decrypted, by what the installed RPCS3 boots.
-
 mod support;
 
 use emukeep_core::import::pass::{Found, Importer};
@@ -31,7 +27,6 @@ fn failed(found: &[Found]) -> Vec<(String, String)> {
         .collect()
 }
 
-/// A disc folder of `BLUS30001` in the watch folder, its `EBOOT.BIN` decrypted or not.
 fn disc_folder(home: &Ps3Home, name: &str, decrypted: bool) -> std::path::PathBuf {
     home.write_bytes(
         &format!("Downloads/ps3/{name}/PS3_GAME/PARAM.SFO"),

@@ -1,5 +1,3 @@
-//! A fixture home, an intent for one emulator and a fake build of it, for the end-to-end probe
-//! tests: nothing here starts a real emulator, and the user's files are the fixture's.
 #![allow(dead_code)]
 
 use std::fs;
@@ -25,8 +23,6 @@ pub struct Rig {
     _dir: tempfile::TempDir,
 }
 
-/// The fixture home `fixture`, the intent `toml` for `emulator`, and a build that is the folder
-/// `candidate/` holding an executable named `binary`.
 pub fn rig(fixture: &str, emulator: &'static str, toml: &str, binary: &str) -> Rig {
     let home = Home::from_fixture(fixture);
     let dir = tempfile::tempdir().expect("temp dir");
@@ -56,7 +52,6 @@ pub fn rig(fixture: &str, emulator: &'static str, toml: &str, binary: &str) -> R
 }
 
 impl Rig {
-    /// Probes the build with `machine`, as a candidate of release `tag`.
     pub fn probe(&self, machine: &Rc<Machine>, tag: &str) -> Report {
         let ports = Ports(machine.clone());
         let env = |_: &str| None;
@@ -90,13 +85,11 @@ impl Rig {
         )
     }
 
-    /// Every file of the home, as it is now.
     pub fn files(&self) -> Vec<(PathBuf, Vec<u8>)> {
         snapshot(self.home.path())
     }
 }
 
-/// The config at `relative` (under the user's home) in the scratch a launch was given.
 pub fn scratch_file(vars: &std::collections::BTreeMap<String, String>, relative: &str) -> PathBuf {
     Path::new(&vars["HOME"]).join(relative)
 }

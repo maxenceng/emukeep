@@ -5,8 +5,6 @@ use super::{Kind, Refusal, Tag, Target, dualshock, edit, expected, gone, line, p
 const EMU: &str = "emulators/retroarch.toml";
 const MAIN: &str = "emukeep.toml";
 
-/// SDL's joypad driver, which layouts bind for, and an override for the game with a layout of its
-/// own, which RetroArch writes it into.
 fn setup(home: &Path) {
     edit(
         home,
@@ -113,19 +111,16 @@ pub fn target() -> Target {
                 "text",
                 "cheats = 1\n\ncheat0_desc = \"Fly\"\ncheat0_code = \"11111111 22222222\"\ncheat0_enable = false\n",
             ),
-            // Nintendo positions: A is the east button, 1.
             expected(&["layout"], config, "/input_player1_a_btn", "\"1\""),
             expected(&["layout"], config, "/input_player2_a_btn", "\"1\"").with_pads(2),
             expected(&["hotkeys"], config, "/input_exit_emulator_btn", "\"6\""),
             expected(&["game layout"], overrides, "/input_player1_a_btn", "\"0\""),
-            // A game's own file takes the profile's resolution beside its own entries.
             expected(
                 &["display", "game native"],
                 options,
                 "/reicast_internal_resolution",
                 "\"1920x1440\"",
             ),
-            // A game's own native entry wins over its layout.
             expected(&["game native"], overrides, "/input_player1_a_btn", "\"7\""),
             expected(&["game native"], options, "/reicast_texupscale", "\"2\""),
         ],

@@ -1,5 +1,3 @@
-//! Resolving a channel to a release, downloading its AppImage and verifying it.
-
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -12,40 +10,27 @@ use super::source::{Api, Channel, Pick, of};
 use super::time::utc;
 use crate::intent::UpdateChannel;
 
-/// A candidate on disk.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Fetched {
-    /// The build, which `read_build` reads.
     pub path: PathBuf,
-    /// Where it is from and how it was verified, as the report says it.
     pub source: String,
-    /// The tag of the release it is from.
     pub tag: String,
 }
 
-/// Why there is no candidate.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Failure {
-    /// A candidate that cannot be had at all: no source, no such channel, a download that did not
-    /// verify. Nothing is probed.
     Refused(String),
-    /// A candidate that could not be got now: no network, a rate limit.
     Unavailable(String),
 }
 
-/// What a fetch is given.
 pub struct Settings<'a> {
     pub emulator: &'a str,
     pub channel: &'a UpdateChannel,
-    /// `~/.cache/emukeep/candidates`.
     pub cache: &'a Path,
-    /// `GITHUB_TOKEN`, when it is set.
     pub token: Option<&'a str>,
-    /// The bytes free where `cache` is.
     pub free: &'a dyn Fn(&Path) -> Result<u64, String>,
 }
 
-/// Fetches the candidate of the emulator's channel, from the cache when it is there and verifies.
 pub fn fetch(settings: &Settings<'_>, http: &dyn Http) -> Result<Fetched, Failure> {
     let emulator = settings.emulator;
     let Some(source) = of(emulator) else {
@@ -139,8 +124,6 @@ fn make_executable(path: &Path) -> Result<(), Failure> {
         .map_err(|err| Failure::Unavailable(format!("{}: {err}", path.display())))
 }
 
-/// The folder name of a release: its tag, and for a tag the project republishes, the start of the
-/// digest, so a new build under the same tag is a new candidate.
 fn version_of(channel: &Channel, release: &Release, digest: Option<&str>) -> String {
     let tag = release.tag.trim_start_matches('v');
     match (channel.pick, digest) {
@@ -172,7 +155,6 @@ fn verify(path: &Path, asset: &Asset, digest: Option<&str>) -> Result<(), String
     }
 }
 
-/// The release's JSON: fresh, or from the cache when the server says it has not changed.
 fn release_json(
     settings: &Settings<'_>,
     channel: &Channel,
@@ -218,7 +200,6 @@ fn release_json(
             let body = String::from_utf8(reply.body.clone())
                 .map_err(|_| Failure::Unavailable(format!("{url} answered with no text")))?;
             if let Some(etag) = reply.header("etag") {
-                // A cache that cannot be written is only a slower next time.
                 let _ = fs::create_dir_all(folder);
                 let _ = fs::write(&cached, format!("{etag}\n{body}"));
             }
@@ -240,7 +221,6 @@ fn release_json(
     }
 }
 
-/// What to tell when GitHub's rate limit is used up, with when it resets.
 fn rate_limited(reply: &Reply) -> Option<String> {
     if !matches!(reply.status, 403 | 429) || reply.header("x-ratelimit-remaining") != Some("0") {
         return None;

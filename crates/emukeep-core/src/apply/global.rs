@@ -1,6 +1,3 @@
-//! Staging the content no game owns: a folder placed whole and a name turned on, such as a Cemu
-//! graphic pack, judged together with the target's own files the entries write.
-
 use std::path::{Path, PathBuf};
 
 use super::Change;
@@ -9,19 +6,13 @@ use crate::adapters::{Adapter, GlobalFiles, Install, OpenFile, PlacedFolder};
 use crate::display::Matched;
 use crate::intent::{Content, ContentRef, Enabling, Intent, Scope};
 
-/// What staging the global content of a target in one install left.
 pub(super) struct StagedGlobal {
-    /// The target's own files, as they were staged with the entries, and the ones the content
-    /// changed.
     pub own: Vec<OpenFile>,
     pub folders: Vec<PlacedFolder>,
     pub warnings: Vec<String>,
-    /// The folders placed and the names turned on that change something.
     pub changes: Vec<Change>,
 }
 
-/// Whether `content` is staged in memory, and not placed as a file once the files are saved: a
-/// name to turn on, a folder of `files/`, or a file the adapter stages.
 pub(super) fn is_staged(adapter: &dyn Adapter, content: &Content, files: &Path) -> bool {
     match content {
         Content::Enable(_) => true,
@@ -31,8 +22,6 @@ pub(super) fn is_staged(adapter: &dyn Adapter, content: &Content, files: &Path) 
     }
 }
 
-/// Stages the global content of `name` for `install`, `own` being what its entries staged. The
-/// reason, when the adapter refuses one.
 pub(super) fn stage(
     adapter: &dyn Adapter,
     intent: &Intent,
@@ -62,7 +51,6 @@ pub(super) fn stage(
         changes.extend(gained(&content, &before, &snapshot(&staged)));
     }
     Ok(StagedGlobal {
-        // A file opened to be edited and left as it is is not saved.
         own: staged.own.into_iter().filter(OpenFile::changed).collect(),
         folders: staged.folders,
         warnings: staged.warnings,
@@ -70,8 +58,6 @@ pub(super) fn stage(
     })
 }
 
-/// `enabling` with the presets the matched display profile chooses in its pack beside the ones the
-/// intent names, which win; what the adapter found to say goes to `staged`.
 fn with_display(
     adapter: &dyn Adapter,
     install: &Install,
@@ -95,8 +81,6 @@ fn with_display(
     })
 }
 
-/// The global content of `name` staged in memory, a folder to place before any name to turn on,
-/// so that a name may be in a folder placed in the same run.
 fn contents<'a>(
     adapter: &dyn Adapter,
     intent: &'a Intent,
@@ -113,8 +97,6 @@ fn contents<'a>(
     places.into_iter().chain(enables).collect()
 }
 
-/// What the run changes so far: each own file that differs from the disk, with its text, and
-/// each folder placed, which has no text. A file opened and left as it is changes nothing.
 fn snapshot(staged: &GlobalFiles) -> Vec<(PathBuf, String)> {
     staged
         .own
@@ -130,8 +112,6 @@ fn snapshot(staged: &GlobalFiles) -> Vec<(PathBuf, String)> {
         .collect()
 }
 
-/// What staging `content` added to the files: each folder placed that is new, or the name turned
-/// on when a file's text changed.
 fn gained(
     content: &Content,
     before: &[(PathBuf, String)],

@@ -1,6 +1,3 @@
-//! `apply` on Eden's fixture homes: enums by the install's version, a game's own file, mods
-//! placed and enabled, and what is put back when it fails.
-
 mod support;
 
 use std::fs;
@@ -29,7 +26,6 @@ fn a_named_resolution_is_written_as_the_installs_index_and_the_default_flag_is_p
     let report = run(&fixture, &registry(&fixture), &[], Flags::default());
 
     assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
-    // 0.2.1 has 5/4x, so 3x is 7; `high` is index 2 from 0.0.4 on.
     assert_eq!(
         fixture.home.read(CONFIG),
         before
@@ -56,7 +52,6 @@ fn at_version(version: &str) -> Fixture {
 
 #[test]
 fn two_x_is_five_on_0_0_3_and_six_on_0_2_1() {
-    // The fixture config holds 6, which is what 0.2.1 reads for 2x already.
     for (version, status, index) in [
         ("0.0.3", Status::Written, "5"),
         ("0.2.1", Status::Unchanged, "6"),
@@ -170,7 +165,6 @@ fn a_per_game_entry_is_written_to_the_games_file_and_unset_goes_back_to_global()
                 "resolution_setup\\use_global=true\n"
             )
     );
-    // The same intent again changes nothing.
     let again = run(&fixture, &registry(&fixture), &[], Flags::default());
     assert_eq!(again.targets[0].status, Status::Unchanged, "{again:?}");
 }
@@ -309,8 +303,6 @@ fn a_placement_that_fails_after_files_were_saved_puts_the_saved_files_back() {
         "[\"qt-config.ini\".System]\nuse_docked_mode = 0\n[game.{GAME}]\nplace = [\"mods/Fresh\"]\nenable = [\"ModA\"]\n"
     ));
     let before = snapshot(fixture.home.path());
-    // The game's mod folder cannot take a new folder, so the placement fails once the
-    // configs are saved.
     let folder = fixture.home.path().join(MODS);
     emukeep_testkit::close_folder(&folder);
 
@@ -404,8 +396,6 @@ fn a_failed_placement_puts_back_the_same_named_mods_of_two_games() {
         .join(".local/share/eden/load/0100000000020000");
     fs::create_dir_all(&last).unwrap();
     let before = snapshot(fixture.home.path());
-    // The third game's mod folder cannot take a new folder, so the third placement fails
-    // after the first two replaced their game's ModA.
     emukeep_testkit::close_folder(&last);
 
     let report = run(&fixture, &registry(&fixture), &[], Flags::default());

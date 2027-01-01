@@ -1,6 +1,5 @@
 use super::*;
 
-/// RPCS3's downloaded patch file, as an excerpt (see the fixture's `SOURCE`).
 fn shipped() -> String {
     std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

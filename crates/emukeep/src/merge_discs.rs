@@ -1,6 +1,3 @@
-//! `emukeep merge-discs`: the `import` context merges each ES-DE set; this crate gates it on the
-//! doctor's checks, hands it what runs and the interruption, and says where the backups go.
-
 use std::io::Write as _;
 use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -13,7 +10,6 @@ use emukeep_core::update::Interrupt;
 use crate::gate;
 use crate::paths::state_root;
 
-/// What `merge-discs` was asked.
 pub struct Args {
     pub dry_run: bool,
     pub force: bool,

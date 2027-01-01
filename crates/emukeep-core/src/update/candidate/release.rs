@@ -1,25 +1,19 @@
-//! A release as the GitHub and Forgejo APIs describe it.
-
 use crate::json_read::{Json, parse};
 
-/// One file of a release.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Asset {
     pub name: String,
     pub size: u64,
-    /// The hex sha256 the release publishes for the file, when it does.
     pub sha256: Option<String>,
     pub url: String,
 }
 
-/// A release.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Release {
     pub tag: String,
     pub assets: Vec<Asset>,
 }
 
-/// The release `body` describes: an object, or the first of an array.
 pub fn read(body: &str) -> Result<Release, String> {
     let json = parse(body).map_err(|err| format!("the release cannot be read: {err}"))?;
     let release = match &json {

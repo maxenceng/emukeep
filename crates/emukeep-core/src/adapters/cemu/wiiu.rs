@@ -1,8 +1,3 @@
-//! What `import` needs of Cemu to place Wii U downloads: its MLC folder, where decrypted titles
-//! are installed, and its game paths, where a NUS dump is kept. Both are in `settings.xml`
-//! (`<mlc_path>` and `<GamePaths><Entry>`); an empty `<mlc_path>` is `mlc01` of Cemu's data
-//! folder.
-
 use std::fs;
 use std::path::PathBuf;
 
@@ -11,22 +6,14 @@ use crate::adapters::AdapterError;
 use crate::adapters::codec::XmlDocument;
 use crate::intent::NativeKey;
 
-/// Cemu's folders for Wii U titles, for the install the adapter finds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WiiuStorage {
-    /// The MLC: decrypted titles live in `usr/title/<hi>/<lo>` of it.
     pub mlc: PathBuf,
-    /// The game paths of `settings.xml`, in order. Empty when it lists none, or Cemu has not
-    /// been run.
     pub game_paths: Vec<PathBuf>,
-    /// The `settings.xml` they were read from, which may not be there.
     pub settings: PathBuf,
 }
 
 impl CemuAdapter {
-    /// Cemu's MLC and game paths. With several installs, the first that has a `settings.xml` is
-    /// the one (the first at all when none has): the order is the adapter's, AppImage, Flatpak,
-    /// then native. Nothing is written.
     pub fn wiiu_storage(&self) -> Result<WiiuStorage, AdapterError> {
         let locations = installs::locations(&self.host);
         let location = locations
@@ -40,7 +27,6 @@ impl CemuAdapter {
         let default_mlc = location.data_folder().join("mlc01");
         let text = match fs::read_to_string(&settings) {
             Ok(text) => text,
-            // Cemu has not been run: it would use its defaults.
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
                 return Ok(WiiuStorage {
                     mlc: default_mlc,

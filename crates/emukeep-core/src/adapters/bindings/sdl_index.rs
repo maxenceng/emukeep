@@ -1,14 +1,7 @@
-//! A pad named by its position, as PCSX2 and DuckStation write it: `SDL-<index>/<button>`.
-//!
-//! The index is the pad's place among the connected ones and no more, so it can be checked for a
-//! pad connected there and never rewritten: the bindings are listed with no byte to change.
-
 use super::StoredId;
 use super::ini::lines;
 use super::scan::Occurrence;
 
-/// The pad positions the `[Pad1]` to `[Pad8]` sections of an INI use: of the active config, each
-/// section is a player's, and in a saved profile none is.
 pub(crate) fn scan(bytes: &[u8], active: bool) -> Vec<Occurrence> {
     let mut found = Vec::new();
     let lines = lines(bytes);
@@ -42,14 +35,11 @@ pub(crate) fn scan(bytes: &[u8], active: bool) -> Vec<Occurrence> {
     found
 }
 
-/// The index of an `SDL-<index>/<button>` binding.
 fn index_of(token: &str) -> Option<usize> {
     let (device, _) = token.strip_prefix("SDL-")?.split_once('/')?;
     device.parse().ok()
 }
 
-/// The bindings of `install`: its config (`config`, the logical file) is the active one, and each
-/// `inputprofiles/` file a saved profile.
 pub(crate) fn read(install: &crate::adapters::Install, config: &str) -> super::Bindings {
     let mut all = super::Bindings::default();
     for (name, path) in &install.files {

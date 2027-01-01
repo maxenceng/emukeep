@@ -1,6 +1,3 @@
-//! The first run a target that was never run needs, as `apply` would make it, and why it could
-//! not be made.
-
 use std::path::Path;
 
 use crate::adapters::{Adapter, Install, StartMode};
@@ -8,14 +5,10 @@ use crate::apply;
 use crate::display::Matched;
 use crate::intent::Intent;
 
-/// The first runs a target needs before it can be written, and why they cannot be made.
 pub(super) struct FirstRun {
     pub pending: Vec<apply::Pending>,
     pub cause: Option<String>,
-    /// The cause, when it is gamescope.
     pub without_gamescope: Option<String>,
-    /// Whether only a layout asks for them that `apply` skips when no pad is connected, so that
-    /// it may need none.
     pub only_with_a_pad: bool,
 }
 
@@ -28,7 +21,6 @@ impl FirstRun {
         display: Option<&Matched>,
         gamescope: &dyn Fn() -> Result<(), String>,
     ) -> Self {
-        // The pads are not asked about: a layout the intent asks for counts as written.
         let pending = apply::needed(adapter, intent, name, installs, display, &|_| {
             apply::wants_layout(adapter, intent)
         });
@@ -57,12 +49,10 @@ impl FirstRun {
         }
     }
 
-    /// Whether a first run makes the missing `file` of `install`, at `path`.
     pub fn makes(&self, adapter: &dyn Adapter, install: &Install, path: &Path) -> bool {
         self.pending.iter().any(|one| {
             let written = one.paths();
             match adapter.main_config() {
-                // The run that writes an install's main config writes the rest of it.
                 Some(main) => adapter
                     .file_path(install, main)
                     .is_ok_and(|main| written.contains(&main)),

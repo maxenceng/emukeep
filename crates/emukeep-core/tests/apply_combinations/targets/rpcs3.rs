@@ -5,7 +5,6 @@ use super::{Kind, Refusal, Tag, Target, dualshock, expected, gone, line, put};
 const EMU: &str = "emulators/rpcs3.toml";
 const MAIN: &str = "emukeep.toml";
 
-/// The config the patches home lacks and an install, which no fixture home holds.
 fn setup(home: &Path) {
     put(
         home,

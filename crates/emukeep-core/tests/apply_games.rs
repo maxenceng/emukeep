@@ -1,6 +1,3 @@
-//! Per-game settings and content: staged in the game's own files, judged as one run, and written
-//! only when the whole target is.
-
 mod support;
 
 use std::fs;
@@ -73,7 +70,6 @@ fn a_file_is_placed_before_a_name_in_it_is_enabled_whatever_order_the_intent_lis
 
 #[test]
 fn an_adapter_refusal_refuses_the_target_and_nothing_of_any_game_is_written() {
-    // The second game places two different files at one destination, which holds one.
     let fixture = machine(
         "duckstation-native",
         "duckstation",
@@ -98,7 +94,6 @@ fn an_adapter_refusal_refuses_the_target_and_nothing_of_any_game_is_written() {
 
 #[test]
 fn a_run_the_adapter_judges_wrong_as_a_whole_is_refused_before_anything_is_saved() {
-    // A later disc of a set has no settings file DuckStation reads, unless the first disc asks.
     let fixture = machine(
         "duckstation-native",
         "duckstation",

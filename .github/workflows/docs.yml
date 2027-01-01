@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
 
-# Read-only by default; the deploy job widens its own.
 permissions:
   contents: read
 

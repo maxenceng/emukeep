@@ -1,32 +1,17 @@
-//! Azahar's cheat file, `cheats/<TITLEID>.txt`: read the way `GatewayCheat::LoadFile` reads it
-//! (`core/cheats/gateway_cheat.cpp`), and edited by lines so the rest of the file stays as it is.
-//!
-//! A line starting with `[` begins a cheat and names it, dropping the line's first and last
-//! character; a line starting with `*` is a comment, and `*citra_enabled` is the marker that
-//! turns the cheat it is under on; the other lines are the cheat's code. Spaces around a line and
-//! NUL bytes in it do not count. A name with no code line below it is no cheat, and a marker
-//! under it carries over to the next cheat that has code, as the reader keeps its flag until it
-//! stores one.
-
-/// The line that turns a cheat on, as Azahar writes it.
 const MARKER: &str = "*citra_enabled";
 
-/// One cheat of a file, as the reader sees it.
 #[derive(Debug, PartialEq, Eq)]
 struct Cheat {
     name: String,
-    /// The index of the line that names it; `None` for code that comes before any name.
     header: Option<usize>,
     enabled: bool,
 }
 
-/// A line as the reader sees it: without NULs, and without the spaces around it.
 fn read(line: &str) -> String {
     let text: String = line.chars().filter(|&c| c != '\0').collect();
     text.trim_matches([' ', '\t', '\r', '\n']).to_owned()
 }
 
-/// What the reader makes of a name line: everything between its first and last character.
 fn name_of(line: &str) -> String {
     let mut chars = line.chars();
     chars.next();
@@ -68,16 +53,12 @@ fn cheats(text: &str) -> Vec<Cheat> {
     found
 }
 
-/// `text` with every marker line taken out: no cheat is on.
 pub(super) fn all_off(text: &str) -> String {
     text.split_inclusive('\n')
         .filter(|line| read(line) != MARKER)
         .collect()
 }
 
-/// `text` with the cheats called `name` turned on, each by a marker line right under its name, as
-/// Azahar writes it, in the line ending the name line has. A cheat that is on already, and every
-/// other line, is left as it is. `None` when the file has no cheat of that name.
 pub(super) fn enable(text: &str, name: &str) -> Option<String> {
     let cheats = cheats(text);
     let named: Vec<&Cheat> = cheats

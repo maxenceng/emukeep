@@ -1,30 +1,16 @@
-//! Finding which install of an adapter an [`Install`] is, for the adapters that keep their
-//! installs as locations.
-//!
-//! An install is recognised by what stays the same while a run writes: its kind and the settings
-//! file it always has. The rest of [`Install::files`] lists what is on disk, such as the input
-//! profiles, and a run that saves a new one changes that list under the install it was given.
-
 use std::path::PathBuf;
 
 use super::adapter::{Install, InstallKind};
 use super::appimage::AppImageRuntime;
 
-/// An install as an adapter finds it, before its version is read.
 pub(super) trait Located {
     fn kind(&self) -> InstallKind;
 
-    /// The logical name and the path of the settings file every install of the adapter has, which
-    /// tells one location's install from another's without reading versions.
     fn settings(&self) -> (&'static str, PathBuf);
 
-    /// The install, with its version read: for an AppImage that runs its own runtime.
     fn install(&self, runtime: &dyn AppImageRuntime) -> Install;
 }
 
-/// The location `install` was made from. AppImages share one data root, so they are told apart
-/// by their version and by what starts them, which are read only when more than one location has
-/// the same settings file.
 pub(super) fn find<L: Located>(
     locations: Vec<L>,
     install: &Install,

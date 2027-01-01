@@ -1,6 +1,3 @@
-//! Staying the emulator's parent: forwarding SIGTERM and SIGINT to it, closing it on the quit
-//! combo, and exiting with its exit code.
-
 use std::os::unix::process::{CommandExt as _, ExitStatusExt as _};
 use std::path::Path;
 use std::process::{Child, Command};
@@ -19,21 +16,14 @@ use super::log::{Level, Log};
 use crate::procs::tree_pids;
 use crate::x11::Windows;
 
-/// How often a running emulator is looked at when no pad has anything to say.
 const LOOK: Duration = Duration::from_millis(100);
 
-/// What the parent reads of the machine.
 pub struct Machine<'a> {
     pub pads: &'a mut dyn Pads,
     pub windows: &'a dyn Windows,
-    /// Where `/proc` is, for the pids of the emulator's processes.
     pub proc_root: &'a Path,
 }
 
-/// Starts `invocation` in a process group of its own, stays its parent until it ends and returns
-/// the exit code to exit with: the emulator's, or `128` and the signal when a signal ended it.
-/// SIGTERM and SIGINT sent to this process are passed to the emulator's group, and a quit combo
-/// held on a pad closes it.
 pub fn supervise(
     invocation: &Invocation,
     machine: &mut Machine<'_>,
@@ -81,7 +71,6 @@ pub fn supervise(
         ] {
             if flag.swap(false, Ordering::Relaxed) {
                 log.note(Level::Step, &format!("{name} passed on to the emulator"));
-                // Already gone is as good as passed on.
                 let _ = kill_process_group(group, signal);
             }
         }
@@ -124,7 +113,6 @@ pub fn supervise(
     }
 }
 
-/// The emulator being closed: a window of its tree of processes, and its process group.
 struct ChildClosing<'a> {
     child: &'a mut Child,
     group: Pid,
@@ -155,8 +143,6 @@ impl Closing for ChildClosing<'_> {
     }
 }
 
-/// Replaces this process with the emulator, so its pid is the emulator's. Returns only when it
-/// could not: why.
 pub fn hand_over(invocation: &Invocation) -> String {
     let err = Command::new(&invocation.program)
         .args(&invocation.args)

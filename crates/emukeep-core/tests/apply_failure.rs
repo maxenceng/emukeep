@@ -1,6 +1,3 @@
-//! A save that fails, and a value the target does not keep: the target fails and what was saved
-//! is put back.
-
 mod support;
 
 use emukeep_core::adapters::{AdapterRegistry, OpenFile};
@@ -13,7 +10,6 @@ use support::hooks::{Forgetting, Hooking, unsavable};
 const CONFIG: &str = ".config/rpcs3/config.yml";
 const EXTRA: &str = ".config/rpcs3/extra.yml";
 
-/// `rpcs3` with a second file, `extra.yml`, and an entry in each.
 fn two_files() -> Fixture {
     let fixture = Fixture::new();
     std::fs::write(fixture.home.path().join(EXTRA), "Video:\n  Scale: 100\n").expect("write");
@@ -72,7 +68,6 @@ fn a_value_that_does_not_read_back_as_staged_fails_and_restores() {
         &rpcs3_with("[\"config.yml\".Core]\n\"PPU Threads\" = 4\n"),
     );
     let before = fixture.home.read(CONFIG);
-    // Once the file is saved, the target reads the key as absent: it dropped the value.
     let source = Hooking::new(AdapterRegistry::new(fixture.home.path()), |_, open| {
         if open.original.contains("PPU Threads: 4") {
             OpenFile {
@@ -117,7 +112,6 @@ fn a_value_that_reads_back_as_staged_passes() {
 fn a_file_that_cannot_be_read_before_the_first_write_refuses_the_target_and_writes_nothing() {
     let fixture = two_files();
     let before = (fixture.home.read(CONFIG), fixture.home.read(EXTRA));
-    // A folder where `extra.yml` is staged: reading it before saving fails, and not as absent.
     let folder = fixture.home.path().join(".config/rpcs3");
     let source = Hooking::new(
         AdapterRegistry::new(fixture.home.path()),

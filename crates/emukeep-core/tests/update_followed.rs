@@ -1,7 +1,3 @@
-//! Which install `update` follows and how it is promoted, read from the adapters of fixture homes:
-//! an AppImage by its path, a Flathub install by its commit, and every other kind left alone with
-//! the reason. The files backed up are the logical ones and the per-game ones the intent names.
-
 mod support;
 
 use std::fs;
@@ -22,7 +18,6 @@ fn cemu(version: &str) -> StandIn {
     )
 }
 
-/// The intent dir `files` makes (path → text), loaded through `registry`.
 fn intent(registry: &AdapterRegistry, files: &[(&str, &str)]) -> (tempfile::TempDir, Intent) {
     let dir = tempfile::tempdir().expect("intent dir");
     for (path, text) in files {
@@ -229,7 +224,6 @@ fn what_emukeep_never_promotes_is_told_from_what_it_cannot_tell_now() {
 #[test]
 fn a_flatpak_whose_installed_commit_cannot_be_read_is_not_refused_for_good() {
     let home = tempfile::tempdir().expect("home");
-    // A deployment that is not under `<arch>/<branch>/<commit>`.
     fs::create_dir_all(
         home.path()
             .join(".local/share/flatpak/app")
@@ -299,8 +293,6 @@ fn es_de_and_vita3k_are_said_to_update_themselves() {
     }
 }
 
-/// A runtime that removes the image it is asked to read, as an AppImage deleted or replaced while
-/// emukeep looks at it.
 #[derive(Debug)]
 struct Vanishing;
 

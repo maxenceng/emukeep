@@ -1,21 +1,14 @@
-//! `launch.log`: what each launch did, kept under [`CAP`] by dropping its oldest lines.
-
 use std::ffi::OsString;
 use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
-/// The log stays under this many bytes.
 pub const CAP: usize = 1024 * 1024;
 
-/// How serious a line is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Level {
-    /// Something launch did.
     Step,
-    /// Something that is not as it should be, and was gone past.
     Warning,
-    /// A step that failed; the launch went on without it.
     Failure,
 }
 
@@ -29,8 +22,6 @@ impl Level {
     }
 }
 
-/// Where the log is: `$XDG_STATE_HOME/emukeep/launch.log` when the variable is set to an absolute
-/// path (the XDG rule), else `~/.local/state/emukeep/launch.log`.
 pub fn log_path(env: &dyn Fn(&str) -> Option<OsString>, home: &Path) -> PathBuf {
     let state = env("XDG_STATE_HOME")
         .map(PathBuf::from)
@@ -39,7 +30,6 @@ pub fn log_path(env: &dyn Fn(&str) -> Option<OsString>, home: &Path) -> PathBuf 
     state.join("emukeep/launch.log")
 }
 
-/// One launch's lines, written when it is [flushed](Log::flush).
 pub struct Log {
     path: PathBuf,
     now: Box<dyn Fn() -> u64>,
@@ -47,7 +37,6 @@ pub struct Log {
 }
 
 impl Log {
-    /// A log at `path`, whose lines are stamped with `now`, in seconds since the Unix epoch.
     pub fn at(path: &Path, now: impl Fn() -> u64 + 'static) -> Self {
         Self {
             path: path.to_owned(),
@@ -56,7 +45,6 @@ impl Log {
         }
     }
 
-    /// Notes `message`, one line for each of its lines that is not blank.
     pub fn note(&mut self, level: Level, message: &str) {
         let stamp = stamp((self.now)());
         for line in message.lines().filter(|line| !line.trim().is_empty()) {
@@ -65,8 +53,6 @@ impl Log {
         }
     }
 
-    /// Appends what was noted, then drops the oldest lines until the file is under [`CAP`].
-    /// A log that cannot be written is told back as the reason, and never stops the launch.
     pub fn flush(&mut self) -> Option<String> {
         if self.pending.is_empty() {
             return None;
@@ -96,7 +82,6 @@ impl Log {
     }
 }
 
-/// `text` without its oldest whole lines, so that what is left is under [`CAP`].
 fn trimmed(text: &[u8]) -> &[u8] {
     let mut rest = text;
     while rest.len() >= CAP {
@@ -108,10 +93,8 @@ fn trimmed(text: &[u8]) -> &[u8] {
     rest
 }
 
-/// `2027-01-15T08:00:00Z` for the seconds since the Unix epoch, in UTC.
 fn stamp(seconds: u64) -> String {
     let (days, in_day) = (seconds / 86_400, seconds % 86_400);
-    // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
     let shifted = i64::try_from(days).unwrap_or(0) + 719_468;
     let era = shifted.div_euclid(146_097);
     let day_of_era = shifted.rem_euclid(146_097);

@@ -1,7 +1,3 @@
-//! `emukeep import`: the `import` context settles, extracts and imports each item; this crate gates
-//! it on the doctor's checks, hands it the interruption, the state paths, the Trash and the tools
-//! of the machine, and installs the units that start it.
-
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -25,22 +21,17 @@ use emukeep_core::update::Interrupt;
 use crate::gate;
 use crate::paths::{state_root, user_units};
 
-/// What `import` was asked.
 pub struct Args<'a> {
     pub paths: &'a [PathBuf],
     pub system: Option<&'a str>,
     pub install_watch: bool,
 }
 
-/// The systems [`importers`] has one for: what the doctor lists as supported. A test holds the
-/// two to the same systems.
 const IMPORT_SYSTEMS_WITH_IMPORTERS: [&str; 4] =
     [switch::SYSTEM, ps3::SYSTEM, ps4::SYSTEM, wiiu::SYSTEM];
 
-/// The tools `import` uses, as the doctor asks about them.
 pub struct SystemTools;
 
-/// The program `name` in a folder of `PATH`.
 pub fn on_path(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     std::env::split_paths(&path)
@@ -86,13 +77,10 @@ impl emukeep_core::doctor::ImportTools for SystemTools {
     }
 }
 
-/// PS3Dec on `PATH`, under the name its package installs it as.
 fn find_ps3dec() -> Result<PathBuf, String> {
     on_path("PS3Dec").ok_or_else(|| "PS3Dec is not on PATH".to_owned())
 }
 
-/// The program `name`: the one the intent names (`[import.tools] <name>`), which must be there,
-/// else the one on `PATH`.
 fn find_tool(name: &str, configured: Option<&Path>) -> Result<PathBuf, String> {
     match configured {
         Some(path) if path.is_file() => Ok(path.to_owned()),
@@ -104,8 +92,6 @@ fn find_tool(name: &str, configured: Option<&Path>) -> Result<PathBuf, String> {
     }
 }
 
-/// The importers there are: one for each system, as each arrives. Each is asked, as it imports,
-/// where ES-DE and its emulator keep their folders.
 fn importers(
     intent: &emukeep_core::intent::Intent,
     registry: &AdapterRegistry,
@@ -241,7 +227,6 @@ fn pass_over(
         force: false,
         backups: &backups,
     };
-    // Without ES-DE there is nothing to merge: a run does not say so every time.
     let merge = registry.esde().library().is_ok().then_some(Merge {
         machine: &merge_machine,
         request: &merge_request,

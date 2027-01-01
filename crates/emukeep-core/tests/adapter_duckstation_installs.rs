@@ -1,7 +1,3 @@
-//! Where DuckStation's installs are and what each holds: an AppImage in `~/Applications`, the
-//! Flatpak (user and system) and a native install, from fixture homes, an injected environment
-//! and a stand-in for the AppImage's own runtime.
-
 mod support;
 
 use std::fs;
@@ -12,7 +8,6 @@ use emukeep_core::adapters::{Adapter, AdapterError, DuckstationAdapter, Host, In
 use support::appimage::StandIn;
 use support::homes::Home;
 
-/// The text a DuckStation binary holds for its version, as the tag and the describe.
 const BINARY: &[u8] = b"\x7fELF\0libQt6Core.so.6\x000.1-13119-g77844bb79\x000.1-13119\0";
 
 fn appimage_runtime() -> StandIn {
@@ -26,7 +21,6 @@ fn appimage_adapter(home: &Home, runtime: StandIn) -> (DuckstationAdapter, Arc<S
     (adapter, runtime)
 }
 
-/// A machine whose `PATH` is the fixture home's `usr/bin`, where a native DuckStation is.
 fn native_host(home: &Home) -> Host {
     Host {
         path: vec![home.path().join("usr/bin")],

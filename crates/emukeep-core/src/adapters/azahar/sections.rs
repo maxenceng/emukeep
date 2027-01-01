@@ -1,16 +1,5 @@
-//! The sections of `qt-config.ini` Azahar reads from the global file only. A game's file may hold
-//! only what `QtConfig::ReadValues` reads when it is not global, and `QtConfig::SaveValues` writes
-//! only that: the controls, camera, data storage, miscellaneous, debugging, web service and video
-//! dumping values are read `if (global)` (`citra_qt/configuration/config.cpp`), so a setting in
-//! one of these sections written into a game's file is silently ignored. So is the `UI` group,
-//! whose values, with its nested groups (`Paths`, `GameList`, `Multiplayer`, `Shortcuts`,
-//! `UILayout`), are read `if (global)` too, except `Paths\screenshotPath`, which is a
-//! `SwitchableSetting`. Which keys of the other sections cannot be switched per game (`[Core]
-//! use_cpu_jit`, `[Layout] custom_top_x`) is not a table here.
-
 use crate::intent::NativeKey;
 
-/// The section names as Azahar writes them, once percent-decoded.
 const GLOBAL_ONLY: [&str; 8] = [
     "Controls",
     "Camera",
@@ -22,10 +11,8 @@ const GLOBAL_ONLY: [&str; 8] = [
     "UI",
 ];
 
-/// The one key of `[UI]` a game's file may hold.
 const SWITCHABLE_UI: &str = "Paths\\screenshotPath";
 
-/// Why `key` cannot be set for a game, when it is in a section the global file alone holds.
 pub(super) fn problem(key: &NativeKey) -> Option<String> {
     let section = key.section.as_deref()?;
     let name = section.replace("%20", " ");

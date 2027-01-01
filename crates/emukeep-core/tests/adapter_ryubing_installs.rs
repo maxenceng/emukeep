@@ -1,7 +1,3 @@
-//! Where Ryubing's installs are and what each holds: the tarball EmuDeck unpacks, an AppImage, the
-//! Flatpak (user and system) and a binary on `PATH`, from fixture homes, an injected
-//! environment and a stand-in for the AppImage's own runtime.
-
 mod support;
 
 use std::fs;

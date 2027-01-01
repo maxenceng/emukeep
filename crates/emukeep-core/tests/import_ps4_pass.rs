@@ -1,7 +1,3 @@
-//! The PS4 importer under the import pass: a watched `ps4` folder, an archive, a path named on the
-//! command line; what is imported or already there goes to the Trash, what failed to the failed
-//! folder, with nothing written outside the library.
-
 mod support;
 
 use emukeep_core::import::pass::Importers;
@@ -19,7 +15,6 @@ fn importers(home: &Ps4Home) -> Importers {
 fn a_watched_folder_of_a_game_an_update_a_dlc_and_a_failure_is_imported_and_the_rest_trashed() {
     let rig = Rig::new();
     let home = Ps4Home::in_home(&rig.home());
-    // The update's name sorts before the game's: it is still handed over after it.
     let game = home.game_download("Bloodborne", ID, "Bloodborne", "01.00");
     let update = home.update_download("A Patch", ID, "Bloodborne", "01.09");
     let dlc = home.dlc_download("Jacket", "CUSA00004", Some("EP9000-CUSA00004_00-JACKET"));
@@ -49,7 +44,6 @@ fn a_watched_folder_of_a_game_an_update_a_dlc_and_a_failure_is_imported_and_the_
     assert_eq!(home.read("roms/ps4/Bloodborne.ps4"), ID);
     assert_eq!(rig.failed("ps4"), ["Bad"]);
     assert_eq!(rig.names("Downloads/ps4"), Vec::<String>::new());
-    // What was moved leaves empty folders to trash; nothing of the games is in the Trash.
     assert!(rig.trashed().len() <= 3, "{:?}", rig.trashed());
 }
 
@@ -58,7 +52,6 @@ fn a_download_folder_holding_an_extracted_update_is_handed_over_after_the_game()
     let rig = Rig::new();
     let home = Ps4Home::in_home(&rig.home());
     let game = home.game_download("Bloodborne", ID, "Bloodborne", "01.00");
-    // The update sits one folder down, and the download's name sorts before the game's.
     home.update_download("A Patch/CUSA03173-patch", ID, "Bloodborne", "01.09");
     let update = home.path("Downloads/ps4/A Patch");
     for item in [&game, &update] {
@@ -90,7 +83,6 @@ fn an_update_package_is_handed_over_after_a_game_package_whatever_the_names() {
         ("Bloodborne Patch 1.09.pkg", "Patch", &update),
         ("Bloodborne.pkg", "Game", &game),
     ]));
-    // A space sorts before a dot: the patch's name comes first.
     let patch = home.download("Bloodborne Patch 1.09.pkg", &pkg_holding(&update_sfo, 0));
     let base = home.download("Bloodborne.pkg", &pkg_holding(&game_sfo, 0));
     for item in [&patch, &base] {

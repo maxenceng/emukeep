@@ -1,15 +1,7 @@
-//! The pad positions of RetroArch's `retroarch.cfg`.
-//!
-//! Player N's pad is `input_player<N>_joypad_index`, the position among the pads the joypad
-//! driver lists, `-1` for none. Only the players up to `input_max_users` (16 when it is not set)
-//! are read, as RetroArch reads them, and a repeated key keeps its last line. A position names no
-//! pad, so it is listed to be checked and nothing is rewritten.
-
 use super::names::CONFIG;
 use crate::adapters::bindings::{Occurrence, lines, read_all, unquoted};
 use crate::adapters::{Bindings, Install, StoredId};
 
-/// The most players RetroArch has.
 const MAX_USERS: usize = 16;
 
 pub(super) fn read(install: &Install) -> Bindings {
@@ -38,7 +30,6 @@ fn scan(bytes: &[u8]) -> Vec<Occurrence> {
             .and_then(|number| number.parse::<usize>().ok())
         {
             indexes.retain(|(earlier, _)| *earlier != player);
-            // `-1` is no pad, and a text that is no number names none either.
             if let Ok(index) = text.parse::<usize>() {
                 indexes.push((player, index));
             }

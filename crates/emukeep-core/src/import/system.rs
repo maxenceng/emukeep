@@ -1,8 +1,3 @@
-//! One ES-DE system's part of a `merge-discs` run: the repairs, then each set.
-//!
-//! Each repair and each set is a unit that is done whole or put back whole, and the game list is
-//! carried from one to the next as the text it has after the units done so far.
-
 use std::fs;
 use std::path::Path;
 
@@ -15,7 +10,6 @@ use super::{Machine, Request, Verdict, repair, saves};
 use crate::adapters::{Active, DolphinAdapter, Emulator, EsDeLibrary, EsSystem, running_refusal};
 use crate::intent::{Intent, Setting};
 
-/// What a run of one system reads and carries.
 pub(super) struct System<'a> {
     pub intent: &'a Intent,
     pub machine: &'a Machine<'a>,
@@ -24,13 +18,11 @@ pub(super) struct System<'a> {
     pub system: &'a EsSystem,
 }
 
-/// The game list of the system: where it is and the text it has now.
 struct List {
     path: std::path::PathBuf,
     text: String,
 }
 
-/// The verdict of a system, as `doctor` and a run both state it: from its list's emulator.
 pub(super) fn verdict_of(
     library: &EsDeLibrary,
     system: &EsSystem,
@@ -89,7 +81,6 @@ impl System<'_> {
                 report.outcomes.push(outcome);
             }
         } else {
-            // A split moves the discs the system's emulator reads, so it waits while that runs.
             let blocked = active
                 .as_ref()
                 .and_then(|active| active.emulator.as_ref())
@@ -98,7 +89,6 @@ impl System<'_> {
                 if (self.machine.interrupted)() {
                     break;
                 }
-                // Planned from the list as the splits before it left it.
                 let Some(repair) = repair::split(&place(&folder, &media, list.as_ref()), name)
                 else {
                     continue;
@@ -117,7 +107,6 @@ impl System<'_> {
             report.skipped = Some(why);
             return report;
         }
-        // Repairs may have moved files; the sets are looked for in what is there now.
         let Ok(listing) = Listing::of(&folder) else {
             return report;
         };
@@ -200,7 +189,6 @@ impl System<'_> {
         }
     }
 
-    /// One set: its plan, then the plan done or listed.
     fn set(
         &self,
         set: &DiscSet,
@@ -248,7 +236,6 @@ impl System<'_> {
         self.unit(outcome, plan.steps, plan.gamelist, list)
     }
 
-    /// Does `steps` (or only describes them on a dry run), carrying the game list on.
     fn unit(
         &self,
         mut outcome: Outcome,
@@ -274,8 +261,6 @@ impl System<'_> {
         outcome
     }
 
-    /// The emulator that starts the set's first disc: the game's own `<altemulator>` when it has
-    /// one, the system's otherwise.
     fn emulator_of_checked(
         &self,
         set: &DiscSet,
@@ -309,8 +294,6 @@ impl System<'_> {
         self.emulator_of_checked(set, list, active).ok()
     }
 
-    /// Why the files `emulator` reads may not be touched now, as for every command that writes
-    /// what a target reads.
     fn running(&self, emulator: &Emulator) -> Option<String> {
         let target = emulator.target()?;
         let adapter = self.machine.registry.emulator(target)?;

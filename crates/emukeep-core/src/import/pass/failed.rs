@@ -1,18 +1,13 @@
-//! The failed folder, `~/Downloads/emu-import-failed/<system>/`: where an item that could not be
-//! imported waits for the user, with a number added to a name that is taken.
-
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
 use super::super::numbered::numbered;
 
-/// Where the failed folder is, under the user's home.
 pub(super) fn root(home: &Path) -> PathBuf {
     home.join("Downloads/emu-import-failed")
 }
 
-/// Moves `path` into the failed folder of `system` under `root`, and says where it went.
 pub(super) fn move_in(root: &Path, system: &str, path: &Path) -> Result<PathBuf, String> {
     let name = path
         .file_name()
@@ -29,8 +24,6 @@ pub(super) fn move_in(root: &Path, system: &str, path: &Path) -> Result<PathBuf,
     Ok(target)
 }
 
-/// Renames `from` to `to`; across filesystems, copies it whole and removes the original once the
-/// copy is complete.
 pub(super) fn move_tree(from: &Path, to: &Path) -> io::Result<()> {
     match fs::rename(from, to) {
         Err(err) if err.kind() == io::ErrorKind::CrossesDevices => copy_then_remove(from, to),
@@ -40,7 +33,6 @@ pub(super) fn move_tree(from: &Path, to: &Path) -> io::Result<()> {
 
 fn copy_then_remove(from: &Path, to: &Path) -> io::Result<()> {
     if let Err(err) = copy_tree(from, to) {
-        // A copy that did not finish is not what was asked for: the original stays whole.
         let _ = remove_tree(to);
         return Err(err);
     }

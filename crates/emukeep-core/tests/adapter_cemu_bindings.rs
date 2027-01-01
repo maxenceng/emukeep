@@ -1,5 +1,3 @@
-//! The pad ids Cemu's controller profiles hold, read and rewritten, from fixture homes.
-
 mod support;
 
 use std::fs;
@@ -20,7 +18,6 @@ fn profiles(home: &Home) -> std::path::PathBuf {
     home.path().join(".config/Cemu/controllerProfiles")
 }
 
-/// Cemu's own `controller0.xml`, as a DualShock 4 left it, in place of the scrubbed one.
 fn with_real_controller(home: &Home) {
     let real = support::fixtures().join("codec/machine/cemu/controller0.xml");
     fs::copy(real, profiles(home).join("controller0.xml")).expect("copy the fixture");
@@ -100,7 +97,6 @@ fn a_profile_that_is_not_utf8_is_read_and_rewritten_byte_for_byte_but_its_id() {
     let home = Home::from_fixture("cemu-native");
     let real = fs::read(support::fixtures().join("codec/machine/cemu/controller0.xml"))
         .expect("read the fixture");
-    // A display name in Latin-1, which Cemu writes as the pad's own name bytes.
     let latin1: Vec<u8> = String::from_utf8(real)
         .expect("UTF-8 fixture")
         .replace("PS4 Controller", "PS4 Contr\u{0}ller")

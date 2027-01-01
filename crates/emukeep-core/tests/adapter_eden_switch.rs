@@ -1,7 +1,3 @@
-//! What Eden has for Switch downloads: the external content folders its `qt-config.ini` lists
-//! (updates and DLC go in the first), where its keys are, and whether the installed build reads
-//! compressed files as they are. Fixture homes only.
-
 mod support;
 
 use std::fs;

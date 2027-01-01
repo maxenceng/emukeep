@@ -1,15 +1,9 @@
-//! The header of a PSN package, read without decrypting anything: the `\x7FPKG` magic, the size
-//! the package says it has, its content id (`UP0001-NPUB30133_00-0000000000000001`, whose
-//! serial is `NPUB30133`) and what its metadata says it holds.
-
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 
 use crate::adapters::{Serial, SerialForm};
 
-/// What a package's metadata says it holds, when it says: a game (`GameExec`), game data such as an
-/// update or DLC (`GameData`), or something else.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Content {
     Game,
@@ -17,16 +11,13 @@ pub(super) enum Content {
     Other(u32),
 }
 
-/// A PS3 package's header.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Package {
     pub content_id: String,
-    /// The nine letters and digits of the content id that name the folder it installs into.
     pub serial: String,
     pub content: Option<Content>,
 }
 
-/// Reads the header of the package at `path`; why it is none.
 pub(super) fn read(path: &Path) -> Result<Package, String> {
     let unreadable = |err: std::io::Error| format!("it cannot be read: {err}");
     let mut file = File::open(path).map_err(unreadable)?;
@@ -63,8 +54,6 @@ pub(super) fn read(path: &Path) -> Result<Package, String> {
         .filter(|id| Serial::parse(SerialForm::Ps3, id).is_some())
         .ok_or_else(|| format!("its content id `{content_id}` names no serial"))?
         .to_owned();
-    // The metadata is a list of packets: an id, a size and that many bytes. Packet 2 is the content
-    // type.
     let (mut at, count) = (
         be32(8).map_or(0, |n| n as usize),
         be32(12).unwrap_or_default(),

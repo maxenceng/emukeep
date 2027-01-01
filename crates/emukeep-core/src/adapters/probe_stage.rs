@@ -1,49 +1,28 @@
-//! Staging the intent's native entries for a probe: the files a build will be given, opened from
-//! the user's own and edited in memory with the words the installed version reads, by the staging
-//! `apply` takes and judged by the rules it judges by. Nothing is written here: `check-update`
-//! copies the staged files into its scratch, and reads each entry back from the build's own save.
-
 use super::native_stage::{describe, stage_game, stage_global};
 use super::{Adapter, GameFiles, Install, OpenFile, Run};
 use crate::intent::{NativeEntry, NativeKey, Scope, Setting};
 
-/// One settings file a probe copies, with the entries staged in it.
 pub struct StagedConfig {
-    /// The file as the user has it (its `path`), with the entries set in its codec.
     pub open: OpenFile,
-    /// The logical file's name.
     pub file: String,
-    /// The game it is the file of, by native id; `None` for the target's own.
     pub game: Option<String>,
 }
 
-/// One entry of the intent, as the probe judges it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProbedEntry {
-    /// The entry as the intent writes it.
     pub entry: NativeEntry,
-    /// The logical file it is staged in, and the game whose file that is.
     pub file: String,
     pub game: Option<String>,
-    /// The key and the setting as the installed version reads them: a renamed key under its
-    /// installed name, an enum's name as its stored value.
     pub written_key: NativeKey,
     pub written: Setting,
 }
 
-/// What a probe starts from.
 pub struct StagedProbe {
     pub files: Vec<StagedConfig>,
     pub entries: Vec<ProbedEntry>,
-    /// What the adapter found to say and the probe goes on despite.
     pub warnings: Vec<String>,
 }
 
-/// Stages the global and per-game entries of `entries` (a profile's are machine-specific, and
-/// left to `apply`) in `install`'s files, by the staging `apply` takes, and judges them as `apply`
-/// does before it writes: what the install cannot read ([`Adapter::check_entries`]) and what the
-/// run as a whole would not do ([`Adapter::check_run`]) are refused here too. The reason, when
-/// one is refused: a probe of a config `apply` would not write is no probe.
 pub fn stage_for_probe(
     adapter: &dyn Adapter,
     install: &Install,
@@ -85,7 +64,6 @@ pub fn stage_for_probe(
         game_names.push(names);
         games.push((id, GameFiles::of(files)));
     }
-    // `apply` judges the run with only the own files that change.
     let (changed, unchanged): (Vec<_>, Vec<_>) = own_names
         .into_iter()
         .zip(own)
@@ -142,7 +120,6 @@ fn probed_entry(entry: &NativeEntry, written: &NativeEntry, game: Option<String>
     }
 }
 
-/// The native ids of the games `entries` name, once each, in order.
 fn game_ids(entries: &[&NativeEntry]) -> Vec<String> {
     let mut ids: Vec<String> = Vec::new();
     for entry in entries {

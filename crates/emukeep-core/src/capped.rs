@@ -1,6 +1,3 @@
-//! Running a helper command that must answer: one that hangs is killed, so nothing waits on it
-//! for good.
-
 use std::io::{self, Read};
 use std::process::{Command, Output, Stdio};
 use std::sync::mpsc::{self, Receiver};
@@ -8,19 +5,14 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 const POLL: Duration = Duration::from_millis(10);
-/// The least given to the readers once the command has ended, so one that ended just inside the
-/// limit still has its output read.
 const DRAIN_GRACE: Duration = Duration::from_millis(100);
 
-/// What `command` printed and how it ended, or an [`io::ErrorKind::TimedOut`] once `limit` is over,
-/// which also holds for a program it started that keeps its output open after it ended.
 pub(crate) fn output(command: &mut Command, limit: Duration) -> io::Result<Output> {
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    // Read while it runs: one that fills a pipe would otherwise never end.
     let stdout = child.stdout.take().map(drain);
     let stderr = child.stderr.take().map(drain);
     let began = Instant::now();
@@ -64,7 +56,6 @@ pub(crate) fn output(command: &mut Command, limit: Duration) -> io::Result<Outpu
 
 fn drain(mut stream: impl Read + Send + 'static) -> Receiver<Vec<u8>> {
     let (sender, receiver) = mpsc::channel();
-    // Never joined: it ends when the last holder of the pipe does.
     thread::spawn(move || {
         let mut bytes = Vec::new();
         let _ = stream.read_to_end(&mut bytes);

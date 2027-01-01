@@ -1,5 +1,3 @@
-//! `doctor` on Cemu's fixture homes: its installs with their versions.
-
 mod support;
 
 use std::sync::Arc;

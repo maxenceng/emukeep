@@ -1,5 +1,3 @@
-//! One item of a watch folder: handed to the importer, and what becomes of it after.
-
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -10,27 +8,19 @@ use super::names::clean_title;
 use super::report::{Failure, Report};
 use super::{Machine, Paths};
 
-/// An import run in progress: what it reads, its log, what it has reported so far and the items
-/// it has handled.
 pub(super) struct Run<'a> {
     pub(super) machine: &'a Machine<'a>,
     pub(super) paths: &'a Paths<'a>,
     pub(super) log: Log<'a>,
     pub(super) report: Report,
     pub(super) handled: BTreeSet<PathBuf>,
-    /// The systems whose items were found waiting in this run, said once each.
     pub(super) held: BTreeSet<String>,
 }
 
-/// What the importer's answers add up to.
 pub(super) enum Handled {
-    /// Nothing in the tree was recognised.
     Nothing,
-    /// Something was found, and done with.
     Done,
-    /// Everything found failed: the whole item goes to the failed folder, as it was.
     Failed,
-    /// The run was interrupted before the importer was through.
     Interrupted,
 }
 
@@ -44,8 +34,6 @@ impl Run<'_> {
         self.report.warnings.push(message);
     }
 
-    /// Whether the items of `system` are held for a later run: when they are, it is logged and
-    /// reported the first time in the run.
     pub(super) fn holds(&mut self, system: &str, importer: &dyn Importer) -> bool {
         let Some(why) = importer.held() else {
             return false;
@@ -64,7 +52,6 @@ impl Run<'_> {
         came
     }
 
-    /// Imports a file or a folder as it was downloaded, with the files beside it that belong to it.
     pub(super) fn loose(
         &mut self,
         system: &str,
@@ -102,11 +89,6 @@ impl Run<'_> {
         }
     }
 
-    /// Records what the importer found in `tree` (with the `companions` beside it), and moves to the
-    /// failed folder what it failed.
-    /// When everything found failed, nothing is moved here: the caller sends the whole item to the
-    /// failed folder, since that is what a retry starts from. A failed path outside `tree` is
-    /// reported and left where it is: the pass moves nothing it did not hand over.
     pub(super) fn apply(
         &mut self,
         system: &str,
@@ -171,13 +153,11 @@ impl Run<'_> {
         }
     }
 
-    /// Sends `path` to the failed folder and reports why. What cannot be moved stays where it is.
     pub(super) fn fail(&mut self, system: &str, path: &Path, reason: &str) {
         self.record_failure(path, reason);
         self.send_to_failed(system, path);
     }
 
-    /// Logs and reports that `path` failed, for `reason`.
     pub(super) fn record_failure(&mut self, path: &Path, reason: &str) {
         let name = display_name(path);
         self.log.note(Level::Fail, &format!("{name}: {reason}"));
@@ -187,7 +167,6 @@ impl Run<'_> {
         });
     }
 
-    /// Moves `path` to the failed folder of `system`, when it is still there.
     pub(super) fn send_to_failed(&mut self, system: &str, path: &Path) {
         if path.symlink_metadata().is_err() {
             return;
@@ -198,7 +177,6 @@ impl Run<'_> {
         }
     }
 
-    /// Sends what is left of a source that was imported or skipped to the Trash.
     pub(super) fn consume(&mut self, path: &Path) {
         if path.symlink_metadata().is_err() {
             return;
@@ -216,7 +194,6 @@ pub(super) fn display_name(path: &Path) -> String {
     )
 }
 
-/// Whether `path` is `tree` or inside it, read as written: a `..` anywhere is never inside.
 fn within(path: &Path, tree: &Path) -> bool {
     path.starts_with(tree)
         && !path

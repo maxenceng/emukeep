@@ -1,9 +1,3 @@
-//! What a display profile writes in PCSX2: `[EmuCore/GS] upscale_multiplier` and `AspectRatio`.
-//!
-//! The multiplier counts from 360 lines, the step PCSX2's own drop-down names its sizes by
-//! (`3x Native (~1080px/FHD)`, `4x Native (~1440px/QHD)`, `6x ... (~2160px/4K UHD)`), so the
-//! smallest multiplier that reaches a height is the one its drop-down labels with it.
-
 use super::{CONFIG, Pcsx2Adapter};
 use crate::adapters::display::{AspectKey, Console, ProfileEntries};
 use crate::adapters::{AdapterError, Install, version};

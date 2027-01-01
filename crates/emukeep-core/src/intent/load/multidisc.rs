@@ -1,6 +1,3 @@
-//! Reading the `[multidisc.groups.<system>]` tables of `emukeep.toml`: discs the user lists as one
-//! game, which `merge-discs` merges in the order listed.
-
 use toml::Spanned;
 use toml::de::DeValue;
 
@@ -105,7 +102,6 @@ impl Loader<'_> {
         })
     }
 
-    /// Refuses a file a group of the same system already lists.
     fn claim_discs(&mut self, group: &DiscGroup) {
         for file in &group.discs {
             let earlier = self
@@ -127,7 +123,6 @@ impl Loader<'_> {
     }
 }
 
-/// A name that is one component of a path.
 fn plain(name: &str) -> bool {
     !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\\'])
 }

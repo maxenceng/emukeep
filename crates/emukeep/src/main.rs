@@ -1,6 +1,3 @@
-//! Thin CLI entry: parses arguments, runs the checks a command needs, and calls into
-//! `emukeep-core`.
-
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -351,8 +348,6 @@ enum Command {
     },
 }
 
-/// clap's own exit for a usage error, except under `check-update`, whose exit 2 means
-/// inconclusive: there bad arguments are a refusal, exit 3, reported as any other.
 fn usage_error(err: &clap::Error) -> ExitCode {
     use clap::error::ErrorKind;
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -494,7 +489,6 @@ fn main() -> ExitCode {
             } else {
                 doctor::text(&report)
             };
-            // A closed stdout (`emukeep doctor | head`) still exits with the report's code.
             let _ = std::io::stdout().write_all(out.as_bytes());
             if report.is_ready() {
                 ExitCode::SUCCESS
@@ -549,7 +543,6 @@ fn main() -> ExitCode {
     }
 }
 
-/// Which of the costly checks a command wants made.
 #[derive(Clone, Copy)]
 struct Look {
     sdl: bool,
@@ -575,29 +568,21 @@ impl Look {
     };
 }
 
-/// This machine, as the adapters and the SDL check read it.
 fn host() -> Host {
-    // Without HOME a `~` path expands to a relative one, which the files check refuses.
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_default();
     Host::from_env(&home, std::env::vars_os(), &display::sysfs())
 }
 
-/// The adapters of this machine.
 fn registry() -> AdapterRegistry {
     AdapterRegistry::on(host())
 }
 
-/// Every check, on this machine. What costs something is looked into only when `look` says so:
-/// SDL3 loads libraries and may start a Flatpak's sandbox, and the tools of a probe run programs
-/// and ask GitHub. `profile` is
-/// what `--profile` forced.
 fn examine(intent_flag: Option<&Path>, look: Look, profile: Option<&str>) -> Report {
     examine_with(&registry(), intent_flag, look, profile)
 }
 
-/// [`examine`], reading the targets' installs through `registry`.
 fn examine_with(
     registry: &AdapterRegistry,
     intent_flag: Option<&Path>,
@@ -629,7 +614,6 @@ fn examine_with(
     })
 }
 
-/// What `apply` was asked on the command line.
 struct ApplyArgs<'a> {
     targets: &'a [String],
     dry_run: bool,
@@ -638,8 +622,6 @@ struct ApplyArgs<'a> {
     json: bool,
 }
 
-/// `apply`, once the intent loads: each target is gated on its own, so one with no install does
-/// not stop the others.
 fn apply(report: &Report, args: &ApplyArgs<'_>) -> ExitCode {
     let adapters = registry();
     let host = host();
@@ -656,8 +638,6 @@ fn apply(report: &Report, args: &ApplyArgs<'_>) -> ExitCode {
         Targets::Each,
         &mut std::io::stderr(),
         |intent| {
-            // A name the intent lacks is refused before anything is written. With no profile and
-            // none forced there is nothing to choose: nothing is written for the display.
             let matched = display::matched(intent, &detection, &forced)?;
             let request = Request {
                 targets: args.targets,
@@ -670,8 +650,6 @@ fn apply(report: &Report, args: &ApplyArgs<'_>) -> ExitCode {
                     host: &host,
                     resolver,
                     automap: &automap,
-                    // With nothing matched, or a device too unknown to say, the Switch's
-                    // controller type stays undocked, as before the display chose it.
                     docked: matched
                         .as_ref()
                         .is_some_and(|matched| matched.docked().unwrap_or(false)),
@@ -708,8 +686,6 @@ fn apply(report: &Report, args: &ApplyArgs<'_>) -> ExitCode {
     }
 }
 
-/// `pads`, once the intent loads and the checks of its feature pass: each target is gated on its
-/// own, so one whose SDL3 does not load does not stop the others.
 fn pads(report: &Report, request: &pads::Request<'_>) -> ExitCode {
     let registry = registry();
     let host = host();

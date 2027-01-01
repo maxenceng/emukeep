@@ -1,20 +1,11 @@
-//! The emulated systems a layout is written for, and the controls each has.
-//!
-//! A control is a button or a stick of the emulated pad. The names are the intent's, lowercase
-//! with underscores, and they say what the control is on the emulated pad, so one layout serves
-//! every emulator of its system.
-
 use super::{Element, Motion};
 
-/// What a control takes: a button takes any element but a whole stick, a stick takes a whole one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Button,
     Stick,
 }
 
-/// The letter a Nintendo face button is printed with. A layout in `labels` mode puts the control
-/// on the pad's button of that letter instead of on its position.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Face {
     A,
@@ -23,12 +14,10 @@ pub enum Face {
     Y,
 }
 
-/// One control of an emulated pad.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Control {
     pub name: &'static str,
     pub kind: Kind,
-    /// The Nintendo face button the control is, when it is one.
     pub face: Option<Face>,
 }
 
@@ -56,7 +45,6 @@ const fn face(name: &'static str, face: Face) -> Control {
     }
 }
 
-/// An emulated system and the controls of its pad.
 #[derive(Debug, Clone, Copy)]
 pub struct System {
     pub name: &'static str,
@@ -68,7 +56,6 @@ impl System {
         self.controls.iter().find(|control| control.name == name)
     }
 
-    /// The controls' names, for a message that lists them.
     pub fn control_names(&self) -> String {
         self.controls
             .iter()
@@ -78,7 +65,6 @@ impl System {
     }
 }
 
-/// Every system a layout can be written for.
 pub const SYSTEMS: &[System] = &[
     System {
         name: "gamecube",
@@ -242,7 +228,6 @@ pub const SYSTEMS: &[System] = &[
     },
 ];
 
-/// The controls of a DualShock, which PS1 and PS2 share.
 const PLAYSTATION: &[Control] = &[
     button("cross"),
     button("circle"),
@@ -265,20 +250,14 @@ const PLAYSTATION: &[Control] = &[
     stick("right_stick"),
 ];
 
-/// The system the intent calls `name`.
-/// Whether a layout of `system` may name a motion source: the systems whose pads have motion.
 pub fn has_motion(system: &str) -> bool {
     matches!(system, "wii" | "wiiu" | "switch" | "3ds")
 }
 
-/// The motion source a system's layout writes when it names none: the pad for the Wii U and the
-/// Switch, whose games aim and steer with the gyro. `None` elsewhere: no motion is turned on, and
-/// the Wii's and the 3DS's emulators keep the motion they have.
 pub fn default_motion(system: &str) -> Option<Motion> {
     matches!(system, "wiiu" | "switch").then_some(Motion::Pad)
 }
 
-/// The systems a layout may name a motion source for, for a message that lists them.
 pub fn motion_systems() -> String {
     SYSTEMS
         .iter()
@@ -292,7 +271,6 @@ pub fn system(name: &str) -> Option<&'static System> {
     SYSTEMS.iter().find(|system| system.name == name)
 }
 
-/// The name of every system, for a message that lists them.
 pub fn system_names() -> String {
     SYSTEMS
         .iter()
@@ -301,8 +279,6 @@ pub fn system_names() -> String {
         .join(", ")
 }
 
-/// Why `element` cannot be the element of `control`, when it cannot: a stick control takes a whole
-/// stick, and any other takes none.
 pub fn element_problem(control: &Control, element: Element) -> Option<String> {
     match (control.kind, element.is_stick()) {
         (Kind::Stick, false) => Some(format!(

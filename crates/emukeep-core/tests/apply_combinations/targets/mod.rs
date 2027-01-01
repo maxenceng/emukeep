@@ -1,5 +1,3 @@
-//! Each v1 target's table, and what the tables are written with.
-
 mod azahar;
 mod cemu;
 mod dolphin;
@@ -22,7 +20,6 @@ use emukeep_core::controllers::ConnectedPad;
 use crate::model::{Expected, Kind, Line, Refusal, Tag, Target};
 use crate::support::layouts::ds4;
 
-/// Every table, by the order of the README's rows.
 pub fn all() -> Vec<Target> {
     vec![
         cemu::target(),
@@ -61,7 +58,6 @@ impl Kind {
         }
     }
 
-    /// The lines `lines` of the table `table` of the intent file `file`.
     pub fn with(mut self, file: &'static str, table: &str, lines: &[&str]) -> Self {
         if lines.is_empty() {
             self.lines.push(line(file, table, ""));
@@ -76,7 +72,6 @@ impl Kind {
         self
     }
 
-    /// The keys of `file` the kind may change.
     pub fn owns(mut self, file: &str, keys: &[&str]) -> Self {
         self.owns
             .extend(keys.iter().map(|key| (file.to_owned(), (*key).to_owned())));
@@ -109,14 +104,12 @@ impl Refusal {
 }
 
 impl Expected {
-    /// The expectation, holding only with `pads` pads connected.
     pub fn with_pads(mut self, pads: usize) -> Self {
         self.pads = pads;
         self
     }
 }
 
-/// With all of `when`, the key `key` of `file` holds `value`.
 pub fn expected(when: &[&'static str], file: &str, key: &str, value: &str) -> Expected {
     Expected {
         when: when.to_vec(),
@@ -128,8 +121,6 @@ pub fn expected(when: &[&'static str], file: &str, key: &str, value: &str) -> Ex
     }
 }
 
-/// With all of `when`, `value` is one of the values of `key` of `file`, a list's lines being the
-/// key `<section>/#`.
 pub fn listed(when: &[&'static str], file: &str, key: &str, value: &str) -> Expected {
     Expected {
         among: true,
@@ -137,7 +128,6 @@ pub fn listed(when: &[&'static str], file: &str, key: &str, value: &str) -> Expe
     }
 }
 
-/// [`expected`] of a Qt config: the key, and its `\default` twin saying it is not the default.
 pub fn qt(when: &[&'static str], file: &str, key: &str, value: &str) -> [Expected; 2] {
     [
         expected(when, file, key, value),
@@ -145,7 +135,6 @@ pub fn qt(when: &[&'static str], file: &str, key: &str, value: &str) -> [Expecte
     ]
 }
 
-/// With all of `when`, `file` has no key `key`.
 pub fn gone(when: &[&'static str], file: &str, key: &str) -> Expected {
     Expected {
         when: when.to_vec(),
@@ -163,14 +152,12 @@ pub fn dualshock(order: usize) -> ConnectedPad {
 
 pub fn no_setup(_: &Path) {}
 
-/// Writes `text` to `relative` in the home.
 pub fn put(home: &Path, relative: &str, text: &str) {
     let path = home.join(relative);
     fs::create_dir_all(path.parent().expect("a parent")).expect("create a home folder");
     fs::write(path, text).expect("write a home file");
 }
 
-/// Writes the file `relative` of the home again with `from` replaced by `to`.
 pub fn edit(home: &Path, relative: &str, from: &str, to: &str) {
     let text = fs::read_to_string(home.join(relative)).expect("read a home file");
     assert!(text.contains(from), "{relative} lacks {from:?}");

@@ -1,6 +1,3 @@
-//! RetroArch's controller layout: the `input_player<N>_*` bindings of the RetroPad, the pad each
-//! player uses, and the hotkeys, with button numbers as RetroArch's SDL2 joypad driver reads them.
-
 use std::path::PathBuf;
 
 use super::RetroArchAdapter;
@@ -11,16 +8,12 @@ use crate::adapters::player_slot::{self, Axis, PlayerSlot, Source, Stick};
 use crate::intent::Value;
 use crate::layout::{Element, Hotkey, HotkeySet, LayoutPlan, ResolvedLayout};
 
-/// The system RetroArch renders a layout of.
 pub(super) const SYSTEM: &str = "retropad";
 
-/// The joypad driver whose button numbers these are.
 const DRIVER: &str = "sdl2";
 
-/// The most players the layout is written for.
 const PLAYERS: usize = 4;
 
-/// The controls that are one button and the name RetroArch gives them.
 const BUTTONS: &[(&str, &str)] = &[
     ("a", "a"),
     ("b", "b"),
@@ -40,7 +33,6 @@ const BUTTONS: &[(&str, &str)] = &[
     ("dpad_right", "right"),
 ];
 
-/// The sticks, and the names of the four axis keys of each: x plus and minus, y plus and minus.
 const STICKS: &[(&str, [&str; 4])] = &[
     (
         "left_stick",
@@ -52,7 +44,6 @@ const STICKS: &[(&str, [&str; 4])] = &[
     ),
 ];
 
-/// The hotkeys and the names RetroArch gives them.
 const HOTKEYS: &[(Hotkey, &str)] = &[
     (Hotkey::Quit, "exit_emulator"),
     (Hotkey::Menu, "menu_toggle"),
@@ -63,8 +54,6 @@ const HOTKEYS: &[(Hotkey, &str)] = &[
     (Hotkey::FastForward, "toggle_fast_forward"),
 ];
 
-/// The keys the layout of player `n` writes, in the three forms RetroArch binds one input: a
-/// keyboard key, a button and an axis.
 pub(super) fn player_keys(n: usize) -> Vec<String> {
     let mut names: Vec<String> = BUTTONS.iter().map(|(_, key)| (*key).to_owned()).collect();
     names.extend(STICKS.iter().flat_map(|(_, keys)| keys.map(str::to_owned)));
@@ -78,7 +67,6 @@ pub(super) fn player_keys(n: usize) -> Vec<String> {
     keys
 }
 
-/// The keys the hotkeys write.
 pub(super) fn hotkey_keys() -> Vec<String> {
     let mut keys = vec!["input_enable_hotkey_btn".to_owned()];
     for (_, name) in HOTKEYS {
@@ -88,12 +76,10 @@ pub(super) fn hotkey_keys() -> Vec<String> {
     keys
 }
 
-/// The player count a plan is written for.
 pub(super) const fn players() -> usize {
     PLAYERS
 }
 
-/// The value of a `_btn` key for `source`, and of the `_axis` one.
 fn forms(source: Source) -> (String, String) {
     let nul = || "nul".to_owned();
     match source {
@@ -108,12 +94,10 @@ fn axis_text(axis: Axis, positive: bool) -> String {
     format!("{}{}", if positive { '+' } else { '-' }, axis.number())
 }
 
-/// Sets `key` to the text `value`.
 fn put(file: &mut OpenFile, key: &str, value: &str) -> Result<(), AdapterError> {
     player_slot::put_top(file, key, Value::String(value.to_owned()))
 }
 
-/// The bindings of one player: what each control is on the pad, and the pad.
 fn bind_player(
     file: &mut OpenFile,
     player: &PlayerSlot<'_>,
@@ -243,7 +227,6 @@ impl RetroArchAdapter {
     }
 }
 
-/// The override files `<core>/<id>.cfg` of `config`, one for each core that has one.
 fn overrides_of(config: &std::path::Path, id: &str) -> Vec<PathBuf> {
     let Ok(cores) = std::fs::read_dir(config) else {
         return Vec::new();
@@ -257,8 +240,6 @@ fn overrides_of(config: &std::path::Path, id: &str) -> Vec<PathBuf> {
     found
 }
 
-/// The hotkeys: RetroArch has one button that enables them, and each action is that button and one
-/// other input.
 fn hotkeys(
     file: &mut OpenFile,
     set: &HotkeySet,
@@ -285,7 +266,6 @@ fn hotkeys(
         };
         let other = match combo {
             [first, other] if *first == lead => *other,
-            // The slot hotkeys move to the d-pad beside the enable button, as EmuDeck has them.
             _ if matches!(hotkey, Hotkey::NextSlot) => Element::DpadRight,
             _ if matches!(hotkey, Hotkey::PreviousSlot) => Element::DpadLeft,
             _ => {

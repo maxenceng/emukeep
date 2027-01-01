@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Fails when rust-toolchain.toml and workspace rust-version name different Rust versions.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

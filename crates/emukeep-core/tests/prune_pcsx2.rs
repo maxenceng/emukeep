@@ -1,6 +1,3 @@
-//! `prune` on PCSX2: a game's file stacks over the input profile it names and `PCSX2.ini`, and
-//! PCSX2 reads section and key names without regard to case.
-
 mod support;
 
 use emukeep_core::apply::Status;
@@ -29,7 +26,6 @@ fn redundant(report: &Report) -> Vec<String> {
 #[test]
 fn a_key_equal_to_pcsx2_inis_value_is_redundant_whatever_its_case() {
     let fixture = machine("pcsx2-native", "pcsx2", "");
-    // PCSX2.ini holds `upscale_multiplier = 4` under `[EmuCore/GS]` and `EnablePatches = true`.
     write(
         &fixture,
         GAME,
@@ -64,7 +60,6 @@ fn a_key_equal_to_pcsx2_ini_is_kept_when_the_input_profile_it_names_holds_anothe
         GAME,
         "[EmuCore]\nInputProfileName = Handheld\n[Pad]\nPointerXScale = 8\n",
     );
-    // PCSX2.ini holds 8; the profile the game names holds 3, which is what is read without it.
     write(&fixture, PROFILE, "[Pad]\nPointerXScale = 3\n");
 
     assert_eq!(redundant(&dry(&fixture)), Vec::<String>::new());
@@ -119,9 +114,6 @@ fn a_key_the_intent_sets_for_the_game_is_pinned() {
 #[test]
 fn a_hotkey_is_judged_against_pcsx2_ini_with_the_profile_left_out() {
     let fixture = machine("pcsx2-native", "pcsx2", "");
-    // PCSX2.ini holds `ShutdownVM = SDL-0/Back & SDL-0/Start`. The profile's hotkeys are not read
-    // unless it sets `UseProfileHotkeyBindings`, so the game's key equal to the profile's is kept
-    // and the one equal to PCSX2.ini's is redundant.
     write(
         &fixture,
         PROFILE,
@@ -135,7 +127,6 @@ fn a_hotkey_is_judged_against_pcsx2_ini_with_the_profile_left_out() {
     );
     assert_eq!(redundant(&dry(&fixture)), ["Hotkeys.ShutdownVM"]);
 
-    // With the profile's own hotkeys on, they are read from the profile alone.
     write(
         &fixture,
         PROFILE,

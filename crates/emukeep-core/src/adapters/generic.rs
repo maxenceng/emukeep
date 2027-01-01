@@ -1,9 +1,3 @@
-//! The generic file adapter: native entries in the files a target's `[paths]` declare.
-//!
-//! It knows each file's path and format and nothing else about the target: no versions, enums,
-//! ids, per-game files or probing. A target may also declare the process that tells it runs
-//! and the folder it reads content from.
-
 use crate::adapters::version::ShippedTable;
 use std::path::{Path, PathBuf};
 
@@ -16,7 +10,6 @@ use super::declared::Declared;
 use super::process::ProcessList;
 use crate::intent::Target;
 
-/// The adapter of one generic target.
 #[derive(Debug, Clone)]
 pub struct GenericFileAdapter {
     name: String,
@@ -24,7 +17,6 @@ pub struct GenericFileAdapter {
 }
 
 impl GenericFileAdapter {
-    /// The adapter of `target`, called `name` in the intent. A `~` in its paths is `home`.
     pub fn new(name: &str, target: &Target, home: &Path) -> Self {
         Self {
             name: name.to_owned(),
@@ -81,9 +73,6 @@ impl Adapter for GenericFileAdapter {
                 what: "starting a generic target that declares no [first_run]",
             });
         }
-        // Nothing is known of it but how to start it, so it is closed as its window is and seeded
-        // with nothing. Whether it writes at its start or only as it closes (PPSSPP) is not known
-        // either: it is closed once every file the intent writes is there, or when none came.
         Ok(ProbeRecipe::new(
             StartMode::NestedDisplay,
             CloseMethod::WmDeleteWindow,

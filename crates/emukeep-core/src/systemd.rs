@@ -1,10 +1,3 @@
-//! systemd user units, written and enabled for the commands that run on a schedule or a change
-//! (`update --install-timer`, `import --install-watch`). Shared by every context that installs
-//! one, and owned by none.
-//!
-//! A unit file emukeep writes starts with [`MARKER`]. A file of the same name without it was
-//! written by someone else, and is never replaced.
-
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -13,24 +6,17 @@ use std::time::Duration;
 
 use crate::capped;
 
-/// The first line of every unit emukeep writes: the proof a unit is its own.
 pub const MARKER: &str =
     "# Written by emukeep: `emukeep` replaces this file when it installs the unit again.";
 
-/// How long `systemctl` is waited for: with no user manager it waits on D-Bus, and a run does not
-/// wait with it.
 const SYSTEMCTL_WAIT: Duration = Duration::from_secs(60);
 
-/// What `systemctl` said: whether it exited 0, and its words (what it wrote on stderr, else on
-/// stdout).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Answer {
     pub success: bool,
     pub text: String,
 }
 
-/// Writes the unit `name` into `dir` (`~/.config/systemd/user`) with `text` after the [`MARKER`].
-/// Refused, leaving the file as it is, when a file of that name is there without the marker.
 pub fn write_unit(dir: &Path, name: &str, text: &str) -> Result<(), String> {
     let path = dir.join(name);
     check_ours(&path)?;
@@ -44,8 +30,6 @@ pub fn write_unit(dir: &Path, name: &str, text: &str) -> Result<(), String> {
         })
 }
 
-/// Writes each of `units` (name and text) into `dir`. Every name is checked first, so a unit that
-/// is not emukeep's leaves the others unwritten.
 pub fn write_units(dir: &Path, units: &[(&str, String)]) -> Result<(), String> {
     for (name, _) in units {
         check_ours(&dir.join(name))?;
@@ -56,10 +40,8 @@ pub fn write_units(dir: &Path, units: &[(&str, String)]) -> Result<(), String> {
     Ok(())
 }
 
-/// A path as a `PathChanged=` line holds it: refused when a unit file cannot hold it as it is.
 pub fn path_text(path: &Path) -> Result<String, String> {
     let text = path.to_string_lossy();
-    // systemd cuts the whitespace that ends a line, and a `\` there continues the line.
     let cut = text.ends_with(char::is_whitespace) || text.ends_with('\\');
     if cut || text.contains(['\n', '%']) {
         return Err(format!(
@@ -82,7 +64,6 @@ fn check_ours(path: &Path) -> Result<(), String> {
     }
 }
 
-/// Reloads the user manager, then enables and starts each of `units`.
 pub fn enable_now(
     systemctl: &dyn Fn(&[&str]) -> Result<Answer, String>,
     units: &[&str],
@@ -106,7 +87,6 @@ pub fn enable_now(
     Ok(())
 }
 
-/// Whether the user manager has `unit` enabled. `Err` when `systemctl` cannot be run.
 pub fn is_enabled(
     systemctl: &dyn Fn(&[&str]) -> Result<Answer, String>,
     unit: &str,
@@ -114,8 +94,6 @@ pub fn is_enabled(
     Ok(systemctl(&["--user", "is-enabled", unit])?.success)
 }
 
-/// The program of an `ExecStart=` line: quoted, and refused when a unit file cannot hold it as it
-/// is (a `%` is a specifier there, a quote or a backslash would end the quoting).
 pub fn exec_start(exe: &Path) -> Result<String, String> {
     let text = exe.to_string_lossy();
     if text.contains(['"', '\\', '\n', '%']) {
@@ -127,14 +105,12 @@ pub fn exec_start(exe: &Path) -> Result<String, String> {
     Ok(format!("\"{text}\""))
 }
 
-/// `systemctl`, run as a program of this machine.
 pub struct SystemSystemctl {
     program: PathBuf,
     wait: Duration,
 }
 
 impl SystemSystemctl {
-    /// `systemctl` from `PATH`.
     pub fn new() -> Self {
         Self::at(Path::new("systemctl"))
     }
@@ -146,14 +122,12 @@ impl SystemSystemctl {
         }
     }
 
-    /// The same, giving `systemctl` up after `wait`.
     #[must_use]
     pub fn waiting(mut self, wait: Duration) -> Self {
         self.wait = wait;
         self
     }
 
-    /// Runs it with `args`. `Err` when it cannot be run or does not answer in time.
     pub fn run(&self, args: &[&str]) -> Result<Answer, String> {
         let output =
             capped::output(Command::new(&self.program).args(args), self.wait).map_err(|err| {

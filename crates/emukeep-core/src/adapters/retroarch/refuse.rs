@@ -1,35 +1,14 @@
-//! Whether RetroArch reads a file at all, judged from its configs as the run leaves them.
-//!
-//! Each kind of file has a switch that turns its loading off, and a file the switch turns off
-//! holds entries that do nothing: an override is loaded only when `auto_overrides_enable`
-//! (`runloop.c`, before `config_load_override`); a game's or a folder's options file is read only
-//! when `game_specific_options` is on, and the core's own when `global_core_options` is off
-//! (`runloop_init_core_options_path`); remaps are loaded only when `auto_remaps_enable` is on and
-//! `input_remap_sort_by_controller_enable` is off, which puts them under a folder named after the
-//! controller (`config_load_remap`). The defaults are on, on, off, on and off, so configs that
-//! say nothing refuse nothing.
-//!
-//! `runloop_event_init_core` reads `auto_overrides_enable` first, then loads the overrides, and
-//! only then reads the other switches, so an override may set those: a game's or a folder's
-//! `.cfg` wins over the core's, which wins over `retroarch.cfg`. The intent does not say which
-//! folder a game is in, so what that folder's `.cfg` sets for the game is not seen.
-
 use std::path::Path;
 
 use super::kv;
 use super::names::{CONFIG, Kind};
 
-/// The configs RetroArch has loaded when it looks for a file, the one that wins first.
 pub(super) struct Configs {
-    /// The overrides and what to call each; empty when RetroArch loads none.
     overrides: Vec<(String, String)>,
     main: String,
 }
 
 impl Configs {
-    /// The configs for the core `core`, and for its game or folder called `narrower` when there
-    /// is one. `config` is the config folder, `main` is the text of `retroarch.cfg`, and `text`
-    /// gives a file's, as the run leaves it.
     pub fn of(
         config: &Path,
         core: &str,
@@ -47,12 +26,10 @@ impl Configs {
         Self { overrides, main }
     }
 
-    /// Whether RetroArch loads overrides at all.
     pub fn overridden(&self) -> bool {
         kv::flag(&self.main, "auto_overrides_enable").unwrap_or(default("auto_overrides_enable"))
     }
 
-    /// `key` as RetroArch has it, with the config that says so; `None` when none does.
     pub fn flag(&self, key: &str) -> Option<(bool, &str)> {
         let main = || kv::flag(&self.main, key).map(|now| (now, CONFIG));
         if key == "auto_overrides_enable" {
@@ -65,16 +42,12 @@ impl Configs {
     }
 }
 
-/// Whose file it is: the core's own, or a folder's or a game's, which RetroArch reads in its
-/// place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Level {
     Core,
     Narrower,
 }
 
-/// Why RetroArch ignores a file of `kind` at `level`, when `configs` say so. The reason names the
-/// setting, the config it is in and what to set it to.
 pub(super) fn ignored(configs: &Configs, kind: Kind, level: Level) -> Option<String> {
     let say = |key: &str, now: bool, wanted: bool, what: &str| {
         let (held, file) = configs.flag(key).unwrap_or((default(key), CONFIG));
@@ -115,7 +88,6 @@ pub(super) fn ignored(configs: &Configs, kind: Kind, level: Level) -> Option<Str
     }
 }
 
-/// What RetroArch does for `key` when no config says (`config.def.h`).
 fn default(key: &str) -> bool {
     matches!(
         key,
@@ -131,7 +103,6 @@ mod tests {
         super::ignored(&configs(main, "", ""), kind, level)
     }
 
-    /// The configs of Flycast's game `Jet Set`, by their texts.
     fn configs(main: &str, core: &str, game: &str) -> Configs {
         Configs::of(
             Path::new("/c"),

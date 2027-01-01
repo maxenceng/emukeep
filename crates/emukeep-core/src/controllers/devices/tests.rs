@@ -3,9 +3,7 @@ use std::path::Path;
 
 use super::*;
 
-/// A keyboard's: letters and no button of a pad.
 const KEYBOARD_KEYS: &str = "402000000 3803078f800d001 feffffdfffefffff fffffffffffffffe";
-/// A mouse's: `BTN_LEFT` (0x110) and its neighbours, below a pad's buttons.
 const MOUSE_KEYS: &str = "70000 0 0 0 0";
 
 fn device(sys: &Path, name: &str, fields: &[(&str, &str)], keys: &str) {
@@ -35,7 +33,6 @@ fn ds4(sys: &Path, number: u32, uniq: &str) {
             ("product", "09cc"),
             ("version", "8111"),
         ],
-        // `BTN_SOUTH` (0x130): the fifth word from the right, bit 48.
         "1000000000000 0 0 0 0",
     );
 }
@@ -145,7 +142,6 @@ fn a_device_that_vanishes_half_read_is_left_out_not_a_failure() {
 
 #[test]
 fn a_bit_of_the_key_bitmap_is_found_by_its_code_from_the_right() {
-    // 0x130 is the fifth word from the right (0x130 / 64 = 4), bit 48.
     assert!(has_key("1000000000000 0 0 0 0", 0x130));
     assert!(!has_key("1000000000000 0 0 0 0", 0x131));
     assert!(has_key("1 0", 64));

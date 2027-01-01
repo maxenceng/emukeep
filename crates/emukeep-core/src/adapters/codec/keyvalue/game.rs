@@ -1,9 +1,3 @@
-//! Eden's own file for one game: every setting it can switch is three entries, `key\use_global`,
-//! `key\default` and `key`, in that order (`Config::WriteSettingGeneric`). Eden reads the value
-//! only when `use_global` is `false` and `default` is not `true`; a setting it does not write
-//! for a game follows the global value. A set writes the three and an unset takes the setting
-//! back to `use_global=true`, as Eden's unticked box does, so the game follows the global value.
-
 use super::{CodecError, KeyValueFile};
 use crate::adapters::codec::text::{bom_len, eol_of, splice};
 use crate::intent::{NativeKey, Value};
@@ -11,7 +5,6 @@ use crate::intent::{NativeKey, Value};
 const USE_GLOBAL: &str = "\\use_global";
 const DEFAULT: &str = "\\default";
 
-/// The lines of one setting: the index of each of its three entries, when it has them.
 struct Setting {
     use_global: Option<usize>,
     default: Option<usize>,
@@ -74,8 +67,6 @@ impl KeyValueFile {
                 .dialect
                 .encode(value, style.quoted, style.boolean.as_deref()),
         };
-        // Whole lines in Eden's order. Lines that exist change their value where they are;
-        // missing ones are added beside the ones that exist, or at the end of the section.
         for (ix, text) in [(line.use_global, "false"), (line.default, "false")] {
             if let Some(ix) = ix
                 && self.text_of(ix).as_deref() != Some(text)
@@ -170,7 +161,6 @@ impl KeyValueFile {
         }
     }
 
-    /// Where line `ix` starts, past a byte order mark.
     fn start_of(&self, ix: usize) -> usize {
         let start = self.lines[ix].start;
         if start == 0 {
@@ -180,7 +170,6 @@ impl KeyValueFile {
         }
     }
 
-    /// Writes `body` as a line of its own at `pos`, the start of a line.
     fn insert_before(&mut self, pos: usize, body: &str) -> Result<(), CodecError> {
         let eol = eol_of(&self.text);
         splice(&mut self.text, pos..pos, &format!("{body}{eol}"));

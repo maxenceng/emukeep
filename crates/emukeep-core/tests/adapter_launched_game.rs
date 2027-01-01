@@ -1,6 +1,3 @@
-//! The native id of the game a launch starts, read cheaply from the ROM's name, its contents or
-//! the arguments: Switch and Wii U title ids and Dolphin's Game ID. Fixture files in a temp dir.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 

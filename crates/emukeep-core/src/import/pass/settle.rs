@@ -1,30 +1,20 @@
-//! When an item of a watch folder may be touched: once nothing in it has changed for a while and
-//! it holds no download that is not finished.
-
 use std::fs;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use super::names::{PARTIAL, is_partial};
 
-/// How long nothing in an item must have changed before it is touched.
 pub const SETTLE: Duration = Duration::from_secs(20);
 
-/// An item changed within this long ago is still being written: the run waits for it.
 pub const WRITING: Duration = Duration::from_secs(10 * 60);
 
-/// What a look at one item found.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Look {
-    /// A file in it, or it, is a download that is not finished.
     pub partial: bool,
-    /// The last change to it or anything in it. `None` when something went away while it was read.
     pub newest: Option<SystemTime>,
 }
 
 impl Look {
-    /// Whether nothing changed for longer than [`SETTLE`] before `now`, and no download is
-    /// unfinished. Exactly [`SETTLE`] ago is not yet long enough.
     pub(super) fn settled(&self, now: SystemTime) -> bool {
         !self.partial
             && self
@@ -32,16 +22,12 @@ impl Look {
                 .is_some_and(|newest| now.duration_since(newest).is_ok_and(|age| age > SETTLE))
     }
 
-    /// Whether it changed within [`WRITING`] before `now`: something is still writing it.
     pub(super) fn being_written(&self, now: SystemTime) -> bool {
         self.newest
             .is_some_and(|newest| now.duration_since(newest).is_ok_and(|age| age < WRITING))
     }
 }
 
-/// Looks at `path`, and at everything in it when it is a folder (links are looked at, not
-/// followed). A sibling of the same name with a partial suffix (`<name>.aria2`, or the `<name>.part`
-/// a browser writes into beside the empty file it made first) marks it unfinished too.
 pub(super) fn look(path: &Path) -> Look {
     let mut found = Look {
         partial: partial_sibling(path),
@@ -164,7 +150,6 @@ mod tests {
         fs::write(dir.path().join("a.nsp.aria2"), "x").expect("control file");
         assert!(look(&file).partial);
 
-        // A browser makes the final name empty and writes into `<name>.part` beside it.
         let empty = dir.path().join("b.nsp");
         fs::write(&empty, "").expect("file");
         fs::write(dir.path().join("b.nsp.part"), "x").expect("download");

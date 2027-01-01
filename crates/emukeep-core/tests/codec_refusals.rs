@@ -1,7 +1,3 @@
-//! What a codec refuses: a file that does not parse, a key written twice, a plain value where
-//! the file holds a container, a path through a plain value. A refusal renders nothing and
-//! leaves the file as it was.
-
 use emukeep_core::adapters::codec::{Format, open};
 use emukeep_core::intent::{NativeKey, Value};
 

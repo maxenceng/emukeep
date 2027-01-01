@@ -1,5 +1,3 @@
-//! `doctor` on fixture homes: what it reports per feature, and that it changes nothing.
-
 mod support;
 
 use emukeep_core::adapters::InstallKind;
@@ -184,7 +182,6 @@ fn a_target_that_does_not_run_is_ready() {
 
 #[test]
 fn a_run_state_that_cannot_be_known_is_a_warning() {
-    // PPSSPP is a generic target: nothing says what it runs as unless the intent does.
     let undeclared = Fixture::new();
     undeclared.intent_file(
         "emulators/ppsspp.toml",
@@ -235,7 +232,6 @@ fn a_file_an_entry_writes_that_is_not_there_is_missing() {
 #[test]
 fn a_file_an_entry_writes_that_is_there_is_ready() {
     let fixture = Fixture::new();
-    // The rpcs3 fixture home has its config.yml.
     fixture.intent_file("emulators/rpcs3.toml", RPCS3_WRITES);
 
     let report = fixture.examine();
@@ -304,7 +300,6 @@ fn features_the_intent_does_not_use_are_not_used_and_do_not_fail_it() {
 
     let report = fixture.examine();
 
-    // `pads` is about the machine's pads, so it reports what can undo its fixes with no target.
     for feature in Feature::ALL.into_iter().filter(|f| *f != Feature::Pads) {
         assert_eq!(
             report.usage(feature),
@@ -397,7 +392,6 @@ fn a_command_that_gates_each_target_itself_is_stopped_only_by_checks_of_no_targe
 
     let report = fixture.examine_with(&WithEden::new(fixture.home.path(), vec![]));
 
-    // The missing install of eden is the command's to read, target by target.
     assert!(matches!(
         report.gate(Feature::Apply, Targets::Each),
         Gate::Go { .. }
@@ -458,7 +452,6 @@ fn the_checks_of_the_targets_are_listed_under_each_feature_that_writes_them() {
     let (Usage::Used(apply), Usage::Used(pads)) = (apply, report.usage(Feature::Pads)) else {
         panic!("pads is not used: {:?}", report.usage(Feature::Pads));
     };
-    // `pads` has them all, and then what is about the machine and no target.
     assert_eq!(&pads[..apply.len()], apply.as_slice());
     assert!(
         pads[apply.len()..]

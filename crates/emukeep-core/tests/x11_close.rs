@@ -1,8 +1,3 @@
-//! The close request sent over a real X server: gamescope's headless one, which the probe uses.
-//! Ignored by default, as it needs gamescope with `--backend headless`; run it with
-//! `cargo test --release --test x11_close -- --ignored`. A release build is where the request
-//! went missing: it dropped the connection the moment the request was written.
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::os::unix::process::CommandExt as _;
@@ -19,7 +14,6 @@ use x11rb::protocol::xproto::{
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
 
-/// gamescope's headless display, killed with what runs on it when dropped.
 struct Nested {
     child: Child,
     display: String,

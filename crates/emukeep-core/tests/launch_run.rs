@@ -1,6 +1,3 @@
-//! The steps of a launch, in order, and what each failure does: a fake machine records what was
-//! asked of it, and a fake hook runner what was run.
-
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -94,10 +91,8 @@ impl Steps for Machine {
     }
 }
 
-/// One hook run: the command, the environment it was given and the time it was given.
 type Ran = (Vec<String>, Vec<(String, String)>, Duration);
 
-/// Runs what it is told and records each command with its environment.
 struct FakeHooks {
     ran: RefCell<Vec<Ran>>,
     ends: RefCell<Vec<HookEnd>>,

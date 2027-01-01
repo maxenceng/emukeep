@@ -1,7 +1,3 @@
-//! `emukeep rollback`: the build an emulator had before its last promotion, put back with the
-//! config backup taken then. The rollback store is emptied once it is back, so a second rollback
-//! refuses rather than putting the same build back again.
-
 use std::fs;
 
 use super::backup::Backup;
@@ -10,11 +6,8 @@ use super::program::restore_program;
 use super::run::UpdateMachine;
 use super::steps::Promotable;
 
-/// The record of the build a promotion replaced, in the emulator's rollback folder.
 pub(super) const PREVIOUS: &str = "previous.toml";
 
-/// Puts back the previous build of `emulator` and its config backup. What was done, or why
-/// nothing was: a running emulator, or no previous build recorded, changes nothing.
 pub fn rollback(emulator: &str, machine: &UpdateMachine<'_>) -> Result<String, String> {
     let steps = machine.steps;
     if let Some(why) = steps.running(emulator) {

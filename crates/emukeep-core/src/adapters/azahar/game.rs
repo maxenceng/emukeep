@@ -1,17 +1,7 @@
-//! Azahar's native id: the title id, sixteen upper-case hex digits (`0004000000033500`), which
-//! names `custom/<TITLEID>.ini`, `cheats/<TITLEID>.txt`, `load/mods/<TITLEID>` and
-//! `load/textures/<TITLEID>`. Azahar names them with `{:016X}` of the id its loader reads from the
-//! application (`citra_qt.cpp`). An update (`0004000E...`) and a DLC id (`0004008C...`) name
-//! content of an application, not the application: Azahar reads no file of that name.
-
-/// The high half of an update's title id.
 const UPDATE: &str = "0004000E";
 
-/// The high half of a DLC's title id.
 const DLC: &str = "0004008C";
 
-/// Whether `id` is an application's title id. Anything else is refused with the reason, which
-/// names `id`.
 pub(super) fn check(id: &str) -> Result<(), String> {
     let refuse = |reason: &str| {
         Err(format!(

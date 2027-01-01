@@ -1,5 +1,3 @@
-//! What RPCS3 boots as it is, with a build on both sides of each boundary.
-
 use super::*;
 use crate::adapters::version::{Ability, Version};
 

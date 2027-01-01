@@ -1,7 +1,3 @@
-//! The RetroArch saves, states and overrides a merge renames: those named after disc 1
-//! (`Game (Disc 1).srm`) become those of the playlist (`Game.srm`), after a backup copy, and one
-//! whose new name is taken is never overwritten.
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -10,16 +6,12 @@ use super::set::{Disc, DiscSet};
 use super::steps::Step;
 use crate::adapters::{ContentFolder, RetroArchAdapter};
 
-/// How a merge asks RetroArch where its files are.
 pub(super) struct Source<'a> {
     pub retroarch: &'a RetroArchAdapter,
-    /// The core, by its file without `.so`.
     pub core: &'a str,
-    /// Where the backup copies of this system go.
     pub backups: &'a Path,
 }
 
-/// The renames of one merge.
 #[derive(Debug, Default)]
 pub(super) struct Renames {
     pub steps: Vec<Step>,
@@ -27,9 +19,6 @@ pub(super) struct Renames {
 }
 
 impl Source<'_> {
-    /// The renames for `set`, whose discs move from `old_dir` to `new_dir`. The files named after
-    /// the other discs are told apart only to say they stay; the set's own files are never taken
-    /// for saves, as RetroArch may keep saves beside the content.
     pub fn renames(&self, set: &DiscSet, old_dir: &Path, new_dir: &Path) -> Renames {
         let name = set.name();
         let first_stem = &set.first().stem();
@@ -38,7 +27,6 @@ impl Source<'_> {
         let mut renames = Renames::default();
         let folders = match self.retroarch.content_folders(self.core, old_dir, new_dir) {
             Ok(folders) => folders,
-            // RetroArch never ran: it has no saves to carry.
             Err(crate::adapters::AdapterError::NoInstall { .. }) => return renames,
             Err(err) => {
                 renames
@@ -51,7 +39,6 @@ impl Source<'_> {
         let mut left = 0;
         let mut seen: Vec<(PathBuf, PathBuf)> = Vec::new();
         for folder in folders {
-            // Saves and states in one folder are the same files: each is renamed once.
             if seen.contains(&(folder.from.clone(), folder.to.clone())) {
                 continue;
             }
@@ -91,8 +78,6 @@ impl Source<'_> {
     }
 }
 
-/// The files of the folder named after the first disc (`<stem>.<anything>`), and how many are
-/// named after another disc, leaving out the set's `own` files.
 fn files_named(
     folder: &ContentFolder,
     stem: &str,
@@ -121,8 +106,6 @@ fn files_named(
     (found, other)
 }
 
-/// The folders of `dir` that are not there yet, parents first, up to the first that is (or
-/// `new_dir`, which a step of the merge makes).
 fn missing_dirs(dir: &Path, new_dir: &Path) -> Vec<PathBuf> {
     let mut missing = Vec::new();
     let mut at = dir;

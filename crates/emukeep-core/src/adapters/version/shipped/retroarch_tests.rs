@@ -1,6 +1,3 @@
-//! RetroArch's tables: the aspect names in `retroarch.cfg` and in an override file, and the three
-//! turbo keys renamed in 1.21.0, with a version on both sides of the boundary.
-
 use super::*;
 use crate::adapters::version::{Lookup, Version};
 use crate::intent::{NativeKey, Value};

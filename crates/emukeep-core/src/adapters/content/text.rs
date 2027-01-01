@@ -1,7 +1,6 @@
 use crate::adapters::codec::{Codec, CodecError};
 use crate::intent::{NativeKey, Value};
 
-/// A content file held as text: it has no keys, so nothing is read or edited by key.
 #[derive(Debug)]
 pub(in crate::adapters) struct TextFile {
     file: String,
@@ -10,7 +9,6 @@ pub(in crate::adapters) struct TextFile {
 }
 
 impl TextFile {
-    /// A file placed whole from `files/`.
     pub fn new(file: &str, text: &str) -> Self {
         Self {
             file: file.to_owned(),
@@ -19,7 +17,6 @@ impl TextFile {
         }
     }
 
-    /// A file the user already has, edited in place: saving it writes through a symlink.
     pub fn edited(file: &str, text: &str) -> Self {
         Self {
             placed: false,

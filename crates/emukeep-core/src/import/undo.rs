@@ -1,24 +1,15 @@
-//! What importing one thing changed outside the watch folder, kept so it can be put back: a thing is
-//! either fully imported or left as it was.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::import::place::{Moved, move_file, move_folder};
 
-/// One change, and how it is put back.
 enum Step {
-    /// A file this import made: removed.
     Made(PathBuf),
-    /// A folder this import made: removed when it is empty again.
     MadeDir(PathBuf),
-    /// Something this import moved from `was` to `now`: moved back.
     Moved { now: PathBuf, was: PathBuf },
-    /// A file this import rewrote: its bytes put back, or removed when it was not there before.
     Rewrote { path: PathBuf, was: Option<Vec<u8>> },
 }
 
-/// The changes of one thing, in the order they were made.
 #[derive(Default)]
 pub(in crate::import) struct Journal {
     steps: Vec<Step>,
@@ -41,7 +32,6 @@ impl Journal {
         self.steps.push(Step::Rewrote { path, was });
     }
 
-    /// Puts every change back, the last first. What cannot be put back is said, one sentence each.
     pub(in crate::import) fn undo(self) -> Vec<String> {
         let mut problems = Vec::new();
         for step in self.steps.into_iter().rev() {
@@ -65,9 +55,6 @@ impl Journal {
     }
 }
 
-/// Moves `now` back to `was` the way it came: renamed on one drive, copied back across two (the
-/// watch folder on an SD card, the library on the internal drive), as a move across drives
-/// removed its source.
 fn move_back(now: &Path, was: &Path) -> std::io::Result<()> {
     let back = match now.symlink_metadata() {
         Ok(meta) if meta.is_dir() => move_folder(now, was, &|| false),
@@ -131,8 +118,6 @@ mod tests {
     #[test]
     fn a_move_across_drives_is_copied_back() {
         use std::os::unix::fs::MetadataExt as _;
-        // The system's temporary folder, and one beside the build: two drives on a machine whose
-        // /tmp is a tmpfs, as on the author's and on most desktops.
         let watch = tempfile::tempdir().unwrap();
         let library =
             tempfile::tempdir_in(concat!(env!("CARGO_MANIFEST_DIR"), "/../../target")).unwrap();

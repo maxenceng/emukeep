@@ -1,15 +1,3 @@
-//! Placing and enabling a game's patches.
-//!
-//! RPCS3 reads three patch files for the game it boots, all in its `patches` folder: `patch.yml`
-//! (which it downloads and replaces), `imported_patch.yml` (which it writes when it imports
-//! patches) and `<serial>_patch.yml` (a file of the user's: the only one `place` makes). A file
-//! under any other name is never read, so it is refused rather than placed to do nothing.
-//!
-//! A patch is on when `patch_config.yml` says so for each hash and app version a patch file lists
-//! the patch under for the game's serial. The intent decides a game's whole set: the patches it
-//! enables are on, the game's other patches that are on go off, and a game the intent does not
-//! name is left as it is.
-
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
@@ -22,20 +10,15 @@ use crate::adapters::content::{inside, stage_text, stage_text_in};
 use crate::adapters::serial::SerialForm;
 use crate::intent::{Content, Enabling};
 
-/// The folder of RPCS3's config folder its patch files are in.
 pub(super) const PATCHES: &str = "patches";
 
-/// The patch file RPCS3 downloads, and the one it imports into.
 const DOWNLOADED: &str = "patch.yml";
 const IMPORTED: &str = "imported_patch.yml";
 
-/// What staging a game's patches needs of the install.
 pub(super) struct Game<'a> {
     pub target: &'a str,
     pub serial: &'a Serial,
-    /// RPCS3's `patches` folder.
     pub patches: &'a Path,
-    /// The folder `patch_config.yml` is in.
     pub config: &'a Path,
 }
 
@@ -54,7 +37,6 @@ fn io_error(path: &Path, message: impl ToString) -> AdapterError {
     }
 }
 
-/// The name of the file `relative` is.
 pub(super) fn file_name(target: &str, relative: &Path) -> Result<String, AdapterError> {
     relative
         .components()
@@ -67,8 +49,6 @@ pub(super) fn file_name(target: &str, relative: &Path) -> Result<String, Adapter
         .ok_or_else(|| refused(target, relative, "is not a file name".to_owned()))
 }
 
-/// The serial of the game the patch file called `name` is for, or why RPCS3 would not apply it:
-/// `relative` is the file as the intent names it.
 pub(super) fn placed_serial(
     target: &str,
     relative: &Path,
@@ -101,17 +81,13 @@ pub(super) fn placed_serial(
     }
 }
 
-/// A patch file of `files/` that `place` names, read and found readable.
 struct PatchFile {
     name: String,
-    /// The game it is for.
     serial: Serial,
     source: PathBuf,
     text: String,
 }
 
-/// The patch file `relative` of `source` (the intent's `files/`): named for a game, as RPCS3
-/// reads it, and written in YAML it can read.
 fn read_patch_file(
     target: &str,
     source: &Path,
@@ -131,8 +107,6 @@ fn read_patch_file(
     })
 }
 
-/// Stages global content: the patch file `relative` is placed as it is named, whichever game it
-/// is for, and a patch is turned on for a game only.
 pub(super) fn stage_global(
     target: &str,
     patches: &Path,
@@ -174,8 +148,6 @@ pub(super) fn stage(
     }
 }
 
-/// Stages the patch file `relative` of `files/` as the game's `<serial>_patch.yml`, replacing the
-/// one the game has. The file must be the game's and one RPCS3 can read.
 fn place(
     game: &Game<'_>,
     files: &mut GameFiles,
@@ -203,15 +175,11 @@ fn place(
     )
 }
 
-/// Every patch of the game's three patch files, in the order RPCS3 reads them: from the file the
-/// run stages or places there, else from the one on disk. A file that is not there is no
-/// patches; one that cannot be read or understood is an error naming it.
 fn listed(game: &Game<'_>, files: &GameFiles, run: &Run<'_>) -> Result<Vec<Listing>, AdapterError> {
     let own = format!("{}_patch.yml", game.serial.as_str());
     let mut found = Vec::new();
     for name in [DOWNLOADED, IMPORTED, own.as_str()] {
         let path: PathBuf = game.patches.join(name);
-        // A file the run writes is not read from the disk, which may hold another.
         let text = if let Some(staged) = files.beside.iter().find(|file| file.path == path) {
             staged.codec.render().to_owned()
         } else if let Some(staged) = run.staged(&path) {
@@ -232,8 +200,6 @@ fn listed(game: &Game<'_>, files: &GameFiles, run: &Run<'_>) -> Result<Vec<Listi
     Ok(found)
 }
 
-/// Turns the patch `name` on for the game, in `patch_config.yml`. The first name of a game also
-/// turns off the game's other patches that are on, so the intent decides the whole set.
 fn enable(
     game: &Game<'_>,
     files: &mut GameFiles,
@@ -257,8 +223,6 @@ fn enable(
         patch_config::add(open.codec.as_mut(), game.serial, &chains)?;
         return Ok(());
     }
-    // What the games before this one left, else what the disk holds: a file that is not there is
-    // made.
     let original = match run.staged(&path) {
         Some(staged) => staged.to_owned(),
         None => match fs::read_to_string(&path) {
@@ -267,8 +231,6 @@ fn enable(
             Err(err) => return Err(io_error(&path, err)),
         },
     };
-    // RPCS3 saves a config with no patch in it as yaml-cpp's empty map, `{}`: it holds nothing,
-    // so it is edited as an empty file and replaced whole, while `original` stays what was read.
     let held = if original.trim() == "{}" {
         ""
     } else {

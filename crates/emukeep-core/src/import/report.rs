@@ -1,35 +1,21 @@
-//! What a `merge-discs` run did, or would do, as the command prints it.
-
 use std::fmt::Write as _;
 
-/// What happened to one thing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    /// A set moved into its `Game.m3u/` folder.
     Merged,
-    /// Discs added to a set that already has its folder.
     Extended,
-    /// Discs that look like one game and were left alone.
     Uncertain,
-    /// A set, or a repair, left alone for a reason.
     Skipped,
-    /// A leftover of an earlier merge put right.
     Repaired,
-    /// Something to know that stops nothing: a file that is nowhere, a setting to add.
     Warning,
-    /// A set whose merge failed and was put back as it was.
     PutBack,
 }
 
-/// One thing a run found: what it did to it (or would, on a dry run), and the details.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outcome {
     pub kind: Kind,
-    /// What it is about: a set, a folder, a file.
     pub title: String,
-    /// Why, or what else is worth knowing: a media file left because its new name is taken.
     pub notes: Vec<String>,
-    /// Each change made, or on a dry run each change that would be.
     pub steps: Vec<String>,
 }
 
@@ -50,23 +36,17 @@ impl Outcome {
     }
 }
 
-/// One ES-DE system's part of a run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SystemReport {
     pub system: String,
-    /// Why no set of the system is merged, when none is.
     pub skipped: Option<String>,
     pub outcomes: Vec<Outcome>,
 }
 
-/// A whole run.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Report {
-    /// Why the run did not start, when it did not: ES-DE runs, ES-DE or its ROM folder is not
-    /// found.
     pub refusal: Option<String>,
     pub dry_run: bool,
-    /// Whether the run was interrupted: the sets not reached are left as they were.
     pub interrupted: bool,
     pub systems: Vec<SystemReport>,
 }
@@ -79,8 +59,6 @@ impl Report {
         }
     }
 
-    /// Whether the run goes without a refusal and without a set put back. Uncertain sets and
-    /// skipped systems alone do not fail it.
     pub fn succeeded(&self) -> bool {
         self.refusal.is_none()
             && !self.interrupted
@@ -91,7 +69,6 @@ impl Report {
                 .any(|outcome| outcome.kind == Kind::PutBack)
     }
 
-    /// Every outcome of `kind`, over every system.
     pub fn of(&self, kind: Kind) -> impl Iterator<Item = &Outcome> {
         self.systems
             .iter()
@@ -100,7 +77,6 @@ impl Report {
     }
 }
 
-/// The report as text for a person.
 pub fn text(report: &Report) -> String {
     let mut out = String::new();
     if let Some(why) = &report.refusal {

@@ -1,9 +1,5 @@
-//! A Redump disc key (`.dkey`): the 16 bytes of the key, or the same written as 32 hex digits, as
-//! Redump hands them out. PS3Dec is given it as 32 hex digits.
-
 use std::path::Path;
 
-/// The key in the file at `path`, as 32 uppercase hex digits; why there is none.
 pub(super) fn read(path: &Path) -> Result<String, String> {
     let bytes = std::fs::read(path).map_err(|err| format!("it cannot be read: {err}"))?;
     if bytes.len() == 16 {

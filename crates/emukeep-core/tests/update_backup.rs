@@ -1,7 +1,3 @@
-//! Config backups: each run copies an emulator's files before its promotion, putting one back
-//! restores every byte (and removes a file that was not there), only the last runs are kept, and
-//! the backup taken while an emulator had a given version can be found again.
-
 use std::fs;
 
 use emukeep_core::update::{Backup, Store};

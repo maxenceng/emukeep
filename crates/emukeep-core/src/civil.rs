@@ -1,7 +1,3 @@
-//! A moment in UTC as a calendar date and a time of day, from the seconds since the Unix epoch.
-//! Shared by whatever writes a timestamp, and owned by no context.
-
-/// A calendar date and time of day in UTC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Civil {
     pub year: i64,
@@ -13,10 +9,8 @@ pub struct Civil {
 }
 
 impl Civil {
-    /// The moment `seconds` after 1970-01-01T00:00:00Z.
     pub fn of(seconds: u64) -> Self {
         let (days, in_day) = (seconds / 86_400, seconds % 86_400);
-        // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
         let shifted = i64::try_from(days).unwrap_or(0) + 719_468;
         let era = shifted.div_euclid(146_097);
         let day_of_era = shifted.rem_euclid(146_097);
@@ -39,7 +33,6 @@ impl Civil {
         }
     }
 
-    /// `2026-12-24T10:00:00`.
     pub fn iso(&self) -> String {
         format!(
             "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",

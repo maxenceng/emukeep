@@ -1,6 +1,3 @@
-//! A system whose importer says its items wait, because a program it must not work beside runs:
-//! nothing of that system is touched, archives included, and the next run imports them.
-
 mod support;
 
 use std::path::Path;
@@ -8,7 +5,6 @@ use std::path::Path;
 use emukeep_core::import::pass::{Found, Importer, Importers, text};
 use support::pass::{Rig, fake_7z, found_in};
 
-/// Imports as the fake does, unless `held` says why its items wait.
 struct Held(Option<&'static str>);
 
 impl Importer for Held {

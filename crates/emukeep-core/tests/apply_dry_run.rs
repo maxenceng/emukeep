@@ -1,5 +1,3 @@
-//! `--dry-run`: the same gate and validation, the changes listed, and nothing written.
-
 mod support;
 
 use emukeep_core::adapters::AdapterRegistry;

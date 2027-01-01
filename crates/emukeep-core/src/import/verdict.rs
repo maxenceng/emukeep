@@ -1,19 +1,12 @@
-//! Where a system merges: its ES-DE extension list holds `.m3u` and its active emulator reads
-//! `.m3u`. Every other system is skipped with the reason, an emulator the compiled-in table does
-//! not know included.
-
 use crate::adapters::{Active, EsSystem};
 
-/// Whether a system's sets merge.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Verdict {
     Merge,
-    /// Skipped, and why.
     Skip(String),
 }
 
 impl Verdict {
-    /// The verdict for `system` whose games `active` starts, `None` when it has no command.
     pub fn of(system: &EsSystem, active: Option<&Active>) -> Self {
         if !system.lists(".m3u") {
             return Self::Skip(format!(

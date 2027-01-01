@@ -1,7 +1,3 @@
-//! `.pkg` packages: extracted by `ps4-pkg-tool <package> <scratch>` into a scratch folder beside the
-//! package, judged on disk (exactly one folder holding `sce_sys/param.sfo` is left, whatever the
-//! tool said), and the folder placed as an extracted one is.
-
 mod support;
 
 use std::path::Path;
@@ -28,7 +24,6 @@ fn game_files() -> Vec<(&'static str, Vec<u8>)> {
     ]
 }
 
-/// The tool extracts the folder `name` holding `files`.
 fn extracts(home: &Ps4Home, name: &str, files: &[(&str, Vec<u8>)]) {
     let borrowed: Vec<(&str, &[u8])> = files.iter().map(|(p, b)| (*p, b.as_slice())).collect();
     home.tool(&Tool::Extracts {
@@ -44,7 +39,6 @@ fn failed(found: &[Found]) -> &str {
     }
 }
 
-/// Nothing of the import left in the watch folder but what was put there.
 fn no_scratch(home: &Ps4Home) {
     let left: Vec<String> = home
         .names("Downloads/ps4")
@@ -54,7 +48,6 @@ fn no_scratch(home: &Ps4Home) {
     assert!(left.is_empty(), "scratch left: {left:?}");
 }
 
-/// What a package of 1000 bytes needs: 1.1 times that and a gibibyte.
 const NEEDED: u64 = 1100 + (1 << 30);
 
 fn exactly_enough(_: &Path) -> Result<u64, String> {
@@ -317,7 +310,6 @@ fn two_folders_holding_a_param_sfo_are_not_one_extraction() {
     let files = game_files();
     let refs: Vec<(&str, &[u8])> = files.iter().map(|(p, b)| (*p, b.as_slice())).collect();
     home.tool(&Tool::PerPackage(&[("Game.pkg", "One", &refs)]));
-    // A second folder is staged beside the first.
     home.write_bytes("fake/stage/Game.pkg/Two/sce_sys/param.sfo", &files[0].1);
     let path = home.download("Game.pkg", &pkg(1000));
 
@@ -358,7 +350,6 @@ fn the_folder_is_found_whatever_the_depth_the_tool_put_it_at() {
 #[test]
 fn an_extraction_the_tool_reports_as_failed_is_not_imported_even_with_a_folder_on_disk() {
     let home = Ps4Home::new();
-    // The tool extracted a whole-looking folder, then exited 3.
     let files = game_files();
     let refs: Vec<(&str, &[u8])> = files.iter().map(|(p, b)| (*p, b.as_slice())).collect();
     home.tool(&Tool::Extracts {

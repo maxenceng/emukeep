@@ -1,5 +1,3 @@
-//! No fixture may carry a personal path: the repository is public.
-
 mod support;
 
 use std::fs;

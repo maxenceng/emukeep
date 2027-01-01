@@ -1,6 +1,3 @@
-//! `prune` on Dolphin: a game's key is redundant only when removing it leaves the value Dolphin
-//! reads, judged through the global config and the `GameSettings` Dolphin ships.
-
 mod support;
 
 use std::fs;
@@ -29,7 +26,6 @@ fn dry(fixture: &Fixture) -> Report {
     )
 }
 
-/// The keys listed as redundant in the game's file, as `section.key`.
 fn redundant(report: &Report) -> Vec<String> {
     report.targets[0]
         .files
@@ -51,7 +47,6 @@ fn missing(report: &Report) -> Vec<String> {
 #[test]
 fn a_key_equal_to_the_global_value_is_redundant() {
     let fixture = machine("dolphin-native", "dolphin", "");
-    // `CPUThread` is True in Dolphin.ini, `InternalResolution` is 3 in GFX.ini.
     write(
         &fixture,
         GAME,
@@ -83,12 +78,10 @@ fn a_key_equal_to_the_global_value_is_kept_when_a_shipped_default_under_it_diffe
 fn a_key_equal_to_the_value_the_shipped_default_holds_is_redundant() {
     let fixture = machine("dolphin-native", "dolphin", "");
     write(&fixture, GAME, "[Core]\nMMU = True\nCPUThread = False\n");
-    // The shipped file wins over Dolphin.ini, which holds MMU = False.
     write(&fixture, SYS, "[Core]\nMMU = True\nCPUThread = False\n");
 
     let report = dry(&fixture);
 
-    // CPUThread = False differs from Dolphin.ini's but equals the shipped one: it is what is read.
     assert_eq!(redundant(&report), ["Core.MMU", "Core.CPUThread"]);
 }
 
@@ -122,7 +115,6 @@ fn every_key_is_kept_when_the_shipped_defaults_cannot_be_read() {
 #[test]
 fn a_key_dolphin_reads_from_somewhere_else_is_kept() {
     let fixture = machine("dolphin-native", "dolphin", "");
-    // A game's `ProgressiveScan` is the console's setting in SYSCONF, not Dolphin.ini's.
     write(&fixture, GAME, "[Core]\nProgressiveScan = True\n");
     write(
         &fixture,
@@ -136,7 +128,6 @@ fn a_key_dolphin_reads_from_somewhere_else_is_kept() {
 #[test]
 fn a_reference_to_a_profile_that_is_not_there_is_listed_and_one_that_is_is_not() {
     let fixture = machine("dolphin-native", "dolphin", "");
-    // The fixture holds Profiles/Wiimote/Wii_classic_controller.ini and GCPad/GC_xbox_layout.ini.
     write(
         &fixture,
         GAME,
@@ -319,10 +310,8 @@ fn a_deleted_file_kept_as_a_link_is_put_back_as_the_link_when_a_later_change_fai
     let home = fixture.home.path();
     let settings = home.join(".local/share/dolphin-emu/GameSettings");
     fs::create_dir_all(&settings).unwrap();
-    // The first game's file is a link to a card; with no key left it is deleted.
     write(&fixture, "sd/GAAE01.ini", "[Core]\nCPUThread = True\n");
     symlink(home.join("sd/GAAE01.ini"), settings.join("GAAE01.ini")).unwrap();
-    // The second is saved through its link into a folder that cannot be written, so it fails.
     write(
         &fixture,
         "ro/GZZE01.ini",

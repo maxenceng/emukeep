@@ -1,11 +1,7 @@
-//! The `[update.<emulator>]` tables of `emukeep.toml`: the channel an emulator updates from and an
-//! optional pin. Fixture dirs and a fake catalog only.
-
 use emukeep_core::intent::{
     AdapterKind, Intent, NativeKey, Problem, SemanticEntry, TargetCatalog, load,
 };
 
-/// Knows cemu and ryubing as emulators and es-de as a frontend.
 struct FakeCatalog;
 
 impl TargetCatalog for FakeCatalog {

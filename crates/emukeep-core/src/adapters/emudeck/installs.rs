@@ -1,5 +1,3 @@
-//! Finding EmuDeck: its app keeps its settings in `~/.config/EmuDeck`.
-
 use std::collections::BTreeMap;
 
 use super::{JSON, SH};
@@ -10,8 +8,6 @@ use crate::intent::{NativeKey, Value};
 
 const CONFIG: &str = ".config/EmuDeck";
 
-/// The install, when `settings.json` is there: the app has run. Its version is the app's own
-/// `version` setting, when the file gives one.
 pub(super) fn detect(host: &Host) -> Option<Install> {
     let dir = host.home.join(CONFIG);
     let json = settings_json(host);
@@ -23,7 +19,6 @@ pub(super) fn detect(host: &Host) -> Option<Install> {
     })
 }
 
-/// Where the app keeps `settings.json`, whether or not it is there.
 pub(super) fn settings_json(host: &Host) -> std::path::PathBuf {
     host.home.join(CONFIG).join(JSON)
 }

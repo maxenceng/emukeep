@@ -1,5 +1,3 @@
-//! The apply report as a person reads it, and as `--json` writes it.
-
 use std::path::PathBuf;
 
 use emukeep_core::apply::{Change, Report, Status, TargetOutcome, json, text};

@@ -1,6 +1,3 @@
-//! Reading the `[import.watch]` table of `emukeep.toml`: the folder each system's downloads are
-//! read from.
-
 use std::collections::BTreeMap;
 
 use toml::Spanned;
@@ -70,7 +67,6 @@ impl Loader<'_> {
         }
     }
 
-    /// A tool's path: absolute or under `~/`, handed to `keep`.
     fn tool_path(
         &mut self,
         source: &Source,

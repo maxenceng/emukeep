@@ -1,5 +1,3 @@
-//! `apply` of layouts and hotkeys on Dolphin's fixture home, with a DualShock 4 connected.
-
 mod support;
 
 use emukeep_core::apply::Status;
@@ -24,7 +22,6 @@ fn dolphin(intent: &str) -> Fixture {
 
 #[test]
 fn the_default_layouts_are_what_the_dualshock_script_wrote_to_the_fixture() {
-    // The fixture's first pads are the script's own result: nothing changes.
     let fixture = dolphin("[layout.gamecube]\n[layout.wii]\n");
 
     let report = run(&fixture, &pads(), Flags::default());
@@ -45,7 +42,6 @@ fn a_control_is_overridden_one_at_a_time_and_the_family_beats_the_layout() {
     assert!(text.contains("Buttons/Z = `Shoulder L`\n"), "{text}");
     assert!(text.contains("Buttons/Start = Back\n"), "{text}");
     assert!(text.contains("Buttons/A = `Button S`\n"), "{text}");
-    // The Deck's own pads, players 2 to 4, are not a player of this layout.
     assert!(
         text.contains("[GCPad2]\nDevice = SDL/1/Steam Deck Controller"),
         "{text}"
@@ -60,7 +56,6 @@ fn nintendo_labels_move_the_classic_controllers_faces() {
 
     assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
     let text = fixture.home.read(&format!("{CONFIG}/WiimoteNew.ini"));
-    // A DualShock 4's cross is labelled A by SDL, so the Classic Controller's A is the south button.
     assert!(text.contains("Classic/Buttons/A = `Button S`\n"), "{text}");
 }
 
@@ -95,7 +90,6 @@ fn a_game_layout_is_a_profile_the_games_file_selects() {
     let report = run(&fixture, &pads(), Flags::default());
 
     assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
-    // The fixture is CRLF, and what is added keeps it.
     let game = fixture
         .home
         .read(".local/share/dolphin-emu/GameSettings/GALE01.ini")
@@ -165,6 +159,5 @@ fn a_wii_layout_reading_the_pads_motion_binds_its_accelerometer_and_gyro_and_off
     let wiimote1 = &text[..text.find("[Wiimote2]").unwrap_or(text.len())];
     assert!(!wiimote1.contains("IMUAccelerometer/"), "{wiimote1}");
     assert!(!wiimote1.contains("IMUGyroscope/"), "{wiimote1}");
-    // Only the players written: the other remotes keep theirs.
     assert!(text.contains("IMUAccelerometer/Up"), "{text}");
 }

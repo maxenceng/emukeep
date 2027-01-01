@@ -1,14 +1,3 @@
-//! shadPS4: the adapter `apply` writes its patches and settings with ([`Shadps4Adapter`]), and what
-//! `import` needs of it ([`Shadps4`]): where an install is (an AppImage in `~/Applications`, or
-//! the Flatpak `net.shadps4.shadPS4`), its user dir, the install dirs and addon dir its config
-//! names, and whether it runs.
-//!
-//! shadPS4 keeps its user dir in `$XDG_DATA_HOME/shadPS4` when that variable is absolute, else
-//! `~/.local/share/shadPS4`; the Flatpak has its own under `~/.var/app`. Its settings are
-//! `config.json` (`General.install_dirs`, a list of `{enabled, path}`, and
-//! `General.addon_install_dir`); an install that has not migrated has the older `config.toml`
-//! (`installDirs` and `addonInstallDir`) only, which is read when there is no `config.json`.
-
 use std::path::PathBuf;
 
 use super::adapter::{AdapterError, InstallKind, RunState, StartCommand, read_file};
@@ -28,51 +17,39 @@ mod patch_xml;
 pub use adapter::Shadps4Adapter;
 pub(super) use adapter::{game_id_problem, game_key_problem};
 
-/// shadPS4's app id: the Flatpak's.
 pub const FLATPAK_ID: &str = "net.shadps4.shadPS4";
 
-/// The binary, which is what an AppImage holds and what the Flatpak runs.
 const BINARY: &str = "shadps4";
 
-/// The folder of the user dir shadPS4 names itself with.
 const FOLDER: &str = "shadPS4";
 
-/// shadPS4 on this machine.
 #[derive(Debug, Clone)]
 pub struct Shadps4 {
     host: Host,
 }
 
-/// One install of shadPS4.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Shadps4Install {
     pub kind: InstallKind,
-    /// The AppImage's path, or `flatpak`.
     program: PathBuf,
-    /// The folder shadPS4 keeps its settings in.
     pub user_dir: PathBuf,
-    /// Where the Flatpak is deployed; `None` for an AppImage.
     deployment: Option<Deployment>,
 }
 
-/// One entry of the install dirs: where games are looked for, and whether shadPS4 looks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstallDir {
     pub path: PathBuf,
     pub enabled: bool,
 }
 
-/// What shadPS4's settings say of where games and DLC are.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Shadps4Config {
-    /// The file they were read from, or that would hold them.
     pub file: PathBuf,
     pub install_dirs: Vec<InstallDir>,
     pub addon_dir: Option<PathBuf>,
 }
 
 impl Shadps4Config {
-    /// The install dirs shadPS4 looks in, in the order it lists them.
     pub fn enabled_install_dirs(&self) -> Vec<PathBuf> {
         self.install_dirs
             .iter()
@@ -87,7 +64,6 @@ impl Shadps4 {
         Self { host }
     }
 
-    /// Every install, AppImages first (in name order), then the Flatpak of each installation.
     pub fn installs(&self) -> Vec<Shadps4Install> {
         let data = self
             .host
@@ -126,8 +102,6 @@ impl Shadps4 {
         found
     }
 
-    /// The install `import` uses: the first whose user dir holds a config, as one that has been
-    /// run does, else the first.
     pub fn install(&self) -> Result<Shadps4Install, AdapterError> {
         let installs = self.installs();
         installs
@@ -140,8 +114,6 @@ impl Shadps4 {
             })
     }
 
-    /// Whether shadPS4 runs: an AppImage goes by the executable inside it, the Flatpak by its app
-    /// id.
     pub fn is_running(&self, processes: &dyn ProcessList) -> RunState {
         [
             run_state(processes, Some(BINARY), None),
@@ -158,7 +130,6 @@ impl Shadps4Install {
         self.user_dir.join("config.json").is_file() || self.user_dir.join("config.toml").is_file()
     }
 
-    /// How the install is started: the AppImage itself, or `flatpak run`.
     pub fn start(&self) -> StartCommand {
         match self.kind {
             InstallKind::Flatpak => StartCommand::flatpak(FLATPAK_ID, self.deployment.clone()),
@@ -166,7 +137,6 @@ impl Shadps4Install {
         }
     }
 
-    /// The install as `doctor` names it: the AppImage's path, or the Flatpak's id.
     pub fn describe(&self) -> String {
         match self.kind {
             InstallKind::Flatpak => format!("the Flatpak {FLATPAK_ID}"),
@@ -174,9 +144,6 @@ impl Shadps4Install {
         }
     }
 
-    /// The install dirs and addon dir the settings name: `config.json`, else `config.toml`. No
-    /// settings file names nothing; one that cannot be read or parsed is the error, never taken
-    /// for none.
     pub fn config(&self) -> Result<Shadps4Config, AdapterError> {
         let json = self.user_dir.join("config.json");
         match read_file(BINARY, "config.json", &json) {
@@ -208,8 +175,6 @@ fn from_json(file: &std::path::Path, text: &str) -> Result<Shadps4Config, Adapte
         let Some(rest) = section.strip_prefix("General/install_dirs") else {
             continue;
         };
-        // An item is `{enabled, path}` (section `General/install_dirs/<n>`), or a plain path
-        // (key `<n>` of `General/install_dirs`), which is enabled.
         let (index, name) = match rest.strip_prefix('/') {
             Some(index) => (index, key.key.as_str()),
             None if rest.is_empty() => (key.key.as_str(), ""),
@@ -250,8 +215,6 @@ fn from_json(file: &std::path::Path, text: &str) -> Result<Shadps4Config, Adapte
     })
 }
 
-/// The older settings: `installDirs` (paths, or `{path, enabled}` tables) with an optional
-/// parallel `installDirsEnabled`, and `addonInstallDir`, in `[General]` or at the top.
 fn from_toml(file: &std::path::Path, text: &str) -> Result<Shadps4Config, AdapterError> {
     let doc = toml_edit::Document::parse(text).map_err(|err| AdapterError::Io {
         path: file.to_owned(),

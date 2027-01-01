@@ -1,7 +1,3 @@
-//! What an import pass waits for: an item is touched once it has not changed for more than 20 s
-//! and holds no unfinished download; a run goes on while an item is still being written, and
-//! stops when none is or after its cap. The clock is a fake, so hours pass in no time.
-
 mod support;
 
 use std::fs;
@@ -81,7 +77,6 @@ fn a_run_waits_while_a_download_was_changed_in_the_last_ten_minutes_then_leaves_
     let go = rig.go().importing(&["switch"]);
     go.run();
 
-    // Changed 300 s before the start: still "being written" until 600 s since the change.
     assert_eq!(go.clock.elapsed(), Duration::from_secs(300));
     assert_eq!(rig.names("Downloads/switch"), ["Game.nsp.part"]);
 }
@@ -95,7 +90,6 @@ fn a_download_that_finishes_while_the_run_waits_is_imported_in_that_run() {
     go.clock.on_sleep({
         let (part, whole) = (part.clone(), whole.clone());
         move |now| {
-            // At 3 s the download is renamed into place, as a browser does, then left alone.
             if now == start() + 3 * SECOND {
                 fs::rename(&part, &whole).expect("finish the download");
                 changed_at(&whole, now);
@@ -118,7 +112,6 @@ fn a_run_that_keeps_finding_a_download_being_written_stops_at_its_cap() {
     let rig = Rig::new();
     let growing = rig.put_aged("switch", "Huge.nsp", "x", Duration::from_secs(1));
     let go = rig.go().importing(&["switch"]);
-    // The download never stops: it is written to at every second that passes.
     go.clock.on_sleep(move |now| changed_at(&growing, now));
 
     let report = go.run();
@@ -147,7 +140,6 @@ fn a_pass_that_imports_something_passes_again_for_what_arrived_meanwhile() {
     let late = rig.watch("switch").join("B.ok");
     let imported = std::cell::Cell::new(false);
     let importers = {
-        // The first import is the moment the second download lands, already settled.
         struct Lands(std::path::PathBuf, std::rc::Rc<std::cell::Cell<bool>>);
         impl emukeep_core::import::pass::Importer for Lands {
             fn import(

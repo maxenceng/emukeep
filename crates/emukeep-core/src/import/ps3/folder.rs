@@ -1,7 +1,3 @@
-//! Game folders: a game laid out as on the drive (`PARAM.SFO` and `USRDIR/`) is moved into
-//! `dev_hdd0/game/<serial>/`, as RPCS3 would install it; a disc folder (`PS3_GAME/`) is moved into
-//! ES-DE's `ps3` folder as `<Title>.ps3/`, which ES-DE starts as a folder.
-
 use std::path::Path;
 
 use super::library::BY_FOLDER;
@@ -12,11 +8,9 @@ use crate::import::place::{Moved, move_folder};
 use crate::import::sfo::Sfo;
 use crate::import::undo::Journal;
 
-/// What a decrypted `EBOOT.BIN` starts with.
 pub(super) const DECRYPTED: &[u8; 4] = b"SCE\0";
 
 impl Job<'_> {
-    /// A game laid out as on the drive.
     pub(super) fn drive_game(&self, folder: &Path) -> Vec<Found> {
         let sfo = match Sfo::read(&folder.join("PARAM.SFO")) {
             Ok(sfo) => sfo,
@@ -70,8 +64,6 @@ impl Job<'_> {
         if base {
             let found = self.serial_entry(&game, &id, Some(&sfo), "moved into RPCS3");
             if matches!(found.first(), Some(Found::Failed { .. })) {
-                // The entry could not be written: the game goes back, and the reason is the
-                // download's.
                 let back = move_folder(&game, folder, &|| false);
                 return found
                     .into_iter()
@@ -98,7 +90,6 @@ impl Job<'_> {
         ))]
     }
 
-    /// A disc folder.
     pub(super) fn disc_folder(&self, folder: &Path) -> Vec<Found> {
         match self.place_disc_folder(folder, None) {
             Ok(found) => found,
@@ -106,8 +97,6 @@ impl Job<'_> {
         }
     }
 
-    /// Moves the disc folder `folder` into ES-DE's `ps3` folder and lists it. `source` is the
-    /// download it came from when it was extracted from an image, which is what fails then.
     pub(super) fn place_disc_folder(
         &self,
         folder: &Path,

@@ -1,5 +1,3 @@
-//! Reading ids with the byte span each is at, and rewriting them there.
-
 use std::fs;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -7,26 +5,18 @@ use std::path::{Path, PathBuf};
 use super::{BindingFix, Bindings, StagedFile, StoredBinding, StoredId, Unreadable};
 use crate::adapters::AdapterError;
 
-/// One id in a file, and the bytes it is written in.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Occurrence {
     pub place: String,
     pub slot: Option<usize>,
     pub id: StoredId,
-    /// The id as the file holds it, in the form the adapter writes.
     pub written: String,
-    /// The bytes that hold the id: each is handed to the adapter's renderer with the new id.
     pub spans: Vec<Range<usize>>,
-    /// As [`StoredBinding::unplugged`].
     pub unplugged: bool,
 }
 
-/// The bindings of `files`, found by `scan`. A file that cannot be read is listed as such.
-/// What `scan` makes of one file's bytes: its ids, or why none can be read from it at all.
 pub(crate) type Scan<'a> = &'a dyn Fn(&[u8]) -> Result<Vec<Occurrence>, String>;
 
-/// The entries of the folder `dir`, in name order; none when it is not there. A folder that is
-/// there and cannot be listed is put in `unreadable`, so its files are not taken for none.
 pub(crate) fn entries(dir: &Path, unreadable: &mut Vec<Unreadable>) -> Vec<PathBuf> {
     match fs::read_dir(dir) {
         Ok(entries) => {
@@ -66,7 +56,6 @@ pub(crate) fn read_all(files: &[PathBuf], scan: Scan<'_>) -> Bindings {
                     reason,
                 }),
             },
-            // A file that is not there is no binding, and not one that cannot be read.
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
             Err(err) => bindings.unreadable.push(Unreadable {
                 file: file.clone(),
@@ -77,7 +66,6 @@ pub(crate) fn read_all(files: &[PathBuf], scan: Scan<'_>) -> Bindings {
     bindings
 }
 
-/// The occurrences of one file, as bindings: one for each place that holds the same id.
 fn merge(found: &mut Vec<StoredBinding>, file: &Path, occurrences: Vec<Occurrence>) {
     let first = found.len();
     for occurrence in occurrences {
@@ -101,10 +89,6 @@ fn merge(found: &mut Vec<StoredBinding>, file: &Path, occurrences: Vec<Occurrenc
     }
 }
 
-/// The files of `fixes` with each fixed id rewritten, from the bytes of the files now: `render`
-/// gives the new bytes of one span from its old text and the new id. A binding that is no longer
-/// in its file as it was read, because the file changed since, refuses the lot: nothing is
-/// guessed. Files with no fix are not read.
 pub(crate) fn stage(
     target: &str,
     fixes: &[BindingFix],
@@ -167,7 +151,6 @@ pub(crate) fn stage(
     Ok(staged)
 }
 
-/// `bytes` with each range replaced by its text; every other byte is kept as it is.
 fn splice(bytes: &[u8], mut edits: Vec<(Range<usize>, String)>) -> Vec<u8> {
     edits.sort_by_key(|(range, _)| range.start);
     let mut out = Vec::with_capacity(bytes.len());

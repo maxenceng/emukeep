@@ -1,6 +1,3 @@
-//! Golden edits on fixtures: each case swaps one piece of the file for another and the rest of
-//! the file must come out byte for byte as it went in.
-
 use emukeep_core::adapters::codec::{Codec, open};
 use emukeep_core::intent::{NativeKey, Value};
 
@@ -16,9 +13,7 @@ pub struct Case {
     pub section: Option<&'static str>,
     pub key: &'static str,
     pub edit: Edit,
-    /// A piece of the file, with enough around it to be unique, as it stands before the edit.
     pub before: &'static str,
-    /// The same piece after it.
     pub after: &'static str,
 }
 
@@ -38,8 +33,6 @@ pub fn load(fixture: &str) -> (String, Box<dyn Codec>) {
     (original, codec)
 }
 
-/// Applies the edit and checks the file is the original with `before` swapped for `after` and
-/// nothing else different.
 pub fn run(case: &Case) {
     let (original, mut codec) = load(case.fixture);
     let key = NativeKey::new(case.fixture, case.section, case.key);

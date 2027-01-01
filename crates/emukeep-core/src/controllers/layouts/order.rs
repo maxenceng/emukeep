@@ -1,47 +1,29 @@
-//! Which pad is which player.
-//!
-//! Under Steam the players are in the order of Steam Input's slots. Otherwise the external pads
-//! come before the built-in one, so a Deck with a pad plugged in plays with the pad as player 1
-//! and keeps its own controls as player 2. A forced order (`players` in the intent, or
-//! `EMUKEEP_PLAYER1`) names families, and the first pad of each comes first, in that order.
-
 use crate::controllers::{ConnectedPad, Family, Roster};
 
-/// The most players an emulator is given.
 pub const MAX_PLAYERS: usize = 4;
 
 const VALVE: u16 = 0x28de;
 const DECK_BUILT_IN: u16 = 0x1205;
 const STEAM_VIRTUAL: u16 = 0x11ff;
 
-/// How the players are to be ordered.
 #[derive(Debug, Clone, Copy)]
 pub struct Order<'a> {
-    /// Whether the run is under Steam, where the order is the Steam Input slots'.
     pub under_steam: bool,
-    /// The families the order is forced to, as the intent names them: one per player, the first
-    /// being player 1. Empty when the order is not forced.
     pub forced: &'a [String],
 }
 
-/// The players, each as the connected pads that serve it (indexes into the roster's pads).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Players {
     pub players: Vec<Vec<usize>>,
-    /// What was found that the run goes on despite.
     pub warnings: Vec<String>,
 }
 
-/// Whether `pad` is the Deck's own: its built-in pad, or on a Deck Steam's virtual pad, which is
-/// that pad.
 pub fn is_built_in(pad: &ConnectedPad, roster: &Roster) -> bool {
     pad.vendor == VALVE
         && (pad.product == DECK_BUILT_IN
             || (pad.product == STEAM_VIRTUAL && roster.hardware().is_steam_deck()))
 }
 
-/// Whether the run is under Steam: Steam said so in the environment (`steam_env`, its
-/// `SteamVirtualGamepadInfo`), or one of the pads listed is Steam's virtual pad.
 pub fn under_steam(roster: Option<&Roster>, steam_env: bool) -> bool {
     steam_env
         || roster.is_some_and(|roster| {
@@ -52,9 +34,6 @@ pub fn under_steam(roster: Option<&Roster>, steam_env: bool) -> bool {
         })
 }
 
-/// The forced order: the family `player1` (`EMUKEEP_PLAYER1`) names as player 1, then the
-/// intent's `players` without their first mention of that family, which would be a second player
-/// of it. A `player1` that names no family is left out, with the reason as the warning.
 pub fn forced_order(player1: Option<&str>, players: &[String]) -> (Vec<String>, Option<String>) {
     let mut forced: Vec<String> = players.to_vec();
     let Some(first) = player1.filter(|name| !name.is_empty()) else {
@@ -73,11 +52,9 @@ pub fn forced_order(player1: Option<&str>, players: &[String]) -> (Vec<String>, 
     (forced, None)
 }
 
-/// The players of `roster`, at most four, in the order `how` says.
 pub fn order(roster: &Roster, how: &Order<'_>) -> Players {
     let pads = roster.pads();
     let mut groups = roster.groups();
-    // A pad that names no vendor is in no group; it is a pad of its own all the same.
     for index in 0..pads.len() {
         if !groups.iter().flatten().any(|member| *member == index) {
             groups.push(vec![index]);
@@ -90,7 +67,6 @@ pub fn order(roster: &Roster, how: &Order<'_>) -> Players {
             .any(|member| is_built_in(&pads[*member], roster))
     };
     if how.under_steam {
-        // Pads with no slot come after those with one, in the order SDL listed them.
         groups.sort_by_key(|members| {
             members
                 .iter()
@@ -172,7 +148,6 @@ mod tests {
 
     #[test]
     fn external_pads_come_before_the_built_in_one() {
-        // SDL lists the Deck's own pad first.
         let found = players(vec![deck(0), ds4(1)], false, &[]);
 
         assert_eq!(found.players, [vec![1], vec![0]]);

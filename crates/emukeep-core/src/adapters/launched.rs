@@ -1,6 +1,3 @@
-//! Reading the id of the game a launch starts, cheaply: from a ROM's name, a title id file, a
-//! disc's header or the arguments. Nothing here opens a game's data beyond a few hundred bytes.
-
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
@@ -9,29 +6,22 @@ use super::AdapterError;
 use super::switch_title::SwitchTitleId;
 use super::wiiu_title::WiiuTitleId;
 
-/// The base Switch title id in `text`, in upper case: the first title id that names a game, an
-/// update id (`...800`) read as its game's base id and a DLC id passed over for the next one.
 pub(super) fn switch_title_id(text: &str) -> Option<String> {
     SwitchTitleId::all_in(text)
         .find_map(|id| id.base())
         .map(|id| id.as_str().to_owned())
 }
 
-/// The base Switch title id of the game started with `rom` and `args`: the ROM's file name is
-/// read first, then each argument.
 pub(super) fn switch_title_id_of(rom: Option<&Path>, args: &[String]) -> Option<String> {
     rom.and_then(Path::file_name)
         .and_then(|name| switch_title_id(&name.to_string_lossy()))
         .or_else(|| args.iter().find_map(|arg| switch_title_id(arg)))
 }
 
-/// The Wii U title id in `text`: its first sixteen hex digits, whatever separates them, in lower
-/// case, with an update or DLC id read as its game's.
 pub(super) fn wiiu_title_id(text: &str) -> Option<String> {
     WiiuTitleId::first_in(text).map(|id| id.game().as_str().to_owned())
 }
 
-/// The first `count` bytes of the file at `path`, fewer when it is shorter.
 pub(super) fn head(path: &Path, count: u64) -> Result<Vec<u8>, AdapterError> {
     let io = |err: std::io::Error| AdapterError::Io {
         path: path.to_owned(),
@@ -46,7 +36,6 @@ pub(super) fn head(path: &Path, count: u64) -> Result<Vec<u8>, AdapterError> {
     Ok(bytes)
 }
 
-/// The text of the file at `path`, which a title id file is.
 pub(super) fn text_of(path: &Path) -> Result<String, AdapterError> {
     head(path, 4096).map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
 }

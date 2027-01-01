@@ -1,9 +1,3 @@
-//! ES-DE's folder of one system as an importer writes into it: what ES-DE says of the system (its
-//! ROM folder, game list and the labels of its commands), and the entries an importer adds: a
-//! **serial file** (`<Title>.<system>` holding a serial, for a game an emulator already has) and a
-//! game list entry with its own `<altemulator>`, so the system's `<alternativeEmulator>` is never
-//! touched.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -11,21 +5,14 @@ use super::numbered::numbered;
 use super::undo::Journal;
 use crate::adapters::{AdapterError, EsDeAdapter, Gamelist};
 
-/// What ES-DE says of one system. Each part is the reason it is missing when it is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RomFacts {
-    /// ES-DE's folder of the system.
     pub roms: Result<PathBuf, String>,
-    /// Where the system's `gamelist.xml` is, whether or not it is there.
     pub gamelist: Result<PathBuf, String>,
-    /// The labels of the system's commands: an entry names one as its `<altemulator>`, which
-    /// ES-DE can start only when the system has it (a `custom_systems/` one may not).
     pub commands: Vec<String>,
-    /// The extensions the system lists, lowercase with their dots; none when it has no system.
     pub extensions: Vec<String>,
 }
 
-/// Asks `esde`, `None` meaning the machine has no way to tell, about `system`.
 pub fn rom_facts(esde: Option<&EsDeAdapter>, system: &str) -> RomFacts {
     let library = esde.map_or_else(
         || {
@@ -65,19 +52,14 @@ pub fn rom_facts(esde: Option<&EsDeAdapter>, system: &str) -> RomFacts {
     }
 }
 
-/// ES-DE's folder of `system` and its game list.
 pub(in crate::import) struct Library {
-    /// The system's name, which is also the extension of the files holding an id it writes
-    /// (serial files for `ps3` and `ps4`, `.wiiu` entries for `wiiu`), the only systems that write them. A system whose two differ needs its own field.
     pub system: &'static str,
     pub roms: PathBuf,
     pub gamelist: PathBuf,
-    /// The labels of the system's commands.
     pub commands: Vec<String>,
 }
 
 impl Library {
-    /// The folder and list of `facts`, which must be there: `system`'s folder is a folder.
     pub(in crate::import) fn of(system: &'static str, facts: &RomFacts) -> Result<Self, String> {
         let roms = facts.roms.clone()?;
         if !roms.is_dir() {
@@ -94,8 +76,6 @@ impl Library {
         })
     }
 
-    /// The first of `<title>.<extension>`, `<title> (2).<extension>`... that is free for every one
-    /// of `extensions`, as its stem.
     pub(in crate::import) fn free_stem(&self, title: &str, extensions: &[&str]) -> String {
         (1..)
             .map(|attempt| numbered(&format!("{title}.x"), attempt))
@@ -111,7 +91,6 @@ impl Library {
             .unwrap_or_else(|| title.to_owned())
     }
 
-    /// Writes the file `<stem>.<system>` holding `id`: a serial file, or a `.wiiu` entry.
     pub(in crate::import) fn write_serial(
         &self,
         stem: &str,
@@ -126,7 +105,6 @@ impl Library {
         Ok(name)
     }
 
-    /// Adds `file`, called `title`, to the game list, started with `emulator`.
     pub(in crate::import) fn add_entry(
         &self,
         file: &str,

@@ -1,6 +1,3 @@
-//! The first runs that failed, kept so that `launch` does not wait for the same failure before
-//! every game: one file per target in emukeep's state folder, holding why.
-
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -10,15 +7,12 @@ pub struct Failed {
 }
 
 impl Failed {
-    /// The record in `state`, emukeep's state folder.
     pub fn at(state: &Path) -> Self {
         Self {
             root: state.join("first-run-failed"),
         }
     }
 
-    /// Why the last first run of `target` failed; `None` when none did, or the record cannot be
-    /// read: it is then tried again.
     pub fn why(&self, target: &str) -> Option<String> {
         fs::read_to_string(self.root.join(target)).ok()
     }

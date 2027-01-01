@@ -1,6 +1,3 @@
-//! Staying the emulator's parent: its exit code, the signals passed on, the quit combo. The
-//! emulators are small shell scripts, the pads and the windows fakes.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -10,7 +7,6 @@ use emukeep_core::launch::{
     Button, Invocation, Log, PadEvent, Pads, ParentMachine, Windows, supervise,
 };
 
-/// Pads that hold what they are told: each poll hands over the next batch.
 struct FakePads(Vec<Vec<PadEvent>>);
 
 impl Pads for FakePads {
@@ -32,11 +28,9 @@ fn press(pad: &str, button: Button, down: bool) -> PadEvent {
     }
 }
 
-/// Windows that record what they were asked for, and whether they have one to close.
 struct FakeWindows {
     has: bool,
     asked: Mutex<Vec<Vec<u32>>>,
-    /// A file whose appearance ends the emulator, for a window that closes it.
     closes: Option<PathBuf>,
 }
 

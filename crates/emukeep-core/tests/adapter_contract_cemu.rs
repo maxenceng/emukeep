@@ -1,6 +1,3 @@
-//! The Cemu adapter runs the adapter contract on its AppImage, Flatpak and native fixture homes,
-//! and says how it is probed.
-
 mod support;
 
 use std::sync::Arc;
@@ -115,7 +112,6 @@ fn the_controller_profiles_and_the_games_profile_are_files_of_the_install() {
     }
 }
 
-/// A process list with names and the executables the processes run.
 struct Running {
     names: Vec<&'static str>,
     executables: Vec<&'static str>,

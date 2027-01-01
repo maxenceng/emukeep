@@ -1,6 +1,3 @@
-//! Staging the intent's native entries for a probe: opened from the user's files, edited in memory
-//! with the installed version's words, and never saved. What `check-update` copies to its scratch.
-
 mod support;
 
 use std::fs;

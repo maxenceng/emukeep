@@ -1,6 +1,3 @@
-//! The PCSX2 adapter runs the adapter contract on its AppImage, Flatpak and native fixture
-//! homes, and keeps repeated keys as they are.
-
 mod support;
 
 use std::sync::Arc;
@@ -39,8 +36,6 @@ fn case(relative_path: &'static str) -> Case {
 #[test]
 fn an_appimage_meets_the_contract() {
     let mut case = case(".config/PCSX2/inis/PCSX2.ini");
-    // An AppImage's command name is AppRun: it is told by what it runs, which the contract's
-    // process lists do not give. A native process name still counts.
     case.running = FakeProcesses {
         names: vec!["pcsx2-qt"],
         flatpak: vec![],
@@ -81,7 +76,6 @@ fn a_native_install_meets_the_contract() {
     );
 }
 
-/// A process list with names and the executables the processes run.
 struct Running {
     names: Vec<&'static str>,
     executables: Vec<&'static str>,
@@ -107,7 +101,6 @@ fn a_renamed_appimage_is_running_by_the_executable_its_process_runs() {
     let home = Home::from_fixture("pcsx2-appimage");
     let adapter = Pcsx2Adapter::new("pcsx2", Host::at(home.path()));
 
-    // The command name is AppRun and the first argument is the AppImage, called anything.
     let running = Running {
         names: vec!["AppRun", "renamed-emulator.AppImage"],
         executables: vec![
@@ -195,8 +188,6 @@ fn the_probe_recipe_is_what_the_probe_observed() {
         .probe_recipe(&adapter.installs()[0])
         .expect("a recipe");
 
-    // Observed on the v2.9.219 AppImage, on a scratch config: with these three keys it starts in a
-    // nested display with no prompt, and SIGTERM to its pcsx2-qt process ends it with exit 0.
     assert_eq!(recipe.start, StartMode::NestedDisplay);
     assert_eq!(recipe.writes, WriteMoment::MaybeAtStart);
     assert_eq!(recipe.close, CloseMethod::Sigterm);

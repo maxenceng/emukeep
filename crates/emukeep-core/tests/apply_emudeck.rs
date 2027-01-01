@@ -1,6 +1,3 @@
-//! `apply` on the EmuDeck target: a mirrored key written to both files in one save, a key with no
-//! twin written alone with a warning, and the app running refusing the target.
-
 mod support;
 
 use std::fs;
@@ -17,7 +14,6 @@ use support::hooks::{Forgetting, Hooking, unsavable};
 const JSON: &str = ".config/EmuDeck/settings.json";
 const SH: &str = ".config/EmuDeck/settings.sh";
 
-/// The EmuDeck fixture home with `emukeep_toml` as the intent.
 fn emudeck(emukeep_toml: &str) -> Fixture {
     let fixture = Fixture {
         home: Home::from_fixture("emudeck"),
@@ -90,7 +86,6 @@ fn a_second_run_changes_nothing_and_a_file_that_drifted_from_its_twin_is_set_rig
         apply(&fixture, Flags::default()).targets[0].status,
         Status::Unchanged
     );
-    // The app was reconfigured to something else in the script only.
     let sh = fixture.home.read(SH);
     fs::write(
         fixture.home.path().join(SH),

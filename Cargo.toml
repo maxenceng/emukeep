@@ -5,7 +5,6 @@ members = ["crates/emukeep", "crates/emukeep-core", "crates/emukeep-testkit"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-# Same version as rust-toolchain.toml; scripts/check-toolchain-pin.sh fails the build if they differ.
 rust-version = "1.99.1"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/maxenceng/emukeep"
@@ -13,38 +12,19 @@ repository = "https://github.com/maxenceng/emukeep"
 [workspace.dependencies]
 clap = { version = "4", features = ["derive"] }
 emukeep-core = { path = "crates/emukeep-core" }
-# Test-only: writes fixture executables from a child process. A dev-dependency only, never in the binary.
 emukeep-testkit = { path = "crates/emukeep-testkit" }
-# Spanned parsing (DeTable) for file:line problems; preserve_order keeps profiles in file order.
 toml = { version = "1.2", default-features = false, features = ["std", "parse", "preserve_order"] }
-# Spans of every entry (Document::parse keeps them), so TOML edits splice bytes like the other codecs.
 toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
 tempfile = "3"
-# Loads libSDL3 at run time (dlopen), the emulator's own copy when it ships one, so no SDL is linked in.
 libloading = "0.9"
-# Talks to an X server in pure Rust (no libxcb): RandR's outputs and sizes, gamescope's root atom, and
-# X-Resource for the host pid of the client that owns a window (a Flatpak app's own pid is a sandbox one).
 x11rb = { version = "0.13", default-features = false, features = ["randr", "res"] }
-# Signals to a process and its group, without `unsafe` or a libc binding: already in the tree through x11rb,
-# which is what makes it free; `process` is what kills a hook or an emulator that will not close. `fs` is
-# inotify (what `check-update` watches a probed emulator's config folder with) and statvfs (the disk space
-# a candidate download needs); `event` is the poll that waits on the inotify descriptor with a timeout.
 rustix = { version = "1", default-features = false, features = ["std", "process", "fs", "event"] }
-# Catches SIGTERM and SIGINT (a safe wrapper over sigaction) so `launch` can pass them to the emulator it stays the parent of.
 signal-hook = { version = "0.4", default-features = false }
-# Pure Rust inflate, with no default features (no SIMD checksum): reads the deflated entries of the zip files emulators ship.
 miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
-# HTTPS client for `check-update --candidate` (the releases APIs and the download), blocking so no async runtime
-# comes with it. rustls with its `ring` provider and the bundled web roots, and no OpenSSL: ureq's own `rustls`
-# feature would bring aws-lc-rs, a much larger C build that is harder on cargo-zigbuild against glibc 2.31.
-# No default features, so no gzip or cookie code is linked in.
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
-# The TLS library ureq runs on, named here only to choose its `ring` crypto provider (handed to the agent).
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
-# The sha256 a GitHub release publishes for each asset, which a download is verified against. Pure Rust, no features.
 sha2 = { version = "0.10", default-features = false }
 
-# `deny`, not `forbid`: the SDL3 FFI (`controllers::sdl3`) holds the only scoped #[allow(unsafe_code)].
 [workspace.lints.rust]
 unsafe_code = "deny"
 
@@ -52,8 +32,6 @@ unsafe_code = "deny"
 dbg_macro = "deny"
 todo = "deny"
 unwrap_used = "warn"
-# Shipped code returns an error that says what failed. `make lint` allows these two, and the calls clippy.toml
-# disallows, in its pass over the tests only.
 expect_used = "warn"
 panic = "warn"
 

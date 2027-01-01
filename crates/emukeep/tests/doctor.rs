@@ -1,5 +1,3 @@
-//! `emukeep doctor` run as a binary on a temp home: a clean environment, never the real one.
-
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -7,7 +5,6 @@ use std::process::{Command, Output};
 const GENERIC: &str = "[paths]\n\"config.yml\" = { path = \"~/.config/demo/config.yml\", format = \"yaml\" }\n\
                        [process]\nname = \"emukeep-absent\"\n";
 
-/// A home with a `demo` generic target whose config is there.
 fn home_with_intent() -> tempfile::TempDir {
     let home = tempfile::tempdir().expect("temp dir");
     write(
@@ -103,8 +100,6 @@ fn the_intent_flag_chooses_the_intent_dir() {
 
 const EMUDECK_JSON: &str = "{\n  \"automap\": {\n    \"dolphin\": false,\n    \"yuzu\": false,\n    \"cemu\": false\n  }\n}\n";
 
-/// `home_with_intent` with EmuDeck's two settings files, AutoMap on for Dolphin in the script
-/// only.
 fn home_with_emudeck() -> tempfile::TempDir {
     let home = home_with_intent();
     write(home.path(), ".config/EmuDeck/settings.json", EMUDECK_JSON);
@@ -152,7 +147,6 @@ fn emudeck_automap_is_reported_for_each_emulator_without_failing_the_report() {
         ),
         "{text}"
     );
-    // Only `pads` lists it: `apply` is not stopped, nor told.
     let apply_section = text.split("\nlaunch\n").next().expect("a section");
     assert!(!apply_section.contains("AutoMap"), "{apply_section}");
 }

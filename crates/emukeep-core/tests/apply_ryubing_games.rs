@@ -1,7 +1,3 @@
-//! `apply` of Ryubing's per-game entries: a new game file as a copy of the global config, an
-//! existing one changed by its entries only, the global entries following, and what is put back
-//! when a save fails.
-
 mod support;
 
 use std::sync::Arc;
@@ -16,7 +12,6 @@ use support::doctor::{Fixture, snapshot};
 use support::hooks::{Forgetting, Hooking, unsavable};
 use support::ryubing::{CONFIG, GAME, OTHER_GAME};
 
-/// A game the fixture has no file for.
 const NEW: &str = "01007300020fb000";
 
 fn ryubing(toml: &str) -> Fixture {
@@ -301,7 +296,6 @@ fn a_config_two_installs_share_is_written_once() {
     assert_eq!(created, 1, "{:?}", outcome.changes);
 }
 
-/// `open`, which reads `res_scale` as absent once the run has saved it.
 fn forgetting(open: OpenFile) -> OpenFile {
     OpenFile {
         codec: Box::new(Forgetting {
@@ -359,7 +353,6 @@ fn a_config_two_installs_share_is_saved_once() {
 
     let report = run_admitted(&fixture, &source, Flags::default());
 
-    // The read-back fails, and the reason counts the files that were written.
     let outcome = &report.targets[0];
     assert_eq!(outcome.status, Status::Failed, "{report:?}");
     let reason = outcome.reason.as_deref().expect("a reason");

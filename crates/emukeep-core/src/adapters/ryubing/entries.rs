@@ -1,15 +1,3 @@
-//! Judging the intent's entries for `Config.json` before they are written, by what Ryubing can
-//! read at the install's version.
-//!
-//! Ryubing reads `Config.json` into a typed object, and one value it cannot read makes it rename
-//! the whole file to `Config.json.<time>.invalid` and start on defaults (1.4.0 on: a word the enum
-//! does not have, a value of another JSON type); through 1.3.3 a word it does not have falls back
-//! to the enum's first. So an entry whose value Ryubing would refuse is refused here, with what it
-//! takes, and a word that a build newer than the source read might know is written with a warning.
-//! A missing key is read as 0, false or null and not as its default (`JsonSerializer` leaves the
-//! property as the type has it), so removing a key is refused, and a key the file lacks is written
-//! with a warning.
-
 use std::path::Path;
 
 use super::CONFIG;
@@ -23,7 +11,6 @@ use crate::adapters::version::{Lookup, Version, VersionTables};
 use crate::adapters::{AdapterError, Install};
 use crate::intent::{NativeEntry, NativeKey, Scope, Setting, Value};
 
-/// What judging the entries of one install needs.
 pub(super) struct Judge<'a> {
     pub target: &'a str,
     pub location: &'a Location,
@@ -40,7 +27,6 @@ impl Judge<'_> {
         }
     }
 
-    /// Refuses the first entry Ryubing could not read and returns the warnings of the rest.
     pub fn check(&self, entries: &[&NativeEntry]) -> Result<Vec<String>, AdapterError> {
         let mut warnings = Vec::new();
         let mut files = Files::default();
@@ -79,7 +65,6 @@ impl Judge<'_> {
     ) -> Result<(), AdapterError> {
         let key = &entry.key;
         let held = self.held(entry, files)?;
-        // A build newer than the source read may keep a key as another type: its file says so.
         let kind = schema::kind_of(key).filter(|kind| {
             self.is_checked() || held.as_ref().is_none_or(|held| kind.is_json_type_of(held))
         });
@@ -134,8 +119,6 @@ impl Judge<'_> {
         }
     }
 
-    /// Whether the install's version is one whose source was read: the word lists cover the same
-    /// releases for every key.
     fn is_checked(&self) -> bool {
         let read = NativeKey::new(CONFIG, None, "aspect_ratio");
         self.install
@@ -151,22 +134,18 @@ impl Judge<'_> {
         )
     }
 
-    /// What the file the entry is for holds at its key, before the run.
     fn held(&self, entry: &NativeEntry, files: &mut Files) -> Result<Option<Value>, AdapterError> {
         if let Scope::Game { id, .. } = &entry.scope
             && let Some(file) = files.game(self, id)?
         {
             return Ok(file.get(&entry.key)?);
         }
-        // A new game's file is a copy of the global one.
         Ok(match files.global(self)? {
             Some(file) => file.get(&entry.key)?,
             None => None,
         })
     }
 
-    /// Warns when the file the entry is for lacks its key: Ryubing may not have migrated a key of
-    /// a newer build in yet, or the key is a typo.
     fn warn_if_missing(
         &self,
         entry: &NativeEntry,
@@ -186,7 +165,6 @@ impl Judge<'_> {
                 && !holds(global)?
                 && !sets_globally(all, key)
             {
-                // A new game's file is a copy of the global one as the run leaves it.
                 lacking.push(self.location.game_file(id));
             }
         } else {
@@ -195,7 +173,6 @@ impl Judge<'_> {
             {
                 lacking.push(self.install.files[CONFIG].clone());
             }
-            // The entry is written to the file of each game the intent names too.
             for id in followers(all, key) {
                 if let Some(file) = files.game(self, id)?
                     && !holds(file)?
@@ -214,8 +191,6 @@ impl Judge<'_> {
     }
 }
 
-/// The games whose file a global entry on `key` is written to: those with entries that do not set
-/// the key, when Ryubing reads it from a game's file.
 fn followers<'a>(all: &[&'a NativeEntry], key: &NativeKey) -> Vec<&'a str> {
     if is_global_only(key) {
         return Vec::new();
@@ -236,8 +211,6 @@ fn followers<'a>(all: &[&'a NativeEntry], key: &NativeKey) -> Vec<&'a str> {
     ids
 }
 
-/// Whether the run sets `key` in the global file: a global entry, or one of the matched display
-/// profile, which is written as a global one.
 fn sets_globally(all: &[&NativeEntry], key: &NativeKey) -> bool {
     all.iter().any(|entry| {
         entry.key == *key
@@ -246,8 +219,6 @@ fn sets_globally(all: &[&NativeEntry], key: &NativeKey) -> bool {
     })
 }
 
-/// `key` as the version tables name it: the place of an item in a list is `*`, and so is the name of
-/// a hotkey, as all of them take the same words.
 fn word_key(key: &NativeKey) -> NativeKey {
     let section = key.section.as_deref().map(schema::starred);
     let name = match section.as_deref() {
@@ -257,7 +228,6 @@ fn word_key(key: &NativeKey) -> NativeKey {
     NativeKey::new(&key.file, section.as_deref(), name)
 }
 
-/// Whether two values are of one JSON type: numbers are one, whole or not.
 fn same_json_type(a: &Value, b: &Value) -> bool {
     matches!(
         (a, b),
@@ -270,7 +240,6 @@ fn same_json_type(a: &Value, b: &Value) -> bool {
     )
 }
 
-/// The files the entries are about, read from disk once each.
 #[derive(Default)]
 struct Files {
     global: Option<Option<Box<dyn Codec>>>,
@@ -278,7 +247,6 @@ struct Files {
 }
 
 impl Files {
-    /// The global file, or `None` when it is not there: `apply` refuses that with the path.
     fn global(&mut self, judge: &Judge<'_>) -> Result<Option<&dyn Codec>, AdapterError> {
         if self.global.is_none() {
             let path = &judge.install.files[CONFIG];

@@ -1,11 +1,3 @@
-//! The disc set: the discs of one game on one ES-DE system that `merge-discs` puts in one
-//! `Game.m3u/` folder.
-//!
-//! Discs are a set when their names match in every tag but the disc tag, they number unbroken
-//! from 1 or A, and there are at least two. Discs that look like one game but do not meet that
-//! (different subtitles, a gap, no first disc) are an [`UncertainSet`], never merged unless the
-//! intent lists them.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -14,8 +6,6 @@ use super::scan::{self, Found, Listing};
 use super::sheets;
 use crate::intent::DiscGroup;
 
-/// One disc: the file the playlist lists, and the files that move with it (a `.cue` sheet's
-/// tracks).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Disc {
     pub file: String,
@@ -30,13 +20,10 @@ impl Disc {
         }
     }
 
-    /// Every file of the disc: the listed one first.
     pub fn files(&self) -> impl Iterator<Item = &str> {
         std::iter::once(self.file.as_str()).chain(self.tracks.iter().map(String::as_str))
     }
 
-    /// The file's name without its extension, which is what the disc's media and saves are named
-    /// after.
     pub fn stem(&self) -> String {
         stem_of(&self.file)
     }
@@ -48,9 +35,6 @@ pub(super) fn stem_of(file: &str) -> String {
         .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned())
 }
 
-/// The discs of one game, in the order the playlist lists them, and which of their files are in
-/// the set's `Game.m3u/` folder already. At least two discs, so a set is never built from a single
-/// disc.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiscSet {
     name: String,
@@ -59,7 +43,6 @@ pub struct DiscSet {
 }
 
 impl DiscSet {
-    /// The set the intent lists, in the order listed. `None` for fewer than two discs.
     pub fn listed(name: &str, discs: Vec<Disc>) -> Option<Self> {
         (discs.len() >= 2).then(|| Self {
             name: name.to_owned(),
@@ -68,19 +51,16 @@ impl DiscSet {
         })
     }
 
-    /// The set, with `inside` the files of it that are in its folder already.
     #[must_use]
     pub fn holding(mut self, inside: BTreeSet<String>) -> Self {
         self.inside = inside;
         self
     }
 
-    /// The files of the set that are in its `Game.m3u/` folder already.
     pub fn inside(&self) -> &BTreeSet<String> {
         &self.inside
     }
 
-    /// Whether every file of the set is in its folder already, so there is nothing to merge.
     pub fn is_merged(&self) -> bool {
         self.discs
             .iter()
@@ -88,7 +68,6 @@ impl DiscSet {
             .all(|file| self.inside.contains(file))
     }
 
-    /// What `Game.m3u/` and `Game.m3u` are called.
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -97,30 +76,24 @@ impl DiscSet {
         &self.discs
     }
 
-    /// The first disc, whose gamelist entry and media the merged game keeps.
     pub fn first(&self) -> &Disc {
         &self.discs[0]
     }
 }
 
-/// Discs that look like one game and are not merged without a set in the intent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UncertainSet {
-    /// The title the discs share, before their disc tag.
     pub title: String,
     pub files: Vec<String>,
-    /// Why they are not a set.
     pub reason: String,
 }
 
-/// What a folder's discs make.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Grouping {
     pub sets: Vec<DiscSet>,
     pub uncertain: Vec<UncertainSet>,
 }
 
-/// Groups discs by name. Files without a disc tag are no discs and are left out.
 pub fn group(candidates: Vec<Disc>) -> Grouping {
     let mut by_title: BTreeMap<String, Vec<(DiscName, Disc)>> = BTreeMap::new();
     for disc in candidates {
@@ -140,7 +113,6 @@ pub fn group(candidates: Vec<Disc>) -> Grouping {
                 .or_default()
                 .push((name, disc));
         }
-        // The discs that are no set, and why the ones with a broken numbering are not.
         let mut left: Vec<(DiscName, Disc)> = Vec::new();
         let mut reasons: Vec<String> = Vec::new();
         for (_, mut discs) in by_rest {
@@ -159,7 +131,6 @@ pub fn group(candidates: Vec<Disc>) -> Grouping {
                 }
             }
         }
-        // A first disc alone is a game of its own, unless other discs of the title are in doubt.
         if reasons.is_empty() || left.is_empty() {
             continue;
         }
@@ -190,21 +161,14 @@ pub fn group(candidates: Vec<Disc>) -> Grouping {
     grouping
 }
 
-/// The sets of one system's folder, and what looked like a set and is not one.
 #[derive(Debug, Default)]
 pub(super) struct Sets {
-    /// The sets the intent lists, in its order, then those the names make.
     pub sets: Vec<DiscSet>,
     pub uncertain: Vec<UncertainSet>,
-    /// A file an intent group lists that is nowhere in the folder: the group, then the file.
     pub missing: Vec<(String, String)>,
-    /// A set the intent lists that cannot be merged: its name, then why.
     pub refused: Vec<(String, String)>,
 }
 
-/// The sets of the folder `dir`: those the intent's `groups` list, then those the names of the
-/// other discs make. `found` is what the folder holds of discs, `folders` its `Game.m3u/` folders
-/// with the discs their playlists list, and `listing` every file directly in it.
 pub(super) fn sets_of(
     dir: &Path,
     groups: &[&DiscGroup],
@@ -272,8 +236,6 @@ pub(super) fn sets_of(
     out
 }
 
-/// The disc of a file the intent lists that ES-DE does not list for the system: never an archive
-/// or a sheet's track, and a sheet moves with its tracks.
 fn unlisted(dir: &Path, file: &str, found: &Found, listing: &Listing) -> Result<Disc, String> {
     if scan::is_archive(file) {
         return Err(format!(
@@ -297,7 +259,6 @@ fn unlisted(dir: &Path, file: &str, found: &Found, listing: &Listing) -> Result<
     Ok(disc)
 }
 
-/// Whether `tags`, sorted, number unbroken from the first disc.
 fn unbroken(tags: &[DiscTag]) -> Result<(), String> {
     let Some(first) = tags.first() else {
         return Ok(());

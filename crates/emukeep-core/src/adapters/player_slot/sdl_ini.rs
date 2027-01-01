@@ -1,23 +1,15 @@
-//! The pad bindings PCSX2 and DuckStation share: `SDL-<n>/<element>` values in `[PadN]` and
-//! `[Hotkeys]`, which an INI file holds one per line.
-
 use super::{self as player_slot, Axis, PlayerSlot, Source, Stick};
 use crate::adapters::AdapterError;
 use crate::adapters::adapter::{OpenFile, Pins};
 use crate::intent::Value;
 use crate::layout::{Element, Hotkey, HotkeySet, ResolvedLayout};
 
-/// What differs between the emulators that bind this way.
 pub(in crate::adapters) struct PadKind {
-    /// The `Type` of a pad that has the layout's controls.
     pub pad_type: &'static str,
-    /// The controls of the system that are one button and the keys they are.
     pub buttons: &'static [(&'static str, &'static str)],
-    /// How `[Hotkeys]` names each action of the set.
     pub hotkeys: &'static [(Hotkey, &'static str)],
 }
 
-/// The button controls and the keys they are.
 pub(in crate::adapters) const PLAYSTATION_BUTTONS: &[(&str, &str)] = &[
     ("analog", "Analog"),
     ("dpad_up", "Up"),
@@ -38,13 +30,11 @@ pub(in crate::adapters) const PLAYSTATION_BUTTONS: &[(&str, &str)] = &[
     ("r3", "R3"),
 ];
 
-/// The keys of a stick, up, right, down and left.
 const STICKS: [(&str, [&str; 4]); 2] = [
     ("left_stick", ["LUp", "LRight", "LDown", "LLeft"]),
     ("right_stick", ["RUp", "RRight", "RDown", "RLeft"]),
 ];
 
-/// The hotkeys of `set` bound on the pad of `player`.
 pub(in crate::adapters) fn hotkeys(
     file: &mut OpenFile,
     player: &PlayerSlot<'_>,
@@ -69,14 +59,10 @@ pub(in crate::adapters) fn hotkeys(
     Ok(())
 }
 
-/// Whether a native entry of the config `config` sets the `Type` of the player in `slot`, which
-/// says whether a game sees a controller there.
 pub(in crate::adapters) fn is_pinned(pins: &Pins, config: &str, slot: usize) -> bool {
     pins.has(config, &format!("Pad{}", slot + 1), "Type")
 }
 
-/// Gives the input profile `profile` the `Type` of each pad that a native entry of `config` sets: a
-/// game that selects the profile reads it there alone.
 pub(in crate::adapters) fn pinned_types(
     profile: &mut OpenFile,
     pins: &Pins,
@@ -91,7 +77,6 @@ pub(in crate::adapters) fn pinned_types(
     Ok(())
 }
 
-/// The bindings of one player's `[PadN]`, and its `Type` when `typed`.
 pub(in crate::adapters) fn pad(
     file: &mut OpenFile,
     player: &PlayerSlot<'_>,
@@ -132,7 +117,6 @@ pub(in crate::adapters) fn pad(
     Ok(())
 }
 
-/// Whether a binding is of the keyboard or the mouse.
 pub(in crate::adapters) fn is_keyboard(line: &str) -> bool {
     line.starts_with("Keyboard/") || line.starts_with("Pointer-")
 }
@@ -149,7 +133,6 @@ impl Direction {
     const ALL: [Self; 4] = [Self::Up, Self::Right, Self::Down, Self::Left];
 }
 
-/// PCSX2's name of an axis.
 fn axis_name(axis: Axis) -> &'static str {
     match axis {
         Axis::LeftX => "LeftX",
@@ -161,7 +144,6 @@ fn axis_name(axis: Axis) -> &'static str {
     }
 }
 
-/// PCSX2's name of a button of SDL's.
 fn button_name(button: u8) -> &'static str {
     match button {
         0 => "FaceSouth",
@@ -188,7 +170,6 @@ fn button_name(button: u8) -> &'static str {
     }
 }
 
-/// What a button control bound to `element` is on pad `index`.
 pub(in crate::adapters) fn binding(index: usize, element: Element) -> String {
     match Source::of(element) {
         Source::Button(button) => format!("SDL-{index}/{}", button_name(button)),
@@ -196,13 +177,11 @@ pub(in crate::adapters) fn binding(index: usize, element: Element) -> String {
             let sign = if positive { '+' } else { '-' };
             format!("SDL-{index}/{sign}{}", axis_name(axis))
         }
-        // A whole stick has no one binding; its click is the nearest a button gets.
         Source::Whole(Stick::Left) => format!("SDL-{index}/LeftStick"),
         Source::Whole(Stick::Right) => format!("SDL-{index}/RightStick"),
     }
 }
 
-/// What the `direction` of a stick control bound to `element` is on pad `index`.
 fn stick_binding(index: usize, element: Element, direction: Direction) -> String {
     match Source::of(element) {
         Source::Whole(stick) => {

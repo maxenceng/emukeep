@@ -1,6 +1,3 @@
-//! `apply` on Cemu's fixture home after a pad has gone: Cemu gives a game a controller for every
-//! profile with a `<type>`, so a player is unplugged by a profile with none.
-
 mod support;
 
 use emukeep_core::adapters::{Adapter, CemuAdapter, Host};
@@ -74,7 +71,6 @@ fn a_keyboard_player_and_a_mixed_one_are_left_byte_for_byte() {
         "</emulated_controller>",
         &format!("{KEYBOARD}</emulated_controller>"),
     );
-    // A motion server with buttons of its own is a device of the user's.
     let server = keyboard.replace("<api>Keyboard</api>", "<api>DSUController</api>");
     write(&fixture, 1, &keyboard);
     write(&fixture, 2, &mixed);
@@ -186,7 +182,6 @@ fn a_game_of_its_own_layout_no_longer_selects_the_profile_of_an_unplugged_player
         unplugged(&report.targets[0].changes).contains(&(2, Some("00050000101c9500"))),
         "{report:?}"
     );
-    // A profile of the user's own stays.
     let own = text.replace("[Controller]\n", "[Controller]\ncontroller3 = mine\n");
     std::fs::write(fixture.home.path().join(game), &own).expect("write the game profile");
     run(&fixture, &pads_of(1), Flags::default());

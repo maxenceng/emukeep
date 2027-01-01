@@ -1,24 +1,11 @@
-//! RetroArch's logical files: `retroarch.cfg`, and the files named after a core.
-//!
-//! RetroArch keeps what is per core, per content folder and per game in files named for them:
-//! `<Core>.cfg`, `<Core>.opt` and `<Core>.rmp` for the core, `<Core>/<folder>.cfg` (and `.opt`,
-//! `.rmp`) for the folder of the content, and under a game the same `<Core>.<ext>` is that game's
-//! own file. The name carries the core, the folder and the kind of file; where each is on disk
-//! is [`super::folders::Folders`]'s.
-
 use std::fmt;
 
-/// The logical file of the main config.
 pub(super) const CONFIG: &str = "retroarch.cfg";
 
-/// What a file named after a core holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Kind {
-    /// An override of `retroarch.cfg`, loaded over it (`config_load_override`).
     Cfg,
-    /// A core's options (`runloop_init_core_options_path`).
     Opt,
-    /// A core's input remaps (`config_load_remap`).
     Rmp,
 }
 
@@ -41,22 +28,18 @@ impl Kind {
     }
 }
 
-/// A file named after a core: the core's own, or a content folder's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Named {
     pub core: String,
-    /// The folder of the content the file is for; `None` is the core's own file.
     pub folder: Option<String>,
     pub kind: Kind,
 }
 
 impl Named {
-    /// The file's name without the extension: the core's, or the folder's.
     pub fn stem(&self) -> &str {
         self.folder.as_deref().unwrap_or(&self.core)
     }
 
-    /// The same core and kind, for the file of `stem` (a game's or a folder's).
     pub fn with_stem(&self, stem: &str) -> String {
         format!("{stem}.{}", self.kind.extension())
     }
@@ -71,20 +54,16 @@ impl fmt::Display for Named {
     }
 }
 
-/// A logical file of RetroArch's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Logical {
     Config,
     Named(Named),
 }
 
-/// Whether `part` is one path component of a file name: not empty, not `.` or `..`, no `/`,
-/// `\` or NUL.
 pub(super) fn is_part(part: &str) -> bool {
     !part.is_empty() && part != "." && part != ".." && !part.contains(['/', '\\', '\0'])
 }
 
-/// The file `name` is, or why it is none.
 pub(super) fn parse(name: &str) -> Result<Logical, String> {
     if name == CONFIG {
         return Ok(Logical::Config);

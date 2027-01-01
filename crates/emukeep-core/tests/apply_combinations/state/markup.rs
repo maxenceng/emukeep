@@ -1,9 +1,5 @@
-//! XML and YAML documents as paths and what they hold, enough for the files emulators write.
-
 use std::collections::BTreeMap;
 
-/// `a/b[1]` for the text of the second `b` of `a`, `a/b[1]/` for the element itself and
-/// `a/b[1]/@c` for its attribute `c`.
 pub(super) fn xml(text: &str) -> Vec<(String, String)> {
     let mut found = Vec::new();
     let mut open: Vec<(String, BTreeMap<String, usize>)> = vec![(String::new(), BTreeMap::new())];
@@ -54,7 +50,6 @@ pub(super) fn xml(text: &str) -> Vec<(String, String)> {
     found
 }
 
-/// `a/b` for the value of `b` in the map `a`.
 pub(super) fn yaml(text: &str) -> Vec<(String, String)> {
     let mut found = Vec::new();
     let mut open: Vec<(usize, String)> = Vec::new();

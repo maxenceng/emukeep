@@ -1,6 +1,3 @@
-//! `apply` placing a graphic pack for Cemu: a folder of `files/` written whole as
-//! `graphicPacks/<name>/`, and nothing else of Cemu's data touched.
-
 mod support;
 
 use std::fs;
@@ -71,7 +68,6 @@ fn a_different_pack_of_that_name_is_replaced_and_the_other_packs_are_never_touch
         !own.join("README.txt").exists(),
         "what the folder lacks is not kept"
     );
-    // Settings are not part of the placement: only the pack's own files differ.
     assert_eq!(others(fixture.home.path()), before);
 }
 
@@ -223,7 +219,6 @@ fn a_single_file_as_a_pack_is_refused() {
     assert_eq!(report.targets[0].status, Status::Refused, "{report:?}");
 }
 
-/// A native Cemu and an AppImage, which share one config and one data folder.
 fn two_installs(fixture: &Fixture) -> AdapterRegistry {
     fixture.home.path().join("Applications").pipe_image();
     AdapterRegistry::on(Host {
@@ -251,7 +246,6 @@ fn installs_that_share_a_data_folder_have_a_pack_placed_once() {
     let fixture = with_pack("place = [\"Own\"]\n", "Own");
     let source = two_installs(&fixture);
     let own = fixture.home.path().join(PACKS).join("Own");
-    // Copied from the pack it replaces, so a second placement would have nothing to copy.
     std::os::unix::fs::symlink(
         own.join("README.txt"),
         fixture
@@ -354,7 +348,6 @@ fn a_linked_graphic_packs_folder_is_staged_beside_what_it_leads_to() {
     fs::remove_dir_all(&packs).expect("remove");
     fs::create_dir(card.path().join("packs")).expect("create");
     std::os::unix::fs::symlink(card.path().join("packs"), &packs).expect("link");
-    // A folder that cannot be written shows the copy is not made in the data folder.
     let data = packs.parent().expect("the data folder").to_path_buf();
     emukeep_testkit::close_folder(&data);
 

@@ -1,13 +1,3 @@
-//! Ctrl-C and SIGTERM during a PS4 import, at each point the importer can be stopped: each thing an
-//! item holds is either fully imported (moved, its serial file and entry written) or left as it
-//! was, with nothing of it in the install dirs, the addon dir, ES-DE or its game list, and the
-//! scratch folder of a package removed.
-//!
-//! A move on one drive is a rename, which cannot be stopped halfway; a move across drives (the
-//! downloads on the internal drive, the library on an SD card) is a copy, looked at between pieces.
-//! The items of the cross-drive tests sit in `/dev/shm`, a drive of its own, while the home is in
-//! the system's temporary folder.
-
 mod support;
 
 use std::fs;
@@ -20,7 +10,6 @@ use support::ps4::{Ps4Home, Tool};
 
 const ID: &str = "CUSA03173";
 
-/// A folder on another drive than `home`'s.
 fn elsewhere(home: &Ps4Home) -> tempfile::TempDir {
     let dir = tempfile::tempdir_in("/dev/shm").expect("a folder in /dev/shm");
     let device = |path: &Path| fs::metadata(path).expect("there").dev();
@@ -32,8 +21,6 @@ fn elsewhere(home: &Ps4Home) -> tempfile::TempDir {
     dir
 }
 
-/// Interrupted from the `after`th time it is asked on: the importer asks once before each thing
-/// it imports and once after a move, and a copy asks before each piece.
 fn interrupted_after(after: usize) -> impl Fn() -> bool {
     let asked = std::cell::Cell::new(0);
     move || {
@@ -47,7 +34,6 @@ fn write(path: &Path, bytes: &[u8]) {
     fs::write(path, bytes).expect("write");
 }
 
-/// Every file under `folder` with its bytes, by its path inside it.
 fn contents(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
     let mut found = Vec::new();
     let mut pending = vec![folder.to_owned()];
@@ -66,7 +52,6 @@ fn contents(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
     found
 }
 
-/// A game folder at `at`, with enough files for a copy to have pieces.
 fn game_at(at: &Path) {
     write(
         &at.join("sce_sys/param.sfo"),
@@ -84,7 +69,6 @@ fn game_at(at: &Path) {
     }
 }
 
-/// Nothing of the import in ES-DE: no entry in its `ps4` folder, hidden or not, and no game list.
 fn nothing_in_es_de(home: &Ps4Home) {
     assert_eq!(home.names("roms/ps4"), Vec::<String>::new());
     assert!(
@@ -135,7 +119,6 @@ fn a_game_whose_entry_cannot_be_written_goes_back_across_drives_whole() {
     let game = downloads.path().join("Game");
     game_at(&game);
     let before = contents(&game);
-    // A game list that is no XML: the entry cannot be written after the serial file was.
     home.write("ES-DE/gamelists/ps4/gamelist.xml", "not xml <<<");
 
     let found = home.import(home.options(), &game, "Game");
@@ -252,7 +235,6 @@ fn a_package_stopped_while_its_game_is_copied_across_drives_leaves_nothing_but_t
     let path = downloads.path().join("Game.pkg");
     fs::write(&path, pkg(1000)).expect("package");
 
-    // Stopped once the copy has begun: its first piece is in a hidden folder of `games/`.
     let found = home
         .importer(home.options())
         .import(&path, "Game", &|| !home.names("games").is_empty());
@@ -290,7 +272,6 @@ fn an_item_of_two_things_stopped_between_them_keeps_the_first_whole_and_leaves_t
         ),
     );
 
-    // Asked before the first thing and after its move (1, 2), then before the second (3).
     let found = home
         .importer(home.options())
         .import(&item, "Pack", &interrupted_after(2));

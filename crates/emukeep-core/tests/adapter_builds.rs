@@ -1,6 +1,3 @@
-//! Each full adapter reads a build that is not an install of the user's: an AppImage, an unpacked
-//! folder or a Flatpak app folder, with its version read the way an install's is.
-
 mod support;
 
 use std::fs;
@@ -18,14 +15,12 @@ fn scratch() -> tempfile::TempDir {
     tempfile::tempdir().expect("temp dir")
 }
 
-/// An executable file, as an AppImage is.
 fn executable(path: &Path, bytes: &[u8]) -> PathBuf {
     fs::create_dir_all(path.parent().expect("a parent")).expect("create dirs");
     emukeep_testkit::write_executable(path, bytes);
     path.to_owned()
 }
 
-/// A Flatpak app folder: `metadata` and `files/`, with the metainfo of `app_id` listing `version`.
 fn flatpak_app(dir: &Path, app_id: &str, version: &str) -> PathBuf {
     let app = dir.join("app");
     fs::create_dir_all(app.join("files/share/metainfo")).expect("create dirs");
@@ -83,10 +78,8 @@ fn a_flatpak_app_folder_is_read_with_its_app_id_and_the_version_of_its_metainfo(
         build.run,
         BuildRun::Flatpak {
             app_id: "org.azahar_emu.Azahar".into(),
-            // The sandbox mounts what --app-path names on /app: the app's `files`.
             app_path: app.join("files"),
             command: "azahar".into(),
-            // The runtime its metadata names, which `--runtime-version` may have to follow.
             runtime: Some("org.kde.Platform/x86_64/6.9".into()),
         }
     );

@@ -1,7 +1,3 @@
-//! `doctor` under `import` when `wiiu` has an importer: Cemu's MLC and game path, and whether
-//! ES-DE's `wiiu` system lists `.wiiu`. Each is a warning: without one, only what needs it fails,
-//! and the import of images and of every other system goes on.
-
 mod support;
 
 use emukeep_core::doctor::{Check, Feature, Gate, Report, Status, Targets, Usage};
@@ -92,7 +88,6 @@ fn an_mlc_that_cannot_be_found_or_written_is_a_warning_that_says_images_still_im
 fn an_mlc_that_is_not_writable_is_a_warning() {
     let (fixture, home) = setup();
     emukeep_testkit::close_folder(&home.path("mlc01"));
-    // A superuser writes anywhere: the check cannot fail there.
     if rustix::process::geteuid().is_root() {
         return;
     }

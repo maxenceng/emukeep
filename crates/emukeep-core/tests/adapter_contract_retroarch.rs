@@ -1,6 +1,3 @@
-//! The RetroArch adapter runs the adapter contract on its AppImage, Flatpak and native fixture
-//! homes, and says how it is probed.
-
 mod support;
 
 use emukeep_core::adapters::WriteMoment;
@@ -38,8 +35,6 @@ fn case(relative_path: &'static str) -> Case {
 #[test]
 fn an_appimage_meets_the_contract() {
     let mut case = case(".config/retroarch/retroarch.cfg");
-    // An AppImage's command name is not the binary's: it is told by what it runs, which the
-    // contract's process lists do not give. A native process name still counts.
     case.running = FakeProcesses {
         names: vec!["retroarch"],
         flatpak: vec![],
@@ -76,7 +71,6 @@ fn a_native_install_meets_the_contract() {
     );
 }
 
-/// The executables of the processes that run, and their names.
 struct Running {
     names: Vec<&'static str>,
     executables: Vec<&'static str>,

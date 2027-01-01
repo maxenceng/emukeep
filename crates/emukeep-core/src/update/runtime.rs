@@ -1,23 +1,12 @@
-//! The runtime a Flatpak candidate runs on. A candidate may move to another branch of the
-//! runtime than the installed app's, and `flatpak run --app-path` runs it on the installed app's
-//! runtime unless `--runtime-version` names the other. That branch has to be installed: it is, for
-//! real, in the app's own installation, unless the user said not to.
-
 use super::flatpak::{Flatpak, REMOTE};
 use crate::adapters::{Build, BuildRun, Install};
 
-/// What a probe runs a candidate's runtime as.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Runtime {
-    /// The branch `--runtime-version` names; `None` when the candidate runs on the installed
-    /// app's.
     pub branch: Option<String>,
-    /// What the report says of it.
     pub notes: Vec<String>,
 }
 
-/// The runtime of `build`, made ready to run it on. The reason the probe cannot tell, when it
-/// cannot be.
 pub(super) fn prepare(
     install: &Install,
     build: &Build,
@@ -83,7 +72,6 @@ pub(super) fn prepare(
     )))
 }
 
-/// `("org.kde.Platform", "6.11")` of `org.kde.Platform/x86_64/6.11`.
 fn split(runtime: &str) -> Option<(&str, &str)> {
     let mut parts = runtime.split('/');
     match (parts.next(), parts.next(), parts.next(), parts.next()) {
@@ -92,7 +80,6 @@ fn split(runtime: &str) -> Option<(&str, &str)> {
     }
 }
 
-/// `413.3 MB`, as Flatpak writes sizes.
 pub fn size_text(bytes: u64) -> String {
     #[allow(clippy::cast_precision_loss)]
     let (value, unit) = if bytes >= 1_000_000_000 {

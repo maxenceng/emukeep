@@ -1,9 +1,6 @@
-//! Where the intent dir is: `--intent`, then `EMUKEEP_INTENT`, then the XDG config dir.
-
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-/// Which setting chose the intent dir.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IntentDirSource {
     Flag,
@@ -12,23 +9,17 @@ pub enum IntentDirSource {
     Home,
 }
 
-/// The intent dir and what chose it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IntentDir {
     pub path: PathBuf,
     pub source: IntentDirSource,
 }
 
-/// Why no intent dir could be used.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LocateError {
-    /// The chosen path does not exist.
     Missing(IntentDir),
-    /// The chosen path exists but is not a directory.
     NotADir(IntentDir),
-    /// The chosen path could not be inspected (permissions, I/O); the message says why.
     Unreadable(IntentDir, String),
-    /// Nothing chose a dir and `HOME` is unset, so `~/.config/emukeep` has no meaning.
     NoHome,
 }
 
@@ -74,10 +65,6 @@ impl std::fmt::Display for LocateError {
 
 impl std::error::Error for LocateError {}
 
-/// Resolves the intent dir. `env` looks up an environment variable, so tests never read the real one.
-///
-/// An empty variable counts as unset, and so does a relative `XDG_CONFIG_HOME`, as the XDG base
-/// directory spec says.
 pub fn locate(
     flag: Option<&Path>,
     env: impl Fn(&str) -> Option<OsString>,

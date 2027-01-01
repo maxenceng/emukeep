@@ -1,6 +1,3 @@
-//! `emukeep merge-discs` run as a binary on a temp home: it merges, a dry run writes nothing, and
-//! the exit code is 1 for a refusal and 0 when only a system is skipped.
-
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -11,7 +8,6 @@ fn write(home: &Path, relative: &str, text: &str) {
     fs::write(path, text).expect("write a file");
 }
 
-/// A home with ES-DE, two psx discs started by DuckStation, and two 3do discs.
 fn home() -> tempfile::TempDir {
     let home = tempfile::tempdir().expect("temp dir");
     let h = home.path();

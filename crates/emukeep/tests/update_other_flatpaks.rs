@@ -1,7 +1,3 @@
-//! `emukeep update` and `--list-other-flatpaks` run as a binary on a temp home with a stand-in
-//! `flatpak`: what is listed, what is left off, and that the option only reads. The stand-in calls
-//! external commands by absolute path: a script under a fixture PATH loses them silently.
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::symlink;
@@ -11,14 +7,12 @@ use std::process::{Command, Output};
 const DOLPHIN: &str = "org.DolphinEmu.dolphin-emu";
 const INSTALLED: &str = "d9d4e0994cd845e911622f1d5de8ecfda4658cfb9e3d49b166b1a74c169142a7";
 
-/// What `flatpak list` prints of each installation.
 const USER_APPS: &str = "printf 'com.google.Chrome/x86_64/stable\\norg.DolphinEmu.dolphin-emu/x86_64/stable\\norg.ppsspp.PPSSPP/x86_64/stable\\n'";
 const SYSTEM_APPS: &str = "printf 'org.DolphinEmu.dolphin-emu/x86_64/stable\\n'";
 
 const OTHERS: &str = "user app/com.google.Chrome/x86_64/stable\n\
                       user app/org.ppsspp.PPSSPP/x86_64/stable\n";
 
-/// What is said of the Dolphin of the system installation, beside the one that is followed.
 const SECOND_COPY: &str = "the intent names dolphin and emukeep follows another copy of it: update this one by hand, or uninstall it";
 
 const PPSSPP: &str = "[paths]\n\"ppsspp.ini\" = { path = \"~/.config/ppsspp/PSP/SYSTEM/ppsspp.ini\", format = \"ini\" }\n";
@@ -29,8 +23,6 @@ fn write(home: &Path, relative: &str, text: &str) {
     fs::write(path, text).expect("write a file");
 }
 
-/// A `flatpak` that logs what it is run with, lists with `user` and `system`, and fails anything
-/// else.
 fn flatpak(home: &Path, user: &str, system: &str) {
     let path = home.join("usr/bin/flatpak");
     fs::create_dir_all(path.parent().expect("a parent")).expect("create dirs");
@@ -50,7 +42,6 @@ fn flatpak(home: &Path, user: &str, system: &str) {
     );
 }
 
-/// A home with Dolphin in the user installation, and an intent that names it and PPSSPP.
 fn home() -> tempfile::TempDir {
     let home = tempfile::tempdir().expect("temp dir");
     let app = home.path().join(".local/share/flatpak/app").join(DOLPHIN);
@@ -69,7 +60,6 @@ fn emukeep(home: &Path, args: &[&str]) -> Output {
         .env("HOME", home)
         .env("PATH", home.join("usr/bin"))
         .env("FLATPAK_SYSTEM_DIR", home.join("system-flatpak"))
-        // Nothing listens there, so no test asks the real network.
         .env("HTTPS_PROXY", "http://127.0.0.1:9")
         .args(args)
         .output()
@@ -88,7 +78,6 @@ fn calls(home: &Path) -> String {
     fs::read_to_string(home.join("calls.log")).unwrap_or_default()
 }
 
-/// Every file of the home with its bytes, but the stand-in's log.
 fn files(folder: &Path, into: &mut BTreeMap<PathBuf, Vec<u8>>) {
     for entry in fs::read_dir(folder).expect("read the home") {
         let entry = entry.expect("an entry");
@@ -172,7 +161,6 @@ fn an_update_of_named_emulators_lists_none() {
 #[test]
 fn an_app_of_an_emulator_that_cannot_be_read_is_left_off_and_said_on_stderr() {
     let home = home();
-    // `current` no longer leads to a commit.
     let app = home.path().join(".local/share/flatpak/app").join(DOLPHIN);
     fs::remove_file(app.join("current")).expect("unlink");
     fs::create_dir_all(app.join("current/active")).expect("mkdir");

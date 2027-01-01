@@ -1,15 +1,10 @@
 .DEFAULT_GOAL := help
 
-# Zensical is 0.x and ignores an unknown plugin silently, so a bump is a deliberate edit
-# (claude-tools spring-ddd template, ADR 0019).
 ZENSICAL_VERSION := 0.0.73
 ZENSICAL := uvx zensical==$(ZENSICAL_VERSION)
 
-# Same pins as .github/actions/release-tools/action.yml; the zig and cargo-zigbuild versions
-# are pinned there, the base image is pinned here.
 RELEASE_TARGET := x86_64-unknown-linux-gnu
 GLIBC_FLOOR := 2.31
-# glibc 2.31, pinned by tag and digest.
 BULLSEYE_IMAGE := debian:bullseye@sha256:6f519a81440354a85eb592c5f32109ab80605f6b892455983a6f618bf87fabe9
 RELEASE_BIN := target/$(RELEASE_TARGET)/release/emukeep
 
@@ -33,9 +28,6 @@ test: ## Run every test
 fmt: ## Format the code (rewrites files; verify uses the check form via lint)
 	cargo fmt --all
 
-# What a test may do and shipped code may not. Clippy's own `allow-*-in-tests` settings miss a helper
-# function in `tests/`, and `disallowed_methods` has none, so the tests get a pass of their own.
-# An example is shipped code: people copy it.
 TEST_ALLOWS := -A clippy::expect_used -A clippy::panic -A clippy::disallowed_methods
 
 lint: ## Fail on a format diff or a clippy warning

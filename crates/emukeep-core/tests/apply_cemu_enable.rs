@@ -1,6 +1,3 @@
-//! `apply` turning Cemu's graphic packs on in `settings.xml`: the entry added or edited in place,
-//! the presets named and no others, and what is refused before anything is written.
-
 mod support;
 
 use emukeep_core::apply::{Change, Status};
@@ -168,7 +165,6 @@ fn a_category_the_pack_lacks_and_a_preset_not_in_its_category_are_each_refused_n
         preset.contains("Alpha") && preset.contains("7680x4320"),
         "{preset}"
     );
-    // A preset of another category is not one of this one.
     let other = refused("enable = [{ name = \"Alpha\", presets = { Resolution = \"21:9\" } }]\n");
     assert!(other.contains("Alpha") && other.contains("21:9"), "{other}");
 }

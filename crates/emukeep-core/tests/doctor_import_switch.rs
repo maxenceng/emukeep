@@ -1,6 +1,3 @@
-//! `doctor` under `import` when `switch` has an importer: `nsz` and whether Eden still needs it,
-//! Eden's keys, and Eden's external content folder.
-
 mod support;
 
 use emukeep_core::doctor::{Check, Feature, Gate, Report, Status, Targets, Usage};

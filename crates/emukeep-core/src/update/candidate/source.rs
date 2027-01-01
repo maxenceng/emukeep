@@ -1,26 +1,16 @@
-//! Where each emulator's builds come from, and which of a release's files is the one to probe.
-
-/// A releases API.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Api {
-    /// `api.github.com/repos/<repo>/releases`.
     GitHub,
-    /// A Forgejo's `/api/v1/repos/<repo>/releases`.
     Forgejo(&'static str),
 }
 
-/// How a channel is found among a repo's releases.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pick {
-    /// The newest release that is not a prerelease (GitHub's `latest`; Forgejo's first that is not).
     Latest,
-    /// The newest release at all.
     Newest,
-    /// The release tagged this: a build the project republishes under one tag.
     Tag(&'static str),
 }
 
-/// One channel of an emulator.
 #[derive(Debug, Clone, Copy)]
 pub struct Channel {
     pub name: &'static str,
@@ -29,13 +19,10 @@ pub struct Channel {
     pub pick: Pick,
 }
 
-/// What an emulator's candidates are: its channels and the file of a release to probe.
 #[derive(Debug, Clone)]
 pub struct Source {
     pub channels: Vec<Channel>,
-    /// Whether an asset is the one to probe (the x86_64 AppImage).
     pub wanted: fn(&str) -> bool,
-    /// Whether the release publishes the digest of each asset (GitHub does; Forgejo does not).
     pub digests: bool,
 }
 
@@ -48,8 +35,6 @@ const fn github(name: &'static str, repo: &'static str, pick: Pick) -> Channel {
     }
 }
 
-/// The emulator's source for a program install, or `None` when it has no release to download: a
-/// Flatpak's candidate is a Flathub commit, which is not a release's file.
 pub fn of(emulator: &str) -> Option<Source> {
     Some(match emulator {
         "cemu" => Source {
@@ -106,20 +91,15 @@ pub fn of(emulator: &str) -> Option<Source> {
     })
 }
 
-/// Whether `emulator` publishes releases a program install is updated from.
 pub fn has_release(emulator: &str) -> bool {
     of(emulator).is_some()
 }
 
-/// Why the intent's channel `name` for `emulator` cannot be fetched: it is not one the emulator's
-/// releases have. `None` for an emulator with no download of its own, whose channel is another
-/// source's to judge.
 pub fn unknown_channel(emulator: &str, name: &str) -> Option<String> {
     of(emulator)?.channel(name).err()
 }
 
 impl Source {
-    /// The channel called `name`, or the names there are.
     pub fn channel(&self, name: &str) -> Result<&Channel, String> {
         self.channels
             .iter()

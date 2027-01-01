@@ -1,10 +1,3 @@
-//! The version of a Cemu build, read from the text of its binary without starting it.
-//!
-//! Cemu's `BUILD_VERSION_WITH_NAME_STRING` is `Cemu <major>.<minor>` (`src/Common/version.h`),
-//! `Cemu 2.6` for the last release, a string of its own in the binary. A build made without a
-//! version holds its commit hash after the name, which is not a version. The metainfo of the
-//! AppImage is not read: it lists releases up to 2.0 in the 2.6 AppImage.
-
 use std::path::Path;
 
 use crate::adapters::binary_version::{self, BuildName};
@@ -18,7 +11,6 @@ const NAME: BuildName = BuildName {
     accepts: binary_version::any,
 };
 
-/// The release the binary at `path` is, when it holds one release's name and no other.
 pub(super) fn version_of(path: &Path) -> Option<Version> {
     binary_version::version_of(path, &NAME)
 }

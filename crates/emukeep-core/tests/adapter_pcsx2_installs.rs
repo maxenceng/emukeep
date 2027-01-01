@@ -1,7 +1,3 @@
-//! Where PCSX2's installs are and what each holds: an AppImage in `~/Applications`, the Flatpak
-//! (user and system) and a native install, from fixture homes, an injected environment and a
-//! stand-in for the AppImage's own runtime.
-
 mod support;
 
 use std::fs;
@@ -149,7 +145,6 @@ fn a_system_flatpak_has_the_same_data_dir_as_a_user_one_and_both_are_installs() 
     assert_eq!(both[0].files, both[1].files, "one data dir for both");
 }
 
-/// A machine whose `PATH` is the fixture home's `usr/bin`, where a native PCSX2 is.
 fn native_host(home: &Home) -> Host {
     Host {
         path: vec![home.path().join("usr/bin")],
@@ -293,8 +288,6 @@ fn the_input_profiles_that_exist_are_logical_files_under_inputprofiles() {
     assert!(!profile.changed());
 }
 
-/// Sets `PCSX2.ini [Folders] InputProfiles` to `value` (the key is dropped for `None`), puts the
-/// fixture's profile in `folder`, and returns where the install says the profile is.
 fn profile_with_folder(
     home: &Home,
     value: Option<&str>,

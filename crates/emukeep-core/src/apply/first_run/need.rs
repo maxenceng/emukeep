@@ -1,5 +1,3 @@
-//! Which installs of a target must be started once before the intent can be written.
-
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -8,11 +6,9 @@ use crate::adapters::{Adapter, AdapterError, Install};
 use crate::display::Matched;
 use crate::intent::{Content, Intent, NativeEntry, Scope};
 
-/// One first run to make.
 #[derive(Debug, Clone)]
 pub struct Pending {
     pub install: Install,
-    /// The config files the run is done once it has written, by logical name.
     pub written: Vec<(String, PathBuf)>,
 }
 
@@ -22,12 +18,6 @@ impl Pending {
     }
 }
 
-/// The first runs `name` needs: each install whose main config is missing while the intent has
-/// something to write that needs a file that is not there. A target with no main config of its own
-/// needs one while a file the intent writes is missing. Installs that share a config get one.
-///
-/// `layouts` says whether the layouts and hotkeys write anything in an install; it is asked only
-/// of an install whose config is missing, as answering it may list the pads.
 pub fn needed(
     adapter: &dyn Adapter,
     intent: &Intent,
@@ -70,7 +60,6 @@ pub fn needed(
             written,
         };
         match pending.iter_mut().find(|held| held.paths() == new.paths()) {
-            // The one of them that can be started is the one that is.
             Some(held) if adapter.first_run_command(&held.install).is_none() => *held = new,
             Some(_) => {}
             None => pending.push(new),
@@ -79,8 +68,6 @@ pub fn needed(
     pending
 }
 
-/// The path of `file` when it is not there and the target does not make it itself. A link that
-/// leads nowhere is there: it is the user's, such as a config on a card that is not in.
 pub(super) fn lacking(adapter: &dyn Adapter, install: &Install, file: &str) -> Option<PathBuf> {
     match adapter.open(install, file) {
         Err(AdapterError::NotFound { path, .. }) if path.is_absolute() && !there(&path) => {
@@ -90,12 +77,10 @@ pub(super) fn lacking(adapter: &dyn Adapter, install: &Install, file: &str) -> O
     }
 }
 
-/// Whether anything is at `path`, a link that leads nowhere included.
 pub(super) fn there(path: &Path) -> bool {
     !matches!(fs::symlink_metadata(path), Err(err) if err.kind() == io::ErrorKind::NotFound)
 }
 
-/// The native entries written whatever the game: the global ones and the matched profile's.
 pub fn global_entries<'a>(
     intent: &'a Intent,
     name: &str,
@@ -117,8 +102,6 @@ pub fn global_entries<'a>(
         .collect()
 }
 
-/// Whether the intent writes something of `name`, layouts aside, that needs a file that is not
-/// there.
 fn writes(
     adapter: &dyn Adapter,
     intent: &Intent,
@@ -131,10 +114,8 @@ fn writes(
     let profile = display.is_some_and(|matched| {
         adapter
             .display_entries(install, matched)
-            // What could not be worked out is something to write; staging says why.
             .map_or(true, |out| out.entries.iter().any(|e| missing(&e.key.file)))
     });
-    // A game's file that starts as a copy of the main one cannot be opened without it.
     let games = intent.entries().iter().any(|entry| {
         entry.target == name
             && matches!(&entry.scope, Scope::Game { id, .. } if matches!(

@@ -1,12 +1,3 @@
-//! A fixture home for PS3 imports: ES-DE with its ROM folder, RPCS3 as an AppImage whose
-//! `vfs.yml` puts `dev_hdd0` at `hdd0/`, and stand-ins for RPCS3, PS3Dec and `7z`. Nothing here
-//! reads or writes a real home.
-//!
-//! The stand-in RPCS3 answers `--version` with what [`Ps3Home::rpcs3_version`] set, and an install
-//! (`--headless --installpkg <package>`) by noting the package it was handed, doing what
-//! [`Install`] says and exiting 134, as build 19759 does whether or not it installed anything.
-//! Handed a file, RPCS3 copies no licence: emukeep does.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -16,34 +7,30 @@ use emukeep_core::import::ps3::{Options, Ps3Importer, Waits};
 
 pub struct Ps3Home {
     root: PathBuf,
-    /// Holds `root` when this home made it.
     _dir: Option<tempfile::TempDir>,
 }
 
-/// What the stand-in RPCS3 does when asked to install.
 pub enum Install<'a> {
-    /// Installs the game `id` with this `PARAM.SFO`, with an `EBOOT.BIN` when `eboot`.
     Game {
         id: &'a str,
         sfo: &'a [u8],
         eboot: bool,
     },
-    /// Writes into the folder of `id` without a `PARAM.SFO`: content over a game.
-    Content { id: &'a str },
-    /// Installs nothing, and logs this error as RPCS3 does.
-    Nothing { error: &'a str },
-    /// Never finishes.
+    Content {
+        id: &'a str,
+    },
+    Nothing {
+        error: &'a str,
+    },
     Hangs,
 }
 
 impl Ps3Home {
-    /// ES-DE with `roms/ps3`, RPCS3 0.0.42-19759 as an AppImage with `dev_hdd0` at `hdd0/`.
     pub fn new() -> Self {
         let dir = tempfile::tempdir().expect("temp home");
         Self::build(dir.path().to_owned(), Some(dir))
     }
 
-    /// The same, in the home of another fixture.
     pub fn in_home(home: &Path) -> Self {
         Self::build(home.to_owned(), None)
     }
@@ -93,18 +80,15 @@ impl Ps3Home {
         fs::read_to_string(self.path(relative)).unwrap_or_default()
     }
 
-    /// What `rpcs3 --version` prints.
     pub fn rpcs3_version(&self, printed: &str) {
         self.write("fake/version", &format!("Debugger: 0\n{printed}\n"));
         self.write_rpcs3();
     }
 
-    /// What `rpcs3 --version` writes to its error output.
     pub fn rpcs3_complains(&self, complaint: &str) {
         self.write("fake/complaint", &format!("{complaint}\n"));
     }
 
-    /// What the next install does.
     pub fn install(&self, install: &Install<'_>) {
         let game = |id: &str| format!("{}/hdd0/game/{id}", self.home().display());
         let log = self.path(".cache/rpcs3/RPCS3.log");
@@ -157,17 +141,14 @@ impl Ps3Home {
         );
     }
 
-    /// The argument lines of every install RPCS3 was asked for.
     pub fn rpcs3_calls(&self) -> Vec<String> {
         lines(&self.read("fake/calls"))
     }
 
-    /// The names of the files RPCS3 was handed, every install together.
     pub fn handed(&self) -> Vec<String> {
         lines(&self.read("fake/handed"))
     }
 
-    /// RPCS3 is gone.
     pub fn without_rpcs3(&self) {
         fs::remove_file(self.path("Applications/rpcs3-v0.0.42.AppImage")).expect("remove");
     }
@@ -176,7 +157,6 @@ impl Ps3Home {
         AdapterRegistry::on(Host::at(self.home()))
     }
 
-    /// A file in the ps3 watch folder.
     pub fn download(&self, name: &str, bytes: &[u8]) -> PathBuf {
         let path = self.path(&format!("Downloads/ps3/{name}"));
         fs::create_dir_all(path.parent().expect("a parent")).expect("create dirs");
@@ -184,7 +164,6 @@ impl Ps3Home {
         path
     }
 
-    /// The importer with `options`, and nothing running.
     pub fn importer(&self, options: Options) -> Ps3Importer {
         self.importer_with(options, Box::new(Running(Vec::new())))
     }
@@ -193,12 +172,10 @@ impl Ps3Home {
         Ps3Importer::new(self.registry(), processes, options)
     }
 
-    /// Imports `path` as the pass would, its download called `title`.
     pub fn import(&self, options: Options, path: &Path, title: &str) -> Vec<Found> {
         self.importer(options).import(path, title, &|| false)
     }
 
-    /// The names in a folder of the home, sorted; empty when it is not there.
     pub fn names(&self, relative: &str) -> Vec<String> {
         let mut found: Vec<String> = fs::read_dir(self.path(relative))
             .map(|entries| {
@@ -217,7 +194,6 @@ impl Ps3Home {
         found
     }
 
-    /// The `ps3` game list.
     pub fn gamelist(&self) -> String {
         self.read("ES-DE/gamelists/ps3/gamelist.xml")
     }
@@ -227,7 +203,6 @@ fn lines(text: &str) -> Vec<String> {
     text.lines().map(str::to_owned).collect()
 }
 
-/// Options with no PS3Dec and no `7z`.
 pub fn options() -> Options {
     Options {
         ps3dec: Err("PS3Dec is not on PATH".to_owned()),
@@ -236,7 +211,6 @@ pub fn options() -> Options {
     }
 }
 
-/// The processes that run, by name.
 pub struct Running(pub Vec<&'static str>);
 
 impl ProcessList for Running {
@@ -253,7 +227,6 @@ impl ProcessList for Running {
     }
 }
 
-/// A stand-in program that notes its arguments in `calls` and runs `body`.
 pub struct Fake {
     pub program: PathBuf,
     pub calls: PathBuf,
@@ -267,8 +240,6 @@ impl Fake {
     }
 }
 
-/// A PS3Dec: `PS3Dec d key <key> <in> <out>`. `makes` is what it writes to `<out>`, when anything;
-/// `fails` makes it say that and exit 1.
 pub fn fake_ps3dec(home: &Ps3Home, makes: Option<&[u8]>, fails: Option<&str>) -> Fake {
     let program = home.path("fake/PS3Dec");
     let calls = home.path("fake/ps3dec-calls");
@@ -291,7 +262,6 @@ pub fn fake_ps3dec(home: &Ps3Home, makes: Option<&[u8]>, fails: Option<&str>) ->
     Fake { program, calls }
 }
 
-/// A `7z` that extracts every image as the disc folder `folder` (copied from the home).
 pub fn fake_7z(home: &Ps3Home, folder: &str) -> Fake {
     let program = home.path("fake/7z");
     let calls = home.path("fake/7z-calls");

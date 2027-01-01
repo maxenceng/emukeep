@@ -1,14 +1,3 @@
-//! `.pnach` files, as PCSX2 reads them (`pcsx2/Patch.cpp`, the same from v2.0.0 to v2.9.226):
-//! which files are a game's, which patches or cheats are named in them, and when a file keeps
-//! the patches PCSX2 ships from being used.
-//!
-//! A file is a list of patches, each a `[Name]` line and the lines under it. Lines before the
-//! first name are unnamed patches, which PCSX2 always applies and cannot enable or disable by
-//! name.
-
-/// The line as PCSX2 reads it (`TrimPatchLine`): without surrounding whitespace, and without a
-/// `//` comment, which starts anywhere in the line. What is left of the line before a trailing
-/// comment is not trimmed again, so `[Name] // note` ends in a space and is not a name.
 fn trimmed(line: &str) -> &str {
     let line = line.trim_matches(|c: char| c.is_ascii_whitespace() || c == '\u{b}');
     match line.find("//") {
@@ -17,20 +6,16 @@ fn trimmed(line: &str) -> &str {
     }
 }
 
-/// The name a line gives a patch, as `ExtractPatchInfo` reads it: a line in brackets with
-/// something between them.
 fn header(line: &str) -> Option<&str> {
     let inner = line.strip_prefix('[')?.strip_suffix(']')?;
     (line.len() > 2).then_some(inner)
 }
 
-/// Whether `line` is a `key=value` line of `key` (`ParseAssignmentString`).
 fn is_key(line: &str, key: &str) -> bool {
     line.split_once('=')
         .is_some_and(|(found, _)| found.trim_matches(|c: char| c.is_ascii_whitespace()) == key)
 }
 
-/// The names of the patches `text` defines, in order, each once.
 pub(super) fn names(text: &str) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     for line in text.lines() {
@@ -43,9 +28,6 @@ pub(super) fn names(text: &str) -> Vec<String> {
     found
 }
 
-/// Whether a `patch=` line comes before the first name (`PatchStringHasUnlabelledPatch`). When
-/// any file of the game has one, PCSX2 does not use the patches it ships for the game, to avoid
-/// applying a fix twice.
 pub(super) fn has_unlabelled_patch(text: &str) -> bool {
     for line in text.lines() {
         let line = trimmed(line);
@@ -62,9 +44,6 @@ pub(super) fn has_unlabelled_patch(text: &str) -> bool {
     false
 }
 
-/// Whether PCSX2 reads the file called `file_name` for the game with `serial` and `crc`: any file
-/// called `<serial>_<crc>*.pnach` or `<crc>*.pnach` (`GetPnachTemplate`, `FindPatchFilesOnDisk`).
-/// The comparison ignores case, as `StringUtil::WildcardMatch` does as PCSX2 calls it.
 pub(super) fn is_for_game(file_name: &str, serial: &str, crc: &str) -> bool {
     let lower = file_name.to_ascii_lowercase();
     let Some(stem) = lower.strip_suffix(".pnach") else {

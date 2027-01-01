@@ -1,5 +1,3 @@
-//! Loading an intent that names Cemu, with the adapter registry as the catalog.
-
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -15,7 +13,6 @@ fn files(emukeep: &str, cemu: &str) -> Result<Intent, Vec<String>> {
         std::fs::create_dir_all(path.parent().expect("a parent")).expect("create a dir");
         std::fs::write(path, text).expect("write an intent file");
     }
-    // Dolphin renders the gamecube layout the tests set beside this emulator's own.
     std::fs::write(dir.path().join("emulators/dolphin.toml"), "").expect("write dolphin.toml");
     let registry = AdapterRegistry::new(Path::new("/path/to/home"));
     load(dir.path(), &registry)
@@ -160,7 +157,6 @@ fn a_pack_is_global_so_place_and_enable_under_a_game_are_refused_naming_the_entr
         assert!(message.contains("graphic pack"), "{what}: {message}");
         assert!(message.contains("00050000101c9500"), "{what}: {message}");
     }
-    // Globally the same entries load.
     std::fs::write(
         dir.path().join("emulators/cemu.toml"),
         "enable = [\"BotW\"]\nplace = [\"Pack\"]\n",
@@ -211,7 +207,6 @@ fn a_native_entry_on_a_binding_a_layout_owns_is_refused_at_load_and_a_per_game_o
         refused[0].contains("written by layout `wiiu`"),
         "{refused:?}"
     );
-    // Neither may an entry of one display profile set it.
     let scoped = files(
         &format!(
             "{LAYOUT}[profile.default]\n[profile.default.cemu.{}",
@@ -221,9 +216,7 @@ fn a_native_entry_on_a_binding_a_layout_owns_is_refused_at_load_and_a_per_game_o
     )
     .expect_err("refused");
     assert!(scoped[0].contains("written by layout `wiiu`"), "{scoped:?}");
-    // Another system's layout does not own it.
     assert!(files("[layout.gamecube]\na = \"south\"\n", binding).is_ok());
-    // A per-game entry on the profile selector wins over the layout.
     let per_game =
         "[game.00050000101c9500.\"gameProfile.ini\".Controller]\ncontroller1 = \"Deck-P1\"\n";
     let loaded = files(LAYOUT, per_game);
@@ -289,15 +282,12 @@ fn the_catalog_reports_the_bindings_of_the_eight_controller_files_and_the_games_
         )),
         "a game profile has eight"
     );
-    // A system Cemu does not emulate owns nothing.
     let gamecube = files("[layout.gamecube]\na = \"south\"\n", "").expect("loads");
     assert!(
         registry
             .semantic_keys("cemu", SemanticEntry::Layout(&gamecube.layouts()[0]))
             .is_empty()
     );
-    // A display profile owns no key: its presets are chosen at launch, and a preset the user
-    // names in `enable` is theirs and wins.
     assert!(
         registry
             .semantic_keys("cemu", SemanticEntry::Profile(&intent.profiles()[0]))
@@ -325,7 +315,6 @@ fn an_enable_that_chooses_the_resolution_preset_while_a_profile_sets_a_target_is
 fn the_same_enable_is_fine_with_a_profile_that_sets_no_target_or_none_at_all() {
     files("[profile.default]\naspect = \"native\"\n", PRESET).expect("no target set");
     files("", PRESET).expect("no profile");
-    // Another category is the user's own.
     files(
         "[profile.default]\ntarget = \"1440p\"\n",
         "enable = [{ name = \"P\", presets = { Shadows = \"High\" } }]\n",

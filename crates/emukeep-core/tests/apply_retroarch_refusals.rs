@@ -1,6 +1,3 @@
-//! `apply` refuses files RetroArch would ignore, judged by `retroarch.cfg` and the overrides
-//! RetroArch loads over it, as the run leaves them.
-
 mod support;
 
 use emukeep_core::apply::Status;
@@ -61,7 +58,6 @@ fn an_override_is_refused_when_auto_overrides_are_off_and_accepted_when_the_run_
         &format!("{CORE_CFG}[\"retroarch.cfg\"]\nauto_overrides_enable = true\n"),
         &off,
     );
-    // Only the override files are judged by it.
     accepted(CORE_OPT, &off);
 }
 
@@ -148,7 +144,6 @@ fn a_run_that_moves_the_folder_its_per_core_files_are_in_is_refused() {
     accepted(moved, &[]);
 }
 
-/// Applies `toml` with `text` as Flycast's override file `name` on disk.
 fn apply_over(toml: &str, name: &str, text: &str, main: &[(&str, &str)]) -> (Status, String) {
     let fixture = machine("retroarch-native", "retroarch", toml);
     for (key, value) in main {
@@ -182,7 +177,6 @@ fn a_switch_an_override_sets_wrong_refuses_the_file_naming_that_override() {
         assert_eq!(status, Status::Refused, "{toml} {name}");
         assert!(reason.contains(&format!("in Flycast/{name}")), "{reason}");
     }
-    // Another game's override says nothing of this one.
     let (status, reason) = apply_over(GAME_OPT, "Crazy Taxi.cfg", no_options, &[]);
     assert_eq!(status, Status::Written, "{reason}");
 }

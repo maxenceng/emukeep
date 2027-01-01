@@ -1,5 +1,3 @@
-//! What each step of a launch does on this machine.
-
 use std::path::Path;
 
 use emukeep_core::adapters::{Adapter, AdapterRegistry, Host, ProcessList, RunState, StartCommand};
@@ -14,7 +12,6 @@ use crate::display::ForcedName;
 use crate::first_run::Runner;
 use crate::{automap, layouts, pads, sdl};
 
-/// What the steps read.
 pub struct Inputs<'a> {
     pub report: &'a Report,
     pub registry: &'a AdapterRegistry,
@@ -23,17 +20,13 @@ pub struct Inputs<'a> {
     pub emulator: &'a str,
     pub forced: &'a Result<Option<ForcedName>, String>,
     pub detection: &'a emukeep_core::display::Detection,
-    /// What starts a target that has no config yet.
     pub first_run: &'a Runner<'a>,
-    /// When a pad listing inside a Flatpak's sandbox must have ended.
     pub sandbox_deadline: std::time::Instant,
 }
 
-/// The steps of one launch.
 pub struct Machine<'a> {
     inputs: Inputs<'a>,
     adapter: Option<Box<dyn Adapter>>,
-    /// Why the target is not an emulator that can be started, when it is not.
     unstartable: Option<String>,
 }
 
@@ -47,7 +40,6 @@ impl<'a> Machine<'a> {
             .and_then(|intent| intent.targets().get(name));
         let (adapter, unstartable) = match loaded {
             Some(target) => (inputs.registry.adapter(name, target), None),
-            // The intent names nothing for it, or does not load: a named emulator still starts.
             None => match inputs.registry.kind(name) {
                 Some(AdapterKind::Emulator) => (
                     inputs.registry.adapter(name, &bare(TargetKind::Emulator)),
@@ -76,7 +68,6 @@ impl<'a> Machine<'a> {
         }
     }
 
-    /// What is left for a pad listing inside a Flatpak's sandbox.
     fn sandbox_time(&self) -> std::time::Duration {
         self.inputs
             .sandbox_deadline
@@ -99,14 +90,12 @@ impl<'a> Machine<'a> {
             })
     }
 
-    /// Whether the intent holds the target, which is what `apply` and `pads` act on.
     fn in_intent(&self) -> bool {
         self.intent()
             .is_ok_and(|intent| intent.targets().contains_key(self.inputs.emulator))
     }
 }
 
-/// A target the intent does not hold, which a named emulator is launched as.
 fn bare(kind: TargetKind) -> Target {
     Target {
         kind,

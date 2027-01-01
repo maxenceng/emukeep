@@ -1,6 +1,3 @@
-//! `doctor` on PCSX2's fixture homes: its installs with their versions, and what its entries
-//! need at each install's version.
-
 mod support;
 
 use std::sync::Arc;
@@ -71,7 +68,6 @@ fn an_appimage_that_cannot_be_run_is_listed_with_its_version_unknown() {
 fn writing_a_key_dropped_by_the_installs_release_is_reported_naming_that_release() {
     let toml = "[\"PCSX2.ini\".EmuCore]\nMcdFolderAutoManage = true\n";
 
-    // 2.9.219 is after 2.7.64, which dropped it.
     let translations = check(&examine("pcsx2-native", toml), "translations of pcsx2");
 
     assert_eq!(translations.status, Status::Missing);

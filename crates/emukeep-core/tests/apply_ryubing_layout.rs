@@ -1,5 +1,3 @@
-//! `apply` of layouts on Ryubing's fixture home, with a DualShock 4 connected.
-
 mod support;
 
 use emukeep_core::apply::Status;
@@ -24,15 +22,12 @@ fn ryubing(intent: &str) -> Fixture {
 
 #[test]
 fn the_default_layout_writes_the_buttons_the_dualshock_script_wrote_with_sdl_labels() {
-    // The fixture's first pad is the script's: the buttons are as they were, the id is the pad's.
     let fixture = ryubing("[layout.switch]\n");
 
     let report = run(&fixture, &pads(), Flags::default());
 
     assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
     let text = fixture.home.read(CONFIG);
-    // Nintendo positions on a pad SDL labels like an Xbox one: the Switch's A is the east button,
-    // which that pad labels B.
     for line in [
         "\"button_x\": \"Y\"",
         "\"button_b\": \"A\"",
@@ -86,7 +81,6 @@ fn a_game_layout_is_the_games_own_input_list() {
         text.contains("\"use_input_global_config\": false"),
         "{text}"
     );
-    // The Switch's A is now the south button, which the pad labels A.
     assert!(text.contains("\"button_a\": \"A\""), "{text}");
 }
 

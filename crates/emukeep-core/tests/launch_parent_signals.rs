@@ -1,7 +1,3 @@
-//! SIGTERM and SIGINT sent to the launch while it is the emulator's parent are passed on to the
-//! emulator. In a test binary of its own: a signal is sent to the whole process, so it must not
-//! share one with another launch that is waiting.
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;

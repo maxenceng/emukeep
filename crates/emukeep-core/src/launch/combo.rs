@@ -1,20 +1,14 @@
-//! The quit combo: Share and Options held together for [`HOLD`] on one pad.
-
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-/// How long both buttons are held before the emulator is closed.
 pub const HOLD: Duration = Duration::from_millis(600);
 
-/// The two buttons of the combo, which the kernel reports as `BTN_SELECT` (Share, Create, Back)
-/// and `BTN_START` (Options, Menu).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Button {
     Share,
     Options,
 }
 
-/// What the pads hold now, by the name each pad goes by (its evdev node).
 #[derive(Debug, Clone, Default)]
 pub struct Combo {
     pads: BTreeMap<String, Held>,
@@ -24,7 +18,6 @@ pub struct Combo {
 struct Held {
     share: bool,
     options: bool,
-    /// When the second of the two buttons went down.
     both_since: Option<Instant>,
 }
 
@@ -37,18 +30,14 @@ impl Combo {
         self.set(pad, button, false, at);
     }
 
-    /// A pad that is gone: what it held no longer counts.
     pub fn forget(&mut self, pad: &str) {
         self.pads.remove(pad);
     }
 
-    /// Whether some pad has held both buttons for [`HOLD`] at `now`.
     pub fn due(&self, now: Instant) -> bool {
         self.deadline().is_some_and(|deadline| now >= deadline)
     }
 
-    /// When the earliest pad that holds both buttons will have held them for [`HOLD`]: the time
-    /// to look again at, `None` while no pad holds both.
     pub fn deadline(&self) -> Option<Instant> {
         self.pads
             .values()

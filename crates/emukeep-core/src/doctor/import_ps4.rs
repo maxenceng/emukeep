@@ -1,9 +1,3 @@
-//! The checks of `import` that are about PS4 files: shadPS4 and its install and addon dirs, the
-//! `shadPS4 Game Serial` command of ES-DE's `ps4` system, and `ps4-pkg-tool`.
-//!
-//! All are warnings: without one, PS4 items stay in the watch folder (or, for the tool, only
-//! packages fail), and the import of every other system goes on.
-
 use std::path::{Path, PathBuf};
 
 use rustix::fs::{Access, access};
@@ -42,7 +36,6 @@ fn installed(shadps4: &Shadps4Facts) -> Check {
     Check::new("shadPS4", Status::Ready, shadps4.install.describe())
 }
 
-/// A folder that is there and writable, or what is wrong with it.
 fn usable(dir: &Path) -> Result<(), String> {
     if !dir.is_dir() {
         return Err(format!(

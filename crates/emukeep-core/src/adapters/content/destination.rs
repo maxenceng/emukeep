@@ -1,17 +1,10 @@
-//! What a global content file is, before it is placed: a file inside the intent's `files/`.
-
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
 use crate::adapters::AdapterError;
 
-/// `relative`, a path under `files` (the intent's `files/`) with its `./` left out, once it is
-/// known to name a file inside it: a path that climbs out of `files/`, or names a folder or
-/// nothing there, is refused. The file's place under the target's content folder is the path this
-/// returns.
 pub(in crate::adapters) fn inside(files: &Path, relative: &Path) -> Result<PathBuf, AdapterError> {
-    // `./` is allowed in a `place` entry; it names the same file without it.
     let relative: PathBuf = relative
         .components()
         .filter(|c| !matches!(c, Component::CurDir))
@@ -35,9 +28,6 @@ pub(in crate::adapters) fn inside(files: &Path, relative: &Path) -> Result<PathB
     Ok(relative)
 }
 
-/// Copies `source` to `destination`, making its folders, and replaces what is there: through a
-/// copy beside it that is renamed over it, so a file is whole or not there, and a symlink at the
-/// destination is replaced by the file, never written through into what it points at.
 pub(in crate::adapters) fn copy_over(
     source: &Path,
     destination: &Path,
@@ -61,7 +51,6 @@ pub(in crate::adapters) fn copy_over(
         .map_err(|err| io_error(&temp, err))
         .and_then(|_| fs::rename(&temp, destination).map_err(|err| io_error(destination, err)));
     if copied.is_err() {
-        // Best effort: the error that matters is the one being returned.
         let _ = fs::remove_file(&temp);
     }
     copied

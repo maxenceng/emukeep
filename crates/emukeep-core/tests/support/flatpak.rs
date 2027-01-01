@@ -1,5 +1,3 @@
-//! A Flatpak and OSTree that answer what a test says and record what they were asked, so no test
-//! reaches Flathub or a real installation.
 #![allow(dead_code)]
 
 use std::cell::{Cell, RefCell};
@@ -10,30 +8,20 @@ use std::path::Path;
 use emukeep_core::adapters::Installation;
 use emukeep_core::update::{Flatpak, InstalledApp, Lookup, Remote};
 
-/// What a checkout writes into the folder it is given.
 pub type Checkout = Box<dyn Fn(&Path)>;
 
 pub struct FakeFlatpak {
-    /// What was asked, in order, as `step installation ref`.
     pub calls: RefCell<Vec<String>>,
-    /// The branches the remote has.
     pub branches: Vec<String>,
-    /// The commit the tip of a branch is, and what the remote says its runtime is.
     pub tip: String,
     pub runtime: Option<String>,
-    /// The commits the remote has besides the tip.
     pub older: Vec<String>,
-    /// The runtimes that are installed, in any installation.
     pub installed: RefCell<Vec<String>>,
     pub runtime_size: u64,
-    /// A step that fails, by name (`pull`, `install_runtime`, `checkout`, `remote_info`,
-    /// `branches`), with why.
     pub fails: RefCell<BTreeMap<&'static str, String>>,
     pub checkout_with: Checkout,
-    /// Run after a pull, for a test that is interrupted then.
     pub after_pull: Box<dyn Fn()>,
     pub pulled: Cell<bool>,
-    /// The apps installed, in both installations; `None` when there is no `flatpak`.
     pub apps: Option<Vec<InstalledApp>>,
 }
 
@@ -65,7 +53,6 @@ impl FakeFlatpak {
         self
     }
 
-    /// The calls whose step is `step`.
     pub fn calls_of(&self, step: &str) -> Vec<String> {
         self.calls
             .borrow()
@@ -88,7 +75,6 @@ impl FakeFlatpak {
 impl Flatpak for FakeFlatpak {
     fn installed_apps(&self, installation: Installation) -> Result<Option<Vec<String>>, String> {
         self.record("installed_apps", Some(installation), "");
-        // One installation fails and not the other.
         let step = format!("installed_apps {}", installation.flag());
         if let Some(why) = self.fails.borrow().get(step.as_str()) {
             return Err(why.clone());

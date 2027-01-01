@@ -1,6 +1,3 @@
-//! The pad ids Eden's `qt-config.ini` and saved input profiles hold, read and rewritten, with the
-//! config Eden itself wrote (the codec fixture) in the fixture home of its Flatpak.
-
 mod support;
 
 use std::fs;
@@ -10,9 +7,7 @@ use emukeep_core::adapters::{Adapter, EdenAdapter, Host, Install, StoredBinding,
 use support::homes::Home;
 use support::pads::{DS4_USB, fix_to, pad};
 
-/// The DualShock 4 over Bluetooth, with the CRC zeroed as Eden writes it.
 const DS4_BLUETOOTH: &str = "050000004c050000cc09000000006800";
-/// The same pad over USB, as Eden writes it.
 const DS4_USB_EDEN: &str = "030000004c050000cc09000000016800";
 
 struct Setup {
@@ -73,7 +68,6 @@ fn a_players_pad_is_one_binding_however_many_buttons_name_it() {
 fn a_keyboard_player_has_no_pad_binding() {
     let setup = setup();
 
-    // The real config has player 2 on the keyboard.
     assert!(setup.found().iter().all(|binding| binding.slot != Some(1)));
 }
 
@@ -90,7 +84,6 @@ fn a_key_left_at_its_default_is_not_counted_as_the_pad_it_names() {
     };
     let before = uses(&setup);
     let text = fs::read_to_string(setup.config()).expect("read");
-    // Qt reads a line whose `\default` is true as the default, and not as what it says.
     fs::write(
         setup.config(),
         text.replace(
@@ -139,7 +132,6 @@ fn fixing_rewrites_the_guid_and_the_port_of_every_button_and_keeps_every_other_b
         &format!("guid:{DS4_BLUETOOTH}"),
         &format!("guid:{DS4_USB_EDEN}"),
     );
-    // Eden wrote the same guid in every button, and nothing else changes.
     assert_eq!(
         String::from_utf8(staged[0].bytes.clone()).expect("UTF-8"),
         expected
@@ -172,9 +164,6 @@ fn a_second_identical_pad_gets_the_next_port() {
     )));
 }
 
-/// The `custom/<title id>.ini` Eden writes for a game that has its own input for player 1: the
-/// keys the real config holds for that player, with the profile the game names set (empty is the
-/// global input, as Eden writes it for a player that has none of its own).
 fn write_game(setup: &Setup, title: &str, profile: &str) -> PathBuf {
     let real = fs::read_to_string(support::fixtures().join("codec/machine/eden/qt-config.ini"))
         .expect("read the real config");

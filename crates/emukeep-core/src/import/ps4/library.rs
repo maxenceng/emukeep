@@ -1,25 +1,15 @@
-//! ES-DE's `ps4` folder as the importer sees it: which entries are there (a serial file holding a
-//! title id, or a `.ps4` link that leads to a game's folder), so a game that has one is not given
-//! a second.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::import::library::Library;
 
-/// An entry of the folder.
 #[derive(Debug)]
 pub(super) struct Entry {
     pub name: String,
-    /// The title id a serial file holds.
     pub serial: Option<String>,
-    /// The folder a `.ps4` link leads to.
     pub folder: Option<PathBuf>,
 }
 
-/// Every `.ps4` entry of the folder. One that is there but cannot be opened is refused, as it may
-/// be the game's: taking it for no entry would list the game twice. One that leads nowhere is no
-/// entry of anything.
 pub(super) fn entries(library: &Library) -> Result<Vec<Entry>, String> {
     let unreadable =
         |path: &Path, err: std::io::Error| format!("{} cannot be read: {err}", path.display());
@@ -45,7 +35,6 @@ pub(super) fn entries(library: &Library) -> Result<Vec<Entry>, String> {
         } else if meta.is_file() {
             let text = match fs::read_to_string(&path) {
                 Ok(text) => Some(text.trim().to_owned()),
-                // Bytes that are no text are no serial.
                 Err(err) if err.kind() == std::io::ErrorKind::InvalidData => None,
                 Err(err) => return Err(unreadable(&path, err)),
             };
@@ -59,8 +48,6 @@ pub(super) fn entries(library: &Library) -> Result<Vec<Entry>, String> {
     Ok(found)
 }
 
-/// The name of the entry for the game `id` installed at `game`: a serial file holding its id, or
-/// a `.ps4` link that leads to that folder.
 pub(super) fn entry_for_installed(
     library: &Library,
     id: &str,
@@ -75,7 +62,6 @@ pub(super) fn entry_for_installed(
         .map(|entry| entry.name))
 }
 
-/// The name of a serial file that holds `id`, wherever its game is.
 pub(super) fn serial_holding(library: &Library, id: &str) -> Result<Option<String>, String> {
     Ok(entries(library)?
         .into_iter()

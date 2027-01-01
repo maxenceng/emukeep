@@ -1,7 +1,3 @@
-//! `apply` choosing the resolution and aspect presets of the graphic packs the intent enables, for
-//! the matched display profile: the preset whose `rules.txt` name matches the target size and
-//! aspect, and a warning naming a pack with none.
-
 mod support;
 
 use emukeep_core::apply::Status;
@@ -33,7 +29,6 @@ fn the_preset_named_after_the_target_size_and_the_native_ratio_is_chosen() {
     let fixture = cemu("\"Alpha\"");
     let before = fixture.home.read(CONFIG);
 
-    // 16:9 at 1080p is 1920x1080: its preset has a condition, which is said, and the 16:9 one.
     let report = applied(
         &fixture,
         &Wanted::nothing().height(1080).aspect(Aspect::Native),
@@ -54,7 +49,6 @@ fn a_pack_with_no_preset_for_the_size_is_named_in_a_warning_and_left_as_it_is() 
     let fixture = cemu("\"Alpha\"");
     let before = fixture.home.read(CONFIG);
 
-    // 3440x1440 at the display's 43:18, which Alpha does not offer.
     let report = applied(
         &fixture,
         &Wanted::nothing()
@@ -97,7 +91,6 @@ fn a_target_of_display_follows_the_output_and_without_one_chooses_nothing() {
             .output(Some((1280, 720))),
     );
     assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
-    // The fixture holds the bare size, and the pack's preset for it is `1280x720 (HD)`.
     assert!(
         fixture
             .home

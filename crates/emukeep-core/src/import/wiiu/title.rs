@@ -1,13 +1,8 @@
-//! What a Wii U title says of itself: its id and version from `code/app.xml` (a decrypted folder)
-//! or the header of `title.tmd` (a NUS dump), and its name from `meta/meta.xml`.
-
 use crate::adapters::codec::XmlDocument;
 use crate::adapters::{WiiuContentType, WiiuTitleId};
 use crate::import::pass::safe_name;
 use crate::intent::NativeKey;
 
-/// What a decrypted folder may be installed as: a base game, an update or DLC. A demo or a title
-/// of the system is none of them.
 pub(super) fn installable(id: &WiiuTitleId) -> Option<WiiuContentType> {
     let kind = id.content_type();
     matches!(
@@ -17,15 +12,12 @@ pub(super) fn installable(id: &WiiuTitleId) -> Option<WiiuContentType> {
     .then_some(kind)
 }
 
-/// A title as its `app.xml` or `title.tmd` tells it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Title {
     pub id: WiiuTitleId,
     pub version: u32,
 }
 
-/// The id and version of the `app.xml` in `text`; why not when it names no valid title id or
-/// version.
 pub(super) fn from_app_xml(text: &str) -> Result<Title, String> {
     let doc = XmlDocument::open("app.xml", text)
         .map_err(|err| format!("its app.xml cannot be read: {err}"))?;
@@ -44,8 +36,6 @@ pub(super) fn from_app_xml(text: &str) -> Result<Title, String> {
     Ok(Title { id, version })
 }
 
-/// The English long name `meta.xml` gives, made safe for a file name (lines joined with a space);
-/// `None` when it has none, or it cannot be read.
 pub(super) fn long_name(text: &str) -> Option<String> {
     let doc = XmlDocument::open("meta.xml", text).ok()?;
     let name = doc
@@ -54,12 +44,9 @@ pub(super) fn long_name(text: &str) -> Option<String> {
     (!name.trim().is_empty()).then(|| safe_name(&name))
 }
 
-/// Where a TMD keeps the title id and the version, after its RSA-2048 signature block.
 const ID_AT: usize = 0x18C;
 const VERSION_AT: usize = 0x1DC;
 
-/// The id and version in the header of a `title.tmd`, which is big-endian: the title id is a
-/// `u64` at `0x18C` and the version a `u16` at `0x1DC`.
 pub(super) fn from_tmd(bytes: &[u8]) -> Result<Title, String> {
     let word = |at: usize, length: usize| bytes.get(at..at + length);
     if word(0, 4) != Some(&[0, 1, 0, 4]) && bytes.len() >= 4 {

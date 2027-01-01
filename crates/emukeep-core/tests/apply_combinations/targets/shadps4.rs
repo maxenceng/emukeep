@@ -5,14 +5,12 @@ use super::{Kind, Refusal, Tag, Target, dualshock, expected, gone, line, put};
 const EMU: &str = "emulators/shadps4.toml";
 const MAIN: &str = "emukeep.toml";
 
-/// The config the patches home lacks and an install, which no fixture home holds.
 fn setup(home: &Path) {
     put(
         home,
         ".local/share/shadPS4/config.json",
         "{\n  \"GPU\": {\n    \"full_screen\": true,\n    \"hdr_allowed\": false,\n    \"internal_screen_height\": 720\n  }\n}\n",
     );
-    // The index a shipped patch file is listed in, which the fixture folder lacks.
     put(
         home,
         ".local/share/shadPS4/patches/shadPS4/files.json",

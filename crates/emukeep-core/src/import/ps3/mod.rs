@@ -1,12 +1,3 @@
-//! PS3 downloads: PSN packages and their licences, games laid out as on the drive, disc folders and
-//! disc images.
-//!
-//! A package is installed by the user's RPCS3 (`rpcs3 --headless --installpkg`) and judged on disk,
-//! as RPCS3's exit says nothing. A game installed into RPCS3 gets a serial file in ES-DE's `ps3`
-//! folder; a disc folder or image is placed there. Each gets a game list entry naming the command
-//! ES-DE starts it with, so the system's own emulator is never changed. An image RPCS3 cannot boot
-//! is decrypted with the user's PS3Dec, or extracted with `7z`, first.
-
 mod dkey;
 mod facts;
 mod folder;
@@ -28,22 +19,16 @@ use crate::adapters::{Adapter, AdapterRegistry, ProcessList, RunState};
 use crate::import::library::Library;
 use found::{Contents, extension_of};
 
-/// The tools the importer may run, as the machine has them, and how long each may take.
 #[derive(Debug, Clone)]
 pub struct Options {
-    /// PS3Dec, or why there is none.
     pub ps3dec: Result<PathBuf, String>,
-    /// `7z`, which extracts a disc image an older RPCS3 cannot boot; `None` when not installed.
     pub seven_zip: Option<PathBuf>,
     pub waits: Waits,
 }
 
-/// How long an outside program may run before it is stopped and what it worked on fails.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Waits {
-    /// One RPCS3 install of a package.
     pub install: Duration,
-    /// PS3Dec on one image, or `7z` extracting one: a 50 GB disc takes minutes.
     pub image: Duration,
 }
 
@@ -56,12 +41,10 @@ impl Default for Waits {
     }
 }
 
-/// The importer of the `ps3` system.
 pub struct Ps3Importer {
     registry: AdapterRegistry,
     processes: Box<dyn ProcessList>,
     options: Options,
-    /// Asked of the adapters once, when the first thing needs it.
     facts: OnceCell<Facts>,
 }
 
@@ -130,12 +113,9 @@ impl Importer for Ps3Importer {
             )),
             RunState::NotRunning | RunState::Undeclared => None,
         });
-        // Asked after the running programs: reading RPCS3 starts it once for its version. Without
-        // it no item is at fault, so every item waits rather than going to the failed folder.
         running.or_else(|| self.facts().rpcs3.as_ref().err().cloned())
     }
 
-    /// A disc image's key: the `.dkey` of its own name beside it.
     fn companions(&self, item: &Path) -> Vec<PathBuf> {
         if extension_of(item).as_deref() != Some("iso") || !item.is_file() {
             return Vec::new();
@@ -144,13 +124,10 @@ impl Importer for Ps3Importer {
     }
 }
 
-/// One tree being imported.
 struct Job<'a> {
     importer: &'a Ps3Importer,
     tree: &'a Path,
-    /// The name the download goes by, cleaned.
     title: &'a str,
-    /// Whether the tree holds one game, which then takes the download's name.
     single: bool,
     interrupted: &'a dyn Fn() -> bool,
 }
@@ -201,7 +178,6 @@ impl Job<'_> {
         found
     }
 
-    /// The packages, games before what goes over them (updates, DLC), each kind in name order.
     fn ordered_packages(&self, packages: &[PathBuf]) -> Vec<PathBuf> {
         let mut ordered: Vec<(bool, PathBuf)> = packages
             .iter()
@@ -219,17 +195,14 @@ impl Job<'_> {
         self.importer.facts()
     }
 
-    /// ES-DE's `ps3` folder and list, or why a game cannot be given an entry.
     fn library(&self) -> Result<Library, String> {
         Library::of(SYSTEM, &self.facts().rom)
     }
 
-    /// RPCS3's facts, or why there are none.
     fn rpcs3(&self) -> Result<&Rpcs3Facts, String> {
         self.facts().rpcs3.as_ref().map_err(Clone::clone)
     }
 
-    /// The `dev_hdd0` folder, which must be there.
     fn dev_hdd0(&self) -> Result<PathBuf, String> {
         let hdd0 = self.rpcs3()?.dev_hdd0.clone()?;
         if hdd0.is_dir() {
@@ -242,8 +215,6 @@ impl Job<'_> {
         }
     }
 
-    /// The name a game is given in the library: the download's when the tree holds only it, else
-    /// the title its `PARAM.SFO` gives, else `fallback`.
     fn title_for(&self, sfo_title: Option<&str>, fallback: &str) -> String {
         if self.single {
             return self.title.to_owned();
@@ -252,7 +223,6 @@ impl Job<'_> {
     }
 }
 
-/// `path` failed, for `reason`.
 fn fail(path: &Path, reason: impl Into<String>) -> Found {
     Found::Failed {
         path: path.to_owned(),
@@ -260,7 +230,6 @@ fn fail(path: &Path, reason: impl Into<String>) -> Found {
     }
 }
 
-/// The name of `path` as a person reads it.
 fn name_of(path: &Path) -> String {
     path.file_name().map_or_else(
         || path.display().to_string(),

@@ -1,6 +1,3 @@
-//! The plan an adapter renders: the players in order, each with the layout of each system for
-//! the pad that serves them.
-
 use std::collections::BTreeMap;
 
 use super::order::MAX_PLAYERS;
@@ -10,22 +7,15 @@ use crate::layout::{
     ConnectedFacts, HotkeySet, LayoutEntry, LayoutPlan, Motion, PlayerPad, PlayerPlan, SystemPlan,
 };
 
-/// What the plan is made from, besides the pads.
 #[derive(Debug, Clone, Copy)]
 pub struct Wanted<'a> {
-    /// The target the plan is for, as the warnings name it.
     pub target: &'a str,
-    /// The layouts the intent has, one per system.
     pub layouts: &'a [LayoutEntry],
-    /// The hotkeys, as the intent has them over the defaults; `None` when it asks for none.
     pub hotkeys: Option<&'a HotkeySet>,
     pub order: Order<'a>,
     pub docked: bool,
 }
 
-/// The plan for `roster`, the pads one install of an emulator sees; `None` when they could not be
-/// listed. With no pad, or none listed, the plan has one player with no pad, so the emulators
-/// that bind by position are still given their layout.
 pub fn plan(roster: Option<&Roster>, wanted: &Wanted<'_>) -> LayoutPlan {
     let Some(roster) = roster else {
         return LayoutPlan {
@@ -63,7 +53,6 @@ pub fn plan(roster: Option<&Roster>, wanted: &Wanted<'_>) -> LayoutPlan {
             player(slot, Some(pad), Some(first), wanted, &mut warnings)
         })
         .collect();
-    // Before the player with no pad is added: with no pad there is nothing to tell a slot by.
     let absent = if players.is_empty() {
         Vec::new()
     } else {
@@ -82,8 +71,6 @@ pub fn plan(roster: Option<&Roster>, wanted: &Wanted<'_>) -> LayoutPlan {
     }
 }
 
-/// Player `slot`'s plan, on `pad` whose first member is `first`. A layout whose motion would read
-/// a pad SDL reads no sensor on leaves the emulator's motion alone, with a warning in `warnings`.
 fn player(
     slot: usize,
     pad: Option<PlayerPad>,

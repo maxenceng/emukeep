@@ -10,7 +10,6 @@ fn guid(bus: u16, vendor: u16, product: u16) -> SdlGuid {
     bytes[0..2].copy_from_slice(&bus.to_le_bytes());
     bytes[4..6].copy_from_slice(&vendor.to_le_bytes());
     bytes[8..10].copy_from_slice(&product.to_le_bytes());
-    // Version and driver bytes, which differ per connection.
     bytes[12..14].copy_from_slice(&(bus * 7).to_le_bytes());
     bytes[14] = if bus == 5 { b'h' } else { 0 };
     SdlGuid::from_bytes(bytes)
@@ -88,7 +87,6 @@ fn two_pads_with_the_same_serial_are_the_same_pad() {
 #[test]
 fn a_serial_is_compared_only_when_both_sides_have_one() {
     let connected = PhysicalPad::new(SONY, DS4, Some("aa:bb"), &elsewhere()).expect("a pad");
-    // What a binding's GUID decodes to: it carries no serial.
     let binding = pad(0x03, SONY, DS4, &elsewhere());
 
     same(&binding, &connected);

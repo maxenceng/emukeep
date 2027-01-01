@@ -1,15 +1,3 @@
-//! A YAML file as an index of its block-style entries, each with the byte span of the lines it
-//! occupies and of its plain value.
-//!
-//! This reads the subset real emulator configs use: block mappings and sequences, plain and
-//! quoted scalars, comments. Flow collections (other than an empty `[]` or `{}`), anchors,
-//! aliases, tags, multi-line scalars, tab indentation and several documents are refused with
-//! their line, because an editor that guessed at them would damage the file.
-//!
-//! A file that is only read (a patch file RPCS3 ships) is parsed in reading mode, which also takes
-//! flow lists, anchors and aliases: [`Node::Flow`] and [`Node::Shared`] come from it alone, and
-//! nothing that edits a file ever sees them.
-
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -18,22 +6,16 @@ use crate::adapters::codec::text::{bom_len, line_of, trim_cr};
 
 #[derive(Debug)]
 pub(super) struct Block {
-    /// The column of the keys or dashes.
     pub(super) indent: usize,
     pub(super) entries: Vec<Entry>,
 }
 
 #[derive(Debug)]
 pub(super) struct Entry {
-    /// `None` for a sequence item.
     pub(super) key: Option<String>,
-    /// Start of the line the entry begins on.
     pub(super) start: usize,
-    /// Where the key (or the item's content) begins.
     pub(super) key_at: usize,
-    /// Just after the `:` (or `-`), where a missing value would be written.
     pub(super) after_colon: usize,
-    /// After the last line the entry occupies, nested lines included.
     pub(super) end: usize,
     pub(super) node: Node,
 }
@@ -43,17 +25,11 @@ pub(super) enum Node {
     Map(Block),
     Seq(Block),
     Scalar(Scalar),
-    /// A key with nothing after it.
     Null,
-    /// `[]` or `{}`.
     EmptyFlow,
-    /// A block scalar (`|` or `>`), which spans lines and is left alone.
     Literal,
-    /// A file with no entries.
     Empty,
-    /// A flow list, `[ a, b ]`, in a file that is only read.
     Flow(Vec<Node>),
-    /// A value an anchor names, or an alias of it, in a file that is only read.
     Shared(Rc<Node>),
 }
 
@@ -83,7 +59,6 @@ pub(super) struct Scalar {
     pub(super) start: usize,
     pub(super) end: usize,
     pub(super) style: Style,
-    /// The text the scalar stands for, quotes and escapes resolved.
     pub(super) text: String,
 }
 
@@ -91,7 +66,6 @@ pub(super) fn parse(file: &str, text: &str) -> Result<Node, CodecError> {
     parse_in(file, text, false)
 }
 
-/// [`parse`] for a file that is only read: flow lists, anchors and aliases are taken too.
 pub(super) fn parse_reading(file: &str, text: &str) -> Result<Node, CodecError> {
     parse_in(file, text, true)
 }
@@ -124,11 +98,8 @@ struct L {
     start: usize,
     next: usize,
     indent: usize,
-    /// Where the content begins, after the indentation.
     cstart: usize,
-    /// Where the content ends, before the terminator.
     cend: usize,
-    /// A blank line, a comment or a document marker: not part of the structure.
     skip: bool,
 }
 
@@ -189,7 +160,6 @@ fn scan_lines(file: &str, text: &str) -> Result<Vec<L>, CodecError> {
         }
         seen_content |= !skip;
         lines.push(L {
-            // After the byte order mark, so removing the first line keeps it.
             start: begin,
             next,
             indent: spaces,
@@ -205,7 +175,6 @@ fn scan_lines(file: &str, text: &str) -> Result<Vec<L>, CodecError> {
 const FLOW_REFUSED: &str =
     "flow collections (`[...]`, `{...}`) are not supported; write the entries as a block";
 
-/// Whether `value` is a flow collection with no entries, the only kind an edited file may hold.
 fn is_empty_flow(value: &str) -> bool {
     value == "[]" || value == "{}"
 }
@@ -215,9 +184,7 @@ struct Parser<'a> {
     text: &'a str,
     lines: Vec<L>,
     i: usize,
-    /// Whether flow lists, anchors and aliases are taken.
     reading: bool,
-    /// The values the anchors read so far name.
     anchors: HashMap<String, Rc<Node>>,
 }
 
@@ -230,7 +197,6 @@ impl Parser<'_> {
         )
     }
 
-    /// The next line that is part of the structure, without consuming it.
     fn peek(&mut self) -> Option<usize> {
         while self.i < self.lines.len() && self.lines[self.i].skip {
             self.i += 1;
@@ -248,7 +214,6 @@ impl Parser<'_> {
         c == "-" || c.starts_with("- ")
     }
 
-    /// A block mapping or sequence whose first line is the next structural line.
     fn block(&mut self, indent: usize) -> Result<(Node, usize), CodecError> {
         let Some(first) = self.peek() else {
             return Ok((Node::Null, 0));
@@ -281,7 +246,6 @@ impl Parser<'_> {
     fn map_entry(&mut self, ix: usize, indent: usize) -> Result<Entry, CodecError> {
         let line = &self.lines[ix];
         let (start, cstart) = (line.start, line.cstart);
-        // `{a: 1}` would otherwise read as a key named `{a`, and an edit beside it break the file.
         if !self.reading && self.text[cstart..line.cend].starts_with(['[', '{']) {
             return Err(self.error(ix, FLOW_REFUSED));
         }
@@ -301,7 +265,6 @@ impl Parser<'_> {
         })
     }
 
-    /// The value that follows `after` on line `ix`, or on the lines nested below it.
     fn value_after(
         &mut self,
         ix: usize,
@@ -321,9 +284,6 @@ impl Parser<'_> {
         Ok(self.anchored(anchor, node, end))
     }
 
-    /// Whether line `n`, the first below a key with nothing after it, holds the key's value itself
-    /// rather than an entry: an empty `[]` or `{}` as RPCS3 writes it, or, in a file that is only
-    /// read, any text, as an anchored note is written.
     fn is_lone_value(&self, n: usize) -> bool {
         let content = self.content(n);
         if self.reading {
@@ -333,7 +293,6 @@ impl Parser<'_> {
         }
     }
 
-    /// The value on the lines nested below line `ix`, which holds nothing after its key.
     fn below(&mut self, ix: usize, indent: usize) -> Result<(Node, usize), CodecError> {
         let end = self.lines[ix].next;
         match self.peek() {
@@ -354,8 +313,6 @@ impl Parser<'_> {
         }
     }
 
-    /// The anchor (`&name`) a value starts with, in a file that is read: `vstart` moves past it and
-    /// the spaces after it.
     fn anchor_at(&self, ix: usize, vstart: &mut usize) -> Result<Option<String>, CodecError> {
         let cend = self.lines[ix].cend;
         if !self.reading || !self.text[*vstart..cend].starts_with('&') {
@@ -372,7 +329,6 @@ impl Parser<'_> {
         Ok(Some(name))
     }
 
-    /// `node` as the value of `anchor`, which later aliases name; `node` itself with no anchor.
     fn anchored(&mut self, anchor: Option<String>, node: Node, end: usize) -> (Node, usize) {
         let Some(name) = anchor else {
             return (node, end);
@@ -413,7 +369,6 @@ impl Parser<'_> {
         let (node, end) = if content.is_empty() || content.starts_with('#') {
             self.value_after(ix, after_dash, indent)?
         } else if split_key(content).is_some() || content == "-" || content.starts_with("- ") {
-            // The item's first line now reads as a line of its own at the item's column.
             self.lines[ix].indent = indent + 1 + spaces;
             self.lines[ix].cstart = item;
             self.i = ix;
@@ -432,7 +387,6 @@ impl Parser<'_> {
         })
     }
 
-    /// A scalar value starting at `vstart` of line `ix`, in a collection indented `indent`.
     fn scalar(
         &mut self,
         ix: usize,
@@ -532,12 +486,9 @@ impl Parser<'_> {
         CodecError::at(self.file, line_of(self.text, at), message)
     }
 
-    /// The flow list that starts at `vstart` of line `ix`, which may run over later lines, and
-    /// where the line it ends on ends.
     fn flow_list(&mut self, ix: usize, vstart: usize) -> Result<(Node, usize), CodecError> {
         let mut at = vstart;
         let node = self.flow_items(&mut at)?;
-        // The line the list closes on: what follows the bracket is a comment or nothing.
         let close = self
             .lines
             .partition_point(|line| line.next <= at)
@@ -551,7 +502,6 @@ impl Parser<'_> {
         Ok((node, self.lines[close].next))
     }
 
-    /// The items of the flow list whose `[` is at `*at`; `*at` ends just after its `]`.
     fn flow_items(&self, at: &mut usize) -> Result<Node, CodecError> {
         let bytes = self.text.as_bytes();
         let opened = *at;
@@ -635,7 +585,6 @@ impl Parser<'_> {
     }
 }
 
-/// The value without a trailing ` # comment` or trailing spaces.
 fn strip_comment(value: &str) -> &str {
     let cut = value
         .match_indices('#')
@@ -644,7 +593,6 @@ fn strip_comment(value: &str) -> &str {
     value[..cut].trim_end_matches([' ', '\t'])
 }
 
-/// The offset of the quote that closes the one `text` opens.
 fn closing_quote(text: &str, quote: u8) -> Option<usize> {
     let bytes = text.as_bytes();
     let mut i = 1;
@@ -705,7 +653,6 @@ fn unescape_double(s: &str) -> String {
     out
 }
 
-/// Splits `key: rest` into the key and the offset of its colon.
 fn split_key(content: &str) -> Option<(String, usize)> {
     if let Some(q) = content.bytes().next().filter(|b| matches!(b, b'"' | b'\'')) {
         let close = closing_quote(content, q)?;

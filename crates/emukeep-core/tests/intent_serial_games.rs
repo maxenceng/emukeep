@@ -1,7 +1,3 @@
-//! Loading the per-game entries of RPCS3 and shadPS4: a game is named by its serial (RPCS3: nine
-//! capital letters or digits, homebrew included; shadPS4: four capital letters and five digits),
-//! and has patches only.
-
 use std::path::Path;
 
 use emukeep_core::adapters::AdapterRegistry;

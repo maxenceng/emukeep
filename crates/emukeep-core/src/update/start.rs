@@ -1,7 +1,3 @@
-//! How a probed build is started: its own command, the recipe's arguments, and a home and XDG
-//! folders that are the scratch's, with a Flatpak's sandbox asked, before the emulator starts,
-//! whether the redirect holds.
-
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
@@ -13,7 +9,6 @@ use crate::adapters::{
     Build, BuildRun, Install, InstallKind, ProbeRecipe, StartCommand, StartMode,
 };
 
-/// The environment variables a probe redirects into the scratch.
 const REDIRECTED: [&str; 4] = [
     "XDG_CONFIG_HOME",
     "XDG_DATA_HOME",
@@ -21,8 +16,6 @@ const REDIRECTED: [&str; 4] = [
     "XDG_STATE_HOME",
 ];
 
-/// The user's folders a scratch config may name: where the build keeps its config, data, cache
-/// and state.
 pub(super) fn roots(
     install: &Install,
     home: &Path,
@@ -53,14 +46,6 @@ pub(super) fn roots(
     ]
 }
 
-/// What the build is started with: its own command, the recipe's arguments and a home and XDG
-/// folders that are the scratch's.
-///
-/// A program is given an XDG folder only where the user has one set: one the user has not set is
-/// removed, so the build works out its folders under the scratch's home as the install does under
-/// the user's. DuckStation's data root is `$XDG_CONFIG_HOME/duckstation` when it is set and
-/// `~/.local/share/duckstation` when not, so setting it moves the config away from the copy. A
-/// Flatpak is given all of them, as Flatpak itself sets them.
 pub(super) fn launch_for(
     build: &Build,
     recipe: &ProbeRecipe,
@@ -111,8 +96,6 @@ pub(super) fn launch_for(
             ..
         } => {
             unset.push("XDG_RUNTIME_DIR_OVERRIDE".to_owned());
-            // Flatpak sets the XDG folders after it applies `--env`, so `--env=XDG_CONFIG_HOME=`
-            // is lost; `env` inside the sandbox sets them before the app's own command runs.
             let mut args = vec![
                 "run".to_owned(),
                 format!("--app-path={}", app_path.display()),
@@ -140,9 +123,6 @@ pub(super) fn launch_for(
     }
 }
 
-/// Starts nothing of the emulator's: asks the sandbox what it sees, and refuses to go on when a
-/// redirected folder is not the scratch's. A build that ignored the redirect would write the
-/// user's real config.
 pub(super) fn prove_redirect(
     launch: &Launch,
     layout: &Layout,

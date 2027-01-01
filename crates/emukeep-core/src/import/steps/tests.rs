@@ -56,7 +56,6 @@ fn a_failure_partway_puts_every_earlier_step_back() {
             path: c.clone(),
             original: b"C".to_vec(),
         },
-        // Nothing to move: the failure.
         Step::Move {
             from: root.path().join("missing.chd"),
             to: root.path().join("f/missing.chd"),

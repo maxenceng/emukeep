@@ -29,7 +29,6 @@ fn a_value_loses_its_quotes_only_when_it_has_both() {
 }
 
 fn toy(bytes: &[u8]) -> Result<Vec<Occurrence>, String> {
-    // Every `id=<text>` line is one id in the place named by its line number.
     let mut at = 0;
     let mut found = Vec::new();
     for (number, line) in bytes.split_inclusive(|&b| b == b'\n').enumerate() {
@@ -75,7 +74,6 @@ fn staging_a_fix_changes_only_the_bytes_of_its_id() {
 
     let staged = stage("demo", &[fix], &toy, &|_, new| Some(new.to_owned())).expect("staged");
 
-    // The id of line 2 reads up to the line break, `\r` included, in this toy format.
     assert_eq!(staged.len(), 1);
     assert_eq!(
         staged[0].bytes,
@@ -114,7 +112,6 @@ fn reading_lists_a_file_that_cannot_be_read_and_goes_on_with_the_others() {
 
     assert_eq!(read.unreadable.len(), 1);
     assert_eq!(read.unreadable[0].file, bad);
-    // Two lines, two places.
     assert_eq!(read.found.len(), 2);
     assert_eq!(read.found[0].file, good);
 }
@@ -146,7 +143,6 @@ const DS4_BLUETOOTH: &str = "050034124c050000cc09000000006800";
 fn ryubing_writes_the_zeroed_crc_guid_in_dotnet_layout_after_the_index() {
     let pads = pads_of(&[STEAM_VIRTUAL, DS4_BLUETOOTH]);
 
-    // The research's worked examples: a Steam virtual pad and a DualShock 4 over Bluetooth.
     assert_eq!(
         written(ControllerIdForm::RyubingSdl3, &pads, &[0]).as_deref(),
         Some("0-00000003-28de-0000-ff11-000001000000")
@@ -159,7 +155,6 @@ fn ryubing_writes_the_zeroed_crc_guid_in_dotnet_layout_after_the_index() {
 
 #[test]
 fn ryubing_counts_identical_pads_by_the_zeroed_guid() {
-    // The same pad, whose name differs in the CRC only.
     let pads = pads_of(&[
         "03003412de280000ff11000001000000",
         "0300ffffde280000ff11000001000000",
@@ -194,7 +189,6 @@ fn ryubing_writes_a_joy_con_pair_as_the_left_id_and_the_right_id_joined() {
 
     let pair = written(ControllerIdForm::RyubingSdl3, &pads, &[1, 0]);
 
-    // The left Joy-Con first, whichever SDL listed first.
     assert_eq!(
         pair.as_deref(),
         Some("0-00000005-057e-0000-0620-000000006800_0-00000005-057e-0000-0720-000000006800")

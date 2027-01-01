@@ -1,6 +1,3 @@
-//! PCSX2's controller layout: the bindings of `[PadN]`, the `[Hotkeys]`, and the input profile a
-//! game with a layout of its own selects.
-
 use super::keys::BINDINGS;
 use super::{CONFIG, GAME_FILE, Pcsx2Adapter};
 use crate::adapters::adapter::{Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile};
@@ -11,15 +8,12 @@ use crate::adapters::player_slot::sdl_unplug::unplug;
 use crate::intent::Value;
 use crate::layout::{Hotkey, LayoutPlan};
 
-/// The system PCSX2 renders a layout of.
 pub(super) const SYSTEM: &str = "ps2";
 
-/// The input profile a game's layout is written as.
 fn profile_name(id: &str) -> String {
     format!("emukeep-{SYSTEM}-{id}")
 }
 
-/// How `[Hotkeys]` names each action of the set.
 const HOTKEYS: &[(Hotkey, &str)] = &[
     (Hotkey::Quit, "ShutdownVM"),
     (Hotkey::Menu, "OpenPauseMenu"),
@@ -137,7 +131,6 @@ impl Pcsx2Adapter {
     }
 }
 
-/// Turns the SDL input source on, which every binding needs.
 fn sources(file: &mut OpenFile) -> Result<(), AdapterError> {
     for key in ["SDL", "SDLControllerEnhancedMode"] {
         player_slot::put(file, "InputSources", key, Value::Boolean(true))?;

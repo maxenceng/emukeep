@@ -1,11 +1,5 @@
-//! Reading a RetroArch cfg for what it holds, as RetroArch's own reader does
-//! (`libretro-common/file/config_file.c`): a line is `key = value`, the value quoted or not, a
-//! `#` outside quotes starts a comment, and the first line with a key is the one that counts.
-//! The codec edits a file; this only asks what a file says, of the text a run leaves.
-
 use std::collections::BTreeMap;
 
-/// Every key of `text` and its value, the first line of a key winning.
 pub(super) fn pairs(text: &str) -> BTreeMap<String, String> {
     let mut found = BTreeMap::new();
     for line in text.lines() {
@@ -30,12 +24,10 @@ fn value_of(raw: &str) -> String {
     }
 }
 
-/// The value of `key` in `text`.
 pub(super) fn get(text: &str, key: &str) -> Option<String> {
     pairs(text).remove(key)
 }
 
-/// `key` as a boolean the way RetroArch reads one: `true` or `1`, `false` or `0`.
 pub(super) fn flag(text: &str, key: &str) -> Option<bool> {
     match get(text, key)?.as_str() {
         "true" | "1" => Some(true),

@@ -1,56 +1,38 @@
-//! Whether SDL3 loads for each emulator, which `launch` and `pads` need to list the pads
-//! connected as the emulator sees them.
-//!
-//! Loading it is the business of the command that runs `doctor`, which hands in what it found for
-//! each target as an [`SdlFinding`], so this context names no `controllers` type. The check is
-//! listed under `launch` and `pads`, and under `apply` as a warning for the targets whose layout
-//! needs the id of a pad: with no pad listed their layout is skipped, and the rest of the target is
-//! still written, so it never stops `apply`.
-
 use super::{Check, Machine, Status};
 use crate::intent::Intent;
 
-/// What loading one target's SDL3 found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SdlFinding {
-    /// The target reads no input through SDL.
     NotApplicable,
-    /// The command did not look: loading SDL is left to the commands that need it.
     NotChecked,
-    /// What each install of the target found.
     Installs(Vec<SdlInstall>),
-    /// Which SDL the installs read input through cannot be told, for this reason.
     Unknown(String),
 }
 
-/// What loading the SDL3 of one install found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SdlInstall {
-    /// Which install, as `doctor` names it (`Flatpak`, `tarball`).
     pub label: String,
-    /// The SDL major version the emulator reads input through.
     pub emulator_sdl_major: u8,
     pub result: SdlResult,
 }
 
-/// How the pads of an install can be listed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SdlResult {
-    /// The copy of libSDL3 the install ships loads.
-    OwnCopy { library: String },
-    /// The install's copy does not load on the host, and listing the pads inside its Flatpak
-    /// sandbox works.
-    InSandbox { app_id: String },
-    /// Only the host's copy loads; `own_failed` is what was tried before it, and why each failed.
+    OwnCopy {
+        library: String,
+    },
+    InSandbox {
+        app_id: String,
+    },
     HostCopy {
         library: String,
         own_failed: Vec<String>,
     },
-    /// No copy loads; each is a path tried and why it failed.
-    NoCopy { tried: Vec<String> },
+    NoCopy {
+        tried: Vec<String>,
+    },
 }
 
-/// The check of every target of the intent that has one.
 pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Vec<Check> {
     let mut checks = Vec::new();
     for (name, target) in intent.targets() {
@@ -120,9 +102,6 @@ fn check(name: &str, installs: &[SdlInstall]) -> Check {
     }
 }
 
-/// What the check of SDL3 says to `apply`: the checks of the targets whose layout the intent asks
-/// for and which write the id of a pad, as warnings, since without it their layout is skipped
-/// and the rest of the target is still written.
 pub(super) fn for_apply(machine: &Machine<'_>, intent: &Intent, checks: &[Check]) -> Vec<Check> {
     checks
         .iter()

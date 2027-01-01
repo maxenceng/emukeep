@@ -1,6 +1,3 @@
-//! What PCSX2, DuckStation and Azahar write for a display profile: each one's own resolution key
-//! from the base height of the system it emulates, and its aspect key where it has one.
-
 mod support;
 
 use emukeep_core::adapters::display::ProfileEntries;
@@ -35,7 +32,6 @@ fn azahar(wanted: &Wanted) -> ProfileEntries {
 
 #[test]
 fn pcsx2_writes_the_multiplier_in_the_ps2s_360_line_steps_and_its_aspect_names() {
-    // Its own drop-down calls 4x about 1440p and 3x about 1080p.
     let found = pcsx2(&Wanted::nothing().height(1440).aspect(Aspect::Native));
     assert_eq!(
         written(&found),

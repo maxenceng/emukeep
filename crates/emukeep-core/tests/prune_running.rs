@@ -1,5 +1,3 @@
-//! `prune --apply` refuses a target whose emulator runs and still prunes, and backs up, the others.
-
 mod support;
 
 use std::fs;
@@ -44,7 +42,6 @@ fn a_running_target_is_refused_untouched_while_another_is_pruned_and_backed_up()
         PCSX2,
         "[EmuCore/GS]\nupscale_multiplier = 4\nOther = 1\n",
     );
-    // The running target's file is old, so a write would show in its mtime.
     let old = SystemTime::now() - Duration::from_secs(86_400);
     let dolphin = fixture.home.path().join(DOLPHIN);
     fs::File::options()

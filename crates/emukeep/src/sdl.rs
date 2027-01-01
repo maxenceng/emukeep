@@ -1,9 +1,3 @@
-//! Whether each emulator's SDL3 loads, found with the `controllers` context and handed to `doctor`
-//! as a value.
-//!
-//! `controllers` lists the pads and `adapters` say which SDL an install reads input through;
-//! neither reads the other nor `doctor`, so this crate, which holds them all, joins them.
-
 use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -16,10 +10,8 @@ use emukeep_core::controllers::{
 };
 use emukeep_core::doctor::{SdlFinding, SdlInstall, SdlResult};
 
-/// Where the kernel lists its devices.
 const SYS: &str = "/sys";
 
-/// Where a distribution keeps its libSDL3.
 const SYSTEM_DIRS: [&str; 6] = [
     "/usr/lib",
     "/usr/lib64",
@@ -29,19 +21,14 @@ const SYSTEM_DIRS: [&str; 6] = [
     "/lib64",
 ];
 
-/// What loading `adapter`'s SDL3 found, on this machine.
 pub fn this_machine(host: &Host, adapter: &dyn Adapter) -> SdlFinding {
     on_this_machine(host, |resolver| finding(host, adapter, resolver))
 }
 
-/// Runs `use_it` with the resolver of this machine: it enumerates on the host, and inside a
-/// Flatpak's sandbox where the emulator's own libSDL3 does not load on the host.
 pub fn on_this_machine<T>(host: &Host, use_it: impl FnOnce(&Resolver<'_>) -> T) -> T {
     within(host, None, use_it)
 }
 
-/// [`on_this_machine`], giving up on a sandbox that has not listed the pads within `timeout`:
-/// a launch has a time budget, and a pad it cannot list costs only the steps that need it.
 pub fn within<T>(
     host: &Host,
     timeout: Option<Duration>,
@@ -63,7 +50,6 @@ pub fn within<T>(
     use_it(&resolver(host, &routed))
 }
 
-/// The resolver for this machine, which keeps what it enumerates in the user's cache.
 pub fn resolver<'a>(host: &Host, enumerator: &'a dyn PadEnumerator) -> Resolver<'a> {
     let mut dirs: Vec<PathBuf> = host
         .env
@@ -75,7 +61,6 @@ pub fn resolver<'a>(host: &Host, enumerator: &'a dyn PadEnumerator) -> Resolver<
         .with_cache(Cache::at(cache_dir(host)), PathBuf::from(SYS))
 }
 
-/// The SDL environment of the host: the launch environment `pads` enumerates under.
 pub fn setup(host: &Host, hints: Vec<(String, String)>) -> Setup {
     Setup::new(
         hints,
@@ -85,7 +70,6 @@ pub fn setup(host: &Host, hints: Vec<(String, String)>) -> Setup {
     )
 }
 
-/// What loading the SDL3 of each of `adapter`'s installs found, with `resolver`.
 pub fn finding(host: &Host, adapter: &dyn Adapter, resolver: &Resolver<'_>) -> SdlFinding {
     let mut sources = Vec::new();
     for install in &adapter.installs() {
@@ -133,7 +117,6 @@ fn tried(tried: &Tried) -> String {
     format!("{}: {}", tried.library, tried.reason)
 }
 
-/// `Flatpak 1.4.0`: the kind and, when it is known, the version.
 fn label(adapter: &dyn Adapter, install: &Install) -> String {
     let kind = format!("{:?}", install.kind);
     match (&install.version, adapter.version_scheme()) {
@@ -142,9 +125,6 @@ fn label(adapter: &dyn Adapter, install: &Install) -> String {
     }
 }
 
-/// `emukeep sdl-enumerate`: the first of `libraries` that loads here lists the pads, printed as
-/// JSON for the emukeep outside the sandbox to read. Run inside a Flatpak's sandbox, where the
-/// emulator's own libSDL3 loads.
 pub fn enumerate_here(libraries: &[PathBuf], hints: &[String], env: &[String]) -> ExitCode {
     let pairs = |list: &[String]| -> Vec<(String, String)> {
         list.iter()
@@ -155,7 +135,6 @@ pub fn enumerate_here(libraries: &[PathBuf], hints: &[String], env: &[String]) -
     let setup = Setup::new(pairs(hints), pairs(env));
     match serve(&Sdl3, libraries, &setup) {
         Ok(out) => {
-            // A closed stdout still ends the command; what could not be said is the reader's.
             let _ = std::io::stdout().write_all(out.as_bytes());
             ExitCode::SUCCESS
         }
@@ -166,7 +145,6 @@ pub fn enumerate_here(libraries: &[PathBuf], hints: &[String], env: &[String]) -
     }
 }
 
-/// What stands in for the sandbox runner when emukeep cannot find its own binary to run in one.
 struct Unavailable;
 
 impl PadEnumerator for Unavailable {
@@ -194,7 +172,6 @@ mod tests {
 
     use super::*;
 
-    /// Loads the files it is told to, and lists no pad.
     struct Loads(Vec<Library>);
 
     impl PadEnumerator for Loads {
@@ -211,7 +188,6 @@ mod tests {
         }
     }
 
-    /// A home with Ryubing's tarball and a copy of libSDL3 beside it.
     fn home_with_tarball() -> (tempfile::TempDir, PathBuf) {
         let home = tempfile::tempdir().expect("temp dir");
         let publish = home.path().join("Applications/publish");

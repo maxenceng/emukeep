@@ -1,6 +1,5 @@
 use super::*;
 
-/// shadPS4's patch repository file for Bloodborne, as an excerpt (see the fixture's `SOURCE`).
 fn shipped() -> String {
     std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
         "tests/fixtures/homes/shadps4-patches/home/.local/share/shadPS4/patches/shadPS4/Bloodborne.xml",
@@ -45,7 +44,6 @@ fn a_patch_is_turned_on_and_the_others_off_by_one_attribute_each() {
     let written = doc.render();
     assert_eq!(written.matches("isEnabled=\"true\"").count(), 2);
     assert_eq!(written.matches("isEnabled=\"false\"").count(), 3);
-    // Only the attributes were added: taking them out gives the file back, byte for byte.
     let without = written
         .replace(" isEnabled=\"true\"", "")
         .replace(" isEnabled=\"false\"", "");

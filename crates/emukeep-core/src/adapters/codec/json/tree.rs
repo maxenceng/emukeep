@@ -1,9 +1,3 @@
-//! A JSON file as an index: every value with the byte span it occupies. Nothing is kept of the
-//! whitespace between the spans, which is why it survives untouched.
-//!
-//! Trailing commas are accepted, because hand-edited files have them and an editor must keep
-//! them; comments are not JSON and are refused.
-
 use crate::adapters::codec::error::CodecError;
 use crate::adapters::codec::text::{bom_len, line_of};
 
@@ -20,7 +14,6 @@ pub(super) struct Node {
 pub(super) enum Kind {
     Null,
     Bool(bool),
-    /// The number as written.
     Number(String),
     String(String),
     Object(Container),
@@ -46,12 +39,9 @@ pub(super) struct Container {
 
 #[derive(Debug)]
 pub(super) struct Member {
-    /// `None` for an array item.
     pub(super) name: Option<String>,
-    /// Where the member begins: its key, or its value for an array item.
     pub(super) start: usize,
     pub(super) value: Node,
-    /// The comma after the member, when it has one.
     pub(super) comma: Option<usize>,
 }
 

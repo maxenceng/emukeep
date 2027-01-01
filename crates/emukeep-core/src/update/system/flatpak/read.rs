@@ -1,9 +1,5 @@
-//! What is read from the text `flatpak` prints.
-
 use crate::update::flatpak::Remote;
 
-/// The refs a `list --app --columns=ref` listing of `<id>/<arch>/<branch>` lines names. One line
-/// of another shape refuses the whole listing: what is missing from it cannot be told.
 pub(super) fn apps_of(listing: &str) -> Result<Vec<String>, String> {
     listing
         .lines()
@@ -26,7 +22,6 @@ pub(super) fn apps_of(listing: &str) -> Result<Vec<String>, String> {
         .collect()
 }
 
-/// The branches `app_id` has in a `remote-ls` listing of `application<TAB>branch` lines.
 pub(super) fn branches_of(listing: &str, app_id: &str) -> Vec<String> {
     listing
         .lines()
@@ -37,15 +32,10 @@ pub(super) fn branches_of(listing: &str, app_id: &str) -> Vec<String> {
         .collect()
 }
 
-/// Whether `flatpak` failed because the remote has no such commit or ref, as against failing to
-/// ask it. Flatpak 1.18 says `Server returned status 404` for a commit Flathub does not have and
-/// `No such ref` for a ref; older ones `Can't find ref`. The status is matched whole: what Flatpak
-/// says when Flathub cannot be reached names the commit's URL, whose digits may hold `404`.
 pub(super) fn is_missing(why: &str) -> bool {
     why.contains("status 404") || why.contains("No such ref") || why.contains("Can't find ref")
 }
 
-/// The value of the `name:` line of a `remote-info` text.
 pub(super) fn field<'t>(info: &'t str, name: &str) -> Option<&'t str> {
     info.lines().find_map(|line| {
         let (key, value) = line.split_once(':')?;
@@ -53,7 +43,6 @@ pub(super) fn field<'t>(info: &'t str, name: &str) -> Option<&'t str> {
     })
 }
 
-/// The commit and runtime a `remote-info` text names.
 pub(super) fn remote_of(info: &str) -> Option<Remote> {
     Some(Remote {
         commit: field(info, "Commit")?.to_owned(),
@@ -61,7 +50,6 @@ pub(super) fn remote_of(info: &str) -> Option<Remote> {
     })
 }
 
-/// The bytes of a size as Flatpak writes it: `512 bytes`, `22.1 MB`, `1.1 GB`.
 pub(super) fn parse_size(text: &str) -> Option<u64> {
     let (number, unit) = text.trim().split_once(' ')?;
     let number: f64 = number.parse().ok()?;

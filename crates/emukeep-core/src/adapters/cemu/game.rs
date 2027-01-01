@@ -1,11 +1,5 @@
-//! Cemu's native id: the base title id in sixteen lower-case hex digits (`00050000101c9500`),
-//! which names the game's `gameProfiles/<title id>.ini` (`GameProfile::Load` formats it `{:016x}`).
-//! An update (`0005000e...`) and a DLC id (`0005000c...`) name content of a game, not the game:
-//! Cemu reads no profile of that name, and a game's update and DLC use the profile of its base.
-
 use crate::adapters::{WiiuContentType, WiiuTitleId};
 
-/// Whether `id` is a base title id. Anything else is refused with the reason, which names `id`.
 pub(super) fn check(id: &str) -> Result<(), String> {
     let refuse = |reason: &str| {
         Err(format!(

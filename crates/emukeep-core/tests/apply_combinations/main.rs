@@ -1,9 +1,3 @@
-//! `apply` across every combination of the kinds of settings of every v1 target, and each single
-//! step between them: a setting added to a combination, and one taken out of it.
-//!
-//! Each target has a table in `targets/`. A case that fails because of a defect not yet fixed is
-//! listed in `known.rs`, which fails the test as much when a listed case passes.
-
 #[path = "../support/mod.rs"]
 mod support;
 
@@ -17,7 +11,6 @@ mod state;
 mod targets;
 mod world;
 
-/// One test for each target, so that libtest runs them beside each other.
 macro_rules! targets {
     ($($name:ident),* $(,)?) => {
         const TESTED: &[&str] = &[$(stringify!($name)),*];

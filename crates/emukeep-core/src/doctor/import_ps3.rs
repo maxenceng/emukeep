@@ -1,13 +1,8 @@
-//! The checks of `import` that are about PS3 files: RPCS3 and its version, the drive it installs
-//! into, and PS3Dec, which only an RPCS3 that does not boot encrypted disc images needs.
-
 use super::{Check, Machine, Status};
 use crate::adapters::version::Ability;
 use crate::import::ps3::{Rpcs3Facts, facts_of};
 use rustix::fs::{Access, access};
 
-/// The PS3 checks, all warnings: without RPCS3 every PS3 item waits in the watch folder, without its
-/// drive each item that installs into it fails, and the import of every other system goes on.
 pub(super) fn checks(machine: &Machine<'_>) -> Vec<Check> {
     let version_of =
         |install: &crate::adapters::Rpcs3Install| machine.import.rpcs3_version(install);

@@ -79,7 +79,6 @@ pub fn target() -> Target {
                     "text",
                     "new\n",
                 ),
-                // Nintendo positions: A is the east button, 1.
                 expected(
                     &["layout"],
                     config,

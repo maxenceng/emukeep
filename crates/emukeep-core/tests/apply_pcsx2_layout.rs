@@ -1,5 +1,3 @@
-//! `apply` of layouts and hotkeys on PCSX2's fixture homes, with a DualShock 4 connected.
-
 mod support;
 
 use emukeep_core::apply::Status;
@@ -21,7 +19,6 @@ fn pcsx2(intent: &str) -> support::doctor::Fixture {
     fixture
 }
 
-/// The fixture's `[Pad1]` with a keyboard binding beside the pad's, as EmuDeck leaves it.
 fn with_keyboard(fixture: &support::doctor::Fixture) {
     let path = fixture.home.path().join(CONFIG);
     let text = std::fs::read_to_string(&path).expect("read the config");
@@ -35,8 +32,6 @@ fn with_keyboard(fixture: &support::doctor::Fixture) {
 
 #[test]
 fn the_default_layout_is_what_the_dualshock_script_wrote_to_the_fixture() {
-    // The fixture is the script's own result for a DualShock 4, with a second pad bound: with
-    // one connected nothing changes but that the second player is unplugged.
     let fixture = pcsx2("[layout.ps2]\n");
     let before = fixture.home.read(CONFIG);
 
@@ -150,7 +145,6 @@ fn a_game_layout_is_a_named_input_profile_the_games_file_selects() {
     assert!(profile.contains("[Pad1]\n"), "{profile}");
     assert!(profile.contains("Cross = SDL-0/FaceEast\n"), "{profile}");
     assert!(profile.contains("Circle = SDL-0/FaceSouth\n"), "{profile}");
-    // The global layout is the system's.
     assert!(
         fixture
             .home

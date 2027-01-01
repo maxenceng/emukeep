@@ -1,6 +1,3 @@
-//! What Cemu has for Wii U downloads: its MLC folder (`mlc_path` of `settings.xml`, or Cemu's
-//! default when it is empty) and its game paths. Fixture homes only.
-
 mod support;
 
 use std::fs;

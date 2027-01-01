@@ -1,5 +1,3 @@
-//! The adapter registry: which targets have a named adapter, and the adapter of each target.
-
 use std::path::Path;
 use std::sync::Arc;
 
@@ -22,7 +20,6 @@ use super::shadps4::{self, Shadps4Adapter};
 use crate::intent::{AdapterKind, NativeKey, SemanticEntry, Target, TargetCatalog, TargetKind};
 use crate::layout::Motion;
 
-/// Every adapter there is: the named ones, and the generic file adapter for any other target.
 #[derive(Debug, Clone)]
 pub struct AdapterRegistry {
     host: Host,
@@ -30,13 +27,10 @@ pub struct AdapterRegistry {
 }
 
 impl AdapterRegistry {
-    /// A registry for the user whose home dir is `home`: where `~` points in a generic target's
-    /// paths.
     pub fn new(home: &Path) -> Self {
         Self::on(Host::at(home))
     }
 
-    /// A registry for `host`: its home, variables and installs.
     pub fn on(host: Host) -> Self {
         Self {
             host,
@@ -44,7 +38,6 @@ impl AdapterRegistry {
         }
     }
 
-    /// The same registry, reading AppImages with `runtime` in place of their own.
     #[must_use]
     pub fn with_appimage_runtime(self, runtime: Arc<dyn AppImageRuntime>) -> Self {
         Self {
@@ -53,13 +46,10 @@ impl AdapterRegistry {
         }
     }
 
-    /// The names of the targets that have an adapter of their own; any other name is a generic
-    /// target.
     pub fn named_targets() -> impl Iterator<Item = &'static str> {
         NAMED.iter().map(|(name, _)| *name)
     }
 
-    /// The adapter of `target`, called `name` in the intent.
     pub fn adapter(&self, name: &str, target: &Target) -> Option<Box<dyn Adapter>> {
         match (target.kind, named(name)) {
             (TargetKind::Emulator, Some(Named::Dolphin)) => {
@@ -113,9 +103,6 @@ impl AdapterRegistry {
         }
     }
 
-    /// The adapter of the named emulator `name` (`dolphin`, `retroarch`...) whether or not the
-    /// intent names it: `merge-discs` asks whether the emulator of a system runs. `None` for a name
-    /// that is no named emulator.
     pub fn emulator(&self, name: &str) -> Option<Box<dyn Adapter>> {
         let named = named(name)?;
         matches!(
@@ -133,42 +120,30 @@ impl AdapterRegistry {
         .flatten()
     }
 
-    /// The ES-DE adapter of this machine, whether or not the intent names it.
     pub fn esde(&self) -> EsDeAdapter {
         EsDeAdapter::new("esde", self.host.clone())
     }
 
-    /// The Eden adapter of this machine, whether or not the intent names it: `import` places
-    /// Switch updates and DLC where Eden looks for them.
     pub fn eden(&self) -> EdenAdapter {
         EdenAdapter::with_runtime("eden", self.host.clone(), self.appimages.clone())
     }
 
-    /// The Cemu adapter of this machine, whether or not the intent names it: `import` installs
-    /// Wii U titles where its settings say.
     pub fn cemu(&self) -> CemuAdapter {
         CemuAdapter::with_runtime("cemu", self.host.clone(), self.appimages.clone())
     }
 
-    /// RPCS3 on this machine, whether or not the intent names it: `import` installs PS3 packages
-    /// with it and asks which disc images it boots.
     pub fn rpcs3(&self) -> super::Rpcs3 {
         super::Rpcs3::new(self.host.clone())
     }
 
-    /// shadPS4 on this machine, whether or not the intent names it: `import` places PS4 games,
-    /// updates and DLC where its settings say.
     pub fn shadps4(&self) -> super::Shadps4 {
         super::Shadps4::new(self.host.clone())
     }
 
-    /// The RetroArch adapter of this machine, whether or not the intent names it.
     pub fn retroarch(&self) -> RetroArchAdapter {
         RetroArchAdapter::with_runtime("retroarch", self.host.clone(), self.appimages.clone())
     }
 
-    /// The EmuDeck adapter of this machine, whether or not the intent names it: `doctor` reports
-    /// its AutoMap state with or without an entry for it.
     pub fn emudeck(&self) -> EmuDeckAdapter {
         EmuDeckAdapter::new("emudeck", self.host.clone())
     }
@@ -191,12 +166,10 @@ impl TargetCatalog for AdapterRegistry {
         })
     }
 
-    /// ES-DE takes content files only.
     fn takes_native_entries(&self, target: &str) -> bool {
         !matches!(named(target), Some(Named::EsDe))
     }
 
-    /// EmuDeck copies some `settings.json` keys into `settings.sh`.
     fn twin(&self, target: &str, key: &NativeKey) -> Result<Option<NativeKey>, String> {
         match named(target) {
             Some(Named::EmuDeck) => {
@@ -278,9 +251,6 @@ impl TargetCatalog for AdapterRegistry {
         }
     }
 
-    /// RPCS3 and shadPS4 keep their settings in files an intent written before they had adapters of
-    /// their own declares, and still does.
-    /// The targets whose adapter answers `false` to [`Adapter::can_probe`].
     fn probes(&self, target: &str) -> bool {
         !matches!(named(target), Some(Named::Rpcs3 | Named::Shadps4))
     }
@@ -313,9 +283,6 @@ impl TargetCatalog for AdapterRegistry {
     }
 }
 
-/// Each named emulator that renders layouts: the systems it renders, by the names the intent gives
-/// them, and the motion sources it reads. A new adapter that renders a layout is added here as
-/// well as to [`NAMED`].
 const LAYOUT_TARGETS: [(&str, &[&str], &[Motion]); 8] = [
     ("dolphin", dolphin::LAYOUT_SYSTEMS, dolphin::MOTION_SOURCES),
     ("pcsx2", pcsx2::LAYOUT_SYSTEMS, pcsx2::MOTION_SOURCES),
@@ -335,7 +302,6 @@ const LAYOUT_TARGETS: [(&str, &[&str], &[Motion]); 8] = [
     ("ryubing", ryubing::LAYOUT_SYSTEMS, ryubing::MOTION_SOURCES),
 ];
 
-/// The named emulators that render a layout of `system`, each with the motion sources it reads.
 fn layout_targets(system: &str) -> Vec<(&'static str, &'static [Motion])> {
     LAYOUT_TARGETS
         .iter()
@@ -360,12 +326,10 @@ enum Named {
     EsDe,
 }
 
-/// Whether `target` names an emulator emukeep has a full adapter for.
 pub(crate) fn is_emulator(target: &str) -> bool {
     !matches!(named(target), None | Some(Named::EmuDeck | Named::EsDe))
 }
 
-/// Each target that has a named adapter, by the name the intent gives it.
 const NAMED: [(&str, Named); 12] = [
     ("dolphin", Named::Dolphin),
     ("pcsx2", Named::Pcsx2),

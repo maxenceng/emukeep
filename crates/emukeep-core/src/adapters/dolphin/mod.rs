@@ -1,5 +1,3 @@
-//! The Dolphin adapter: GameCube and Wii, as the Flatpak and a native install keep them.
-
 use crate::adapters::version::{ShippedTable, TableError};
 use crate::layout::Motion;
 use std::path::{Path, PathBuf};
@@ -24,15 +22,10 @@ use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 use crate::layout::LayoutPlan;
 use keys::GAME_FILE;
 
-/// The systems whose layouts the adapter renders.
 pub(super) const LAYOUT_SYSTEMS: &[&str] = layout::SYSTEM_NAMES;
 
-/// The motion sources Dolphin's layout writes: the pad's own sensors through SDL, or none. A DSU
-/// server is not, as Dolphin names its device after what the server reports, which emukeep
-/// cannot know before Dolphin runs.
 pub(super) const MOTION_SOURCES: &[Motion] = &[Motion::Pad, Motion::Off];
 
-/// What the Qt and no-GUI builds are called in the process list.
 const PROCESSES: [&str; 2] = ["dolphin-emu", "dolphin-emu-nogui"];
 
 mod bindings;
@@ -46,17 +39,14 @@ mod layout;
 mod plugging;
 mod prune;
 
-/// The native keys a semantic entry of Dolphin writes.
 pub(super) fn owned_keys(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     keys::owned(entry)
 }
 
-/// Why `id` is not a Dolphin Game ID, when it is not.
 pub(super) fn check_game_id(id: &str) -> Result<(), String> {
     game::check(id)
 }
 
-/// The adapter of the target called `name` in the intent.
 #[derive(Debug, Clone)]
 pub struct DolphinAdapter {
     name: String,
@@ -64,9 +54,7 @@ pub struct DolphinAdapter {
 }
 
 impl DolphinAdapter {
-    /// What the install `install` is, with Dolphin's own dirs.
     fn found(&self, install: &Install) -> Option<installs::Found> {
-        // No Dolphin install is an AppImage, so no version is ever read to tell two apart.
         locate::find(installs::detect(&self.host), install, &RunsImage)
     }
 
@@ -77,8 +65,6 @@ impl DolphinAdapter {
         }
     }
 
-    /// The key that lets Dolphin change to the next disc of a playlist by itself, when the game
-    /// asks for it: `Dolphin.ini [Core] AutoDiscChange`.
     pub fn disc_switch_key() -> NativeKey {
         NativeKey::new("Dolphin.ini", Some("Core"), "AutoDiscChange")
     }
@@ -262,7 +248,6 @@ impl Adapter for DolphinAdapter {
     }
 
     fn is_running(&self, processes: &dyn ProcessList) -> RunState {
-        // The Qt build, the no-GUI build and the Flatpak app.
         PROCESSES
             .iter()
             .map(|name| run_state(processes, Some(name), None))
@@ -284,9 +269,6 @@ impl Adapter for DolphinAdapter {
     }
 
     fn probe_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
-        // Observed on the Flatpak, which has no `dolphin-emu-nogui`: the Qt build starts in a
-        // nested display, writes its configs, and SIGTERM makes it save and exit. Without the
-        // seed it asks about analytics and waits.
         let analytics = |key| NativeKey::new("Dolphin.ini", Some("Analytics"), key);
         Ok(ProbeRecipe::new(
             StartMode::NestedDisplay,

@@ -1,7 +1,3 @@
-//! `apply` of a display profile on RetroArch's native fixture home: the resolution option of the
-//! three cores that give a size, the aspect of `retroarch.cfg`, and a warning for a core whose
-//! option is not translated.
-
 mod support;
 
 use emukeep_core::apply::Status;
@@ -38,7 +34,6 @@ fn each_core_gets_the_smallest_size_it_offers_that_reaches_the_target() {
     let report = applied(&fixture, &Wanted::nothing().height(1440));
 
     assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
-    // 1440 / 240 is 6: Beetle offers 8x. Flycast's 4:3 list has 1920x1440.
     assert!(
         read(&fixture, "config/Beetle PSX HW/Beetle PSX HW.opt")
             .contains("beetle_psx_hw_internal_resolution = \"8x\"\n")
@@ -92,7 +87,6 @@ fn a_core_with_an_option_that_is_not_translated_is_named_in_a_warning() {
 
 #[test]
 fn the_aspect_is_the_cores_own_or_the_whole_output() {
-    // The fixture holds the core's own (22) already.
     for (aspect, index, status) in [
         (Aspect::Native, "22", Status::Unchanged),
         (Aspect::Display, "24", Status::Written),
@@ -171,7 +165,6 @@ fn a_flycast_options_file_that_names_no_option_gets_the_old_name_and_a_warning_s
             .any(|w| w.contains("Flycast.opt names no option")),
         "{warnings:?}"
     );
-    // A file that already holds the old names says which, and nothing is guessed.
     let named = retroarch();
     let report = applied(&named, &Wanted::nothing().height(960));
     assert!(

@@ -1,11 +1,3 @@
-//! Wii U downloads: image files, decrypted folders and NUS dumps.
-//!
-//! An image (`.wua`, `.wud`, `.wux`, `.wuhb`) goes to ES-DE's `wiiu` folder. A decrypted folder
-//! (`code/app.xml` and `meta/meta.xml`) is installed into Cemu's MLC, where Cemu's own install
-//! puts it, and a base game gets a `.wiiu` file holding its title id in ES-DE's `wiiu` folder,
-//! which `cemu -t` starts. A NUS dump (`title.tmd` and `.app` files) cannot live in the MLC: it
-//! goes whole to Cemu's first game path. emukeep never writes Cemu's settings or ES-DE's systems.
-
 mod dump;
 mod entry;
 mod facts;
@@ -26,11 +18,9 @@ use std::path::Path;
 use super::pass::{Found, Importer};
 use crate::adapters::{Adapter, AdapterRegistry, ProcessList, RunState};
 
-/// The importer of the `wiiu` system.
 pub struct WiiuImporter {
     registry: AdapterRegistry,
     processes: Box<dyn ProcessList>,
-    /// Asked of the adapters once, when the first thing needs it.
     facts: OnceCell<Facts>,
 }
 
@@ -82,8 +72,6 @@ impl Importer for WiiuImporter {
         found
     }
 
-    /// Cemu is running, and replacing a title it has open would break it; or ES-DE is, which
-    /// writes its game lists when it quits over the entry a base game is given.
     fn held(&self) -> Option<String> {
         let esde = self.registry.esde();
         let checks = [
@@ -103,19 +91,15 @@ impl Importer for WiiuImporter {
     }
 }
 
-/// What a unit of the tree is.
 enum Unit {
     Folder,
     Dump,
     Image,
 }
 
-/// One tree being imported.
 struct Job<'a> {
     importer: &'a WiiuImporter,
-    /// The name the download goes by, cleaned.
     title: &'a str,
-    /// Whether the tree holds one thing, which then names a game that has no name of its own.
     single: bool,
     interrupted: &'a dyn Fn() -> bool,
 }
@@ -126,7 +110,6 @@ impl Job<'_> {
     }
 }
 
-/// `path` failed, for `reason`.
 fn fail(path: &Path, reason: impl Into<String>) -> Found {
     Found::Failed {
         path: path.to_owned(),
@@ -134,7 +117,6 @@ fn fail(path: &Path, reason: impl Into<String>) -> Found {
     }
 }
 
-/// The name of `path` as a person reads it.
 fn name_of(path: &Path) -> String {
     path.file_name().map_or_else(
         || path.display().to_string(),

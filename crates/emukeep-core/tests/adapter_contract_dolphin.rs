@@ -1,5 +1,3 @@
-//! The Dolphin adapter runs the adapter contract on its Flatpak and native fixture homes.
-
 mod support;
 
 use emukeep_core::adapters::WriteMoment;
@@ -108,7 +106,6 @@ fn the_no_gui_build_and_the_flatpak_app_each_mean_dolphin_runs() {
     let processes =
         |names: Vec<&'static str>, flatpak: Vec<&'static str>| FakeProcesses { names, flatpak };
 
-    // Linux cuts a command name at 15 bytes: `dolphin-emu-nogui` is listed as `dolphin-emu-nog`.
     assert_eq!(
         adapter.is_running(&processes(vec!["dolphin-emu-nog"], vec![])),
         RunState::Running
@@ -133,8 +130,6 @@ fn the_probe_recipe_is_what_the_probe_observed() {
         .probe_recipe(&adapter.installs()[0])
         .expect("a recipe");
 
-    // The Flatpak has no `dolphin-emu-nogui`: the Qt build runs in a nested display and
-    // SIGTERM makes it save its config and exit.
     assert_eq!(recipe.start, StartMode::NestedDisplay);
     assert_eq!(recipe.writes, WriteMoment::OnClose);
     assert_eq!(recipe.close, CloseMethod::Sigterm);

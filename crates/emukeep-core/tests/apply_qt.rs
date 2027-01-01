@@ -1,6 +1,3 @@
-//! Qt-INI files, where a value counts only once its `key\default` line says false: `apply` writes
-//! it through the codec.
-
 mod support;
 
 use emukeep_core::adapters::AdapterRegistry;
@@ -28,8 +25,6 @@ fn a_value_set_in_a_qt_ini_file_gets_its_default_line_set_to_false() {
         "[paths]\n\"qt-config.ini\" = { path = \"~/.config/qt/qt-config.ini\", format = \"ini\" }\n\
          [\"qt-config.ini\".Renderer]\nanti_aliasing = 2\n",
     );
-    // The generic adapter has no Qt format: open the file with the Qt codec, as an adapter of a
-    // Qt emulator does.
     let source = Hooking::new(AdapterRegistry::new(fixture.home.path()), |file, open| {
         let codec = codec::open(Format::QtIni, file, &open.original).expect("a Qt file");
         OpenFile { codec, ..open }

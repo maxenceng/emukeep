@@ -1,9 +1,3 @@
-//! `pads --fix`: rewriting the bindings that are to be, one target at a time.
-//!
-//! A target is all or nothing: the files of all its installs are staged in memory, every file
-//! about to change is read first, each is saved, and what each holds is read back; a failure at
-//! any step puts back the bytes of every file written for the target.
-
 use emukeep_core::adapters::restore::{backup, failed};
 use emukeep_core::adapters::{
     Adapter, AutoMapEmulator, BindingFix, Install, ProcessList, StagedFile,
@@ -13,18 +7,13 @@ use emukeep_core::controllers::Verdict;
 
 use super::model::{AutoMapState, AutoMapView, Change, InstallReport, Line, Request};
 
-/// What a fix reads of the machine.
 pub(super) struct Machine<'a> {
     pub processes: &'a dyn ProcessList,
     pub automap: &'a AutoMapView,
 }
 
-/// Where a line is: its install and its place among the install's lines.
 type At = (usize, usize);
 
-/// Rewrites what `request` asks for in the installs of the target `name`, and records what became
-/// of each binding in `reports`, which are the installs' reports in the order of `installs`.
-/// Returns what to say of the target as a whole.
 pub(super) fn run(
     name: &str,
     adapter: &dyn Adapter,
@@ -53,7 +42,6 @@ pub(super) fn run(
     if let Some(reason) = running_refusal(name, state, request.force, "pads --fix") {
         return refuse(reports, &reason);
     }
-    // A binding the install writes no id for is refused on its own: the others still go.
     let mut writable: Vec<At> = Vec::new();
     for &at in &wanted {
         if reports[at.0].lines[at.1].target.is_some() {
@@ -89,8 +77,6 @@ pub(super) fn run(
     }
 }
 
-/// The lines to rewrite: each drifted one, and with `--yes` each stale one that has a pad to be
-/// pointed at. A stale one without `--yes` is marked as needing it.
 fn wanted(reports: &mut [InstallReport], request: &Request<'_>) -> Vec<At> {
     let mut wanted = Vec::new();
     for (install, report) in reports.iter_mut().enumerate() {
@@ -110,7 +96,6 @@ fn wanted(reports: &mut [InstallReport], request: &Request<'_>) -> Vec<At> {
     wanted
 }
 
-/// Why `name` is not rewritten when EmuDeck's AutoMap rewrites its bindings at each launch.
 pub fn automap_refusal(name: &str, view: &AutoMapView) -> Option<String> {
     match view {
         AutoMapView::Known(states) => match states.get(name) {
@@ -130,7 +115,6 @@ pub fn automap_refusal(name: &str, view: &AutoMapView) -> Option<String> {
     }
 }
 
-/// The files each install's fixes change, staged in memory.
 fn stage(
     adapter: &dyn Adapter,
     installs: &[Install],
@@ -152,8 +136,6 @@ fn stage(
             .map_err(|err| err.to_string())?;
         staged.push((index, files));
     }
-    // Installs that share a file each stage it: the same bytes are one write, different ones are
-    // two writes to one destination, of which one would win.
     let mut seen: Vec<&StagedFile> = Vec::new();
     for file in staged.iter().flat_map(|(_, files)| files) {
         match seen.iter().find(|earlier| earlier.path == file.path) {
@@ -178,14 +160,10 @@ fn fix_of(line: &Line) -> Option<BindingFix> {
 }
 
 enum Unsaved {
-    /// Nothing was written.
     Refused(String),
-    /// Something was written, and is put back as far as it could be.
     Failed(String),
 }
 
-/// Saves every changed file once, then reads each install's bindings again and checks each
-/// rewritten one holds its new id.
 fn save(
     adapter: &dyn Adapter,
     installs: &[Install],
@@ -201,7 +179,6 @@ fn save(
     }
     let mut backups = Vec::new();
     for file in &files {
-        // Taken before anything is written, so a file that cannot be read stops the target.
         backups.push(backup(&file.path, false).map_err(Unsaved::Refused)?);
     }
     for (index, file) in files.iter().enumerate() {
@@ -220,9 +197,6 @@ fn save(
     Ok(())
 }
 
-/// Whether each rewritten binding is in its file now with the id it was rewritten to, and each
-/// file `saved` can be read again. A file the run did not write is no concern of the read-back,
-/// however it reads.
 fn read_back(
     adapter: &dyn Adapter,
     install: &Install,

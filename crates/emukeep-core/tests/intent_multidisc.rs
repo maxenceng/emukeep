@@ -1,6 +1,3 @@
-//! The `[multidisc.groups.<system>]` tables of `emukeep.toml`: discs the user lists as one game,
-//! which `merge-discs` merges in the order listed.
-
 use emukeep_core::intent::{
     AdapterKind, Intent, NativeKey, Problem, SemanticEntry, TargetCatalog, load,
 };

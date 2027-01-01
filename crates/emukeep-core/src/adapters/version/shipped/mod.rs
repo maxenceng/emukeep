@@ -1,10 +1,7 @@
-//! The version tables compiled into the binary.
-
 use std::sync::OnceLock;
 
 use super::{TableError, VersionScheme, VersionTables};
 
-/// A table file shipped with the binary, and how its adapter reads versions.
 pub struct ShippedTable {
     pub name: &'static str,
     pub scheme: VersionScheme,
@@ -22,7 +19,6 @@ impl ShippedTable {
         }
     }
 
-    /// The tables of the file, parsed once. The error names the table that does not parse.
     pub fn tables(&self) -> Result<&VersionTables, TableError> {
         self.parsed
             .get_or_init(|| {
@@ -90,7 +86,6 @@ pub static PCSX2: ShippedTable = ShippedTable::new(
     include_str!("data/pcsx2.toml"),
 );
 
-/// Every table file shipped.
 pub const SHIPPED: &[&ShippedTable] = &[
     &AZAHAR,
     &CEMU,
@@ -104,52 +99,42 @@ pub const SHIPPED: &[&ShippedTable] = &[
     &PCSX2,
 ];
 
-/// Azahar's tables.
 pub fn azahar() -> Result<&'static VersionTables, TableError> {
     AZAHAR.tables()
 }
 
-/// Cemu's tables, which hold only the SDL it reads input through.
 pub fn cemu() -> Result<&'static VersionTables, TableError> {
     CEMU.tables()
 }
 
-/// Eden's tables.
 pub fn eden() -> Result<&'static VersionTables, TableError> {
     EDEN.tables()
 }
 
-/// Dolphin's tables.
 pub fn dolphin() -> Result<&'static VersionTables, TableError> {
     DOLPHIN.tables()
 }
 
-/// EmuDeck's tables.
 pub fn emudeck() -> Result<&'static VersionTables, TableError> {
     EMUDECK.tables()
 }
 
-/// PCSX2's tables.
 pub fn pcsx2() -> Result<&'static VersionTables, TableError> {
     PCSX2.tables()
 }
 
-/// DuckStation's tables.
 pub fn duckstation() -> Result<&'static VersionTables, TableError> {
     DUCKSTATION.tables()
 }
 
-/// RetroArch's tables.
 pub fn retroarch() -> Result<&'static VersionTables, TableError> {
     RETROARCH.tables()
 }
 
-/// RPCS3's tables, which hold only what `import` asks: the disc images it boots as they are.
 pub fn rpcs3() -> Result<&'static VersionTables, TableError> {
     RPCS3.tables()
 }
 
-/// Ryubing's tables.
 pub fn ryubing() -> Result<&'static VersionTables, TableError> {
     RYUBING.tables()
 }

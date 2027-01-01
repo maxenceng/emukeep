@@ -39,7 +39,6 @@ fn roster(pads: Vec<ConnectedPad>) -> Roster {
     Roster::new(pads, &Hardware::other())
 }
 
-/// What an emulator writes for a group: `id-` and the orders joined.
 fn produced(members: &[usize]) -> Option<String> {
     Some(format!(
         "id-{}",
@@ -138,7 +137,6 @@ fn a_stale_binding_stays_stale_when_the_pad_in_its_slot_is_of_another_family() {
 fn a_stale_binding_stays_stale_when_its_slot_is_past_the_last_pad() {
     let roster = roster(vec![ds4(0)]);
 
-    // Slot 1 is the second player, and one pad is connected: the slot index equals the count.
     let verdict = judge(
         &roster,
         &by_guid(SONY, 0x0ce6, "id-old", Some(1)),
@@ -205,7 +203,6 @@ fn a_drifted_binding_of_identical_pads_goes_to_the_pad_of_its_slot() {
 
     assert_eq!(second, Verdict::Drifted { to: vec![1] });
     assert_eq!(profile, Verdict::Drifted { to: vec![0] });
-    // Past the last identical pad, the last one: its index is assigned in player order.
     assert_eq!(past, Verdict::Drifted { to: vec![1] });
 }
 
@@ -292,7 +289,6 @@ fn a_binding_by_name_is_judged_among_the_pads_of_that_name() {
     );
 
     assert_eq!(ok, Verdict::Ok);
-    // Player 2 is the first PS4 pad, behind the Xbox one.
     assert_eq!(drifted, Verdict::Drifted { to: vec![1] });
     assert_eq!(
         stale,

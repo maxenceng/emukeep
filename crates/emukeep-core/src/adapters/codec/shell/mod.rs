@@ -1,13 +1,3 @@
-//! Shell assignments: the `KEY=value` lines of a file a shell script sources, such as EmuDeck's
-//! `settings.sh`.
-//!
-//! A value is one word on one line, bare, in double quotes or in single quotes, as the shell
-//! reads it: the quotes are not part of the value. A word the shell expands (a `$`, a backtick or a
-//! leading `~` outside single quotes) holds what the shell makes of it, so it is neither read nor
-//! rewritten, though it may be unset. A line that is not an assignment, a comment or blank is a command, and a file that
-//! holds one is refused rather than edited by guesswork, as is a word that holds shell syntax or
-//! runs over several lines. There are no sections. An edit keeps the quotes the value had.
-
 use crate::intent::{NativeKey, Value};
 
 use super::Codec;
@@ -50,8 +40,6 @@ impl ShellFile {
         }
     }
 
-    /// The line of the assignment of `name`, refusing a name assigned twice: which of them the
-    /// shell would keep depends on the order it reads them, and an edit would only fix one.
     fn find(&self, name: &str) -> Result<Option<(usize, &Assign)>, CodecError> {
         let mut found: Option<(usize, &Assign)> = None;
         for (ix, line) in self.lines.iter().enumerate() {
@@ -74,7 +62,6 @@ impl ShellFile {
         Ok(found)
     }
 
-    /// `assign`, refused when the shell expands its word.
     fn literal<'a>(&self, ix: usize, assign: &'a Assign) -> Result<&'a Assign, CodecError> {
         if assign.expands {
             return Err(CodecError::at(
@@ -159,7 +146,6 @@ impl Codec for ShellFile {
 }
 
 impl ShellFile {
-    /// Adds the assignment at the end of the file, as EmuDeck's own `setSetting` does.
     fn append(&mut self, key: &NativeKey, value: &Value) -> Result<(), CodecError> {
         let word = self.encode(key, value, Quote::Bare)?;
         let eol = eol_of(&self.text);

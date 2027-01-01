@@ -1,21 +1,10 @@
-//! RPCS3's `patch_config.yml`: which patches are on, as hash → patch name → game title → serial →
-//! app version → `Enabled: true` (RPCS3 also reads a bare `true` where `Enabled:` goes, the way
-//! it once kept it). Boot never rewrites it, so what is written here is what the next boot
-//! applies.
-//!
-//! The intent decides a game's whole set: the patches it names are turned on, and every other
-//! patch of that game that is on is turned off. A patch never turned on has no entry, and none is
-//! written to say it is off; an entry that turned off keeps its `Configurable Values`.
-
 use super::Serial;
 use super::patch_file::Listing;
 use crate::adapters::codec::{Codec, CodecError, YamlValue, read_yaml, section_of};
 use crate::intent::{NativeKey, Value};
 
-/// The logical file's name, for messages and keys.
 pub(super) const FILE: &str = "patch_config.yml";
 
-/// One patch of one game at one app version: the path an entry of `patch_config.yml` has.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Chain {
     pub hash: String,
@@ -25,7 +14,6 @@ pub(super) struct Chain {
 }
 
 impl Chain {
-    /// The chains a listing stands for: one for each app version it lists.
     pub fn of(listing: &Listing) -> Vec<Self> {
         listing
             .versions
@@ -48,7 +36,6 @@ impl Chain {
     }
 }
 
-/// Whether a value of `patch_config.yml` reads as on, as yaml-cpp reads a boolean.
 fn on(value: &YamlValue) -> bool {
     matches!(
         value.text(),
@@ -56,8 +43,6 @@ fn on(value: &YamlValue) -> bool {
     )
 }
 
-/// The patches of `serial` the file `text` holds, each with whether it is on and whether it is
-/// kept in the older form, a bare boolean.
 fn held(text: &str, serial: &Serial) -> Result<Vec<(Chain, bool, bool)>, CodecError> {
     let document = read_yaml(FILE, text, &[])?;
     let mut found = Vec::new();
@@ -91,9 +76,6 @@ fn held(text: &str, serial: &Serial) -> Result<Vec<(Chain, bool, bool)>, CodecEr
     Ok(found)
 }
 
-/// Makes `config`, the codec of `patch_config.yml`, hold exactly the patches `wanted` on for
-/// `serial` among that game's patches: each is written on, and each other one that is on is
-/// written off.
 pub(super) fn start(
     config: &mut dyn Codec,
     serial: &Serial,
@@ -108,8 +90,6 @@ pub(super) fn start(
     turn_on(config, serial, wanted, &before)
 }
 
-/// Writes the patches `wanted` on for `serial` and leaves every other patch as it is: what an
-/// earlier name of the same game turned on stays on.
 pub(super) fn add(
     config: &mut dyn Codec,
     serial: &Serial,

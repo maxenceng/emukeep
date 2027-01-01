@@ -1,6 +1,3 @@
-//! The real Flatpak port, against scripts that stand in for `flatpak` and `ostree`: what it runs,
-//! what it reads from the answers, and that every wait is capped and can be interrupted.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -11,15 +8,12 @@ use emukeep_core::update::{Flatpak, Lookup, SystemFlatpak, Waits};
 const REF: &str = "app/org.DolphinEmu.dolphin-emu/x86_64/stable";
 const TIP: &str = "27b6cccf96636d01c07580c429945f80b7c74773cd4f724bec75158749ef4b67";
 
-/// An executable script. Commands inside it are called by absolute path: a script under a test's
-/// own PATH loses `sleep` and `cat` silently.
 fn script(dir: &Path, name: &str, body: &str) -> PathBuf {
     let path = dir.join(name);
     emukeep_testkit::write_executable(&path, format!("#!/bin/sh\n{body}\n"));
     path
 }
 
-/// A `flatpak` that logs what it was run with and answers `reply`.
 fn logging(dir: &Path, reply: &str) -> (PathBuf, PathBuf) {
     let log = dir.join("log");
     let body = format!(
@@ -251,7 +245,6 @@ fn a_checkout_is_ostrees_with_the_hard_link_flag_of_the_whole_commit() {
     );
 }
 
-/// A `flatpak` that takes 30 s over anything.
 fn slow(dir: &Path) -> PathBuf {
     script(dir, "flatpak", "/bin/sleep 30")
 }

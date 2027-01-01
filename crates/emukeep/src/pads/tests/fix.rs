@@ -1,5 +1,3 @@
-//! `pads --fix`: what it rewrites, refuses and puts back.
-
 use super::*;
 
 #[test]
@@ -186,7 +184,6 @@ fn files_in_a_folder_that_refuses_new_files_are_left_as_they_were() {
     fs::copy(machine.controller0(), &second).expect("copy");
     let before0 = fs::read(machine.controller0()).expect("read");
     let before1 = fs::read(&second).expect("read");
-    // Files the run cannot replace: their directory refuses a new file.
     emukeep_testkit::close_folder(&machine.profiles());
 
     let report = machine.pads(vec![ds4_usb()], &idle(), &nothing(), &FIX);
@@ -238,7 +235,6 @@ fn a_saved_profiles_drifted_binding_is_fixed_like_an_active_one() {
 fn a_profile_that_cannot_be_read_does_not_undo_the_fix_of_another_file() {
     use std::os::unix::fs::PermissionsExt;
     let machine = Machine1::cemu();
-    // A saved profile the run cannot read, before or after the save.
     let saved = machine.profiles().join("saved.xml");
     fs::copy(machine.controller0(), &saved).expect("copy");
     fs::set_permissions(&saved, fs::Permissions::from_mode(0o000)).expect("chmod");
@@ -257,8 +253,6 @@ fn a_profile_that_cannot_be_read_does_not_undo_the_fix_of_another_file() {
 #[test]
 fn a_save_that_fails_after_another_file_was_written_puts_that_file_back() {
     let machine = Machine1::cemu();
-    // A saved profile that links into a folder the run cannot write: the save follows the link
-    // and fails there, after controller0.xml (listed first) has been written.
     let locked = machine.home.path().join("locked");
     fs::create_dir_all(&locked).expect("create");
     fs::copy(machine.controller0(), locked.join("zed.xml")).expect("copy");

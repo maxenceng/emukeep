@@ -97,8 +97,6 @@ pub fn target() -> Target {
                 "text",
                 "[Definition]\ntitleIds = 00050000101c9500\nname = Fresh\npath = \"Fresh\"\nversion = 7\n",
             ),
-            // Beta is the second entry, which was off; the display profile chooses Alpha's
-            // resolution once the intent turns Alpha on.
             expected(
                 &["enable"],
                 config,
@@ -116,7 +114,6 @@ pub fn target() -> Target {
                 "/content[0]/GraphicPack[0]/Entry[0]/Preset[0]/preset[0]",
                 "1920x1080 (Full HD)",
             ),
-            // Nintendo positions: the GamePad's A is the east button, 1.
             expected(
                 &["layout"],
                 pad0,
@@ -143,7 +140,6 @@ pub fn target() -> Target {
                 "0",
             ),
             expected(&["game native"], game, "CPU/threadQuantum", "45000"),
-            // A game's own native entry wins over its layout.
             expected(&["game native"], game, "Controller/controller1", "mine"),
         ],
         refusals: vec![

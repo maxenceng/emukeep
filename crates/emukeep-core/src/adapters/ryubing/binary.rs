@@ -1,32 +1,17 @@
-//! The version of a Ryubing build, read from the text of its binary without starting it.
-//!
-//! Ryubing's builds are one native executable that carries the version resource of each assembly
-//! in it, in UTF-16: `ProductName`, the assembly's name, `ProductVersion`, and the version as
-//! `<major>.<minor>.<patch>+<commit>` (`1.4.15+5716537`), read from the tarballs of Canary 1.4.15,
-//! stable 1.4.0 and 1.3.3. The libraries in it have their own, so only the block whose product is
-//! `Ryujinx` is read. `ReleaseInformation.BuildVersion`, which names the build in the About window,
-//! is a constant the build fills and is not told from other text in the file.
-
 use std::fs::File;
 use std::io::{self, BufReader, Read};
 use std::path::Path;
 
 use crate::adapters::version::{Version, VersionScheme};
 
-/// `ProductName` as the resource spells it, in UTF-16LE.
 const MARKER: &[u8] = b"P\0r\0o\0d\0u\0c\0t\0N\0a\0m\0e\0";
 
-/// How far past the marker the block's three names and the version are: the longest the
-/// version resource of the build has is under 100 bytes.
 const BLOCK: usize = 160;
 
-/// The release the binary at `path` is, when it holds one release's name and no other.
 pub(super) fn version_of(path: &Path) -> Option<Version> {
     scan(BufReader::with_capacity(64 * 1024, File::open(path).ok()?))
 }
 
-/// The release `reader` holds the name of. Two different releases are not one answer, so they are
-/// none.
 pub(super) fn scan(mut reader: impl Read) -> Option<Version> {
     let mut found = std::collections::BTreeSet::new();
     let mut window: Vec<u8> = Vec::new();
@@ -43,8 +28,6 @@ pub(super) fn scan(mut reader: impl Read) -> Option<Version> {
             Err(_) => return None,
         };
         window.extend_from_slice(&chunk[..read]);
-        // A block that starts in the last `BLOCK` bytes may go on in the next chunk: it is read
-        // from the start of the next window.
         let readable = if done {
             window.len()
         } else {
@@ -73,7 +56,6 @@ pub(super) fn scan(mut reader: impl Read) -> Option<Version> {
     }
 }
 
-/// The version of the block that starts at `ProductName`, when the product is `Ryujinx`.
 fn block(bytes: &[u8]) -> Option<Version> {
     let mut texts = utf16_runs(bytes).into_iter();
     let (name, product, label, version) =
@@ -88,8 +70,6 @@ fn block(bytes: &[u8]) -> Option<Version> {
     VersionScheme::Dotted.parse(release)
 }
 
-/// The runs of three printable ASCII characters or more that `bytes` holds as UTF-16LE, read from
-/// the start, whatever header bytes lie between them.
 fn utf16_runs(bytes: &[u8]) -> Vec<String> {
     let mut runs = Vec::new();
     let mut current = String::new();
@@ -104,7 +84,6 @@ fn utf16_runs(bytes: &[u8]) -> Vec<String> {
                 runs.push(std::mem::take(&mut current));
             }
             current.clear();
-            // A header byte may sit on either parity: step by one when a run is not going.
             i += 1;
         }
     }
@@ -128,8 +107,6 @@ mod tests {
         text.encode_utf16().flat_map(u16::to_le_bytes).collect()
     }
 
-    /// The resource block of an assembly as the tarballs hold it: names and the header bytes
-    /// between them.
     fn block_of(product: &str, version: &str) -> Vec<u8> {
         let mut bytes = utf16("ProductName");
         bytes.extend([0, 0, 0, 0]);
@@ -189,12 +166,10 @@ mod tests {
 
     #[test]
     fn a_block_cut_by_the_end_of_a_read_is_still_read() {
-        // The block starts a few bytes before the end of the first 256 KiB chunk.
         let mut bytes = vec![0xaa; 256 * 1024 - 20];
         bytes.extend(block_of("Ryujinx", "1.4.15+5716537"));
         bytes.extend(vec![0xbb; 1000]);
         assert_eq!(scan_bytes(&bytes), version("1.4.15"));
-        // And a block at the very end of the file.
         let mut tail = vec![0xaa; 300_000];
         tail.extend(block_of("Ryujinx", "1.4.15+5716537"));
         assert_eq!(scan_bytes(&tail), version("1.4.15"));

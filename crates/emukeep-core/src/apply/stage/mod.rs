@@ -1,5 +1,3 @@
-//! Staging the intent in a target's files, in memory: nothing is written here.
-
 use std::path::PathBuf;
 
 use super::layouts::{self, Layouts, Planned};
@@ -10,42 +8,28 @@ use crate::adapters::{Adapter, GameFiles, Install, OpenFile, Pins, PlacedFolder,
 use crate::display::Matched;
 use crate::intent::{Intent, NativeEntry, NativeKey, Scope};
 
-/// What a target's files hold once the intent is in them, in memory, for each install.
 pub(super) struct Staged {
     pub installs: Vec<StagedInstall>,
-    /// Global content to place once the files are saved.
     pub placements: Vec<Placement>,
-    /// What the adapter found to say while staging, which the run goes on despite.
     pub warnings: Vec<String>,
 }
 
 pub(super) struct StagedInstall {
     pub install: Install,
-    /// The target's own files whose bytes change.
     pub own: Vec<OpenFile>,
-    /// Every own file the intent's entries are in, changed or not: a file that already holds what
-    /// this install needs still conflicts with another install that would change it.
     pub touched: Vec<PathBuf>,
-    /// Each game with something to write, by native id.
     pub games: Vec<(String, GameFiles)>,
-    /// The keys each staged settings file was staged with, to read back once it is saved.
     pub expected: Vec<Expected>,
-    /// The folders staged to be placed whole that no game owns, such as a Cemu graphic pack.
     pub global_folders: Vec<PlacedFolder>,
-    /// The content placed or enabled and the players unplugged, which the settings keys do not say.
     pub content: Vec<Change>,
-    /// The files the layouts and hotkeys wrote, whole or in part: each is read back as the text
-    /// that was saved, as a layout has no key list to read back.
     pub layout_files: Vec<PathBuf>,
 }
 
-/// How to reopen a settings file of an install after it is saved.
 pub(super) enum Reopen {
     Own { file: String },
     Game { id: String, file: String },
 }
 
-/// The keys of one settings file, which must read back as staged.
 pub(super) struct Expected {
     pub reopen: Reopen,
     pub path: PathBuf,
@@ -53,30 +37,24 @@ pub(super) struct Expected {
 }
 
 impl StagedInstall {
-    /// The files of the install that are saved, in the order they are: the target's own, then
-    /// each game's.
     pub fn changed(&self) -> impl Iterator<Item = &OpenFile> {
         self.own
             .iter()
             .chain(self.games.iter().flat_map(|(_, files)| files.changed()))
     }
 
-    /// The folders staged to be placed whole: the target's own, then each game's.
     pub fn folders(&self) -> impl Iterator<Item = &PlacedFolder> {
         self.global_folders
             .iter()
             .chain(self.games.iter().flat_map(|(_, files)| &files.folders))
     }
 
-    /// The file `expected` is about, as it is staged, when it is one that is saved: the copy
-    /// saved last, when the file is staged more than once.
     pub fn staged_file(&self, expected: &Expected) -> Option<&OpenFile> {
         self.changed()
             .filter(|file| file.path == expected.path)
             .last()
     }
 
-    /// `expected`'s file opened again from disk.
     pub fn reopen(&self, adapter: &dyn Adapter, expected: &Expected) -> Result<OpenFile, String> {
         let reopened = match &expected.reopen {
             Reopen::Own { file } => adapter.open(&self.install, file),
@@ -87,7 +65,6 @@ impl StagedInstall {
 }
 
 impl Staged {
-    /// Whether the intent changes nothing.
     pub fn is_empty(&self) -> bool {
         self.placements.is_empty()
             && self.installs.iter().all(|staged| {
@@ -96,8 +73,6 @@ impl Staged {
     }
 }
 
-/// Stages the intent's entries for `name` in every install. The reason, when the adapter or a
-/// codec refuses; nothing is staged in part.
 pub(super) fn stage(
     adapter: &dyn Adapter,
     intent: &Intent,
@@ -106,8 +81,6 @@ pub(super) fn stage(
     name: &str,
     installs: Vec<Install>,
 ) -> Result<Staged, String> {
-    // The matched profile's native entries are written as global ones: one key may not be both,
-    // which the loader refuses, so none of them is overridden here.
     let named: Vec<&NativeEntry> = intent
         .entries()
         .iter()
@@ -136,8 +109,6 @@ pub(super) fn stage(
                 warnings.push(warning);
             }
         }
-        // What the profile's render target, aspect and docked flag come to in this install, but
-        // for a key the intent names itself.
         let from_profile = match display {
             Some(matched) => adapter
                 .display_entries(&install, matched)
@@ -156,8 +127,6 @@ pub(super) fn stage(
             }
         }
         let global: Vec<&NativeEntry> = named.iter().copied().chain(&profile_entries).collect();
-        // The one staging `check-update` takes too; what the target keeps in two files is written
-        // to both in this one run, which is saved and put back as one.
         let staged_global = stage_global(adapter, &install, &global)?;
         let entries = staged_global.entries();
         for warning in staged_global.warnings {
@@ -291,11 +260,7 @@ pub(super) fn stage(
     })
 }
 
-/// Refuses installs that need different text in one file, which they may share: the last save
-/// would silently undo the first. An install that leaves the file as it is needs the text on disk,
-/// so another that changes it conflicts too. The reason names the file.
 fn shared_files(installs: &[StagedInstall]) -> Result<(), String> {
-    // Per install, each file it needs and the text it needs there: `None` for what is on disk.
     let needs: Vec<Vec<(&PathBuf, Option<&str>)>> = installs.iter().map(needed).collect();
     for (index, files) in needs.iter().enumerate() {
         for (path, text) in files {
@@ -314,8 +279,6 @@ fn shared_files(installs: &[StagedInstall]) -> Result<(), String> {
     Ok(())
 }
 
-/// The files `install` needs, with the text it saves to each or `None` where it needs the file as
-/// it is.
 fn needed(install: &StagedInstall) -> Vec<(&PathBuf, Option<&str>)> {
     let mut files: Vec<(&PathBuf, Option<&str>)> = install
         .changed()
@@ -335,7 +298,6 @@ fn needed(install: &StagedInstall) -> Vec<(&PathBuf, Option<&str>)> {
     files
 }
 
-/// The logical files `entries` write, once each, in the order they first appear.
 fn logical_files(entries: &[NativeEntry]) -> Vec<&str> {
     let mut files: Vec<&str> = Vec::new();
     for entry in entries {

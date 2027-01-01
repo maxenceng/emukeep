@@ -1,9 +1,3 @@
-//! Eden's and Azahar's parameter packs: `key:value` fields joined by commas, as one input is
-//! written in a Qt config. A pad's pack names `engine:sdl`, the pad's `guid` and its `port`, the
-//! number among the pads that share the guid.
-
-/// The `guid` and `port` of an SDL input, or `None` for another engine's, or one with no guid. A
-/// port left out is 0, as the emulators read it.
 pub(crate) fn sdl_pad(pack: &str) -> Option<(&str, &str)> {
     let mut guid = None;
     let mut port = "0";
@@ -19,9 +13,6 @@ pub(crate) fn sdl_pad(pack: &str) -> Option<(&str, &str)> {
     guid.filter(|_| sdl).map(|guid| (guid, port))
 }
 
-/// `pack` with its `guid` and `port` the ones of `pad`, a `guid:<g>,port:<p>` text; every other
-/// field stays where it is. A pack with no port gets one at its end, unless it is 0, which a
-/// missing one means.
 pub(crate) fn with_pad(pack: &str, pad: &str) -> Option<String> {
     let value = |wanted: &str| {
         fields(pad)

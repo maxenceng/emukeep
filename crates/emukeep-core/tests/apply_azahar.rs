@@ -1,6 +1,3 @@
-//! `apply` on Azahar's fixture homes: enums by the install's version, the renamed vsync key, a
-//! game's own file, cheats, mods and textures, and what is put back when it fails.
-
 mod support;
 
 use std::fs;
@@ -18,7 +15,6 @@ fn azahar(toml: &str) -> Fixture {
     machine("azahar-native", "azahar", toml)
 }
 
-/// The fixture machine's Azahar, as the build `version` (the text its binary holds).
 fn at_version(toml: &str, version: &str) -> Fixture {
     let fixture = azahar(toml);
     fs::write(
@@ -46,7 +42,6 @@ fn a_named_layout_is_written_as_the_installs_index_and_a_variant_already_holding
 
     assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
     let text = fixture.home.read(CONFIG);
-    // `large` is 2, `xbrz` 4 and `msaa_4x` 2; Qt reads a plain number as it reads an `@Variant`.
     assert!(
         text.contains("layout_option=2\nlayout_option\\default=false\n"),
         "{text}"
@@ -150,7 +145,6 @@ fn the_newest_pre_release_read_takes_names_vsync_and_the_render_target_with_no_w
         "texture_filter=4",
         "antialiasing=2",
         "use_vsync=false",
-        // 240 lines a screen, so nine times reaches 2160.
         "resolution_factor=9",
     ] {
         assert!(text.lines().any(|l| l == line), "{line}: {text}");
@@ -295,7 +289,6 @@ fn a_value_on_the_old_vsync_name_is_refused_from_2124_rc1_and_unset_passes() {
     );
     let report = run_admitted(&set, &registry(&set), Flags::default());
     assert_eq!(report.targets[0].status, Status::Refused, "{report:?}");
-    // A pre-release is named with its minor number, though this one's tag has none.
     assert!(
         report.targets[0]
             .reason

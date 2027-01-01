@@ -1,13 +1,5 @@
-/// The calls that set or read a file's mode; only the last argument of a call is the mode.
 const MODE_CALLS: [&str; 3] = ["from_mode(", "set_mode(", ".mode("];
 
-/// Finds every call in `source` that sets or reads a file mode other than a literal without an
-/// execute bit, as `(line, call text)`.
-///
-/// A mode with an execute bit, or one that is not a literal (`from_mode(mode)`), is flagged:
-/// through the permissions API, test code makes a file executable only with `write_executable`,
-/// which writes it from a child process. Other routes (running `chmod`, copying an executable)
-/// are not seen. Reading a mode (`.mode()`, no argument) is not flagged.
 pub fn executable_modes(source: &str) -> Vec<(usize, String)> {
     let mut found = Vec::new();
     for (start, call) in MODE_CALLS
@@ -33,7 +25,6 @@ pub fn executable_modes(source: &str) -> Vec<(usize, String)> {
     found
 }
 
-/// The text up to the parenthesis that closes a call whose opening one was just consumed.
 fn call_arguments(rest: &str) -> &str {
     let mut depth = 1usize;
     for (at, c) in rest.char_indices() {
@@ -51,7 +42,6 @@ fn call_arguments(rest: &str) -> &str {
     rest
 }
 
-/// An octal literal (`0o644`, `0o000_u32`) whose bits include no execute bit.
 fn is_plain_mode(arg: &str) -> bool {
     let Some(digits) = arg.strip_prefix("0o") else {
         return false;

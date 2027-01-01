@@ -1,43 +1,32 @@
-//! Choosing the presets of a graphic pack for a render size and an aspect ratio, from its
-//! `rules.txt`. A pack offers a resolution as a preset named after its size (`1920x1080 (Full
-//! HD)`) that sets `$width` and `$height`, and some packs an aspect ratio as a category of
-//! presets that set `$aspectRatioWidth` and `$aspectRatioHeight` (`21:9`).
-
 use std::collections::BTreeMap;
 
 use super::rules::{GraphicPackPreset, GraphicPackRules};
 
-/// A render size in pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PixelSize {
     pub width: u32,
     pub height: u32,
 }
 
-/// An aspect ratio, as its two sides (`21` and `9`): `7:3` is the same ratio.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AspectRatio {
     pub width: u32,
     pub height: u32,
 }
 
-/// One preset to choose: the category it is in, and its name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PresetPick {
     pub category: String,
     pub name: String,
 }
 
-/// The presets that give a pack the size and the ratio asked for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChosenPresets {
     pub resolution: PresetPick,
-    /// The preset for the ratio, when the pack has a category of them.
     pub aspect: Option<PresetPick>,
 }
 
 impl ChosenPresets {
-    /// The picks as the presets of an `enable`: the preset to choose in each category.
     pub fn presets(&self) -> BTreeMap<String, String> {
         std::iter::once(&self.resolution)
             .chain(&self.aspect)
@@ -46,11 +35,9 @@ impl ChosenPresets {
     }
 }
 
-/// What a pack offers for a size and a ratio.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PresetChoice {
     Chosen(ChosenPresets),
-    /// The pack has no preset for the size, or it has presets for ratios and none for this one.
     NoMatch,
 }
 
@@ -61,14 +48,11 @@ fn pick(preset: &GraphicPackPreset) -> PresetPick {
     }
 }
 
-/// The number the text of a variable is, when it is one.
 fn number(text: Option<&str>) -> Option<f64> {
     text?.trim().parse().ok()
 }
 
 impl GraphicPackRules {
-    /// Whether the pack offers a resolution: a preset named after a size (`1920x1080 (Full HD)`)
-    /// that gives one.
     pub fn offers_sizes(&self) -> bool {
         self.presets().iter().any(|preset| {
             let named = preset.name.split_once('x').is_some_and(|(width, rest)| {
@@ -82,14 +66,6 @@ impl GraphicPackRules {
         })
     }
 
-    /// The presets for rendering at `size` with `ratio`. The resolution is the first preset, in
-    /// the order of the file, whose name starts with the size and whose `$width` and `$height`
-    /// are it, taken from `[Default]` where the preset sets none, as packs leave them out of the
-    /// game's own size. The name keeps out a heading such as `---- Ultra wide 21:9 ----`. The
-    /// aspect ratio is
-    /// the first preset of the category that sets `$aspectRatioWidth` and `$aspectRatioHeight`
-    /// whose two numbers are in the proportion of `ratio`; a pack with no such category has none
-    /// to choose.
     pub fn choose(&self, size: PixelSize, ratio: AspectRatio) -> PresetChoice {
         let label = format!("{}x{}", size.width, size.height);
         let resolution = self.presets().iter().find(|preset| {
@@ -299,7 +275,6 @@ mod tests {
                 ("Aspect Ratio".to_owned(), "16:10".to_owned()),
             ])
         );
-        // The same ratio written with other numbers is the same ratio.
         let PresetChoice::Chosen(wide) = choose(&pack, 1920, 1080, (32, 18)) else {
             panic!("a match");
         };

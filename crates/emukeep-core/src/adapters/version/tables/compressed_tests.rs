@@ -1,6 +1,3 @@
-//! The `[[compressed]]` rows: the versions of an emulator that read its compressed game files
-//! without them being decompressed first.
-
 use super::*;
 
 const SCHEME: VersionScheme = VersionScheme::Dotted;

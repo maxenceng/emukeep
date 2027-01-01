@@ -1,7 +1,3 @@
-//! How each emulator's install is started: an AppImage run directly, `flatpak run <app id>`, or
-//! the binary on `PATH`; a generic target starts the command its intent names. Fixture homes
-//! only: the files are empty and nothing is started.
-
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
@@ -13,7 +9,6 @@ use emukeep_core::intent::Target;
 mod support;
 use support::appimage::StandIn;
 
-/// The emulators with an AppImage, the Flatpak app id and the binaries each is installed as.
 const EMULATORS: [(&str, &str, &str, &[&str]); 8] = [
     ("cemu", "cemu", "info.cemu.Cemu", &["Cemu"]),
     ("eden", "eden", "dev.eden_emu.eden", &["eden"]),

@@ -1,12 +1,8 @@
-//! The real polkit probe, against scripts that stand in for `pkcheck`: what it is run with, and
-//! that a missing program is the error of the probe.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use emukeep_core::update::{PolkitAnswer, polkit_context};
 
-/// An executable script; commands inside it are called by absolute path.
 fn script(dir: &Path, name: &str, body: &str) -> PathBuf {
     let path = dir.join(name);
     emukeep_testkit::write_executable(&path, format!("#!/bin/sh\n{body}\n"));

@@ -1,10 +1,3 @@
-//! Switch downloads: base games, updates and DLC, told apart by their title ids.
-//!
-//! A base game goes to ES-DE's `switch` folder. An update or DLC goes to the first external content
-//! folder of Eden's `qt-config.ini`, which emukeep reads and never writes. A compressed file
-//! (`.nsz`, `.xcz`) is kept as it is when the installed Eden reads it, and decompressed with the
-//! user's `nsz` when not.
-
 mod container;
 mod content;
 mod facts;
@@ -26,20 +19,15 @@ use container::Compression;
 use library::{EXTENSIONS, Held, extension_of, scan};
 use nsz::Decompressed;
 
-/// What the user chose, and what the machine has.
 #[derive(Debug, Clone)]
 pub struct Options {
-    /// Keep every version of an update, not just the newest.
     pub keep_old_updates: bool,
-    /// The `nsz` program, or why there is none.
     pub nsz: Result<PathBuf, String>,
 }
 
-/// The importer of the `switch` system.
 pub struct SwitchImporter {
     registry: AdapterRegistry,
     options: Options,
-    /// Asked of the adapters once, when the first file needs it.
     facts: OnceCell<Facts>,
 }
 
@@ -87,8 +75,6 @@ impl Importer for SwitchImporter {
     }
 }
 
-/// The Switch files in `tree`, which is one, or a folder with them somewhere in it. A part of the
-/// folder that cannot be read is the reason, so no file in it is passed over unsaid.
 fn switch_files(tree: &Path) -> Result<Vec<PathBuf>, String> {
     if tree.is_file() {
         let is_one = extension_of(tree).is_some_and(|e| EXTENSIONS.contains(&e.as_str()));
@@ -106,19 +92,15 @@ fn switch_files(tree: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(files)
 }
 
-/// One file being imported.
 pub(super) struct Job<'a> {
     importer: &'a SwitchImporter,
     interrupted: &'a dyn Fn() -> bool,
     path: &'a Path,
 }
 
-/// Where a file goes, and what it takes to put it there.
 pub(super) struct Plan {
     folder: PathBuf,
-    /// What it is.
     content: SwitchContentType,
-    /// The installed files that placing it replaces.
     superseded: Vec<PathBuf>,
     warning: Option<String>,
 }
@@ -196,7 +178,6 @@ impl Job<'_> {
         }
     }
 
-    /// A base game: into ES-DE's `switch` folder, unless its title id is there already.
     fn plan_base(
         &self,
         name: &str,
@@ -233,7 +214,6 @@ impl Job<'_> {
         })
     }
 
-    /// Whether a compressed file stays as it is, and if not why it is decompressed.
     fn kept_compressed(
         &self,
         extension: &str,
@@ -257,7 +237,6 @@ impl Job<'_> {
         Keep::AsItIs
     }
 
-    /// Decompresses the file with `nsz`.
     fn decompressed(
         &self,
         name: &str,
@@ -291,18 +270,14 @@ impl Job<'_> {
     }
 }
 
-/// Whether the file stays compressed.
 enum Keep {
     AsItIs,
-    /// It is decompressed, because of this.
     Decompress(&'static str),
 }
 
-/// The file to place, and the name it is placed under.
 struct Prepared {
     path: PathBuf,
     name: String,
-    /// What holds `path`, when `nsz` made it.
     _scratch: Option<tempfile::TempDir>,
 }
 
@@ -316,7 +291,6 @@ impl Prepared {
     }
 }
 
-/// What says a base game with no title id is in `folder` already: a file of its name and size.
 fn already_by_name(folder: &Path, file: &Prepared) -> Result<Option<String>, String> {
     let size = std::fs::metadata(&file.path)
         .map_err(|err| format!("{} cannot be read: {err}", file.path.display()))?

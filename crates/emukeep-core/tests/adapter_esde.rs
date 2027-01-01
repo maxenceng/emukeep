@@ -1,5 +1,3 @@
-//! The ES-DE adapter on fixture homes: what it detects and where it places content files.
-
 mod support;
 
 use std::fs;
@@ -14,7 +12,6 @@ fn adapter(home: &Home) -> EsDeAdapter {
     EsDeAdapter::new("esde", Host::at(home.path()))
 }
 
-/// A `files/` dir holding `name` with `text`.
 fn files(name: &str, text: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = dir.path().join(name);

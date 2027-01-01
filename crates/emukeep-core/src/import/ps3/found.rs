@@ -1,26 +1,16 @@
-//! What a tree holds, as the PS3 importer sees it: packages, licences, games laid out as on the
-//! drive (`PARAM.SFO` and `USRDIR/`), disc folders (`PS3_GAME/PARAM.SFO`), disc images and their
-//! disc keys. A game folder is one thing: nothing inside it is looked at on its own.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The lowercase extension of `path`, when it has one.
 pub(super) fn extension_of(path: &Path) -> Option<String> {
     path.extension()
         .map(|extension| extension.to_string_lossy().to_lowercase())
 }
 
-/// What is in a tree.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Contents {
     pub packages: Vec<PathBuf>,
-    /// The `.rap` files: given to RPCS3 with the packages, or copied on their own when there is
-    /// none.
     pub licences: Vec<PathBuf>,
-    /// The `.edat` files, given to RPCS3 with the packages.
     pub edats: Vec<PathBuf>,
-    /// Games laid out as on the drive, installed by moving them into `dev_hdd0/game`.
     pub drive_games: Vec<PathBuf>,
     pub disc_folders: Vec<PathBuf>,
     pub images: Vec<PathBuf>,
@@ -28,30 +18,23 @@ pub(super) struct Contents {
 }
 
 impl Contents {
-    /// How many games the tree holds, which says whether one may take the tree's own name: each
-    /// package, game folder and image counts, licences and keys do not.
     pub(super) fn games(&self) -> usize {
         self.packages.len() + self.drive_games.len() + self.disc_folders.len() + self.images.len()
     }
 
-    /// Whether nothing at all was found.
     pub(super) fn is_empty(&self) -> bool {
         self.games() == 0 && self.licences.is_empty() && self.keys.is_empty()
     }
 }
 
-/// Whether `folder` is a disc folder: it holds `PS3_GAME/PARAM.SFO`.
 pub(super) fn is_disc_folder(folder: &Path) -> bool {
     folder.join("PS3_GAME/PARAM.SFO").is_file()
 }
 
-/// Whether `folder` is a game laid out as on the drive: `PARAM.SFO` beside `USRDIR/`.
 pub(super) fn is_drive_game(folder: &Path) -> bool {
     folder.join("PARAM.SFO").is_file() && folder.join("USRDIR").is_dir()
 }
 
-/// What `tree` holds. A folder that cannot be read is the reason, so nothing in it is passed over
-/// unsaid.
 pub(super) fn contents(tree: &Path) -> Result<Contents, String> {
     let mut found = Contents::default();
     if tree.is_file() {

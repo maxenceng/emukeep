@@ -1,14 +1,8 @@
-//! A system's `gamelist.xml` as a merge edits it.
-
 use std::collections::BTreeSet;
 
 use super::name::without_disc_tag;
 use crate::adapters::Gamelist;
 
-/// The list after a set's discs `moved` went into `Game.m3u/`: the first disc's game, when it
-/// moved and the list has no game for the folder yet, is the folder's (its path `./Game.m3u`, its
-/// name without the disc tag, every other field as it was); the games of the other moved files
-/// go. `None` when the list needs no edit.
 pub(super) fn merged(
     text: &str,
     folder_game: &str,
@@ -46,8 +40,6 @@ pub(super) fn merged(
     Ok(Some(list.text().to_owned()))
 }
 
-/// The list after the game of the folder `Game.m3u` is the game of `first` again, a disc file:
-/// its path is `./first`. `None` when the list has no game for the folder.
 pub(super) fn split(text: &str, folder_game: &str, first: &str) -> Result<Option<String>, String> {
     let mut list = Gamelist::parse(text).map_err(|err| err.to_string())?;
     let games = list.games().map_err(|err| err.to_string())?;

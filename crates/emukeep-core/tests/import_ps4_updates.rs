@@ -1,6 +1,3 @@
-//! Updates and DLC: an update goes beside its game as `<TITLE_ID>-UPDATE`, the newer replacing the
-//! older (which goes to the Trash), and DLC goes to the addon dir as `<TITLE_ID>/<label>`.
-
 mod support;
 
 use std::fs;

@@ -1,12 +1,3 @@
-//! Finding Azahar's installs and, for each, where its files are.
-//!
-//! Azahar keeps its config in `$XDG_CONFIG_HOME/azahar-emu`, else `~/.config/azahar-emu`, and
-//! everything else (cheats, mods, textures, the NAND and the SD card) in
-//! `$XDG_DATA_HOME/azahar-emu`, else `~/.local/share/azahar-emu` (`FileUtil::GetUserDirectory`
-//! and `FileUtil::SetUserPath` in `common/file_util.cpp`); the Flatpak has its own under
-//! `~/.var/app`. Portable mode (a `user` folder in the working directory) is not followed, and
-//! neither are the Citra and Lime3DS folders.
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -20,36 +11,26 @@ use crate::adapters::{
     appimage, flatpak, metainfo,
 };
 
-/// Azahar's app id: the Flatpak's, and what its metainfo file is named after.
 pub(super) const FLATPAK_ID: &str = "org.azahar_emu.Azahar";
 
-/// The binary, which is what a native install and an AppImage hold.
 pub(super) const BINARY: &str = "azahar";
 
-/// The logical file of the main config.
 pub(super) const CONFIG: &str = super::CONFIG;
 
-/// The binary inside an AppImage, which holds the build's text. An AppImage carries no metainfo.
 const APPIMAGE_BINARY: &str = "usr/bin/azahar";
 
-/// Where an install is, which says where its version is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Origin {
     AppImage(PathBuf),
-    /// The `files` dir of the app's active deployment: its `/app`.
     Flatpak(PathBuf),
-    /// The binary as found on `PATH`.
     Native(PathBuf),
 }
 
-/// An install as far as it can be told without reading its version, which for an AppImage means
-/// running its runtime.
 #[derive(Debug, Clone)]
 pub(super) struct Location {
     pub origin: Origin,
     config_root: PathBuf,
     data_folder: PathBuf,
-    /// Where the app is deployed, for a Flatpak.
     deployment: Option<Deployment>,
 }
 
@@ -103,8 +84,6 @@ impl Located for Location {
 }
 
 impl Location {
-    /// What the install ships that SDL can be loaded from: a Flatpak's `/app`. An AppImage is not
-    /// unpacked, and a native install's libraries are the system's.
     pub fn shipped(&self) -> Shipped {
         match &self.origin {
             Origin::Flatpak(files) => Shipped::Flatpak {
@@ -123,7 +102,6 @@ impl Location {
         }
     }
 
-    /// The install, with its version read: for an AppImage that runs its own runtime.
     pub fn install(&self, runtime: &dyn AppImageRuntime) -> Install {
         Install {
             kind: self.kind(),
@@ -133,12 +111,10 @@ impl Location {
         }
     }
 
-    /// The folder Azahar keeps everything but its config in.
     pub fn data_folder(&self) -> &Path {
         &self.data_folder
     }
 
-    /// How the install is started: the AppImage itself, `flatpak run`, or the binary on `PATH`.
     pub fn start(&self) -> Option<StartCommand> {
         Some(match &self.origin {
             Origin::AppImage(image) => StartCommand::program(image),
@@ -147,34 +123,26 @@ impl Location {
         })
     }
 
-    /// The settings file every install has, by its logical name.
     pub fn settings(&self) -> (&'static str, PathBuf) {
         (CONFIG, self.config())
     }
 
-    /// The files of the install: `qt-config.ini` is the only one Azahar has.
     pub fn files(&self) -> BTreeMap<String, PathBuf> {
         BTreeMap::from([(CONFIG.to_owned(), self.config())])
     }
 
-    /// The `qt-config.ini` emukeep writes.
     pub fn config(&self) -> PathBuf {
         self.config_root.join(CONFIG)
     }
 
-    /// Where Azahar reads a game's own settings from: `custom/<TITLEID>.ini` of the config
-    /// folder.
     pub fn game_file(&self, id: &str) -> PathBuf {
         self.config_root.join("custom").join(format!("{id}.ini"))
     }
 
-    /// Where Azahar reads a game's cheats from: `cheats/<TITLEID>.txt` of the data folder.
     pub fn cheats(&self, id: &str) -> PathBuf {
         self.data_folder.join("cheats").join(format!("{id}.txt"))
     }
 
-    /// The folder Azahar reads a game's mods or textures from: `load/<kind>/<TITLEID>` of the data
-    /// folder.
     pub fn load_folder(&self, kind: &str, id: &str) -> PathBuf {
         self.data_folder.join("load").join(kind).join(id)
     }
@@ -184,12 +152,10 @@ impl Location {
     }
 }
 
-/// The newest release the Azahar metainfo in `dir` lists.
 fn newest_in(dir: &Path) -> Option<Version> {
     metainfo::newest_for_app(dir, FLATPAK_ID, VersionScheme::DottedPre)
 }
 
-/// The version of what `origin` is: the same for an install of the user's and a build to probe.
 fn version_of(origin: &Origin, runtime: &dyn AppImageRuntime) -> Option<Version> {
     match origin {
         Origin::AppImage(image) => {
@@ -199,7 +165,6 @@ fn version_of(origin: &Origin, runtime: &dyn AppImageRuntime) -> Option<Version>
         Origin::Flatpak(files) => newest_in(&files.join("share/metainfo"))
             .or_else(|| binary::version_of(&files.join("bin").join(BINARY))),
         Origin::Native(binary) => {
-            // The metainfo is where a package puts it, beside `bin`, wherever a link goes.
             let packaged = binary
                 .parent()
                 .and_then(Path::parent)
@@ -209,8 +174,6 @@ fn version_of(origin: &Origin, runtime: &dyn AppImageRuntime) -> Option<Version>
     }
 }
 
-/// The build at `path`: an AppImage, a Flatpak app folder, or an unpacked folder holding the
-/// executable, with its version read as an install's is.
 pub(super) fn read_build(
     path: &Path,
     runtime: &dyn AppImageRuntime,

@@ -1,12 +1,3 @@
-//! `intent` reaches the adapters only through the `TargetCatalog` port it declares: no file under
-//! `src/intent/` names the `adapters` module. `doctor` reads every context and none reads it. The
-//! layout vocabulary names no context, `apply` and the adapters name no `controllers` type, and
-//! `controllers` names no `intent` one. `display` names only `intent`, and `apply`, `doctor` and
-//! the adapters are handed what it matched as a value, so they name none of its detection. `launch`
-//! names no other context at all: the CLI hands it each step's result as a value, and no context
-//! names `launch`. `import` names only `intent` and the adapters, and only `doctor` names `import`.
-//! The shared files directly under `src/` name no context.
-
 use std::fs;
 use std::path::Path;
 
@@ -21,7 +12,6 @@ fn rust_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
     }
 }
 
-/// The files under `src/<context>` that name `module::`.
 fn naming(context: &str, module: &str) -> Vec<std::path::PathBuf> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("src")
@@ -49,7 +39,6 @@ fn intent_does_not_depend_on_adapters() {
     );
 }
 
-/// Every context in `src/` but `except`, so a context added later is covered without listing it.
 fn contexts_but(except: &str) -> Vec<String> {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let contexts: Vec<String> = fs::read_dir(&src)
@@ -74,7 +63,6 @@ fn no_context_depends_on_doctor() {
     }
 }
 
-/// `unsafe` is denied by the workspace lints, and allowed in one module: the SDL3 FFI.
 #[test]
 fn only_the_sdl3_ffi_is_allowed_unsafe() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -108,7 +96,6 @@ fn only_the_sdl3_ffi_is_allowed_unsafe() {
     );
 }
 
-/// Whether SDL3 loads reaches `doctor` as a value the CLI hands in.
 #[test]
 fn doctor_does_not_depend_on_controllers() {
     let offenders = naming("doctor", "controllers");
@@ -118,7 +105,6 @@ fn doctor_does_not_depend_on_controllers() {
     );
 }
 
-/// `controllers` reads an install's SDL source from the adapters, never the other way round.
 #[test]
 fn adapters_do_not_depend_on_controllers() {
     let offenders = naming("adapters", "controllers");
@@ -128,7 +114,6 @@ fn adapters_do_not_depend_on_controllers() {
     );
 }
 
-/// The layout vocabulary is shared by every context and owned by none: it names none of them.
 #[test]
 fn the_layout_vocabulary_depends_on_no_context() {
     for context in ["intent", "controllers", "adapters", "apply", "doctor"] {
@@ -140,9 +125,6 @@ fn the_layout_vocabulary_depends_on_no_context() {
     }
 }
 
-/// The shared modules that are one file under `src/` (`notify`, `systemd`, `civil`, `x11`,
-/// `procs` and the JSON helpers) name no context, so every context may use them. The layout
-/// vocabulary is shared too, and is the one folder they may name.
 #[test]
 fn the_shared_files_depend_on_no_context() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -168,7 +150,6 @@ fn the_shared_files_depend_on_no_context() {
     }
 }
 
-/// `apply` gets the layouts of the pads through the `Layouts` port the CLI implements.
 #[test]
 fn apply_does_not_depend_on_controllers() {
     let offenders = naming("apply", "controllers");
@@ -178,7 +159,6 @@ fn apply_does_not_depend_on_controllers() {
     );
 }
 
-/// `controllers` is handed the intent's layouts as the shared vocabulary, never the intent itself.
 #[test]
 fn controllers_do_not_depend_on_intent() {
     let offenders = naming("controllers", "intent");
@@ -188,7 +168,6 @@ fn controllers_do_not_depend_on_intent() {
     );
 }
 
-/// `display` reads the machine and matches profiles from the intent alone.
 #[test]
 fn display_depends_on_intent_only() {
     for module in ["adapters", "apply", "controllers", "doctor"] {
@@ -200,11 +179,8 @@ fn display_depends_on_intent_only() {
     }
 }
 
-/// The CLI detects the display and hands the matched profile on: no context it reaches names the
-/// detection, its sources or the system readers.
 #[test]
 fn apply_doctor_and_the_adapters_name_no_detection() {
-    // `detect` alone is a common word (the adapters detect installs), so it counts as a path.
     const DETECTION: [&str; 4] = ["Detection", "Sources", "SystemX11", "SystemHyprland"];
     for context in ["apply", "doctor", "adapters"] {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -228,7 +204,6 @@ fn apply_doctor_and_the_adapters_name_no_detection() {
     }
 }
 
-/// `launch` reads no other context: the composition root answers each of its steps.
 #[test]
 fn launch_names_no_other_context() {
     for module in contexts_but("launch") {
@@ -240,7 +215,6 @@ fn launch_names_no_other_context() {
     }
 }
 
-/// Nothing but the CLI starts an emulator: no other context names `launch`.
 #[test]
 fn no_context_names_launch() {
     for context in contexts_but("launch") {
@@ -252,9 +226,6 @@ fn no_context_names_launch() {
     }
 }
 
-/// `update` reads the intent's channel settings and the adapters' builds, recipes and staging, and
-/// nothing else: the verdict of another context reaches it as a value the CLI hands in. The layout
-/// vocabulary is shared, and `x11`, `procs`, `notify`, `systemd` and `civil` belong to no context.
 #[test]
 fn update_depends_on_intent_and_adapters_only() {
     for module in contexts_but("update") {
@@ -269,7 +240,6 @@ fn update_depends_on_intent_and_adapters_only() {
     }
 }
 
-/// Only `doctor` reads `update` (what its machine offers), and the CLI composes the rest.
 #[test]
 fn no_context_but_doctor_names_update() {
     for context in contexts_but("update") {
@@ -284,7 +254,6 @@ fn no_context_but_doctor_names_update() {
     }
 }
 
-/// `import` (`merge-discs`) reads the intent and the adapters only; the CLI hands it what runs.
 #[test]
 fn import_depends_on_intent_and_adapters_only() {
     for module in contexts_but("import") {
@@ -299,7 +268,6 @@ fn import_depends_on_intent_and_adapters_only() {
     }
 }
 
-/// Only `doctor` reads `import` (each ES-DE system's verdict), and the CLI composes the rest.
 #[test]
 fn no_context_but_doctor_names_import() {
     for context in contexts_but("import") {

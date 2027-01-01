@@ -1,7 +1,5 @@
 use super::*;
 
-/// A zip with `entries`, written by hand: each is stored (method 0) or holds `deflated` bytes
-/// that are the entry compressed (method 8) for a fixed text.
 struct Entry {
     name: &'static str,
     method: u16,
@@ -16,19 +14,17 @@ fn archive(entries: &[Entry], comment: &[u8]) -> Vec<u8> {
         let offset = u32::try_from(out.len()).expect("small");
         let name = entry.name.as_bytes();
         let compressed = u32::try_from(entry.data.len()).expect("small");
-        // Local file header.
         out.extend(b"PK\x03\x04");
         out.extend([20, 0, 0, 0]);
         out.extend(entry.method.to_le_bytes());
-        out.extend([0; 4]); // time, date
-        out.extend([0; 4]); // crc (not checked)
+        out.extend([0; 4]);
+        out.extend([0; 4]);
         out.extend(compressed.to_le_bytes());
         out.extend(entry.size.to_le_bytes());
         out.extend(u16::try_from(name.len()).expect("small").to_le_bytes());
         out.extend([0, 0]);
         out.extend(name);
         out.extend(&entry.data);
-        // Central directory header.
         central.extend(b"PK\x01\x02");
         central.extend([20, 0, 20, 0, 0, 0]);
         central.extend(entry.method.to_le_bytes());
@@ -37,7 +33,7 @@ fn archive(entries: &[Entry], comment: &[u8]) -> Vec<u8> {
         central.extend(compressed.to_le_bytes());
         central.extend(entry.size.to_le_bytes());
         central.extend(u16::try_from(name.len()).expect("small").to_le_bytes());
-        central.extend([0; 12]); // extra, comment, disk, internal and external attributes
+        central.extend([0; 12]);
         central.extend(offset.to_le_bytes());
         central.extend(name);
     }
@@ -135,7 +131,6 @@ fn an_entry_whose_size_lies_is_refused_not_trusted() {
     let zip = Zip::open(archive(&[liar], b"")).expect("a zip");
     assert!(zip.read("a").is_err());
 
-    // A directory that points past the end of the file.
     let mut broken = archive(&[stored("a", "x")], b"");
     let at = broken.len() - 22 + 16;
     broken[at..at + 4].copy_from_slice(&u32::MAX.to_le_bytes());

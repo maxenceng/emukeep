@@ -1,6 +1,3 @@
-//! Staging the games of a target: each game's own settings file and the content placed for it,
-//! judged together as one run.
-
 use super::Change;
 use super::stage::{Expected, Reopen, describe};
 
@@ -9,21 +6,13 @@ use std::path::PathBuf;
 use crate::adapters::{Adapter, GameFiles, Install, OpenFile, Run, stage_game};
 use crate::intent::{Content, ContentRef, Intent, NativeEntry, Scope};
 
-/// The games of a target staged in one install.
 pub(super) struct StagedGames {
     pub games: Vec<(String, GameFiles)>,
-    /// What each game's settings file must read back as.
     pub expected: Vec<Expected>,
-    /// The content each game gained.
     pub content: Vec<Change>,
-    /// What the games' content found and the run goes on despite.
     pub warnings: Vec<String>,
 }
 
-/// The games of `name` staged in `install`, by native id in the order the intent first names
-/// them, and what their settings files must read back as. `own` is what was staged of the
-/// target's own files, which a game's rule may read. The reason, when the adapter refuses a
-/// game or the run as a whole.
 pub(super) fn stage(
     adapter: &dyn Adapter,
     intent: &Intent,
@@ -44,7 +33,6 @@ pub(super) fn stage(
                 e.target == name && matches!(&e.scope, Scope::Game { id: game, .. } if *game == id)
             })
             .collect();
-        // The one staging `check-update` takes too.
         let game = stage_game(adapter, install, &id, &entries, global)?;
         let names: Vec<String> = game.files.iter().map(|(name, _)| name.clone()).collect();
         let entries: Vec<NativeEntry> = game.written.into_iter().map(|w| w.entry).collect();
@@ -63,7 +51,6 @@ pub(super) fn stage(
                 .map_err(describe)?;
             gains.extend(gained(&id, content, &before, &snapshot(&files)));
         }
-        // Placing may change a file that enabling then brings back to what the disk holds.
         let saved = snapshot(&files);
         changes.extend(
             gains
@@ -119,7 +106,6 @@ pub(super) fn stage(
     })
 }
 
-/// The native ids of the games `name` has entries or content for, once each, in order.
 fn game_ids(intent: &Intent, name: &str) -> Vec<String> {
     let scopes = intent
         .entries()
@@ -144,8 +130,6 @@ fn game_ids(intent: &Intent, name: &str) -> Vec<String> {
     ids
 }
 
-/// The content of game `id`, a file to place before any name to turn on, so that a name may be
-/// in a file placed in the same run: enabling sees what was staged before it and nothing later.
 fn contents<'a>(intent: &'a Intent, name: &str, id: &str) -> Vec<&'a Content> {
     let own: Vec<&ContentRef> = intent
         .content()
@@ -164,8 +148,6 @@ fn contents<'a>(intent: &'a Intent, name: &str, id: &str) -> Vec<&'a Content> {
         .collect()
 }
 
-/// What a game's files will hold: each file that is saved with its text, and each folder
-/// placed, which has no text.
 fn snapshot(files: &GameFiles) -> Vec<(PathBuf, String)> {
     files
         .changed()
@@ -179,14 +161,11 @@ fn snapshot(files: &GameFiles) -> Vec<(PathBuf, String)> {
         .collect()
 }
 
-/// A change one content made, and the files and folders it made it in.
 struct Gain {
     change: Change,
     paths: Vec<PathBuf>,
 }
 
-/// What staging `content` added to a game's files: each file placed that is new or differs, or the
-/// name turned on when the settings changed.
 fn gained(
     id: &str,
     content: &Content,

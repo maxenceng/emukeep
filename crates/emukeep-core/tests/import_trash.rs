@@ -1,7 +1,3 @@
-//! The freedesktop Trash, written by emukeep itself: a file on the home trash's filesystem goes
-//! there, one on another mount goes to that mount's `.Trash-<uid>`, and one that neither can take
-//! stays where it is. Two filesystems are faked by a function that says which device a path is on.
-
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
@@ -10,7 +6,6 @@ use std::time::{Duration, SystemTime};
 use emukeep_core::import::trash::Trash;
 
 const UID: u32 = 1000;
-/// 2026-12-24T10:00:00 UTC.
 const DELETED: u64 = 1_798_106_400;
 
 struct Rig {
@@ -39,7 +34,6 @@ impl Rig {
         self.path("home/.local/share/Trash")
     }
 
-    /// Everything under `mnt/disk` is on the second device, the rest on the first.
     fn trashing(&self, path: &Path) -> Result<PathBuf, String> {
         let mount = fs::canonicalize(self.path("mnt/disk")).expect("mount point");
         let device = |path: &Path| Some(if path.starts_with(&mount) { 2 } else { 1 });

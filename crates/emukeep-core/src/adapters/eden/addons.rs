@@ -1,22 +1,3 @@
-//! Eden's list of disabled add-ons: `[DisabledAddOns]` of `qt-config.ini`, a Qt array of games
-//! (`Config::SaveDisabledAddOnValues`), each with the title id in decimal and an array of the
-//! names of its mods that are off:
-//!
-//! ```text
-//! [DisabledAddOns]
-//! size=1
-//! 1\title_id\default=false
-//! 1\title_id=72057594037993472
-//! 1\disabled\size=2
-//! 1\disabled\1\d\default=false
-//! 1\disabled\1\d=First
-//! 1\disabled\2\d\default=false
-//! 1\disabled\2\d=Second
-//! ```
-//!
-//! Eden loads every mod of a game unless it is on its list, so enabling a mod is taking its name
-//! off. Arrays count from 1 and the indexes of what stays are made consecutive again.
-
 use crate::adapters::codec::{self, Codec, CodecError, Format};
 use crate::intent::{NativeKey, Value};
 
@@ -35,7 +16,6 @@ fn text_of(value: Value) -> String {
     }
 }
 
-/// The names `title_id`'s entry lists as off, and the entry's index, when `text` has one.
 fn listed(file: &dyn Codec, title_id: u64) -> Result<Option<(i64, Vec<String>)>, CodecError> {
     let Some(Value::Integer(games)) = file.get(&key("size"))? else {
         return Ok(None);
@@ -59,8 +39,6 @@ fn listed(file: &dyn Codec, title_id: u64) -> Result<Option<(i64, Vec<String>)>,
     Ok(None)
 }
 
-/// `text` with `name` taken off the game's list, and the rest of the list and of the file as it
-/// was. A name that is not on the list, and a game that has none, leave the text as it is.
 pub(super) fn enable(text: &str, title_id: u64, name: &str) -> Result<String, CodecError> {
     let file = codec::open(Format::QtIni, super::CONFIG, text)?;
     let Some((game, names)) = listed(file.as_ref(), title_id)? else {
@@ -73,8 +51,6 @@ pub(super) fn enable(text: &str, title_id: u64, name: &str) -> Result<String, Co
     Ok(renumbered(text, game, &keep))
 }
 
-/// `text` where game `game`'s disabled names are the ones at `keep` (0-based), in order, with
-/// their lines kept as they were and numbered from 1.
 fn renumbered(text: &str, game: i64, keep: &[usize]) -> String {
     let prefix = format!("{game}\\disabled\\");
     let mut out = String::new();
@@ -104,7 +80,6 @@ fn renumbered(text: &str, game: i64, keep: &[usize]) -> String {
             out.push_str(&format!("{prefix}size={}{eol}", keep.len()));
             continue;
         }
-        // `<index>\d` or `<index>\d\default`: its index, one-based, as the list had it.
         let Some((index, tail)) = rest.split_once('\\') else {
             out.push_str(line);
             continue;
@@ -123,7 +98,6 @@ fn renumbered(text: &str, game: i64, keep: &[usize]) -> String {
 mod tests {
     use super::*;
 
-    /// Whether `name` is on the list of disabled add-ons `text` has for `title_id`.
     fn is_disabled(text: &str, title_id: u64, name: &str) -> Result<bool, CodecError> {
         let file = codec::open(Format::QtIni, crate::adapters::eden::CONFIG, text)?;
         Ok(listed(file.as_ref(), title_id)?

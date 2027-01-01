@@ -1,6 +1,3 @@
-//! Azahar's tables: each enum's names, the renamed vsync key and the dropped one, with a version
-//! on both sides of every boundary.
-
 use super::*;
 use crate::adapters::version::{Lookup, Version};
 use crate::intent::{NativeKey, Value};
@@ -201,7 +198,6 @@ fn an_azahar_pre_release_is_written_back_as_its_tag_is() {
     ] {
         assert_eq!(azahar().unwrap().scheme().format(&version(text)), text);
     }
-    // The tags up to 2124 have no minor number, which a pre-release is always written with.
     assert_eq!(
         azahar().unwrap().scheme().format(&version("2124-rc1")),
         "2124.0-rc1"

@@ -1,14 +1,3 @@
-//! Reading a file inside an AppImage without starting what it holds.
-//!
-//! An AppImage is a runtime with a squashfs image appended, and the runtime itself answers
-//! `--appimage-extract [pattern]`: it unpacks the matching files into `squashfs-root` under the
-//! current folder and exits, whatever the app inside is. Every AppImage emulator needs this (its
-//! version is in the metainfo it carries, and what it ships is in its files), so it lives here and
-//! not in an adapter. A squashfs reader would be a heavy dependency, and asking the emulator's
-//! own binary for its version would start the emulator.
-//!
-//! The runtime is a seam, [`AppImageRuntime`], so no test needs a real AppImage.
-
 use std::ffi::OsStr;
 use std::fmt;
 use std::fs;
@@ -19,21 +8,14 @@ use std::time::Duration;
 
 use crate::capped;
 
-/// The folder the runtime unpacks into, under the folder it runs in.
 const EXTRACTED: &str = "squashfs-root";
 
-/// How long an image may take to unpack: far past what a large one needs off a slow SD card, so it
-/// only ends an image that will never answer.
 const EXTRACT_WAIT: Duration = Duration::from_secs(600);
 
-/// What unpacks an AppImage's files. A seam, so no test depends on a real AppImage.
 pub trait AppImageRuntime: Send + Sync + fmt::Debug {
-    /// Unpacks the files of `image` that match `pattern` into `EXTRACTED` under `into`, keeping
-    /// their paths in the image. Files that match nothing are not an error.
     fn extract(&self, image: &Path, pattern: &str, into: &Path) -> io::Result<()>;
 }
 
-/// The AppImage's own runtime: the file itself, run with `--appimage-extract`.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RunsImage;
 
@@ -43,7 +25,6 @@ impl AppImageRuntime for RunsImage {
     }
 }
 
-/// [`RunsImage`]'s extraction, the image killed once `limit` is over.
 fn extract_within(image: &Path, pattern: &str, into: &Path, limit: Duration) -> io::Result<()> {
     let status = capped::output(
         Command::new(image)
@@ -73,9 +54,6 @@ fn extract_within(image: &Path, pattern: &str, into: &Path, limit: Duration) -> 
     }
 }
 
-/// A runtime that remembers what it unpacked, so an image read again for the same files (each
-/// adapter, `apply` and `launch` all read an install's version) is unpacked once: unpacking runs
-/// the image, which takes tens of milliseconds a time.
 #[derive(Debug)]
 pub struct RemembersImages {
     runtime: std::sync::Arc<dyn AppImageRuntime>,
@@ -83,7 +61,6 @@ pub struct RemembersImages {
 }
 
 impl RemembersImages {
-    /// Remembers what `runtime` unpacks.
     pub fn over(runtime: std::sync::Arc<dyn AppImageRuntime>) -> Self {
         Self {
             runtime,
@@ -109,7 +86,6 @@ impl AppImageRuntime for RemembersImages {
     }
 }
 
-/// Copies the files under `from` to `to`, keeping their paths.
 fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
     fs::create_dir_all(to)?;
     for entry in fs::read_dir(from)? {
@@ -124,20 +100,17 @@ fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// Files unpacked from an AppImage, in a scratch folder that is removed when this is dropped.
 #[derive(Debug)]
 pub struct Extracted {
     scratch: tempfile::TempDir,
 }
 
 impl Extracted {
-    /// The root of the image's files: `usr/bin/app` of the image is `root()/usr/bin/app`.
     pub fn root(&self) -> PathBuf {
         self.scratch.path().join(EXTRACTED)
     }
 }
 
-/// Unpacks the files of `image` that match `pattern` into a new scratch folder.
 pub fn extract(
     runtime: &dyn AppImageRuntime,
     image: &Path,
@@ -145,13 +118,10 @@ pub fn extract(
 ) -> io::Result<Extracted> {
     let scratch = tempfile::tempdir()?;
     runtime.extract(image, pattern, scratch.path())?;
-    // The runtime makes the folder only when something matched.
     fs::create_dir_all(scratch.path().join(EXTRACTED))?;
     Ok(Extracted { scratch })
 }
 
-/// The AppImages of an app in `dir`: files called `<prefix>*.AppImage`, in any case, in name
-/// order. A folder, a `.zsync` beside an image and a file of another name are not one.
 pub(super) fn named(dir: &Path, prefix: &str) -> Vec<PathBuf> {
     let Ok(entries) = fs::read_dir(dir) else {
         return Vec::new();

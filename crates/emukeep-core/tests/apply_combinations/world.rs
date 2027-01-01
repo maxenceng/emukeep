@@ -1,6 +1,3 @@
-//! One fixture home a target's combinations are applied to, restored between them, with the intent
-//! dir outside it. Nothing here asks the machine for its programs, pads or processes.
-
 use std::fs;
 
 use emukeep_core::adapters::{AdapterRegistry, Host};
@@ -15,7 +12,6 @@ use crate::support::contract::FakeProcesses;
 use crate::support::homes::Home;
 use crate::support::layouts::Pads;
 
-/// How an apply ended: its status, or why nothing was written.
 #[derive(Debug, Clone)]
 pub enum Ended {
     Written,
@@ -27,10 +23,8 @@ pub struct World<'a> {
     pub target: &'a Target,
     home: Home,
     intent: tempfile::TempDir,
-    /// The home as it is before any apply.
     pub original: Snapshot,
     now: Snapshot,
-    /// The intent files as last written.
     written: Vec<(String, String)>,
     pub applies: usize,
 }
@@ -56,14 +50,12 @@ impl<'a> World<'a> {
         world
     }
 
-    /// A file of the intent's `files/`, besides the table's.
     pub fn put_files(&self, name: &str, text: &str) {
         let path = self.intent.path().join("files").join(name);
         fs::create_dir_all(path.parent().expect("a parent")).expect("create files/");
         fs::write(path, text).expect("write a file of files/");
     }
 
-    /// Puts the home back to `wanted`.
     pub fn restore(&mut self, wanted: &Snapshot) {
         state::restore(self.home.path(), &self.now, wanted);
         self.now.clone_from(wanted);
@@ -99,7 +91,6 @@ impl<'a> World<'a> {
         self.written = files;
     }
 
-    /// `apply` of the intent of `set` and `more` with `pads` pads connected, on the home as it is.
     pub fn apply(&mut self, set: Set, pads: usize, more: &[Line]) -> Ended {
         self.write_intent(set, more);
         self.applies += 1;
@@ -134,7 +125,6 @@ impl<'a> World<'a> {
         );
         self.now = state::snapshot(self.home.path(), &self.now);
         match report.targets.first() {
-            // A frontend the intent says nothing of is no target of it.
             None => Ended::Unchanged,
             Some(outcome) => match outcome.status {
                 Status::Written => Ended::Written,
@@ -145,7 +135,6 @@ impl<'a> World<'a> {
     }
 }
 
-/// The `default` display profile of `intent`, as matched.
 pub fn matched(intent: &Intent) -> Option<Matched> {
     let profile = intent
         .profiles()

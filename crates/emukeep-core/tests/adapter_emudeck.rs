@@ -1,6 +1,3 @@
-//! The EmuDeck adapter on fixture homes: what it detects, its AutoMap state by EmuDeck's own
-//! launcher rules, and the copies it asks to be written with a mirrored key.
-
 mod support;
 
 use std::fs;

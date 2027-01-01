@@ -1,17 +1,3 @@
-//! Cemu's game profiles for `prune`.
-//!
-//! Cemu reads one file for a game: its own `gameProfiles/<title id>.ini` when there is one, and
-//! only otherwise the one it ships (`gameProfiles/default/<title id>.ini`); the two are never
-//! merged (`GameProfile::Load`, the same at v2.0-94, v2.6 and master). A key a game's file lacks
-//! therefore reads as the built-in value `GameProfile::ResetOptional` and `ActiveSettings` give
-//! it, which is no layer's but the source's: the shipped profile is not under the game's file.
-//! Only `graphics_api` is read from below, `settings.xml`'s `<Graphic><api>`. Deleting a game's
-//! file makes Cemu read the shipped profile, so a file with nothing left in it stays when Cemu
-//! ships one, or when it cannot be told.
-//!
-//! A controller profile named by `controllerN` is read from `controllerProfiles/<name>.xml`, or the
-//! `.txt` it migrates from (`InputManager::load`), and one that is not there is skipped.
-
 use std::path::Path;
 
 use super::{AdapterError, CONFIG, CemuAdapter, GAME_FILE, Install};
@@ -22,19 +8,13 @@ use crate::adapters::{
 };
 use crate::intent::{NativeKey, Value};
 
-/// What a key of a game profile reads as when the file lacks it.
 enum Builtin {
     Bool(bool),
     Int(i64),
-    /// An enum read by name or by number, in any case: its names, and the one that is the default.
     Choice(&'static [&'static str], usize),
-    /// Whatever `settings.xml` holds.
     Global,
 }
 
-/// The keys of a game profile that have a value Cemu reads without them, by section and name.
-/// `precompiledShaders` is not here: Cemu parses it and then ignores it
-/// (`ActiveSettings::GetPrecompiledShadersOption`).
 const BUILTIN: [(&str, &str, Builtin); 7] = [
     ("General", "loadSharedLibraries", Builtin::Bool(true)),
     ("General", "startWithPadView", Builtin::Bool(false)),
@@ -115,7 +95,6 @@ impl CemuAdapter {
     }
 }
 
-/// The graphics API `settings.xml` holds, when it does.
 fn global_api(target: &str, path: &Path) -> Result<Option<Value>, AdapterError> {
     let Some(text) = text_if_there(target, CONFIG, path)? else {
         return Ok(None);
@@ -148,7 +127,6 @@ fn keys_of(
         };
         if section.eq_ignore_ascii_case("Controller") && is_controller(&held.key) {
             let name = text_of(&value);
-            // An empty name asks for no profile.
             if name.is_empty() {
                 continue;
             }
@@ -189,8 +167,6 @@ fn is_controller(key: &str) -> bool {
         && matches!(key.as_bytes()[10], b'1'..=b'8')
 }
 
-/// Whether Cemu finds the controller profile `name`: it forces the `.xml` extension, which
-/// replaces one the name has, and migrates a `.txt` beside it.
 fn has_profile(folder: &Path, name: &str) -> bool {
     let base = folder.join(name);
     ["xml", "txt"]
@@ -207,8 +183,6 @@ fn text_of(value: &Value) -> String {
     }
 }
 
-/// The value Cemu reads in `held`, in the form [`fallback`] gives, so the two compare. `None` for
-/// a value Cemu does not read as this key's kind: it is kept as it is.
 fn read_as(builtin: &Builtin, held: &Value) -> Option<Value> {
     match builtin {
         Builtin::Bool(_) => as_bool(held).map(Value::Boolean),
@@ -226,7 +200,6 @@ fn read_as(builtin: &Builtin, held: &Value) -> Option<Value> {
     }
 }
 
-/// What the key reads as without the line.
 fn fallback(builtin: &Builtin, global: Option<&Value>) -> Fallback {
     match builtin {
         Builtin::Bool(default) => Fallback::Reads(Value::Boolean(*default)),
@@ -243,7 +216,6 @@ fn fallback(builtin: &Builtin, global: Option<&Value>) -> Fallback {
     }
 }
 
-/// A boolean as Cemu reads it: `true` or `1`, `false` or `0`, in any case.
 fn as_bool(value: &Value) -> Option<bool> {
     match value {
         Value::Boolean(flag) => Some(*flag),
@@ -255,7 +227,6 @@ fn as_bool(value: &Value) -> Option<bool> {
     }
 }
 
-/// The index of the name `value` is, by name or by number, in any case.
 fn choice(names: &[&str], value: &Value) -> Option<usize> {
     let text = text_of(value);
     names

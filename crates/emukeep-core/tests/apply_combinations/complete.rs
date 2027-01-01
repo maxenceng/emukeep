@@ -1,13 +1,3 @@
-//! That no target and no kind of setting is left out. The targets are the registry's and the
-//! README's rows (a generic target has no adapter of its own, so only the README says it is one of
-//! v1). What a target supports is asked of its catalog and adapter, and for content by applying a
-//! name that is not there and reading why it was refused.
-//!
-//! Nothing can say which of a target's keys are plug keys, which an adapter leaves out of what its
-//! layout writes, so the targets that have some are listed here. Nothing says a key can be unset
-//! either: a target that takes native entries needs an `unset` kind, or a refusal of one. Nor can
-//! an adapter be asked which of its keys a combination would make two kinds share.
-
 use std::collections::BTreeSet;
 
 use emukeep_core::adapters::{AdapterRegistry, GameSettings};
@@ -19,13 +9,10 @@ use crate::model::{Tag, Target};
 use crate::targets::line;
 use crate::world::{Ended, World};
 
-/// The targets with a plug key, as the glossary lists them.
 const PLUG_KEYS: [&str; 3] = ["dolphin", "pcsx2", "duckstation"];
 
 const README: &str = include_str!("../../../../README.md");
 
-/// What a refusal of content says when the target has no such thing. Any other answer, a success
-/// included, counts as support, so a reason missing here asks for a case rather than hiding one.
 const NO_SUCH_CONTENT: [&str; 9] = [
     "without a game is not supported",
     "placing content is not supported",
@@ -38,7 +25,6 @@ const NO_SUCH_CONTENT: [&str; 9] = [
     "which only takes files it places",
 ];
 
-/// The first cell of each row of the README's table headed `first`, as the intent names it.
 fn rows(first: &str) -> impl Iterator<Item = String> {
     README
         .lines()
@@ -61,7 +47,6 @@ pub fn missing_targets(tables: &[Target]) -> Vec<String> {
         .collect()
 }
 
-/// The layout systems `table`'s target renders that no kind of the table declares.
 pub fn missing_systems(table: &Target) -> Vec<String> {
     let world = World::new(table);
     let systems = world
@@ -87,7 +72,6 @@ pub fn missing_systems(table: &Target) -> Vec<String> {
         .collect()
 }
 
-/// The kinds `table`'s target supports and no kind of the table has the tag of.
 pub fn missing_kinds(table: &Target) -> Vec<String> {
     let has: BTreeSet<Tag> = table
         .kinds
@@ -146,7 +130,6 @@ fn supported(table: &Target) -> BTreeSet<Tag> {
         found.insert(Tag::Hotkeys);
     }
 
-    // A game id of the table's, else one no target takes, whose refusal counts as support.
     let game = table
         .kinds
         .iter()
@@ -167,7 +150,6 @@ fn supported(table: &Target) -> BTreeSet<Tag> {
         (Tag::GamePlace, &per_game_table, "place = [\"not-there\"]"),
         (Tag::GameEnable, &per_game_table, "enable = [\"not-there\"]"),
     ] {
-        // A frontend has no games of its own.
         if kind == Some(AdapterKind::Frontend) && matches!(tag, Tag::GamePlace | Tag::GameEnable) {
             continue;
         }

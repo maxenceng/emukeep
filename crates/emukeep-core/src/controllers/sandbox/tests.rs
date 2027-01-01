@@ -3,7 +3,6 @@ use std::cell::RefCell;
 use super::*;
 use crate::controllers::{PadType, SdlGuid};
 
-/// What the runner was asked, and the answer it gives.
 struct FakeRunner {
     asked: RefCell<Vec<(String, Vec<String>)>>,
     answer: Result<Output, String>,
@@ -176,7 +175,6 @@ fn a_library_on_the_host_is_not_for_the_sandbox_runner() {
     assert!(enumerator.runner.asked.borrow().is_empty());
 }
 
-/// An enumerator in the sandbox: loads the files it is told load.
 struct Loads(Vec<PathBuf>);
 
 impl PadEnumerator for Loads {

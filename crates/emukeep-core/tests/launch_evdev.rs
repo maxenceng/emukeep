@@ -1,7 +1,3 @@
-//! Reading the joystick evdev nodes: which nodes are pads, the events they send and a pad
-//! plugged in after the start. Fixture `sys` and `dev` folders; the nodes are plain files holding
-//! `input_event` records.
-
 use std::fs;
 use std::path::Path;
 use std::time::Duration;
@@ -11,7 +7,6 @@ use emukeep_core::launch::{Button, Evdev, PadEvent, Pads};
 const BTN_SELECT: u16 = 0x13a;
 const BTN_START: u16 = 0x13b;
 
-/// A node `name` with the key bitmap `keys` (words of hex, most significant first).
 fn node(sys: &Path, dev: &Path, name: &str, keys: &str, events: &[(u16, u16, i32)]) {
     let caps = sys.join(format!("class/input/{name}/device/capabilities"));
     fs::create_dir_all(&caps).expect("create the capabilities dir");
@@ -42,8 +37,6 @@ fn drain(evdev: &mut Evdev) -> Vec<PadEvent> {
 fn a_pad_with_share_and_options_is_read_and_each_press_is_an_event() {
     let root = tempfile::tempdir().expect("temp dir");
     let (sys, dev) = (root.path().join("sys"), root.path().join("dev"));
-    // Bits 314 and 315 are bits 58 and 59 of the fifth word from the end (314 / 64 = 4), which is
-    // the first the kernel prints.
     node(
         &sys,
         &dev,
@@ -81,7 +74,6 @@ fn a_pad_with_share_and_options_is_read_and_each_press_is_an_event() {
 fn a_node_without_both_buttons_is_not_a_pad_and_is_never_opened() {
     let root = tempfile::tempdir().expect("temp dir");
     let (sys, dev) = (root.path().join("sys"), root.path().join("dev"));
-    // A keyboard: no BTN_SELECT or BTN_START. Its node holds a press that must not be read.
     node(
         &sys,
         &dev,
@@ -89,7 +81,6 @@ fn a_node_without_both_buttons_is_not_a_pad_and_is_never_opened() {
         "ffffffff 0 0 0 0",
         &[(1, BTN_SELECT, 1)],
     );
-    // A pad with only one of the two.
     node(
         &sys,
         &dev,

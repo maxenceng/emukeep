@@ -1,38 +1,22 @@
-//! What a pass did, as the command prints it and the notification says it.
-
 use std::fmt::Write as _;
 
-/// One item that could not be imported, and why.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Failure {
     pub name: String,
     pub reason: String,
 }
 
-/// A whole run.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Report {
-    /// Another import held the lock: nothing was done.
     pub busy: bool,
-    /// Why the run did not start, when it did not: a path that is in no watch folder, a partial
-    /// download, a system with no importer.
     pub refused: Option<String>,
-    /// What was imported.
     pub done: Vec<String>,
-    /// What was already in the library: its source went to the Trash.
     pub skipped: Vec<String>,
     pub failed: Vec<Failure>,
-    /// What is not as it should be and was gone past: a file left where it is because no Trash
-    /// could take it, a log that cannot be written, `notify-send` missing.
     pub warnings: Vec<String>,
-    /// The systems whose items wait for a later run, each with why: their items are left as they
-    /// are.
     pub held: Vec<String>,
-    /// The systems with a watch folder and no importer: their folders are left as they are.
     pub unsupported: Vec<String>,
-    /// What `merge-discs` said after the pass, when it said anything.
     pub merge: Option<String>,
-    /// Whether the run was interrupted: what was not reached is where it was.
     pub interrupted: bool,
 }
 
@@ -44,19 +28,14 @@ impl Report {
         }
     }
 
-    /// Whether the run went without a refusal. An item that failed is reported and recoverable
-    /// from the failed folder: it does not fail the run.
     pub fn succeeded(&self) -> bool {
         self.refused.is_none()
     }
 
-    /// Whether anything was imported, skipped or failed.
     pub fn happened(&self) -> bool {
         !(self.done.is_empty() && self.skipped.is_empty() && self.failed.is_empty())
     }
 
-    /// The title and the body of the notification: how many are done and failed, each item, and
-    /// what to do to see the games. `None` when nothing happened.
     pub fn notification(&self) -> Option<(String, String)> {
         if !self.happened() {
             return None;
@@ -86,12 +65,10 @@ impl Report {
     }
 }
 
-/// `text` cut to at most `limit` characters.
 fn truncated(text: &str, limit: usize) -> String {
     text.chars().take(limit).collect()
 }
 
-/// The report as text for a person.
 pub fn text(report: &Report) -> String {
     let mut out = String::new();
     if report.busy {

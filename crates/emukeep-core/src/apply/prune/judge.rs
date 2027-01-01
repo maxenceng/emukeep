@@ -1,18 +1,12 @@
-//! Judging one per-game file: what is redundant, what names a missing profile, and what the intent
-//! pins, from what its adapter read.
-
 use super::outcome::{FileOutcome, Missing, Redundant, Whole};
 use super::pins::Pins;
 use crate::adapters::{GameFile, Keys, Reading, WhenEmpty, Whole as Read, same_value};
 
-/// A file judged: what is found, and the keys to remove from it.
 pub(super) struct Judged {
     pub outcome: FileOutcome,
     pub file: GameFile,
 }
 
-/// Judges `file` against what the intent pins. The keys to remove are removed from the file's
-/// codec in memory; nothing is written.
 pub(super) fn judge(mut file: GameFile, pins: &Pins<'_>) -> Result<Judged, String> {
     let mut outcome = FileOutcome {
         path: file.file.path.clone(),

@@ -1,21 +1,12 @@
-//! What a tree holds, as the Wii U importer sees it: image files (`.wua`, `.wud`, `.wux`,
-//! `.wuhb`), decrypted folders (those holding `code/app.xml` and `meta/meta.xml`) and NUS dumps
-//! (those holding `title.tmd`). A folder that is one of the last two is one thing: nothing inside
-//! it is looked at on its own.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The extensions of the image files Cemu reads as they are, lowercase.
 pub(super) const IMAGES: [&str; 4] = ["wua", "wud", "wux", "wuhb"];
 
-/// What is in a tree.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Contents {
     pub images: Vec<PathBuf>,
-    /// Folders holding `code/app.xml` and `meta/meta.xml`.
     pub folders: Vec<PathBuf>,
-    /// Folders holding `title.tmd`.
     pub dumps: Vec<PathBuf>,
 }
 
@@ -33,8 +24,6 @@ fn is_image(path: &Path) -> bool {
     })
 }
 
-/// What `tree` holds. A folder that cannot be read is the reason, so nothing in it is passed over
-/// unsaid.
 pub(super) fn contents(tree: &Path) -> Result<Contents, String> {
     let mut found = Contents::default();
     if tree.is_file() {

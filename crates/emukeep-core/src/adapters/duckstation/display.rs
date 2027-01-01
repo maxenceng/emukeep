@@ -1,6 +1,3 @@
-//! What a display profile writes in DuckStation: `[GPU] ResolutionScale`, a whole multiple of the
-//! PlayStation's 240 lines, and `[Display] AspectRatio`.
-
 use super::{CONFIG, DuckstationAdapter};
 use crate::adapters::display::{AspectKey, Console, ProfileEntries};
 use crate::adapters::{AdapterError, Install, version};

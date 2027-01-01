@@ -5,7 +5,6 @@ use super::*;
 use crate::adapters::InstallKind;
 use crate::adapters::codec::{self, Format};
 
-/// An install that stages `/x/a.ini` as `text`.
 fn writing(text: &str) -> StagedInstall {
     let file = OpenFile {
         path: PathBuf::from("/x/a.ini"),
@@ -45,7 +44,6 @@ fn two_installs_that_save_the_same_text_to_one_file_are_fine() {
     assert_eq!(shared_files(&installs), Ok(()));
 }
 
-/// An install that needs `/x/a.ini` as it already is on disk.
 fn keeping() -> StagedInstall {
     StagedInstall {
         own: Vec::new(),

@@ -1,6 +1,3 @@
-//! Loading the frontends the registry knows: EmuDeck's native entries on its two files, and
-//! ES-DE, which takes `place` entries only.
-
 use std::path::Path;
 
 use emukeep_core::adapters::AdapterRegistry;

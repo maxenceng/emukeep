@@ -1,6 +1,3 @@
-//! The pre-launch hook: its environment, its exit code, a program that cannot start and the
-//! timeout. The hooks are small shell commands in a temp dir, never an emulator.
-
 use std::fs;
 use std::time::{Duration, Instant};
 
@@ -72,7 +69,6 @@ fn a_hook_that_cannot_start_says_why() {
 fn a_hook_still_running_at_its_timeout_is_stopped_with_what_it_started() {
     let dir = tempfile::tempdir().expect("temp dir");
     let marker = dir.path().join("late");
-    // The shell starts a child that would write the marker after the timeout.
     let script = format!("(sleep 1; echo late > {}) & wait", marker.display());
     let started = Instant::now();
 

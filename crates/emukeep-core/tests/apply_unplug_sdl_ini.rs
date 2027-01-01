@@ -1,6 +1,3 @@
-//! `apply` on PCSX2's and DuckStation's fixture homes after a pad has gone: the pad section of
-//! the player becomes `Type = None`, the default of player 2 in both.
-
 mod support;
 
 use emukeep_core::apply::{Change, Status};
@@ -8,7 +5,6 @@ use support::apply::{Flags, machine};
 use support::doctor::Fixture;
 use support::layouts::{Pads, ds4, run};
 
-/// One emulator: its fixture home, its config, its system and the `Type` its layout writes.
 struct Emulator {
     home: &'static str,
     name: &'static str,
@@ -57,7 +53,6 @@ impl Emulator {
         format!("[layout.{}]\n", self.system)
     }
 
-    /// The `Type` of `[Pad<pad>]` in `file`.
     fn kind_of(&self, fixture: &Fixture, file: &str, pad: usize) -> String {
         let text = fixture.home.read(file).replace("\r\n", "\n");
         let section = &text[text.find(&format!("[Pad{pad}]\n")).expect("the pad")..];
@@ -261,7 +256,6 @@ fn a_type_the_intent_sets_is_left_to_it_in_the_config_and_in_a_games_profile() {
                 emulator.system,
                 emulator.game
             ));
-            // The profile holds what the layout wrote before the entry was there.
             run(&fixture, &pads_of(2), Flags::default());
             run(&fixture, &pads_of(1), Flags::default());
             fixture.intent_file(

@@ -1,6 +1,3 @@
-//! What the version tables decide before a target is written: a name becomes the install's
-//! native value, and a value the install's release does not read refuses the target.
-
 mod support;
 
 use emukeep_core::apply::Status;
@@ -30,7 +27,6 @@ fn an_enum_name_is_written_as_the_native_value_of_the_installs_version() {
     );
 }
 
-/// Replaces `from`, which must be there, in a file of the fixture home.
 fn replace_in(fixture: &Fixture, file: &str, from: &str, to: &str) {
     let path = fixture.home.path().join(file);
     let text = std::fs::read_to_string(&path).expect("read the file");
@@ -38,7 +34,6 @@ fn replace_in(fixture: &Fixture, file: &str, from: &str, to: &str) {
     std::fs::write(&path, text.replace(from, to)).expect("write the file");
 }
 
-/// Dolphin's fixture home with its release set to `version`.
 fn dolphin_at(version: &str, emulator: &str) -> Fixture {
     let fixture = machine("dolphin-native", "dolphin", emulator);
     replace_in(
@@ -118,8 +113,6 @@ fn dolphin_past_the_last_release_read_refuses_a_name_and_skips_the_render_target
     assert_eq!(after, before.replace("SSAA = False", "SSAA = True"));
 }
 
-/// The README and docs/intent.md name these three emulators, and RetroArch as the one whose
-/// `target` is still written.
 #[test]
 fn a_profiles_aspect_is_refused_past_the_last_release_read_and_a_target_is_not() {
     let eden = || {
@@ -171,8 +164,6 @@ fn a_key_dropped_at_or_before_the_installs_version_refuses_the_target_and_writes
     let fixture = machine("dolphin-native", "dolphin", DROPPED);
     let before = (fixture.home.read(DOLPHIN), fixture.home.read(GFX));
 
-    // Through the gate, which says it as `doctor` does, and with the gate open, where the
-    // tables refuse it all the same.
     let gated = run(&fixture, &registry(&fixture), &[], Flags::default());
     let admitted = run_admitted(&fixture, &registry(&fixture), Flags::default());
 

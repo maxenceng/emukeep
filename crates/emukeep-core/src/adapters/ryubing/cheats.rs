@@ -1,15 +1,3 @@
-//! Ryubing's cheat files and the list of cheats that are on.
-//!
-//! A cheat file is `mods/contents/<title id>/cheats/<build id>.txt`, the build id being sixteen hex
-//! digits (`ModLoader.QueryCheatsDir` skips any other `.txt`, `enabled.txt` among them). Its
-//! lines are read trimmed: a line starting with `[` starts a cheat, must end with `]` and be at
-//! least three characters long, and any other such line ends the file there, losing the cheat
-//! before it too; the rest are instructions, and a cheat with none does not count. A cheat is called
-//! `<name Cheat>` by Ryubing, and `cheats/enabled.txt` turns it on with a line of the build id in
-//! upper case and that name (`TamperMachine` keys a cheat `{build id}-{name}`):
-//! `0123456789ABCDEF-<Infinite HP Cheat>`. The intent decides which cheats are on, as Azahar's does: a
-//! game with cheat content in the intent gets an `enabled.txt` of exactly the cheats it enables.
-
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
@@ -18,25 +6,20 @@ use crate::adapters::adapter::read_file;
 use crate::adapters::content::{TextFile, stage_text};
 use crate::adapters::{AdapterError, GameFiles, OpenFile, Unsupported};
 
-/// The folder of a game's cheats under its mods.
 pub(super) const FOLDER: &str = "cheats";
 
-/// The list of cheats that are on.
 const ENABLED: &str = "enabled.txt";
 
-/// The cheat file name `file` is, as its build id in upper case, when it is one.
 pub(super) fn build_id(file: &str) -> Option<String> {
     let (stem, extension) = file.rsplit_once('.')?;
     let id = stem.len() == 16 && stem.bytes().all(|b| b.is_ascii_hexdigit());
     (id && extension.eq_ignore_ascii_case("txt")).then(|| stem.to_ascii_uppercase())
 }
 
-/// The cheats Ryubing reads from `text`, by name: those before a malformed header, which ends it.
 pub(super) fn names(text: &str) -> Vec<String> {
     let mut found = Vec::new();
     let mut name = "<default>".to_owned();
     let mut instructions = 0;
-    // Ryubing's reader (`StreamReader`) skips a byte-order mark.
     for raw in text.strip_prefix('\u{feff}').unwrap_or(text).lines() {
         let line = raw.trim();
         if line.starts_with('[') {
@@ -58,7 +41,6 @@ pub(super) fn names(text: &str) -> Vec<String> {
     found
 }
 
-/// The line of `enabled.txt` that turns the cheat `name` of a file for `build` on.
 fn line(build: &str, name: &str) -> String {
     format!("{build}-<{name} Cheat>")
 }
@@ -74,9 +56,6 @@ fn folder(game: &Game<'_>) -> Result<PathBuf, AdapterError> {
     Ok(game.location.game_mods(game.id)?.join(FOLDER))
 }
 
-/// Stages the `.txt` file `relative` of `files/` as the game's cheat file of that name, and starts
-/// the list of cheats that are on. The file the game has is replaced, and two different files for
-/// one destination are refused, as only one could be kept.
 pub(super) fn place(
     game: &Game<'_>,
     files: &mut GameFiles,
@@ -115,7 +94,6 @@ pub(super) fn place(
         });
     };
     let text = fs::read_to_string(&path).map_err(|err| io_error(&path, err))?;
-    // Ryubing reads a build id in any case, so a file for this one is the one to replace.
     let held = files_of(game, files)?
         .into_iter()
         .map(|(held, _)| held)
@@ -125,8 +103,6 @@ pub(super) fn place(
     begin(game, files)
 }
 
-/// Starts the game's `enabled.txt` as an empty list, unless the run has started it: what the
-/// intent turns on is added to it.
 fn begin(game: &Game<'_>, files: &mut GameFiles) -> Result<(), AdapterError> {
     let path = folder(game)?.join(ENABLED);
     if files.beside.iter().any(|file| file.path == path) {
@@ -145,8 +121,6 @@ fn begin(game: &Game<'_>, files: &mut GameFiles) -> Result<(), AdapterError> {
     Ok(())
 }
 
-/// Every cheat file of the game with its text: those on disk, and those the run stages in their
-/// place or beside them.
 fn files_of(game: &Game<'_>, staged: &GameFiles) -> Result<Vec<(String, String)>, AdapterError> {
     let dir = folder(game)?;
     let mut all: Vec<(String, String)> = Vec::new();
@@ -180,15 +154,12 @@ fn files_of(game: &Game<'_>, staged: &GameFiles) -> Result<Vec<(String, String)>
     Ok(all)
 }
 
-/// Whether a cheat file of the game, staged or on disk, has a cheat called `name`.
 pub(super) fn has(game: &Game<'_>, files: &GameFiles, name: &str) -> Result<bool, AdapterError> {
     Ok(files_of(game, files)?
         .iter()
         .any(|(_, text)| names(text).iter().any(|cheat| cheat == name)))
 }
 
-/// Turns the cheat `name` on, in every cheat file of the game that has one of that name. `false`
-/// when none has.
 pub(super) fn enable(
     game: &Game<'_>,
     files: &mut GameFiles,

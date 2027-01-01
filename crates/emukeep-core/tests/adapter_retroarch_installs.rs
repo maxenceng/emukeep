@@ -1,7 +1,3 @@
-//! Where RetroArch's installs are and what each holds: an AppImage in `~/Applications`, the
-//! Flatpak (user and system) and a native install, from fixture homes, an injected environment
-//! and a stand-in for the AppImage's own runtime.
-
 mod support;
 
 use std::collections::BTreeMap;
@@ -94,7 +90,6 @@ fn the_user_flatpak_is_an_install_with_its_version_by_app_id_and_its_config_unde
 
     assert_eq!(installs.len(), 1);
     assert_eq!(installs[0].kind, InstallKind::Flatpak);
-    // The stale `com.libretro.RetroArch` metainfo beside it lists only 1.9.11.
     assert_eq!(installs[0].version, version("1.22.2"));
     assert_eq!(
         installs[0].files["retroarch.cfg"],
@@ -209,7 +204,6 @@ fn an_appimage_is_told_by_its_name_in_any_case_and_nothing_else_in_applications_
     fs::create_dir(apps.join("retroarch-dir.AppImage")).expect("a folder is not an AppImage");
     let (adapter, _) = appimage(&home, StandIn::new().retroarch_release("1.22.2"));
 
-    // Three added and the fixture's own `retroarch.AppImage`.
     assert_eq!(adapter.installs().len(), 4);
 }
 

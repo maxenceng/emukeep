@@ -12,7 +12,6 @@ fn read(root: &Path, relative: &str) -> String {
     fs::read_to_string(root.join(relative)).unwrap()
 }
 
-/// A source with two files, and a load folder with a destination for it.
 fn setup() -> (tempfile::TempDir, PlacedFolder) {
     let dir = tempfile::tempdir().unwrap();
     write(dir.path(), "files/mod/exefs/main.pchtxt", "new");

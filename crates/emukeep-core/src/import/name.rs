@@ -1,12 +1,5 @@
-//! A disc file's name, split around its disc tag.
-//!
-//! Redump names a disc `Title (Region) (Languages) (Disc 1) (Subtitle) (Rev 1).chd`: the disc tag
-//! comes after region and languages, and subtitles and revisions after it. A tag is `(Disc N)`
-//! with a number, or `(Disc A)` with a letter.
-
 use std::cmp::Ordering;
 
-/// The disc a tag names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DiscTag {
     Number(u32),
@@ -14,7 +7,6 @@ pub enum DiscTag {
 }
 
 impl DiscTag {
-    /// The place of the disc counted from the first: `(Disc 1)` and `(Disc A)` are 0.
     pub fn ordinal(self) -> u32 {
         match self {
             Self::Number(n) => n.saturating_sub(1),
@@ -22,12 +14,10 @@ impl DiscTag {
         }
     }
 
-    /// Whether the tag is written with a letter.
     pub fn is_letter(self) -> bool {
         matches!(self, Self::Letter(_))
     }
 
-    /// The tag as written.
     pub fn text(self) -> String {
         match self {
             Self::Number(n) => format!("(Disc {n})"),
@@ -48,19 +38,14 @@ impl Ord for DiscTag {
     }
 }
 
-/// A file name that carries a disc tag, in the three parts around it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiscName {
-    /// What comes before the tag, without the space that separates them: the title and the tags
-    /// that precede the disc.
     pub before: String,
     pub tag: DiscTag,
-    /// What comes after the tag and before the extension, without the space: subtitle, revision.
     pub after: String,
 }
 
 impl DiscName {
-    /// The disc tag of `stem` (a file name without its extension), when it has one.
     pub fn parse(stem: &str) -> Option<Self> {
         let mut from = 0;
         while let Some(at) = stem[from..].find("(Disc ") {
@@ -81,8 +66,6 @@ impl DiscName {
         None
     }
 
-    /// The name without its disc tag, which is what a merged set is called: the disc 1 name
-    /// minus the tag.
     pub fn without_tag(&self) -> String {
         join(&self.before, &self.after)
     }
@@ -107,8 +90,6 @@ fn join(before: &str, after: &str) -> String {
     }
 }
 
-/// `text` with its disc tag taken out and the space left tidy, for a game's displayed name
-/// (`Chrono Cross (Disc 1)` is `Chrono Cross`); `text` itself when it has none.
 pub fn without_disc_tag(text: &str) -> String {
     DiscName::parse(text).map_or_else(|| text.to_owned(), |name| name.without_tag())
 }

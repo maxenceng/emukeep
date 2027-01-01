@@ -1,17 +1,11 @@
-//! The apply report as a person reads it, and as `--json` writes it.
-
 use std::fmt::Write as _;
 
 use super::{Change, Report, Status, TargetOutcome};
 use crate::json::{optional, string};
 
-/// The version of the `--json` layout. Raised when a field changes meaning or goes away.
 pub const SCHEMA_VERSION: u32 = 1;
 
-/// One line per target with its outcome and reason, then its warnings and changes, then the
-/// counts.
 pub fn text(report: &Report) -> String {
-    // Wide enough for the longest label, so the lines under a target start in one column.
     let width = if report.dry_run { 13 } else { 11 };
     let indent = " ".repeat(width);
     let mut out = String::new();
@@ -50,7 +44,6 @@ pub fn text(report: &Report) -> String {
     out
 }
 
-/// The whole report as one line of JSON.
 pub fn json(report: &Report) -> String {
     let targets: Vec<String> = report.targets.iter().map(target_json).collect();
     let display = report.display.as_ref().map_or_else(

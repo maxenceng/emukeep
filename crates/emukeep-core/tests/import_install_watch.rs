@@ -1,7 +1,3 @@
-//! `import --install-watch`: the systemd user units that start an import when a watch folder
-//! changes, and every 15 minutes as a fallback. `systemctl` is a fake and the units folder is a
-//! fixture: nothing here reaches a real systemd.
-
 use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -11,7 +7,6 @@ use emukeep_core::systemd::{Answer, MARKER};
 
 struct Systemctl {
     ran: RefCell<Vec<String>>,
-    /// The units this systemd has enabled.
     enabled: Vec<&'static str>,
 }
 

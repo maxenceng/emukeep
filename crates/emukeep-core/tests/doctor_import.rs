@@ -1,6 +1,3 @@
-//! `doctor` under `import`: each watch folder there or makeable, ES-DE's ROM folders of the watched
-//! systems writable, `7z` and `notify-send` found, and the systems nothing imports yet.
-
 mod support;
 
 use std::fs;
@@ -96,7 +93,6 @@ fn a_watch_folder_that_cannot_be_written_or_made_is_missing_and_named() {
     fs::create_dir_all(&folder).expect("folder");
     close_folder(&folder);
     let closed = fixture.home.path().join("Downloads");
-    // ps3's folder would have to be made inside a folder that is closed.
     close_folder(&closed);
 
     let report = fixture.examine_import(&ImportKit::importing(&["switch", "ps3"]));

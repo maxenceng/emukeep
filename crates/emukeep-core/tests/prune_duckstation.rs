@@ -1,5 +1,3 @@
-//! `prune` on DuckStation: a game's file stacks over the input profile it names and `settings.ini`.
-
 mod support;
 
 use emukeep_core::apply::Status;
@@ -34,7 +32,6 @@ fn redundant(report: &Report) -> Vec<String> {
 #[test]
 fn a_key_equal_to_settings_inis_value_is_redundant_and_a_different_one_is_kept() {
     let fixture = machine("duckstation-native", "duckstation", "");
-    // settings.ini holds ResolutionScale = 3 and Multisamples = 1.
     write(
         &fixture,
         GAME,
@@ -83,7 +80,6 @@ fn the_profile_is_a_layer_unless_the_game_keeps_its_own_controls() {
         GAME,
         "[ControllerPorts]\nInputProfileName = Handheld\n[GPU]\nResolutionScale = 3\n",
     );
-    // The profile holds 5 under the game's 3, so settings.ini's 3 is not what is read without it.
     assert_eq!(redundant(&dry(&fixture)), Vec::<String>::new());
 
     write(
@@ -92,15 +88,12 @@ fn the_profile_is_a_layer_unless_the_game_keeps_its_own_controls() {
         "[ControllerPorts]\nInputProfileName = Handheld\nUseGameSettingsForController = true\n\
          [GPU]\nResolutionScale = 3\n",
     );
-    // The profile is not read then.
     assert_eq!(redundant(&dry(&fixture)), ["GPU.ResolutionScale"]);
 }
 
 #[test]
 fn a_controller_key_is_kept_even_when_it_equals_settings_inis() {
     let fixture = machine("duckstation-native", "duckstation", "");
-    // settings.ini holds the same pad and hotkey; with its own controls the game reads them from
-    // its file alone, so removing them would leave the built-in defaults.
     write(
         &fixture,
         GAME,

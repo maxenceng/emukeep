@@ -1,6 +1,3 @@
-//! `installed.toml`: what each promotion installed, read back as it was written, and a build from
-//! before emukeep recorded as `unknown` with its hash.
-
 use std::fs;
 
 use emukeep_core::update::{Installed, InstalledBuild, Store};

@@ -1,8 +1,3 @@
-//! Placing a title found in a tree: a decrypted folder into Cemu's MLC, a NUS dump into Cemu's
-//! first game path. Each is put whole or put back: what a step did is kept in a [`Journal`] and
-//! undone when a later step fails or the run is interrupted. A base game then gets its `.wiiu`
-//! entry, which is part of the same unit: a game that cannot be given one is not installed.
-
 use std::path::PathBuf;
 
 use super::entry;
@@ -16,37 +11,26 @@ use crate::import::library::Library;
 use crate::import::pass::{Found, safe_name};
 use crate::import::undo::Journal;
 
-/// A title found in the tree, as its folder tells it.
 pub(super) struct Described {
-    /// The folder in the tree, which fails when the title cannot be placed.
     pub folder: PathBuf,
     pub title: Title,
     pub kind: Option<WiiuContentType>,
-    /// The name its entry is given: `meta.xml`'s long name, when it has one.
     pub long_name: Option<String>,
 }
 
-/// The title as it is installed.
 pub(super) struct Installed {
     pub path: PathBuf,
-    /// Its version, or why that cannot be read.
     pub version: Result<u32, String>,
 }
 
-/// Where a title goes, and what is there already.
 pub(super) struct Target {
-    /// The folder the title's own folder is made in.
     pub parent: PathBuf,
-    /// Where a title not installed goes.
     pub destination: PathBuf,
     pub installed: Option<Installed>,
-    /// The newest copy in the other storages Cemu reads, which a title not newer than it is
-    /// judged already in the library against.
     pub elsewhere: Option<Installed>,
 }
 
 impl Job<'_> {
-    /// The reason a base game cannot be given an entry, or the folder and list it is written in.
     pub(super) fn entry_library(&self) -> Result<Library, String> {
         if let Some(why) = self.facts().missing_entry_support() {
             return Err(why);
@@ -54,7 +38,6 @@ impl Job<'_> {
         Library::of(super::SYSTEM, &self.facts().rom)
     }
 
-    /// Places `one` at `target`, and gives a base game its entry.
     pub(super) fn place(&self, one: &Described, target: &Target) -> Vec<Found> {
         let wants_entry = one.kind == Some(WiiuContentType::Base);
         let library = if wants_entry {
@@ -69,7 +52,6 @@ impl Job<'_> {
         let name = name_of(&one.folder);
         let version = one.title.version;
         let mut journal = Journal::default();
-        // A copy as new in another storage Cemu reads is what the title is in the library as.
         let elsewhere = match &target.elsewhere {
             Some(Installed {
                 version: Err(why), ..
@@ -89,8 +71,6 @@ impl Job<'_> {
             .installed
             .as_ref()
             .map(|one| one.version.clone().map(|version| (&one.path, version)));
-        // What the title is in the library as, when it is installed already in this version or a
-        // newer one: it is then only given its entry, if it has none.
         let mut already = None;
         let (how, superseded) = if let Some((at, newer)) = elsewhere {
             already = Some(if newer == version {
@@ -179,7 +159,6 @@ impl Job<'_> {
         found
     }
 
-    /// Gives the base game its `.wiiu` file, unless one holds its title id.
     fn entry(
         &self,
         one: &Described,
@@ -200,7 +179,6 @@ impl Job<'_> {
         Ok(Entry::Written(file))
     }
 
-    /// A failure after some steps were done: they are put back, and what could not be is said.
     pub(super) fn undone(&self, one: &Described, journal: Journal, why: String) -> Vec<Found> {
         let mut reason = why;
         for problem in journal.undo() {
@@ -214,7 +192,6 @@ impl Job<'_> {
         match stopped {
             Stopped::Failed(why) => self.undone(one, journal, why),
             Stopped::Interrupted => {
-                // What cannot be put back is not reported: the run is over and the next one sees it.
                 let _ = journal.undo();
                 vec![Found::Interrupted]
             }
@@ -222,11 +199,8 @@ impl Job<'_> {
     }
 }
 
-/// What a base game's entry came to.
 enum Entry {
-    /// Not a base game: it has none.
     None,
-    /// A `.wiiu` file held the title id already.
     Already(String),
     Written(String),
 }

@@ -1,6 +1,3 @@
-//! `apply` on Cemu's fixture homes: a game's own profile, read as Cemu reads it, and started from
-//! the profile Cemu ships for the title when the user has none.
-
 mod support;
 
 use std::fs;
@@ -20,7 +17,6 @@ fn cemu(toml: &str) -> Fixture {
 
 #[test]
 fn an_entry_is_applied_to_the_profile_as_cemu_reads_its_names_and_the_second_run_changes_nothing() {
-    // The file spells the section `Graphics` and the key `accurateShaderMul`; the entry does not.
     let fixture = cemu(&format!(
         "[game.{OWN}.\"gameProfile.ini\".graphics]\nACCURATESHADERMUL = false\n"
     ));

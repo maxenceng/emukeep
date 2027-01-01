@@ -1,10 +1,5 @@
-//! An `APP_VER` (`01.09`), compared as numbers part by part: `01.10` is newer than `01.09`, and
-//! `1.0` is `01.00`.
-
 use std::cmp::Ordering;
 
-/// The numbers of `text`, which is parts of digits joined by dots; why not when it is anything
-/// else.
 fn parts(text: &str) -> Result<Vec<u64>, String> {
     let unreadable = || format!("`{text}` is not a version (numbers joined by dots)");
     text.trim()
@@ -18,7 +13,6 @@ fn parts(text: &str) -> Result<Vec<u64>, String> {
         .collect()
 }
 
-/// How the version `incoming` compares with `installed`, part by part, a part one lacks being 0.
 pub(super) fn compare(incoming: &str, installed: &str) -> Result<Ordering, String> {
     let (incoming, installed) = (parts(incoming)?, parts(installed)?);
     for at in 0..incoming.len().max(installed.len()) {

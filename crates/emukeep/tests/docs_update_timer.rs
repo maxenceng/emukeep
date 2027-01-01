@@ -1,16 +1,8 @@
-//! The `ExecStart` that `docs/update.md` gives for the Flatpaks emukeep does not update, run as
-//! systemd would run it, with the built emukeep and a stand-in `flatpak`: it updates the listed
-//! refs and nothing else. The stand-in calls external commands by absolute path: a script under a
-//! fixture PATH loses them silently.
-
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::process::Command;
 
-/// The command of the documented service, with what systemd does to a line undone: a line ending
-/// in a backslash is joined to the next, `%h` is the home, `%%` is `%` and `$$` is `$`. A lone
-/// `%` or `$`, which systemd would expand itself, is refused.
 fn documented_script(home: &Path) -> String {
     let page = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/update.md");
     let page = fs::read_to_string(page).expect("read docs/update.md");
@@ -49,9 +41,6 @@ fn documented_script(home: &Path) -> String {
     script
 }
 
-/// Runs the documented command on a home whose `flatpak` lists with `list` in the user
-/// installation and `system` in the system one, and fails an update of a ref that holds `broken`:
-/// its exit code, and the updates it ran.
 fn run(list: &str, system: &str) -> (Option<i32>, Vec<String>) {
     let home = tempfile::tempdir().expect("temp dir");
     let at = |relative: &str| home.path().join(relative);

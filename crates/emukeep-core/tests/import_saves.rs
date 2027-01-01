@@ -1,13 +1,8 @@
-//! What a merge does to the files emulators name after the content: RetroArch's saves, states and
-//! overrides are renamed to the playlist's name after a backup copy; DuckStation's and Dolphin's
-//! are not touched, and Dolphin's disc switch is a setting to add, never written.
-
 mod support;
 
 use emukeep_core::import::Kind;
 use support::esde::{Rig, retroarch};
 
-/// Two psx discs started with the default emulator, which is the Beetle PSX core of RetroArch.
 fn with_retroarch(cfg: &str) -> Rig {
     let rig = Rig::new();
     rig.rom("psx", "Game (USA) (Disc 1).chd");
@@ -30,7 +25,6 @@ fn saves_states_and_overrides_of_disc_1_take_the_playlists_name_after_a_backup()
     let report = rig.run("", false);
 
     assert!(report.succeeded(), "{report:?}");
-    // Content is in the set's folder, so with no sorting the saves are there too.
     assert_eq!(rig.read("saves/Game (USA).srm"), "save");
     assert_eq!(rig.read("saves/Game (USA).state1"), "state");
     assert_eq!(

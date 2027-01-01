@@ -1,32 +1,16 @@
-//! A folder of content placed whole, such as an Eden mod: what the destination holds is what the
-//! source holds, and nothing else.
-//!
-//! A copy is made beside the destination and renamed over it, and what was there is renamed
-//! aside first, so the destination is the old folder or the new one and a failed placement puts
-//! the old one back. A symlink at the destination is moved aside as the link it is, so what it
-//! points at is never written. The folders beside it are never read or changed.
-
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
 use crate::adapters::{AdapterError, Earlier, GameFiles, Unsupported};
 
-/// A folder of the intent's `files/` to place as a folder, staged: nothing is copied until
-/// [`PlacedFolder::place`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlacedFolder {
-    /// The folder in `files/`.
     pub source: PathBuf,
-    /// Where the target reads it from. A folder that is there is replaced.
     pub destination: PathBuf,
-    /// A folder on the same filesystem, for the copy and for the folder it replaces until the
-    /// run is done. The target must not read a dot-folder there as content: Eden's `load` is
-    /// one, as Eden reads only the folders named by a title id in it.
     pub scratch: PathBuf,
 }
 
-/// A folder placed whose old one is kept aside until the run is done.
 #[derive(Debug)]
 pub struct Placed {
     destination: PathBuf,
@@ -44,7 +28,6 @@ fn exists(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok()
 }
 
-/// Removes a folder, a file or a link, whichever `path` is, without following a link.
 fn remove(path: &Path) -> io::Result<()> {
     match fs::symlink_metadata(path) {
         Ok(meta) if meta.is_dir() => fs::remove_dir_all(path),
@@ -54,8 +37,6 @@ fn remove(path: &Path) -> io::Result<()> {
     }
 }
 
-/// Whether `destination` is a real folder holding exactly the files of `source`, with the same
-/// bytes. A link at `destination` is not one, whatever it points at.
 pub fn holds(source: &Path, destination: &Path) -> io::Result<bool> {
     match fs::symlink_metadata(destination) {
         Ok(meta) if meta.is_dir() => {}
@@ -93,9 +74,6 @@ pub fn holds(source: &Path, destination: &Path) -> io::Result<bool> {
     Ok(true)
 }
 
-/// The folder `relative` of `source` (the intent's `files/`), once it is known to be a folder
-/// inside it, and `relative` without its `./`. A path that climbs out is refused with `outside`
-/// as the reason, and what is there but is not a folder with `not_a_folder`.
 pub(in crate::adapters) fn source_folder(
     source: &Path,
     relative: &Path,
@@ -129,8 +107,6 @@ pub(in crate::adapters) fn source_folder(
     Ok((from, relative))
 }
 
-/// Stages the folder `from` to be placed for `game` as `destination`, as [`stage_once`] does.
-/// Another folder there is a conflict naming both: only one of them could be kept.
 pub(in crate::adapters) fn stage_folder(
     target: &str,
     game: &str,
@@ -156,9 +132,6 @@ pub(in crate::adapters) fn stage_folder(
     }
 }
 
-/// Adds `folder` to `folders`, the ones to place, or to `held` when its destination holds the same
-/// files already. One the run already has for that destination is the same when it holds the same
-/// files. Otherwise nothing is added, and the source of the folder that is there is returned.
 pub(in crate::adapters) fn stage_once(
     folders: &mut Vec<PlacedFolder>,
     held: &mut Vec<PlacedFolder>,
@@ -187,8 +160,6 @@ pub(in crate::adapters) fn stage_once(
     Ok(None)
 }
 
-/// Copies the files and folders of `from` into `to`, which is made. A link in `from` is copied as
-/// what it points at.
 fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
     fs::create_dir_all(to)?;
     for entry in fs::read_dir(from)? {
@@ -204,15 +175,11 @@ fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
 }
 
 impl PlacedFolder {
-    /// Makes `destination` hold what `source` holds. The folder it replaces is kept aside, in
-    /// [`Placed`], until [`Placed::commit`]; [`Placed::undo`] puts it back.
     pub fn place(&self) -> Result<Placed, AdapterError> {
         let name = self
             .destination
             .file_name()
             .ok_or_else(|| io_error(&self.destination, &io::Error::other("not a folder")))?;
-        // Named after the folder holding the destination too, so two placements of folders of
-        // the same name in one run (one mod in two games) never share a name in the scratch.
         let holder = self
             .destination
             .parent()
@@ -230,7 +197,6 @@ impl PlacedFolder {
         let parent = self.destination.parent().unwrap_or(Path::new(""));
         fs::create_dir_all(&self.scratch).map_err(|err| io_error(&self.scratch, &err))?;
         fs::create_dir_all(parent).map_err(|err| io_error(parent, &err))?;
-        // What a crashed run left under these names is ours.
         for stale in [&new, &old] {
             remove(stale).map_err(|err| io_error(stale, &err))?;
         }
@@ -262,8 +228,6 @@ impl PlacedFolder {
 }
 
 impl Placed {
-    /// Puts back what the placement replaced: the old folder or link, or nothing when there was
-    /// none.
     pub fn undo(self) -> Result<(), AdapterError> {
         remove(&self.destination).map_err(|err| io_error(&self.destination, &err))?;
         match self.aside {
@@ -274,8 +238,6 @@ impl Placed {
         }
     }
 
-    /// Drops what the placement replaced, once the run does not need it back. What cannot be
-    /// removed stays under the scratch folder, where the target does not read it.
     pub fn commit(self) {
         if let Some(old) = self.aside {
             let _ = remove(&old);

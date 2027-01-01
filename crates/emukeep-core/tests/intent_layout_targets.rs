@@ -1,6 +1,3 @@
-//! A layout needs an emulator in the intent that renders its system: what is refused at load when none
-//! is, with the real adapters deciding which emulator renders which system.
-
 use std::path::Path;
 
 use emukeep_core::adapters::AdapterRegistry;
@@ -9,15 +6,11 @@ use emukeep_core::intent::{
 };
 use emukeep_core::layout::SYSTEMS;
 
-/// Loads an intent dir holding `shared` as `emukeep.toml` and an empty `emulators/<name>.toml`
-/// for each of `emulators`.
 fn load_with(shared: &str, emulators: &[&str]) -> Result<Intent, Vec<Problem>> {
     let files: Vec<(&str, &str)> = emulators.iter().map(|name| (*name, "")).collect();
     load_files(shared, &files)
 }
 
-/// Loads an intent dir holding `shared` as `emukeep.toml` and each of `emulators` as
-/// `emulators/<name>.toml` with its text.
 fn load_files(shared: &str, emulators: &[(&str, &str)]) -> Result<Intent, Vec<Problem>> {
     let dir = tempfile::tempdir().expect("temp dir");
     std::fs::write(dir.path().join("emukeep.toml"), shared).expect("write emukeep.toml");
@@ -170,8 +163,6 @@ fn every_system_with_a_layout_has_an_emulator_that_renders_it() {
     }
 }
 
-/// A catalog that knows no emulator renders any layout: the four lists of which adapter renders
-/// which system drifting apart.
 struct NoRenderers;
 
 impl TargetCatalog for NoRenderers {

@@ -1,10 +1,7 @@
 use super::*;
 
-/// A DS4 on USB, as SDL on Linux writes it.
 const DS4_USB: &str = "030000004c050000cc09000000006800";
-/// The same DS4 on Bluetooth: another bus, CRC and driver bytes.
 const DS4_BLUETOOTH: &str = "050000004c050000cc09000000810000";
-/// What SDL writes for a device it knows no vendor of: the bus, a CRC, then the name.
 const NAME_ONLY: &str = "03000000556e6b6e6f776e2070616400";
 
 #[test]

@@ -1,5 +1,3 @@
-//! Why an adapter could not reach or edit a file.
-
 use std::fmt;
 use std::path::PathBuf;
 
@@ -7,39 +5,30 @@ use super::{Earlier, Unsupported};
 use crate::adapters::codec::CodecError;
 use crate::adapters::version::TableError;
 
-/// Why an adapter could not reach or edit a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdapterError {
-    /// The target has no logical file of this name.
     UnknownFile {
         target: String,
         file: String,
     },
-    /// The file is declared but is not there. Nothing is created in its place.
     NotFound {
         target: String,
         file: String,
         path: PathBuf,
     },
-    /// The file is there but could not be read or written.
     Io {
         path: PathBuf,
         message: String,
     },
-    /// The file's codec refused it or an edit.
     Codec(CodecError),
-    /// The target has no install to edit.
     NoInstall {
         target: String,
     },
-    /// A code, patch or graphic pack to enable is not among those the target knows for the game.
     ContentNotFound {
         target: String,
         game: String,
         name: String,
     },
-    /// Content to enable is not among the game's files, and what the target ships, which may
-    /// hold it, could not be read from `path`.
     ShippedContentUnreadable {
         target: String,
         game: String,
@@ -47,55 +36,41 @@ pub enum AdapterError {
         path: PathBuf,
         message: String,
     },
-    /// The content file `source` belongs at `destination`, where the same run already places a
-    /// different one.
     ContentConflict {
         target: String,
         game: String,
         source: PathBuf,
-        /// What was placed there first.
         with: Box<Earlier>,
         destination: PathBuf,
     },
-    /// The game is a later disc of a set, and the target keeps a set's settings in its first
-    /// disc's file: a setting for this disc would be written where the target does not look.
     LaterDisc {
         target: String,
         game: String,
         first: String,
     },
-    /// The target's list of disc sets could not be read from `path`, so whether `game` is a later
-    /// disc is not known.
     DiscSetsUnreadable {
         target: String,
         game: String,
         path: PathBuf,
         message: String,
     },
-    /// The intent sets `key`, whose value the target copies into `twin`, and sets `twin` too: two
-    /// inputs for one destination, of which one would silently win.
     MirrorConflict {
         target: String,
-        /// The keys as the intent names them, as text.
         key: String,
         twin: String,
     },
-    /// Logical file `file` of `target` is refused, for the reason given.
     FileRefused {
         target: String,
         file: String,
         reason: String,
     },
-    /// Content `name` of `target` cannot be placed or turned on, for the reason given.
     ContentRefused {
         target: String,
         name: String,
         reason: String,
     },
     Unsupported(Unsupported),
-    /// A version table compiled into emukeep does not parse.
     Tables(TableError),
-    /// A game that should have one settings file was built with `count` of them.
     SettingsFiles {
         count: usize,
     },

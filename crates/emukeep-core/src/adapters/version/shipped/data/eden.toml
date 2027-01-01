@@ -1,20 +1,3 @@
-# Eden (https://git.eden-emu.dev/eden-emu/eden), checked against the source of every release tag
-# from v0.0.3-rc1 to v0.2.1 (`src/common/settings_enums.h`, `src/common/settings.h`). The
-# settings are stored as the enum's index in qt-config.ini, under `[Renderer]`: both
-# `resolution_setup` and `gpu_accuracy` have category Renderer or RendererAdvanced, which
-# `Settings::TranslateCategory` writes under `Renderer`.
-#
-# A range runs from `from` up to, not including, `until`. The newest range of each key ends at
-# 0.2.2-rc0, before the first 0.2.2 release candidate, as nothing from 0.2.2 on is checked: a newer
-# Eden is unknown until its source is read and the range extended. Versions below 0.0.3-rc1 (the
-# pre-alpha tags) are not vouched for.
-#
-# Names are the enum's, lower-cased, without the `Res` prefix and with `_` for `/`: `3_2x` is 3/2x.
-
-# resolution_setup: Res1_4X was added before v0.0.3-rc1 (the v0.0.2-pre-alpha tag has no 1/4x and
-# its indexes differ), and Res5_4X was inserted before Res3_2X by commit bc1d093fe "[frontend] add
-# 1.25x resolution option (Eden pull request 2566)", 2025-10-06. v0.0.3 does not contain that commit and the first tag
-# that does is v0.0.4-rc1. From that tag index 5 is 3/2x where it was 2x, and every larger index moves up one.
 [[enum]]
 file = "qt-config.ini"
 section = "Renderer"
@@ -31,10 +14,6 @@ from = "0.0.4-rc1"
 until = "0.2.2-rc0"
 values = { 1_4x = 0, 1_2x = 1, 3_4x = 2, 1x = 3, 5_4x = 4, 3_2x = 5, 2x = 6, 3x = 7, 4x = 8, 5x = 9, 6x = 10, 7x = 11, 8x = 12 }
 
-# gpu_accuracy: GpuAccuracy was Normal, High, Extreme through v0.0.4-rc3 (and every earlier tag
-# down to v0.0.1-pre-alpha). Commit 9da38715f "[video_core] Rework GPU Accuracy levels and remove
-# Early Release Fences toggle (Eden pull request 3129)", 2025-12-09, renamed the levels Low, Medium, High keeping
-# the indexes. v0.0.4-rc3 does not contain it and the first tag that does is v0.0.4.
 [[enum]]
 file = "qt-config.ini"
 section = "Renderer"
@@ -50,8 +29,6 @@ from = "0.0.4"
 until = "0.2.2-rc0"
 values = { low = 0, medium = 1, high = 2 }
 
-# A game's own file (`custom.ini`) holds both keys as the same index, as Eden switches them per
-# game with the same enum, so each range is repeated for it.
 [[enum]]
 file = "custom.ini"
 section = "Renderer"
@@ -82,25 +59,6 @@ key = "gpu_accuracy"
 from = "0.0.4"
 until = "0.2.2-rc0"
 values = { low = 0, medium = 1, high = 2 }
-
-# Dropped keys, each from the first release whose source no longer has it (`git tag --contains` on
-# the commit). A per-game file (`custom.ini`, the logical name of `custom/<TITLEID>.ini`) holds
-# the settings Eden can switch per game, so those are written for both files; the rest only the
-# global file reads.
-#
-# `cpu_debug_mode` [Cpu]: `SwitchableSetting<bool> cpu_debug_mode` in `src/common/settings.h` is in
-# v0.0.3-rc1 to v0.0.3 and not in v0.0.4-rc1. c0fb872d1 "[arm] Add "debugging" cpu accuracy option to
-# replace CPU debug toggle (Eden pull request 2640)", 2025-10-17, removed it.
-#
-# `use_fast_cpu_time` [Cpu] and `use_fast_gpu_time` [Renderer]: both are `Paired` toggles beside
-# `fast_cpu_time` and `fast_gpu_time` in v0.0.3-rc1 to v0.0.4, and neither is in v0.1.0-rc1.
-# e4cbcec2f "[settings, frontend] Reorganize graphics/CPU settings, saner defaults (Eden pull
-# request 3233)", 2025-12-30, removed them. b78089e97 (Eden pull request 109) only added the
-# `fast_*_time` settings beside them, so the old toggles were still read after it.
-#
-# `shader_backend` [Renderer]: `SwitchableSetting<ShaderBackend, true> shader_backend` is in
-# v0.1.0-rc1 and not in v0.1.0. 291b5febe "[common] merge RenderBackend and ShaderBackend options
-# (Eden pull request 3313)", 2026-01-18, folded it into `renderer_backend` (saved as `backend`).
 
 [[dropped]]
 file = "qt-config.ini"
@@ -149,18 +107,6 @@ file = "custom.ini"
 section = "Renderer"
 key = "shader_backend"
 from = "0.1.0"
-
-# Dropped after v0.2.1, which is the newest tag checked: no tag holds these commits yet, so the first
-# release that does is written as 0.2.2-rc0, before every release candidate of 0.2.2. The settings
-# are saved by the global file only (`Setting`, not `SwitchableSetting`, and categories
-# `Settings::TranslateCategory` writes as `Debugging`, `UIGameList` and `UI`).
-# - `dump_shaders`: removed by 09b6b3b71 "xbzk/gpu-logging_qt-controls_android-fix (Eden pull
-#   request 4018)", 2026-06-27, which adds GPU-logging keys.
-# - `show_compat`: removed by 6295d235 "[qt] remove stale compat list setting (Eden pull request
-#   4202)", 2026-07-12.
-# - `disableControllerApplet`: removed by a82f31a31 "merge of "disable controller applet" toggle
-#   with "controller applet mode" picker (Eden pull request 4498)", 2026-09-30; it is
-#   `controller_applet_mode` since.
 
 [[dropped]]
 file = "qt-config.ini"
@@ -180,16 +126,6 @@ section = "UI"
 key = "disableControllerApplet"
 from = "0.2.2-rc0"
 
-# The SDL Eden reads input through (`src/input_common/drivers/sdl_driver.cpp`), checked at every
-# release tag from v0.0.3-rc1 to v0.2.1 and at master 8bc56280e (2026-12-22). Every release reads
-# SDL2. Master moved to SDL3 in ad2e1cc55 ("Update to SDL3", 2026-05-18), which v0.2.1 was cut
-# without, so a build from 0.2.2-rc0 on is taken to read SDL3. The hints are those of the default
-# settings: Eden's own Joy-Con driver is on (`enable_joycon_driver`), so SDL leaves the Joy-Cons to
-# it; its Pro Controller driver is off, so SDL's opens a Pro Controller; SDL's Xbox HIDAPI driver is
-# off. On SDL3 Eden also turns on the Steam Controller's. A user who flips either Eden driver, or
-# the Steam bypass of the console applet modes, is enumerated as a default one: settings are not
-# read yet.
-
 [[sdl]]
 from = "0.0.3-rc1"
 until = "0.2.2-rc0"
@@ -201,18 +137,9 @@ from = "0.2.2-rc0"
 major = 3
 hints = ["SDL_JOYSTICK_HIDAPI_STEAM=1", "SDL_JOYSTICK_HIDAPI_JOY_CONS=0", "SDL_JOYSTICK_HIDAPI_SWITCH=1", "SDL_JOYSTICK_HIDAPI_XBOX=0"]
 
-# Whether Eden reads `.nsz` and `.xcz` (NSP and XCI compressed with nsz) as they are. Read from
-# source only, not run: Eden master at 58968bd12, which is after v0.2.1, reads block-compressed
-# NCZ in its content provider and file system code; v0.2.1 and every release before it do not.
-# No release is tagged beyond v0.2.1 (checked 2026-12-24), so the row starts where Eden's SDL
-# row does, at the first build of the next release. A solid NCZ is not read by it, which the
-# importer tells from the file.
-
 [[compressed]]
 from = "0.2.2-rc0"
 
-# `aspect_ratio` is the index of `enum AspectRatio` (`src/common/settings_enums.h`: R16_9, R4_3,
-# R21_9, R16_10, Stretch), the same at v0.0.3-rc1 and v0.2.1. A name is the enum's without the `R`.
 [[enum]]
 file = "qt-config.ini"
 section = "Renderer"

@@ -1,6 +1,3 @@
-//! `apply` on RetroArch's native fixture home: named values and renamed keys by the install's
-//! version, the files named after a core, and what the options of a core reach.
-
 mod support;
 
 use std::fs;

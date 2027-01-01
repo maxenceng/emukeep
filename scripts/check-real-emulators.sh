@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-# Read whole before any of it runs, so an edit made during a run cannot change that run.
 {
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 emukeep=${EMUKEEP_BIN:-$root/target/debug/emukeep}
@@ -9,7 +8,6 @@ real_home=${HOME:?HOME is not set}
 
 ALL=(cemu azahar eden dolphin pcsx2 duckstation retroarch ryubing ppsspp)
 
-# Seconds each step may take. An apply starts each build a target has once, at most 60 s each.
 ASK_CAP=60
 APPLY_CAP=180
 PROOF_CAP=30
@@ -44,13 +42,6 @@ EMUKEEP_BIN runs another emukeep, for test-check-real-emulators.sh.
 TEXT
 }
 
-# What is known of a target, in these variables:
-#   app      its Flatpak app id
-#   prefix   how its AppImages in ~/Applications begin, in any case
-#   names    the names its process goes by
-#   file     its main config, and the format it has
-#   section  key  value   what the intent writes: a value the emulator does not default to
-#   seeds    `section|key` emukeep writes before the first start and removes after it
 describe() {
     seeds=()
     format=ini
@@ -99,8 +90,6 @@ describe() {
     esac
 }
 
-# --- Arguments ---------------------------------------------------------------------------------
-
 selected=()
 named=0
 declare -A build
@@ -137,15 +126,11 @@ done
 [[ -x $emukeep ]] || die "no emukeep at $emukeep: run \`make build\`"
 [[ -n ${XDG_RUNTIME_DIR:-} ]] || die "XDG_RUNTIME_DIR is not set: run it from a graphical session"
 
-# --- What runs ---------------------------------------------------------------------------------
-
 flatpak_apps() {
     command -v flatpak >/dev/null || return 0
     timeout "$PROOF_CAP" flatpak ps --columns=application
 }
 
-# Prints each name a process of this machine goes by: its command name, its first argument's and
-# its executable's.
 process_names() {
     local dir comm first exe
     for dir in /proc/[0-9]*; do
@@ -175,7 +160,6 @@ refuse_running() {
     fi
 }
 
-# The processes started for the decoy home $1, told by the HOME they were given.
 started_for() {
     local dir
     for dir in /proc/[0-9]*; do
@@ -185,8 +169,6 @@ started_for() {
     done
 }
 
-# Waits until nothing started for the decoy home $1 is left. What is left after $2 seconds is
-# ended and named, and that is a failure.
 all_ended() {
     local end=$((SECONDS + $2)) pids pid what=
     while pids=$(started_for "$1") && [[ -n $pids ]]; do
@@ -207,10 +189,6 @@ all_ended() {
     done
 }
 
-# --- The real home -----------------------------------------------------------------------------
-
-# Every file and link in the emulators' real folders with its size and modification time, and
-# every folder by name.
 list_real() {
     local config=${XDG_CONFIG_HOME:-$real_home/.config} data=${XDG_DATA_HOME:-$real_home/.local/share}
     local cache=${XDG_CACHE_HOME:-$real_home/.cache} state=${XDG_STATE_HOME:-$real_home/.local/state}
@@ -227,14 +205,9 @@ list_real() {
     done
     for base in "${roots[@]}"; do
         [[ -e $base ]] || continue
-        # A trailing slash follows a folder that is a link.
         find "$base/" \( -type d -printf '%p\n' \) -o -printf '%p\t%s bytes\t%T+\n' || return 1
     done | LC_ALL=C sort
 }
-
-# --- One target --------------------------------------------------------------------------------
-# Runs in a process of its own, in the variables of `describe`. `home` is its decoy home, `work`
-# the folder holding it, and `result` says how it ended.
 
 finish() {
     take_back
@@ -242,8 +215,6 @@ finish() {
     exit 0
 }
 
-# $1 is the step that failed, $2 what emukeep or the check said. A step cut short by a stop did not
-# fail.
 failed() {
     stop_asked
     all_ended "$home" 0 >/dev/null
@@ -258,8 +229,6 @@ stop_asked() {
     fi
 }
 
-# Runs a command on the decoy home with only what a session has, within $1 seconds; its output is in
-# `said`, and its result is the command's.
 on_decoy() {
     local cap=$1 code
     shift
@@ -276,7 +245,6 @@ on_decoy() {
     return "$code"
 }
 
-# The target's outcome in the JSON report of the last command, through the jq filter $1.
 outcome() {
     jq -r --arg name "$target" ".targets[] | select(.target == \$name) | $1" "$work/out" 2>/dev/null
 }
@@ -285,8 +253,6 @@ prepare_home() {
     local toml="$home/.config/emukeep/emulators/$target.toml" given=${build[$target]-} image start path
     mkdir -p "$home/Applications" "$home/.local/share" "${toml%/*}" "$work/no-flatpak"
     only_given=$given
-    # Builds are copied, not linked: a folder beside one, such as a portable one, is then the
-    # decoy's too.
     if [[ -d $given ]]; then
         cp -a --reflink=auto -- "$given" "$home/Applications/publish" || return 1
         rm -rf "$home/Applications/publish/portable" "$home/Applications/publish/Config.json"
@@ -300,7 +266,6 @@ prepare_home() {
                 -iname "$prefix*.AppImage" -print0 2>/dev/null)
         fi
         if [[ $target == ryubing ]]; then
-            # Its Flatpak has no first run, so it is not shown to emukeep.
             only_given=1
             if [[ -f $real_home/Applications/publish/Ryujinx ]]; then
                 cp -a --reflink=auto -- "$real_home/Applications/publish/." "$home/Applications/publish" || return 1
@@ -340,7 +305,6 @@ has_flatpak() {
     [[ -z $only_given ]] && command -v flatpak >/dev/null && on_decoy "$PROOF_CAP" flatpak info "$app"
 }
 
-# Whether the target has a build here. emukeep says so for those it finds itself.
 installed() {
     if [[ $target == ppsspp ]]; then
         [[ -n $(find "$home/Applications" -iname '*.AppImage' -print -quit) ]] || has_flatpak
@@ -350,7 +314,6 @@ installed() {
     [[ $(outcome .status) != skipped ]]
 }
 
-# Removes the sandbox's test files from the real home, and names in `leaked` those that were there.
 take_back() {
     local folder path
     [[ -n $marker ]] || return 0
@@ -363,7 +326,6 @@ take_back() {
     done
 }
 
-# Writes a file from inside the sandbox, starting no emulator, and looks for it in the decoy home.
 prove_sandbox() {
     local folder end wrote=1
     marker=emukeep-check-$BASHPID-$RANDOM
@@ -380,7 +342,6 @@ prove_sandbox() {
             failed 'the sandbox test write' "it did not land in $home/.var/app/$app/$folder, so $target was not started"
         rm -f "$home/.var/app/$app/$folder/$marker"
     done
-    # Flatpak lists an app for most of a second after it has ended.
     end=$((SECONDS + GONE_CAP))
     while flatpak_apps | grep -qxF -- "$app"; do
         ((SECONDS < end)) || failed 'the sandbox test write' "$app is still listed as running"
@@ -389,12 +350,10 @@ prove_sandbox() {
     done
 }
 
-# Every config of the target the decoy home holds.
 configs() {
     find "$home" -path "$home/Applications" -prune -o -type f -name "$file" -print
 }
 
-# The value of a key in a config, or nothing: $1 the config, $2 the section, $3 the key.
 value_of() {
     case $format in
         xml) sed -n "s|.*<$3>\(.*\)</$3>.*|\1|p; s|.*<$3 */>.*|(empty)|p" "$1" ;;
@@ -414,7 +373,6 @@ value_of() {
     esac
 }
 
-# The bytes of every file in the folders the configs are in.
 config_bytes() {
     local path
     while IFS= read -r path; do
@@ -440,7 +398,6 @@ check() {
     path=$(configs) || failed 'apply --dry-run' 'the decoy home could not be searched'
     [[ -z $path ]] || failed 'apply --dry-run' "it created $path"$'\n'"$said"
 
-    # Asked of emukeep's own plan, so no Flatpak it would start is missed.
     path=$(outcome '.changes[].path') || failed 'apply --dry-run' "its paths could not be read:"$'\n'"$said"
     if [[ $path == */.var/app/* ]]; then
         prove_sandbox
@@ -452,7 +409,6 @@ check() {
     [[ $(outcome '[.changes[] | select(.kind == "first_run")] | length') -gt 0 ]] ||
         failed 'apply' "it does not say it started $target:"$'\n'"$said"
     while IFS= read -r path; do
-        # The intent's value is one the emulator does not write itself, so the key must be listed.
         changed=$(jq -r --arg path "$path" \
             '[.targets[].changes[] | select(.kind == "keys" and .path == $path) | .keys[]] | join(" ")' "$work/out")
         [[ -n $changed ]] || failed 'apply' "$key is not among the changes of $path:"$'\n'"$said"
@@ -475,8 +431,6 @@ check() {
     finish 'passed'
 }
 
-# --- The run -----------------------------------------------------------------------------------
-
 refuse_running
 
 base=${XDG_CACHE_HOME:-$real_home/.cache}/emukeep-real-check
@@ -489,8 +443,6 @@ printf 'listed %s files and folders of the real home\n' "$(wc -l <"$run/before")
 declare -A pids
 stopping=0
 
-# Each target runs in a process group of its own, so what is stopped is what this started. emukeep
-# closes its emulator when it is asked to end; whatever is left is found by its decoy home.
 stop() {
     stopping=1
     trap '' INT TERM HUP
@@ -520,7 +472,6 @@ for target in "${selected[@]}"; do
         check
     ) >"$work/log" 2>&1 </dev/null &
     pids[$target]=$!
-    # A stop that came since the top of the loop has not seen this one.
     ((!stopping)) || stop
 done
 set +m

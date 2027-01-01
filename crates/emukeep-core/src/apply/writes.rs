@@ -1,6 +1,3 @@
-//! What an apply of one target would write now, without writing it: the paths a caller backs up
-//! before it changes what the target runs (`update`, before a promotion).
-
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
@@ -11,18 +8,12 @@ use super::stage::{StagedInstall, stage};
 use crate::display::Matched;
 use crate::intent::Intent;
 
-/// The paths an apply would write.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Writes {
-    /// Every file saved or placed: settings files, per-game files, content files.
     pub files: Vec<PathBuf>,
-    /// Every folder placed whole, such as a Cemu graphic pack.
     pub folders: Vec<PathBuf>,
 }
 
-/// What an apply of `name` would write, staged exactly as a dry run stages it; nothing when the
-/// target has no install. The reason when the target cannot be staged, which one that needs a first
-/// run never can: nothing is staged in a config that is not there.
 pub fn writes(
     intent: &Intent,
     adapters: &dyn Adapters,

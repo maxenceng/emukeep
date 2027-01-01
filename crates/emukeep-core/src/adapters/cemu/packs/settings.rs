@@ -1,23 +1,3 @@
-//! Cemu's list of graphic packs: `<GraphicPack>` of `settings.xml`, one `<Entry filename="...">`
-//! for each pack the user has set up, with a `<Preset>` for each category they chose in:
-//!
-//! ```xml
-//! <GraphicPack>
-//!     <Entry filename="graphicPacks/downloadedGraphicPacks/BreathOfTheWild/Graphics/rules.txt">
-//!         <Preset>
-//!             <category>Resolution</category>
-//!             <preset>1920x1080 (Full HD)</preset>
-//!         </Preset>
-//!     </Entry>
-//! </GraphicPack>
-//! ```
-//!
-//! A pack that has no entry is off, unless its `rules.txt` says `default = 1`; an entry is on
-//! unless it has `disabled="true"` (`CemuConfig::Load`, `GraphicPack2::LoadGraphicPack`). A
-//! preset with no category is a `<Preset>` with no `<category>`. Enabling a pack makes sure its
-//! entry is there and on, and sets the presets named: the others keep what they hold, and so do
-//! the other packs.
-
 use std::path::{Component, Path, PathBuf};
 
 use crate::adapters::codec::{Codec, CodecError, XmlDocument};
@@ -26,15 +6,12 @@ use std::collections::BTreeMap;
 
 const FILE: &str = "settings.xml";
 
-/// The list, under the `<content>` root Cemu reads (`CemuConfig::Load`).
 const LIST: &str = "content/GraphicPack";
 
 fn key(section: &str, name: &str) -> NativeKey {
     NativeKey::new(FILE, Some(section), name)
 }
 
-/// `path` with its `.` and `..` folded away, as Cemu compares the paths of its entries
-/// (`lexically_normal`).
 fn normal(path: &str) -> PathBuf {
     let mut kept = PathBuf::new();
     for part in Path::new(path).components() {
@@ -49,7 +26,6 @@ fn normal(path: &str) -> PathBuf {
     kept
 }
 
-/// Whether tinyxml2 (`BoolAttribute`) reads `text` as true: a number that is not 0, or `true`.
 fn is_true(text: &str) -> bool {
     let text = text.trim_start();
     let digits: String = text
@@ -65,15 +41,10 @@ fn is_true(text: &str) -> bool {
     }
 }
 
-/// Why `settings.xml` cannot take the pack: a refusal naming the lines, and not a codec's.
 fn refuse(message: String) -> CodecError {
     CodecError::new(FILE, message)
 }
 
-/// `text`, the content of `settings.xml`, with the pack on and `presets` chosen. `filenames` are
-/// the spellings of the pack's entry Cemu reads as the pack, the first being the one written when
-/// there is none. A pack with two entries, which Cemu merges, is refused: which of them to edit
-/// is not for emukeep to say.
 pub(in crate::adapters::cemu) fn enable(
     text: &str,
     filenames: &[String],
@@ -96,7 +67,6 @@ pub(in crate::adapters::cemu) fn enable(
         {
             found.push(index);
         }
-        // The form older builds wrote, which Cemu still reads, and reads before a second entry.
         let old = key(&format!("{LIST}/Entry/{index}"), "filename");
         if doc
             .text(&old)?
@@ -139,8 +109,6 @@ pub(in crate::adapters::cemu) fn enable(
     Ok(doc.render().to_owned())
 }
 
-/// Makes the entry at `entry` hold `preset` for `category`: in the first `<Preset>` Cemu reads
-/// for the category, else in a new one.
 fn choose(
     doc: &mut XmlDocument,
     entry: &str,

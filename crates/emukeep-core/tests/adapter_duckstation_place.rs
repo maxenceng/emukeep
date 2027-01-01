@@ -1,5 +1,3 @@
-//! Placing `.cht` files from `files/` for a game, in the patches or the cheats folder.
-
 mod support;
 
 use std::fs;
@@ -57,7 +55,6 @@ fn a_file_whose_parent_folder_is_cheats_goes_to_the_cheats_folder() {
         at("duckstation/cheats/infinite.cht"),
         root(&home).join("cheats/SLUS-00594.cht")
     );
-    // Only the immediate parent counts, and only by that exact name.
     assert_eq!(
         at("duckstation/cheatsheet/other.cht"),
         root(&home).join("patches/SLUS-00594.cht")
@@ -211,7 +208,6 @@ fn another_kind_of_file_and_a_path_outside_files_are_refused() {
         &[place("../fps.cht")],
     ));
     assert!(matches!(outside, AdapterError::Io { .. }), "{outside}");
-    // The extension is the intent's: its case does not matter for what is placed.
     assert!(stage_all(&adapter, GAME, source.path(), &[place("fps.CHT")]).is_ok());
 }
 
@@ -255,7 +251,6 @@ fn a_cht_is_placed_for_a_later_disc_since_duckstation_reads_it_by_the_running_di
     let home = Home::from_fixture("duckstation-native");
     let source = files(&[("fps.cht", CHT)]);
 
-    // The run writes no settings for the disc, so the first disc's file does not matter.
     let game = stage_all(
         &native(&home),
         "SCUS-94164",

@@ -1,12 +1,3 @@
-//! `.pkg` packages, extracted by the user's `ps4-pkg-tool <package> <scratch>` into a scratch
-//! folder beside the package.
-//!
-//! The tool's exit is not trusted: a truncated package makes it exit 0 having printed
-//! `Extraction complete` and left a folder named with spaces, and a file with no PKG header makes
-//! it exit 1 printing an empty `Failed to open PKG:`. A package was extracted only when the tool
-//! exited 0 and exactly one folder holding `sce_sys/param.sfo` is left; anything else fails with
-//! the tool's last line, and the scratch folder goes.
-
 use std::fs::{self, File};
 use std::io::{Read as _, Seek as _, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -19,18 +10,14 @@ use crate::import::pass::{Found, SCRATCH_PREFIX};
 use crate::import::sfo::Sfo;
 use crate::import::tool::{self, Ran};
 
-/// Free space an extraction needs on top of 1.1 times the package: a gibibyte.
 const SPARE: u128 = 1 << 30;
 
-/// How deep below the scratch folder a folder holding `sce_sys/param.sfo` is looked for.
 const DEPTH: usize = 4;
 
-/// The bytes an extraction of a package of `size` bytes needs free: 1.1 times it and a gibibyte.
 pub(super) fn space_needed(size: u64) -> u128 {
     (u128::from(size) * 11).div_ceil(10) + SPARE
 }
 
-/// Whether the file at `path` is a PS4 package: it starts `\x7FCNT`. A PS3 package says so.
 fn check_header(path: &Path) -> Result<(), String> {
     let mut magic = [0u8; 4];
     let mut file = File::open(path).map_err(|err| format!("it cannot be read: {err}"))?;
@@ -44,18 +31,10 @@ fn check_header(path: &Path) -> Result<(), String> {
     }
 }
 
-/// The entry id of `param.sfo` in a package's entry table.
 const SFO_ENTRY: u32 = 0x1000;
-/// More entries than a package has, so a damaged count is not read for long.
 const MOST_ENTRIES: u32 = 4096;
-/// More than a `param.sfo` holds.
 const MOST_SFO: u32 = 64 * 1024;
 
-/// The `CATEGORY` of the `param.sfo` a package carries in its entry table, read without
-/// extracting it (as shadPS4's own reader did, before it dropped packages): the entry count at
-/// `0x10` and the table's offset at `0x18`, big-endian; each entry 32 bytes of id, name offset,
-/// two flags, offset and size; `param.sfo` is entry `0x1000`, stored as it is. Only orders items:
-/// a package whose category cannot be read keeps its place by name.
 pub(super) fn category(path: &Path) -> Option<String> {
     check_header(path).ok()?;
     let mut file = File::open(path).ok()?;
@@ -84,7 +63,6 @@ pub(super) fn category(path: &Path) -> Option<String> {
 }
 
 impl Job<'_> {
-    /// Extracts `package` into a scratch folder: the folder it holds, or the failure.
     pub(super) fn extract(&self, package: &Path) -> Result<Unit, Vec<Found>> {
         let failed = |reason: String| Err(vec![fail(package, reason)]);
         if let Err(why) = check_header(package) {
@@ -164,7 +142,6 @@ impl Job<'_> {
         })
     }
 
-    /// Whether the filesystem of `scratch` has room for extracting a package of `size` bytes.
     fn room_for(&self, size: u64, scratch: &Path) -> Result<(), String> {
         let free = (self.importer.options.free_space)(scratch).map_err(|why| {
             format!("the free space for extracting cannot be read, so it is not started: {why}")
@@ -180,8 +157,6 @@ impl Job<'_> {
     }
 }
 
-/// The folders under `scratch` (or `scratch` itself) that hold `sce_sys/param.sfo`, none of them
-/// inside another.
 fn extracted_in(scratch: &Path) -> Result<Vec<PathBuf>, String> {
     let mut found = Vec::new();
     let mut pending = vec![(scratch.to_owned(), 0)];
@@ -232,7 +207,6 @@ mod tests {
 
     #[test]
     fn a_damaged_count_a_cut_table_and_a_ps3_package_give_no_category() {
-        // 0xAB everywhere after the magic: a count far past any package's.
         let (_d1, damaged) = written(&pkg(0x4000));
         assert_eq!(category(&damaged), None);
         let sfo = param_sfo("CUSA03173", UPDATE, "T", None, Some("01.00"));
@@ -246,7 +220,6 @@ mod tests {
     fn a_table_with_no_param_sfo_entry_gives_no_category() {
         let sfo = param_sfo("CUSA03173", UPDATE, "T", None, Some("01.00"));
         let mut bytes = pkg_holding(&sfo, 0);
-        // The one entry's id is no longer 0x1000.
         bytes[0x1000..0x1004].copy_from_slice(&0x1001u32.to_be_bytes());
         let (_dir, path) = written(&bytes);
         assert_eq!(category(&path), None);

@@ -1,8 +1,3 @@
-//! The intent context: finding the intent dir and loading it into an [`Intent`].
-//!
-//! The loader reads `emukeep.toml`, `emulators/*.toml` and `files/`, and either returns the whole
-//! intent or every problem found, each with its file and line. Nothing is written either way.
-
 mod catalog;
 mod load;
 mod locate;

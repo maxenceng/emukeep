@@ -1,22 +1,15 @@
-//! Unplugging a Ryubing player whose pad is gone: the player's item leaves `input_config`. An item
-//! whose pad is not there is given a keyboard when a game starts, so there is no other way to say
-//! the player is not there.
-
 use super::CONFIG;
 use super::layout::{is_gamepad, item_of};
 use crate::adapters::AdapterError;
 use crate::adapters::adapter::OpenFile;
 use crate::intent::{NativeKey, Value};
 
-/// Removes the item of the player in `slot` from `file`, when it is a pad's and Ryubing does not
-/// swap the player's devices by itself. Whether it was removed.
 pub(super) fn player(file: &mut OpenFile, slot: usize) -> Result<bool, AdapterError> {
     let name = format!("Player{}", slot + 1);
     if swaps(file, &name)? {
         return Ok(false);
     }
     let mut removed = false;
-    // Found again after each removal, which moves the items behind it.
     while let Some(index) = item_of(file, &[&name])? {
         let item = format!("input_config/{index}");
         if !is_gamepad(file, index)? || is_true(file, &item, "enable_dynamic_gamepad_swap")? {
@@ -29,7 +22,6 @@ pub(super) fn player(file: &mut OpenFile, slot: usize) -> Result<bool, AdapterEr
     Ok(removed)
 }
 
-/// Whether `player_input_assignments` has Ryubing swap the devices of the player called `name`.
 fn swaps(file: &OpenFile, name: &str) -> Result<bool, AdapterError> {
     for index in 0..32 {
         let assignment = format!("player_input_assignments/{index}");
@@ -41,7 +33,6 @@ fn swaps(file: &OpenFile, name: &str) -> Result<bool, AdapterError> {
                 }
             }
             Ok(_) => {}
-            // Past the end of the list.
             Err(_) => break,
         }
     }

@@ -1,9 +1,3 @@
-//! Finding Dolphin's installs and, for each, where its files are.
-//!
-//! A native Dolphin resolves its user dir the way Dolphin does (`UICommon::SetUserDirectory`):
-//! `$DOLPHIN_EMU_USERPATH`, else `~/.dolphin-emu` when it exists, else the XDG config and data
-//! dirs. The Flatpak is always the XDG form, inside its own `~/.var/app/<id>`.
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -18,10 +12,8 @@ use crate::adapters::{flatpak, metainfo};
 pub(super) const FLATPAK_ID: &str = "org.DolphinEmu.dolphin-emu";
 const METAINFO: &str = "share/metainfo/org.DolphinEmu.dolphin-emu.metainfo.xml";
 
-/// The binaries that mean Dolphin is installed natively.
 const BINARIES: [&str; 2] = ["dolphin-emu", "dolphin-emu-nogui"];
 
-/// The configs Dolphin keeps in its config dir, which are logical files of the same name.
 const CONFIGS: [&str; 5] = [
     "Dolphin.ini",
     "GFX.ini",
@@ -30,16 +22,11 @@ const CONFIGS: [&str; 5] = [
     "Hotkeys.ini",
 ];
 
-/// An install, and the directories of Dolphin's own that the [`Install`] does not name.
 #[derive(Debug, Clone)]
 pub(super) struct Found {
     pub install: Install,
-    /// The user's `GameSettings` dir, where their per-game files are.
     pub game_settings: PathBuf,
-    /// The `GameSettings` Dolphin ships, when the install has them.
     pub sys_game_settings: Option<PathBuf>,
-    /// What the install ships that SDL can be loaded from: a Flatpak's `/app`; a native install's
-    /// libraries are the system's.
     pub sdl: Shipped,
 }
 
@@ -59,11 +46,8 @@ impl Located for Found {
     }
 }
 
-/// Where Dolphin keeps what the user changed. Both may not exist yet, when Dolphin never ran.
 struct UserDirs {
-    /// `Dolphin.ini`, `GFX.ini`, the pad configs and `Profiles/`.
     config: PathBuf,
-    /// The user's `GameSettings`.
     games: PathBuf,
 }
 
@@ -134,8 +118,6 @@ fn found_at(
     }
 }
 
-/// Dolphin's shipped `GameSettings` under `prefix` (`share/dolphin-emu/Sys` in the Flatpak,
-/// `share/dolphin-emu/sys` in a distribution's package).
 fn shipped_games(prefix: &Path) -> Option<PathBuf> {
     ["Sys", "sys"]
         .iter()
@@ -177,8 +159,6 @@ fn read_version(path: &Path) -> Option<Version> {
     metainfo::read(path, VersionScheme::YearMonth)
 }
 
-/// The controller profiles of `kind` (`GCPad` or `Wiimote`) that exist, as logical files
-/// `Config/Profiles/<kind>/<name>.ini`. Dolphin keeps them under `Profiles/` of its config dir.
 fn profiles(config: &Path, kind: &str) -> Vec<(String, PathBuf)> {
     let Ok(entries) = fs::read_dir(config.join("Profiles").join(kind)) else {
         return Vec::new();
@@ -194,8 +174,6 @@ fn profiles(config: &Path, kind: &str) -> Vec<(String, PathBuf)> {
         .collect()
 }
 
-/// The build at `path`: a Flatpak app folder, or an unpacked prefix holding `bin/dolphin-emu`.
-/// Dolphin publishes no AppImage, so one is refused.
 pub(super) fn read_build(path: &Path) -> Result<Build, AdapterError> {
     let shape = build::shape(path, &BINARIES, &[FLATPAK_ID])?;
     if matches!(shape, Shape::AppImage(_)) {

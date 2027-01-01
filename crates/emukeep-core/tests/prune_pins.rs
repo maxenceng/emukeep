@@ -1,7 +1,3 @@
-//! `prune` never lists or removes a key a semantic entry of the intent writes for a game: a
-//! per-game layout's input profile, and a display profile's keys. Hotkeys are written to the main
-//! config of every emulator that has them, never to a per-game file, so no per-game key is theirs.
-
 mod support;
 
 use emukeep_core::apply::prune::Report;
@@ -61,7 +57,6 @@ fn a_layout_without_a_game_does_not_pin_a_games_profile_name() {
 
 #[test]
 fn a_display_profiles_keys_are_pinned_in_every_games_file() {
-    // PCSX2.ini holds upscale_multiplier = 4, so the game's 4 would be redundant if unpinned.
     let text = "[EmuCore/GS]\nupscale_multiplier = 4\n";
     let fixture = pcsx2(PROFILE, text);
 
@@ -84,7 +79,6 @@ fn without_the_profile_the_same_key_is_redundant() {
 
 #[test]
 fn a_layouts_keys_are_pinned_in_a_retroarch_game_file_too() {
-    // RetroArch writes a game's layout into its existing override file.
     let fixture = machine("retroarch-native", "retroarch", "");
     fixture.intent_file(
         "emukeep.toml",

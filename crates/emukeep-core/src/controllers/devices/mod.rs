@@ -1,19 +1,8 @@
-//! The input devices that are connected, read from sysfs without SDL.
-//!
-//! Enumerating pads loads SDL and starts it, which is the slow part; what the cache needs is only
-//! to know whether the pads are the same as when it last did. The kernel lists every input device
-//! under `/sys/class/input`; the ones that are pads are those with a joydev node or a pad's
-//! buttons.
-
 use std::fs;
 use std::path::Path;
 
-/// `BTN_JOYSTICK` and `BTN_GAMEPAD` (`BTN_SOUTH`): a joystick or a pad has one of them.
 const PAD_BUTTONS: [usize; 2] = [0x120, 0x130];
 
-/// What the pads connected under `sys` (`/sys`) look like: one line each, by number, with its
-/// bus, vendor, product, version, serial and name; empty when there are none. `None` when the
-/// kernel's list cannot be read, so nothing can be said of the pads.
 pub fn fingerprint(sys: &Path) -> Option<String> {
     let entries = fs::read_dir(sys.join("class/input")).ok()?;
     let mut devices: Vec<(u32, String)> = entries
@@ -34,7 +23,6 @@ pub fn fingerprint(sys: &Path) -> Option<String> {
     )
 }
 
-/// The line of the device at `dir` when it is a pad; `None` when it is not or cannot be read.
 fn line(dir: &Path, name: &str) -> Option<String> {
     let read = |relative: &str| {
         fs::read_to_string(dir.join(relative))
@@ -61,8 +49,6 @@ fn line(dir: &Path, name: &str) -> Option<String> {
     ))
 }
 
-/// Whether the key `code` is in a `capabilities/key` bitmap: hexadecimal words of 64 bits, the
-/// highest first, as the kernel prints them.
 fn has_key(bitmap: &str, code: usize) -> bool {
     let words: Vec<&str> = bitmap.split_whitespace().collect();
     let Some(word) = words.len().checked_sub(code / 64 + 1).map(|at| words[at]) else {

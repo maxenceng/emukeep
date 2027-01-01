@@ -1,6 +1,3 @@
-//! Making the first runs of a target: the folders and seeds before the start, the seeds removed
-//! after it, and everything the run made removed when it did not finish.
-
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -10,8 +7,6 @@ use super::{FirstRun, Start, how};
 use crate::adapters::{Adapter, ProbeRecipe, StartCommand, describe};
 use crate::intent::NativeKey;
 
-/// Starts each of `pending`. Nothing is started unless every one of them can be. The reason, when
-/// one cannot or did not finish; what it made is removed.
 pub(crate) fn run(
     first_run: &dyn FirstRun,
     target: &str,
@@ -37,7 +32,6 @@ fn make(
     recipe: &ProbeRecipe,
 ) -> Result<(), String> {
     let written = pending.paths();
-    // Taken before anything is made: what a run that fails may remove.
     let mut absent: Vec<PathBuf> = Vec::new();
     for path in pending.install.files.values().chain(&written) {
         if !there(path) && !absent.contains(path) {
@@ -68,8 +62,6 @@ fn make(
     })
 }
 
-/// Makes the folders the recipe asks for and those the config files are watched in, listing in
-/// `made` the ones that were not there, the outermost first.
 fn folders(
     recipe: &ProbeRecipe,
     written: &[PathBuf],
@@ -89,8 +81,6 @@ fn folders(
     Ok(())
 }
 
-/// Writes the recipe's seeds into each file of theirs that is not there, and says which keys went
-/// into which file.
 fn seed(
     adapter: &dyn Adapter,
     pending: &Pending,
@@ -119,7 +109,6 @@ fn seed(
     Ok(seeded)
 }
 
-/// Removes the seeded keys from the config the target wrote.
 fn unseed(
     adapter: &dyn Adapter,
     pending: &Pending,
@@ -137,8 +126,6 @@ fn unseed(
     Ok(())
 }
 
-/// Removes the files that were not there before the run, then each folder it made that is left
-/// empty. What cannot be removed is said, as the next apply would take it for a config.
 fn remove(files: &[PathBuf], folders: &[PathBuf]) -> Result<(), String> {
     let mut left = Vec::new();
     for file in files {
@@ -149,7 +136,6 @@ fn remove(files: &[PathBuf], folders: &[PathBuf]) -> Result<(), String> {
         }
     }
     for folder in folders.iter().rev() {
-        // One that holds something else stays.
         let _ = fs::remove_dir(folder);
     }
     if left.is_empty() {

@@ -1,10 +1,3 @@
-//! The pad ids of Eden's configs.
-//!
-//! `qt-config.ini` keeps player N's inputs as `player_<N>_<input>` in `[Controls]`, and a saved
-//! profile (`input/<name>.ini`) the same without the player. An input that is a pad's is a
-//! parameter pack of `engine:sdl`, a `guid` and a `port`; one pad is named in every button, so
-//! it is one binding of its player, counted by how many inputs hold it.
-
 use crate::adapters::bindings::{
     Occurrence, controls, entries, guid_from_hex, read_all, sdl_pad, stage, with_pad,
 };
@@ -15,21 +8,13 @@ use crate::adapters::{
 
 use super::installs::CONFIG;
 
-/// Whose pad ids a file holds.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
-    /// `qt-config.ini`: each player's own inputs.
     Active,
-    /// A game's `custom/<title id>.ini`: a player's inputs only when the game names a profile for
-    /// that player. With none, Eden reads that player's global inputs instead
-    /// (`QtConfig::ReadQtPlayerValues`).
     Game,
-    /// A saved profile of `input/`: one player's inputs, with no player.
     Profile,
 }
 
-/// The files of `install` that hold pad ids: the config, each game's own, each saved profile. A
-/// folder of games that cannot be listed is one of the unreadable.
 fn files(install: &Install) -> (Vec<(std::path::PathBuf, Kind)>, Vec<Unreadable>) {
     let mut found: Vec<(std::path::PathBuf, Kind)> = install
         .files
@@ -96,7 +81,6 @@ pub(super) fn stage_fixes(
     Ok(staged)
 }
 
-/// The player an input of the active config is of: `player_0_button_a` is player 0's.
 fn player_of(key: &str) -> Option<usize> {
     let rest = key.strip_prefix("player_")?;
     let (number, _) = rest.split_once('_')?;
@@ -105,14 +89,12 @@ fn player_of(key: &str) -> Option<usize> {
 
 fn scan(bytes: &[u8], kind: Kind) -> Vec<Occurrence> {
     let entries = controls(bytes);
-    // A game uses a player's own inputs only when it names a profile for the player.
     let own = |player: usize| {
         let name = format!("player_{player}_profile_name");
         entries
             .iter()
             .any(|entry| entry.key == name && !bytes[entry.value.clone()].is_empty())
     };
-    // As Eden reads it: a player above the first is unplugged unless its file says otherwise.
     let unplugged = |player: usize| {
         let name = format!("player_{player}_connected");
         entries

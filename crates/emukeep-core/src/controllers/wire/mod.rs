@@ -1,12 +1,8 @@
-//! The pads as JSON: what the in-sandbox enumeration prints for emukeep to read back, and what the
-//! cache keeps.
-
 use super::{ConnectedPad, PadDetails, PadType, SdlGuid};
 use crate::json;
 use crate::json_read::{self, Json};
 use crate::layout::{Face, FaceLabels};
 
-/// `pads` as the `"pads"` array of the output.
 pub(super) fn pads_json(pads: &[ConnectedPad]) -> String {
     let items: Vec<String> = pads.iter().map(pad_json).collect();
     format!("[{}]", items.join(","))
@@ -33,7 +29,6 @@ fn pad_json(pad: &ConnectedPad) -> String {
     )
 }
 
-/// Face labels as four letters, south, east, west and north: `abxy` for an Xbox pad.
 fn labels_text(labels: FaceLabels) -> String {
     [labels.south, labels.east, labels.west, labels.north]
         .map(|face| match face {
@@ -64,8 +59,6 @@ fn labels_from(text: &str) -> Option<FaceLabels> {
     letters.next().is_none().then_some(labels)
 }
 
-/// What the enumeration mode prints: the library it used, as the sandbox saw its path, and the
-/// pads it listed.
 pub(super) fn output(library: &str, pads: &[ConnectedPad]) -> String {
     format!(
         "{{\"library\":{},\"pads\":{}}}\n",
@@ -74,7 +67,6 @@ pub(super) fn output(library: &str, pads: &[ConnectedPad]) -> String {
     )
 }
 
-/// The library and pads of what the enumeration mode printed.
 pub(super) fn read_output(text: &str) -> Result<(String, Vec<ConnectedPad>), String> {
     let root = json_read::parse(text)?;
     let library = root
@@ -84,7 +76,6 @@ pub(super) fn read_output(text: &str) -> Result<(String, Vec<ConnectedPad>), Str
     Ok((library.to_owned(), read_pads(&root)?))
 }
 
-/// The pads of an object's `"pads"` array.
 pub(super) fn read_pads(root: &Json) -> Result<Vec<ConnectedPad>, String> {
     let items = root
         .get("pads")
@@ -116,7 +107,6 @@ fn read_pad(item: &Json) -> Result<ConnectedPad, String> {
         None => return Err("a pad has no `serial`".to_owned()),
     };
     let kind = text("type")?;
-    // What SDL says beyond who the pad is was not always written: an older cache has none.
     let optional_text = |name: &str| -> Result<Option<String>, String> {
         match item.get(name) {
             None => Ok(None),
@@ -171,7 +161,6 @@ fn read_pad(item: &Json) -> Result<ConnectedPad, String> {
     })
 }
 
-/// Every pad type, as [`type_id`] names them.
 const TYPES: [PadType; 13] = [
     PadType::Unknown,
     PadType::Standard,
@@ -188,7 +177,6 @@ const TYPES: [PadType; 13] = [
     PadType::Steam,
 ];
 
-/// A pad type's stable name, as the in-sandbox output and the cache write it.
 fn type_id(kind: PadType) -> &'static str {
     match kind {
         PadType::Unknown => "unknown",
@@ -207,7 +195,6 @@ fn type_id(kind: PadType) -> &'static str {
     }
 }
 
-/// The pad type with this [`type_id`], if there is one.
 fn type_from_id(id: &str) -> Option<PadType> {
     TYPES.into_iter().find(|kind| type_id(*kind) == id)
 }

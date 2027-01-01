@@ -1,8 +1,3 @@
-//! Where a title is installed already, in each storage Cemu reads: its MLC (decrypted folders at
-//! `usr/title/<hi>/<lo>`) and every game path (NUS dumps and decrypted folders, anywhere below).
-//! Cemu uses the highest version it finds in any of them, so an incoming title is judged against
-//! all of them, not only the one it would go to.
-
 use std::fs;
 use std::path::Path;
 
@@ -11,7 +6,6 @@ use super::put::entry_named;
 use super::title::{from_app_xml, from_tmd};
 use crate::adapters::WiiuTitleId;
 
-/// A storage Cemu reads titles from.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Storage<'a> {
     Mlc(&'a Path),
@@ -19,9 +13,6 @@ pub(super) enum Storage<'a> {
 }
 
 impl Storage<'_> {
-    /// The title `id` installed here and its version, none when it is not. A folder that cannot
-    /// be read is the reason: the title could be in it. A storage that is not there holds nothing,
-    /// as Cemu reads nothing from it either.
     pub(super) fn holding(self, id: &WiiuTitleId) -> Result<Option<Installed>, String> {
         match self {
             Self::Mlc(mlc) => in_mlc(mlc, id),
@@ -31,8 +22,6 @@ impl Storage<'_> {
     }
 }
 
-/// The newest copy of `id` in `storages`. One whose version cannot be read wins, as it may be
-/// the newest: the caller keeps it and fails the incoming title.
 pub(super) fn newest<'a>(
     storages: impl IntoIterator<Item = Storage<'a>>,
     id: &WiiuTitleId,
@@ -55,7 +44,6 @@ pub(super) fn newest<'a>(
     Ok(newest)
 }
 
-/// The title `id` in the MLC at `usr/title/<hi>/<lo>`, its folder found in any case.
 pub(super) fn in_mlc(mlc: &Path, id: &WiiuTitleId) -> Result<Option<Installed>, String> {
     let Some(high) = entry_named(&mlc.join("usr/title"), id.high())? else {
         return Ok(None);
@@ -75,19 +63,12 @@ pub(super) fn in_mlc(mlc: &Path, id: &WiiuTitleId) -> Result<Option<Installed>, 
     Ok(Some(Installed { path, version }))
 }
 
-/// Which titles of a game path a search takes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Shape {
-    /// NUS dumps only: what a NUS dump may replace in place.
     Dump,
-    /// NUS dumps and decrypted folders, both of which Cemu reads.
     Any,
 }
 
-/// The title `id` anywhere under the game path `root`, as Cemu scans it: a NUS dump (its
-/// `title.tmd`) or, unless `shape` takes dumps only, a decrypted folder (its `code/app.xml`). A
-/// file that is no title's (too short, or another kind of file) is passed over, and a title's
-/// folder is not searched below.
 pub(super) fn in_game_path(
     root: &Path,
     id: &WiiuTitleId,
@@ -122,17 +103,12 @@ pub(super) fn in_game_path(
     Ok(None)
 }
 
-/// What a folder of a game path is to the search.
 enum Folder {
-    /// A title's folder, with its id, version and whether it is a dump.
     Title(WiiuTitleId, u32, Shape),
-    /// A folder with a `title.tmd` or `code/app.xml` that names no title: not searched below.
     NoTitle,
-    /// Any other folder, searched below.
     Other,
 }
 
-/// What `folder` is. A file that names it a title but cannot be read is the reason.
 fn title_of(folder: &Path) -> Result<Folder, String> {
     let unreadable =
         |path: &Path, err: std::io::Error| format!("{} cannot be read: {err}", path.display());

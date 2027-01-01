@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Usage: check-release-version.sh <tag>
-# Fails unless the tag is exactly vX.Y.Z and X.Y.Z equals the Cargo.toml workspace version.
-# Pre-release tags (v1.0.0-rc.1) are refused: the workflow would publish them as the latest release.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

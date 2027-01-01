@@ -1,8 +1,3 @@
-//! Watching the config files of the scratch for a write, with inotify: the folder is watched, and
-//! only an event on one of the named files counts, so a log written first does not end the wait.
-//! A file counts once it is closed after a write or renamed into place, never when it is created:
-//! a build closed at that moment would leave it cut short.
-
 use std::ffi::OsString;
 use std::mem::MaybeUninit;
 use std::os::fd::OwnedFd;
@@ -15,7 +10,6 @@ use rustix::fs::inotify::{self, CreateFlags, ReadFlags, WatchFlags};
 
 use crate::update::ports::{Watch, Watcher};
 
-/// inotify.
 pub struct SystemWatcher;
 
 impl Watcher for SystemWatcher {
@@ -43,12 +37,10 @@ impl Watcher for SystemWatcher {
 
 struct Inotify {
     fd: OwnedFd,
-    /// The names of the files whose write counts.
     names: Vec<OsString>,
 }
 
 impl Inotify {
-    /// Whether anything was written since the last look, without waiting.
     fn drain(&self) -> bool {
         let mut buffer = [MaybeUninit::<u8>::uninit(); 4096];
         let mut reader = inotify::Reader::new(&self.fd, &mut buffer);
@@ -81,7 +73,6 @@ impl Watch for Inotify {
             tv_nsec: i64::from(within.subsec_nanos()),
         };
         let mut fds = [PollFd::new(&self.fd, PollFlags::IN)];
-        // An interrupted wait is a wait that ended: the caller looks again.
         let _ = poll(&mut fds, Some(&timeout));
         self.drain()
     }

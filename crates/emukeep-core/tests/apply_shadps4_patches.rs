@@ -1,8 +1,3 @@
-//! `apply` on the shadPS4 patches fixture home (an excerpt of the Bloodborne patch file of
-//! shadPS4's patch repository): a patch turned on for a game is `isEnabled="true"` in the file
-//! the folder's `files.json` lists for its serial and every other patch of the file is off, a
-//! placed file is listed in the index, and nothing else in the file changes.
-
 mod support;
 
 use std::fs;
@@ -32,7 +27,6 @@ fn apply(fixture: &Fixture) -> emukeep_core::apply::Report {
     run(fixture, &registry(fixture), &[], Flags::default())
 }
 
-/// The file with the `isEnabled` attributes taken out, which is what the shipped file is.
 fn without_the_attribute(text: &str) -> String {
     text.replace(" isEnabled=\"true\"", "")
         .replace(" isEnabled=\"false\"", "")
@@ -44,7 +38,6 @@ fn the_patch_named_is_on_the_others_are_off_and_the_rest_of_the_file_is_as_shipp
         "[game.{GAME}]\nenable = [\"{SSR}\", \"{TEXT}\"]\n"
     ));
     let shipped = fixture.home.read(XML);
-    // The fixture folder has no index yet: a shipped file is listed with it.
     fs::write(
         fixture.home.path().join(INDEX),
         "{\"Bloodborne.xml\": [\"CUSA00207\", \"CUSA03173\"]}\n",
@@ -66,8 +59,6 @@ fn the_patch_named_is_on_the_others_are_off_and_the_rest_of_the_file_is_as_shipp
         "{written}"
     );
     assert_eq!(without_the_attribute(&written), shipped);
-    // The file is Bloodborne's for every region: the regions the intent does not name get the
-    // same patches, and the run says so.
     let warnings = &report.targets[0].warnings;
     assert_eq!(warnings.len(), 1, "{warnings:?}");
     assert!(
@@ -114,7 +105,6 @@ fn an_index_entry_whose_file_is_not_there_names_no_patch() {
 
     let report = apply(&fixture);
 
-    // `Other.xml` is listed for the game but is not there: no file lists the name.
     assert_eq!(report.targets[0].status, Status::Refused, "{report:?}");
     assert_eq!(fixture.home.read(XML), shipped);
 }
@@ -225,7 +215,6 @@ fn two_games_that_share_a_file_and_want_the_same_patches_are_written() {
         fixture.home.read(XML).matches("isEnabled=\"true\"").count(),
         1
     );
-    // Both games named are left out of the warning; it is given once for the shared file.
     let warnings = &report.targets[0].warnings;
     assert_eq!(warnings.len(), 1, "{warnings:?}");
     assert!(
@@ -265,7 +254,6 @@ fn a_file_placed_and_enabled_from_in_one_game_has_its_other_patches_turned_off()
     let fixture = shadps4(&format!(
         "[game.{GAME}]\nenable = [\"{TEXT}\"]\nplace = [\"Mine/Bloodborne.xml\"]\n"
     ));
-    // The file as `files/` holds it has another patch on, which the intent does not name.
     let source = fixture.home.read(XML).replace(
         &format!("Name=\"{SKIP}\""),
         &format!("Name=\"{SKIP}\" isEnabled=\"true\""),
@@ -299,7 +287,6 @@ fn a_name_only_a_folder_on_disk_holds_is_enabled_there_beside_a_file_the_game_pl
     let home = fixture.home.path();
     fs::write(home.join(INDEX), "{\"Bloodborne.xml\": [\"CUSA00207\"]}\n").expect("write");
     let shipped = fixture.home.read(XML);
-    // The placed file has every patch but the one the intent enables.
     fixture.intent_file(
         "files/Mine/Bloodborne.xml",
         &shipped.replace(&format!("Name=\"{TEXT}\""), "Name=\"Another patch\""),

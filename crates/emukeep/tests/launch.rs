@@ -1,7 +1,3 @@
-//! `emukeep launch` run as a binary on a temp home: a clean environment, never the real one.
-//! The emulators are shell scripts in the home that record how they were started; nothing here
-//! starts a real emulator or touches a real config.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -9,9 +5,6 @@ use std::time::Duration;
 
 const SHELL_EMULATOR: &str = "#!/bin/sh\n";
 
-/// Held by a test that starts an emulator a named adapter knows. Whether `cemu` runs is the
-/// machine's process list, which every test shares, so two such tests side by side would refuse
-/// each other.
 static NAMED_EMULATORS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn one_named_emulator_at_a_time() -> std::sync::MutexGuard<'static, ()> {
@@ -20,9 +13,6 @@ fn one_named_emulator_at_a_time() -> std::sync::MutexGuard<'static, ()> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// A home with a `demo` generic target: a config that holds `Scale: 100`, an entry that sets 200,
-/// and `bin/demo`, an emulator that records the arguments it got, the variable `FROM_INTENT` and
-/// the config as it read it at its start.
 fn home() -> tempfile::TempDir {
     let home = tempfile::tempdir().expect("temp dir");
     write(
@@ -39,8 +29,6 @@ fn home() -> tempfile::TempDir {
     home
 }
 
-/// The name of the process this home's target declares: one no other test's home has, since the
-/// process list is the machine's and the tests run side by side. Linux cuts a name at 15 bytes.
 fn process_name(home: &Path) -> String {
     let name = home
         .file_name()
@@ -76,20 +64,17 @@ fn write(home: &Path, relative: &str, text: &str) {
     fs::write(path, text).expect("write a file");
 }
 
-/// An executable shell script at `relative`.
 fn emulator(home: &Path, relative: &str, body: &str) {
     let path = home.join(relative);
     fs::create_dir_all(path.parent().expect("a parent")).expect("create dirs");
     emukeep_testkit::write_executable(&path, format!("{SHELL_EMULATOR}{body}"));
 }
 
-/// `emukeep launch` with a clean environment: the home, and the folders the tests point it at.
 fn command(home: &Path) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_emukeep"));
     command
         .env_clear()
         .env("HOME", home)
-        // Flatpak's own variable: the machine's system installation is not looked in.
         .env("FLATPAK_SYSTEM_DIR", home.join("no-flatpak"))
         .env("EMUKEEP_SYSFS", home.join("sys"))
         .env("EMUKEEP_DEV_INPUT", home.join("dev-input"));
@@ -161,10 +146,8 @@ fn only_a_differing_key_is_written_so_a_second_launch_leaves_the_file_alone() {
     );
 }
 
-/// `sleep` under the name as the home's target declares, running: the process the target declares.
 fn running(home: &Path) -> std::process::Child {
     let copy = home.join(process_name(home));
-    // A link and not a copy: a file just written cannot be run while another test forks.
     let sleep = ["/bin/sleep", "/usr/bin/sleep"]
         .into_iter()
         .find(|path| Path::new(path).exists())
@@ -280,8 +263,6 @@ fn a_failed_check_of_launch_is_logged_apply_refuses_on_its_own_and_the_emulator_
 fn an_intent_that_does_not_load_is_logged_and_a_named_emulator_still_starts_without_entries() {
     let _one = one_named_emulator_at_a_time();
     let home = home();
-    // Eden's AppImage, a script: it answers the runtime's extraction with an error, so its
-    // version is not read, and records how it is started otherwise.
     emulator(
         home.path(),
         "Applications/eden-test.AppImage",
@@ -347,7 +328,6 @@ fn a_flatpak_is_started_through_flatpak_run_with_the_environment_of_its_game() {
     let _one = one_named_emulator_at_a_time();
     let home = tempfile::tempdir().expect("temp dir");
     let bin = home.path().join("bin");
-    // `flatpak ps` lists nothing running; anything else is how the install is started.
     emulator(
         home.path(),
         "bin/flatpak",
@@ -445,8 +425,6 @@ fn automap_on_for_the_target_gets_no_drift_fix_and_the_log_says_how_to_let_emuke
     assert!(!log.contains("drift fix: cemu"), "{log}");
 }
 
-/// A home with Eden as a Flatpak whose own libSDL3 is only loaded inside its sandbox, and a fake
-/// `flatpak` that lists no pads there after `delay` seconds, counting each listing in `listings`.
 fn home_with_a_flatpak_listing(delay: &str) -> tempfile::TempDir {
     let home = tempfile::tempdir().expect("temp dir");
     emulator(
@@ -493,7 +471,6 @@ fn launch_eden(home: &Path) -> Output {
         .expect("run emukeep")
 }
 
-/// The milliseconds the last launch in the log took before the start.
 fn ready_after(log: &str) -> u128 {
     log.lines()
         .rev()
@@ -506,7 +483,6 @@ fn ready_after(log: &str) -> u128 {
 #[test]
 fn pads_listed_in_a_flatpak_sandbox_stay_within_a_second_and_the_next_launch_reads_them_cached() {
     let _one = one_named_emulator_at_a_time();
-    // A sandbox that takes 300 ms to list the pads, beside the 200 ms a real one took on a desktop.
     let home = home_with_a_flatpak_listing("0.3");
 
     let first = launch_eden(home.path());
@@ -556,7 +532,6 @@ fn a_sandbox_slower_than_the_budget_is_given_up_and_the_emulator_still_starts_wi
 #[test]
 fn an_unwritable_log_never_blocks_play() {
     let home = home();
-    // A file where the log's folder would be.
     write(home.path(), ".local/state/emukeep", "not a folder");
 
     let output = launch(home.path(), &["game.iso"]);
@@ -604,8 +579,6 @@ fn the_work_before_the_start_stays_within_three_hundred_milliseconds_on_a_normal
     let _: PathBuf = home.path().into();
 }
 
-/// The emulators with a named adapter and the binary each is installed as, which a launch
-/// starts from `PATH`.
 const NAMED: [(&str, &str); 8] = [
     ("cemu", "Cemu"),
     ("eden", "eden"),
@@ -617,7 +590,6 @@ const NAMED: [(&str, &str); 8] = [
     ("ryubing", "Ryujinx"),
 ];
 
-/// The emulators the generic file adapter handles, which name their start command.
 const GENERIC: [&str; 4] = ["rpcs3", "ppsspp", "shadps4", "primehack"];
 
 #[test]

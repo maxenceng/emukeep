@@ -1,5 +1,3 @@
-//! What `pads` lists and reports, without writing.
-
 use super::*;
 
 #[test]
@@ -110,7 +108,6 @@ fn the_gates_warnings_are_printed_with_the_listing() {
     assert!(matches!(report.targets[0].state, TargetState::Installs(_)));
 }
 
-/// A report of one install whose pads were listed as `listing` says.
 fn listed_with(listing: super::super::model::Listing) -> Report {
     Report {
         targets: vec![super::super::model::TargetReport {
@@ -187,7 +184,6 @@ fn the_old_pad_of_an_unplugged_player_is_no_failure_and_the_listing_says_unplugg
     copy(&fixtures().join("homes/dolphin-native/home"), home.path());
     let machine = Machine1 { home };
 
-    // The fixture's players 2 to 4 are a pad that is not connected, in ports that hold nothing.
     let report = machine.pads_in(
         &[("dolphin", "")],
         &|_| Ok(Vec::new()),

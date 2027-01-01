@@ -1,5 +1,3 @@
-//! One target of an apply run, from the checks before it to the files after it.
-
 use super::changes;
 use super::first_run::{self, Pending};
 use super::layouts;
@@ -10,7 +8,6 @@ use super::{Admission, Change, Machine, Request, Status, TargetOutcome};
 use crate::adapters::AdapterError;
 use crate::intent::{Intent, Target};
 
-/// Applies `intent` to the target `name`, which is `target` in the intent, and says how it ended.
 pub(super) fn apply(
     intent: &Intent,
     machine: &Machine<'_>,
@@ -27,8 +24,6 @@ pub(super) fn apply(
         let reason = AdapterError::NoInstall {
             target: name.to_owned(),
         };
-        // Left out of an apply of everything, a target is not a failure for being absent; asked
-        // for by name it is a mistake worth the exit code.
         let status = if request.targets.iter().any(|named| named == name) {
             Status::Refused
         } else {
@@ -64,7 +59,6 @@ pub(super) fn apply(
                 .because(first_run::refusal(name, &missing, &why))
         };
         if request.dry_run {
-            // Nothing to stage: the config it would be staged in is not there.
             let cannot = pending
                 .iter()
                 .find_map(|one| first_run::how(adapter.as_ref(), &one.install).err());
@@ -77,7 +71,6 @@ pub(super) fn apply(
         if let Err(why) = first_run::run(machine.first_run, name, adapter.as_ref(), &pending) {
             return refuse(why).warning(warnings);
         }
-        // What the run wrote may say where the target keeps its files.
         adapter.installs()
     };
     let staged = match stage(
@@ -109,7 +102,6 @@ pub(super) fn apply(
     }
     let changes = match changes::of(adapter.as_ref(), &staged) {
         Ok(changes) => changes,
-        // Nothing is written yet, so this is a refusal and not a failure to put back.
         Err(reason) => {
             return TargetOutcome::new(name, Status::Refused)
                 .because(reason)
@@ -126,7 +118,6 @@ pub(super) fn apply(
     }
     match save(adapter.as_ref(), &staged, &intent.files_dir()) {
         Ok(()) => outcome,
-        // Nothing was written, so the changes listed are not made either.
         Err(Unsaved::Refused(reason)) => TargetOutcome {
             status: Status::Refused,
             reason: Some(reason),
@@ -141,7 +132,6 @@ pub(super) fn apply(
     }
 }
 
-/// The change each first run makes: the config files it creates.
 fn configs(pending: &[Pending]) -> Vec<Change> {
     pending
         .iter()

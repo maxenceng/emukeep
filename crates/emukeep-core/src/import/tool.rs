@@ -1,8 +1,3 @@
-//! Running an outside program to the end: with its output kept, a time limit and a way out when the
-//! run is interrupted. `7z` extracts archives with it, `nsz` decompresses Switch files, PS3Dec
-//! decrypts disc images, `ps4-pkg-tool` extracts PS4 packages, and RPCS3 installs packages and says
-//! its version.
-
 use std::fs::File;
 use std::io::{Read as _, Seek as _, SeekFrom};
 use std::os::unix::process::CommandExt as _;
@@ -11,22 +6,15 @@ use std::time::{Duration, Instant};
 
 use rustix::process::{Pid, Signal, kill_process_group};
 
-/// How often a running program is looked at.
 const POLL: Duration = Duration::from_millis(20);
 
-/// How a run of a program ended.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Ran {
-    /// It exited with success.
     Done,
-    /// It did not work, and this is why: its last line of complaint.
     Failed(String),
-    /// The run was interrupted: the program was stopped, and whatever it had written is left.
     Interrupted,
 }
 
-/// Runs `command`, which is `name` to a person. The program and the processes it starts are
-/// stopped when `interrupted` says so or after `wait`.
 pub(crate) fn run(
     command: Command,
     name: &str,
@@ -48,21 +36,14 @@ pub(crate) fn run(
     }
 }
 
-/// What a program wrote, whatever it exited with.
 #[derive(Debug)]
 pub(crate) struct Printed {
-    /// The last 64 KiB of its output.
     pub(crate) out: String,
-    /// Its last line of complaint, when it wrote any.
     pub(crate) complaint: Option<String>,
-    /// How it exited: `None` when a signal ended it.
     pub(crate) code: Option<i32>,
-    /// The last line with something on it, of its complaint else of its output.
     pub(crate) last: Option<String>,
 }
 
-/// Runs `command` as [`run`] does, and gives what it wrote, whatever it exited with: for a program
-/// whose exit says nothing (RPCS3 aborts as it closes).
 pub(crate) fn output(
     command: Command,
     name: &str,
@@ -88,15 +69,12 @@ pub(crate) fn output(
     }
 }
 
-/// How a program's run ended.
 enum Ended {
-    /// It exited by itself; what it wrote is kept in `out` and `err`.
     Exited {
         status: std::process::ExitStatus,
         out: File,
         err: File,
     },
-    /// It could not be run, or it was stopped: interrupted, or out of time.
     Stopped(Ran),
 }
 
@@ -143,7 +121,6 @@ fn ran(mut command: Command, name: &str, wait: Duration, interrupted: &dyn Fn() 
     Ended::Exited { status, out, err }
 }
 
-/// `wait` as a person says it: `2 hours`, `1 hour`, `20 seconds`, else in minutes.
 fn spoken(wait: Duration) -> String {
     let seconds = wait.as_secs();
     match seconds {
@@ -157,10 +134,8 @@ fn spoken(wait: Duration) -> String {
     }
 }
 
-/// Ends `child` and everything it started, and reaps it.
 fn stop(child: &mut std::process::Child) {
     if let Some(group) = i32::try_from(child.id()).ok().and_then(Pid::from_raw) {
-        // Already gone is as good as stopped.
         let _ = kill_process_group(group, Signal::KILL);
     }
     let _ = child.kill();
@@ -171,7 +146,6 @@ fn stop(child: &mut std::process::Child) {
     let _ = child.wait();
 }
 
-/// The last `limit` bytes written to `file`, as text.
 fn tail(file: &File, limit: u64) -> Option<String> {
     let mut file = file;
     let size = file.seek(SeekFrom::End(0)).ok()?;
@@ -182,7 +156,6 @@ fn tail(file: &File, limit: u64) -> Option<String> {
     Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-/// The last line with something on it, of the end of what was written to `file`.
 fn last_line(file: &File) -> Option<String> {
     tail(file, 16 * 1024)?
         .lines()

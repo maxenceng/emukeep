@@ -1,6 +1,3 @@
-//! Turning patches and cheats on by name in a game's settings, for what the game's `.cht` files
-//! have and for what DuckStation ships.
-
 mod support;
 
 use std::fs;
@@ -253,7 +250,6 @@ fn bundled_cheats_are_not_looked_up_when_the_game_turns_the_database_off() {
         "{refused}"
     );
 
-    // The patches are always read from what is shipped.
     let patch = stage_all(&adapter, GAME, none.path(), &[enable("60 FPS")]).expect("staged");
     assert_eq!(names(settings(&patch), "Patches"), ["60 FPS"]);
 }
@@ -280,7 +276,6 @@ fn shipped_content_that_cannot_be_read_is_said_so_and_not_called_unknown() {
         "{refused}"
     );
 
-    // What is found before the unreadable file is read is still found.
     let patch = stage_all(&adapter, GAME, none.path(), &[enable("60 FPS")]).expect("staged");
     assert_eq!(names(settings(&patch), "Patches"), ["60 FPS"]);
 }
@@ -345,8 +340,6 @@ fn enabling_for_a_later_disc_is_refused_since_its_settings_are_the_first_discs()
     assert!(!root(&home).join("gamesettings/SCUS-94164.ini").exists());
 }
 
-/// `settings.ini` of the fixture, staged with `[Cheats] LoadCheatsFromDatabase` set to `value`
-/// as the run's native entries would leave it.
 fn staged_config(home: &Home, value: bool) -> OpenFile {
     let path = root(home).join("settings.ini");
     let text = fs::read_to_string(&path).expect("read");
@@ -371,7 +364,6 @@ fn the_database_is_judged_by_the_settings_ini_the_same_run_writes() {
     let adapter = native(&home);
     let cheat: &[Content] = &[enable("Infinite Health")];
 
-    // The run turns the database off: the bundled cheat is not one DuckStation would load.
     let off = [staged_config(&home, false)];
     let Err(refused) = stage_run(&adapter, &off, &[(GAME, &[], cheat)], none.path()) else {
         panic!("not refused");
@@ -381,7 +373,6 @@ fn the_database_is_judged_by_the_settings_ini_the_same_run_writes() {
         "{refused}"
     );
 
-    // The disk says off, and the run turns it back on.
     let ini = root(&home).join("settings.ini");
     let text = fs::read_to_string(&ini).expect("read");
     fs::write(

@@ -1,6 +1,3 @@
-//! `apply` of a game's cheats and shader preset on RetroArch's native fixture home: where each is
-//! placed, what is refused, and what is said when RetroArch would not load what was placed.
-
 mod support;
 
 use std::fs;
@@ -185,7 +182,6 @@ fn a_cheat_warns_unless_apply_cheats_after_load_is_true_for_the_game() {
         "names the entry to add: {warnings:?}"
     );
 
-    // The same run turning it on for the game, for the core, or in retroarch.cfg.
     for toml in [
         "[game.\"Jet Set\".\"Flycast.cfg\"]\napply_cheats_after_load = true\n[game.\"Jet Set\"]\nplace = [\"Flycast/fly.cht\"]\n",
         "[\"Flycast.cfg\"]\napply_cheats_after_load = true\n[game.\"Jet Set\"]\nplace = [\"Flycast/fly.cht\"]\n",
@@ -205,7 +201,6 @@ fn a_cheat_warns_unless_apply_cheats_after_load_is_true_for_the_game() {
         );
     }
 
-    // The game's own value wins over a core that has it on.
     let off = with_files(
         "[\"Flycast.cfg\"]\napply_cheats_after_load = true\n[game.\"Jet Set\".\"Flycast.cfg\"]\napply_cheats_after_load = false\n[game.\"Jet Set\"]\nplace = [\"Flycast/fly.cht\"]\n",
     );
@@ -262,7 +257,6 @@ fn a_cheat_for_an_empty_cheat_folder_is_refused() {
 
 #[test]
 fn a_placement_that_cannot_be_saved_leaves_the_link_at_its_destination() {
-    // The name is one a file can have, and the sibling file a save goes through cannot.
     let game = "g".repeat(241);
     let fixture = with_files(&format!(
         "[game.\"{game}\"]\nplace = [\"Flycast/fly.cht\"]\n"

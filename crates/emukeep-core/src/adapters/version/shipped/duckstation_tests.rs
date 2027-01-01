@@ -9,14 +9,12 @@ fn version(text: &str) -> Version {
         .expect("a DuckStation version")
 }
 
-/// The files the tables are written for: the main config and a game's own file.
 const FILES: [&str; 2] = ["settings.ini", "GameSettings.ini"];
 
 fn key(file: &str, section: &str, key: &str) -> NativeKey {
     NativeKey::new(file, Some(section), key)
 }
 
-/// The name the intent's `key` is written under at build `at`.
 fn written_as(key: &NativeKey, at: &str) -> Lookup<String> {
     match duckstation().unwrap().rename(key, &version(at)) {
         Lookup::Found(rename) => Lookup::Found(rename.written_as.clone()),

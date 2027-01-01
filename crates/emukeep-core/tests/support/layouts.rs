@@ -1,6 +1,3 @@
-//! `apply` of layouts on a fixture machine with the pads the test says are connected: what the
-//! command that runs `apply` composes from `controllers`, in a few lines.
-
 use emukeep_core::apply::{self, Layouts, Machine, Report, Request};
 use emukeep_core::controllers::{
     ConnectedPad, Hardware, Order, PadDetails, PadType, Roster, SdlGuid, Wanted, hotkeys, plan,
@@ -12,13 +9,11 @@ use emukeep_core::layout::LayoutPlan;
 use super::apply::{Flags, registry};
 use super::doctor::Fixture;
 
-/// The pads connected, `None` when SDL3 could not list them.
 pub struct Pads {
     pub pads: Option<Vec<ConnectedPad>>,
     pub docked: bool,
 }
 
-/// A DualShock 4 over Bluetooth, as SDL2 reports it, at position `order`.
 pub fn ds4(order: usize) -> ConnectedPad {
     ConnectedPad {
         order,
@@ -43,7 +38,6 @@ pub fn ds4(order: usize) -> ConnectedPad {
     }
 }
 
-/// `pad` as a pad SDL reads no motion sensor on.
 pub fn without_sensors(mut pad: ConnectedPad) -> ConnectedPad {
     pad.details.sensors = Some(false);
     pad
@@ -84,12 +78,10 @@ impl Layouts for Pads {
     }
 }
 
-/// `apply` of every target with every one admitted, and `pads` connected.
 pub fn run(fixture: &Fixture, pads: &Pads, flags: Flags) -> Report {
     run_with(fixture, &registry(fixture), pads, flags)
 }
 
-/// [`run`] with `registry` in place of the fixture's.
 pub fn run_with<R: apply::Adapters + AdapterSource>(
     fixture: &Fixture,
     registry: &R,

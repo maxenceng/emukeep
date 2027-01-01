@@ -1,13 +1,3 @@
-//! RPCS3: the adapter `apply` writes its patches and settings with ([`Rpcs3Adapter`]), and what
-//! `import` needs of it ([`Rpcs3`]): where an install is (the AppImage in `~/Applications`, or
-//! the Flatpak `net.rpcs3.RPCS3`), its config and log folders, the `dev_hdd0` its `vfs.yml`
-//! names, how to read its version and to install a package with it, and whether it runs.
-//!
-//! RPCS3 keeps its config in `$XDG_CONFIG_HOME/rpcs3` when that variable is absolute, else
-//! `~/.config/rpcs3`, and its log in `$XDG_CACHE_HOME/rpcs3/RPCS3.log`, else
-//! `~/.cache/rpcs3/RPCS3.log` (`fs::get_config_dir`, `fs::get_cache_dir`); the Flatpak has its own
-//! under `~/.var/app`. Each start rewrites the log.
-
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -31,49 +21,34 @@ mod patch_file;
 pub use adapter::Rpcs3Adapter;
 pub(super) use adapter::{game_id_problem, game_key_problem};
 
-/// RPCS3's app id: the Flatpak's.
 pub const FLATPAK_ID: &str = "net.rpcs3.RPCS3";
 
-/// The binary, which is what an AppImage holds and what the Flatpak runs.
 const BINARY: &str = "rpcs3";
 
-/// The file that maps RPCS3's virtual drives to folders.
 const VFS: &str = "vfs.yml";
 
-/// What `vfs.yml` maps `/dev_hdd0/` to when it does not say: RPCS3's own default.
 const DEFAULT_HDD0: &str = "$(EmulatorDir)dev_hdd0/";
 
-/// How long `rpcs3 --version` may take: it answers in well under a second (0.3 s to 0.7 s on the
-/// author's machine), so this only stops one that hangs.
 pub const VERSION_WAIT: Duration = Duration::from_secs(20);
 
-/// What a program run to its end wrote: its output, and its last line of complaint when it wrote
-/// any.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunOutput {
     pub out: String,
     pub complaint: Option<String>,
 }
 
-/// RPCS3 on this machine.
 #[derive(Debug, Clone)]
 pub struct Rpcs3 {
     host: Host,
 }
 
-/// One install of RPCS3.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rpcs3Install {
     pub kind: InstallKind,
-    /// The AppImage, or `flatpak`.
     program: PathBuf,
-    /// The Flatpak's app id; `None` for an AppImage.
     app_id: Option<String>,
-    /// The folder RPCS3 keeps its config in: `vfs.yml`, `config.yml`, `games.yml`.
     pub config: PathBuf,
-    /// The folder RPCS3 writes `RPCS3.log` into.
     cache: PathBuf,
-    /// Where the Flatpak is deployed; `None` for an AppImage.
     deployment: Option<Deployment>,
 }
 
@@ -82,7 +57,6 @@ impl Rpcs3 {
         Self { host }
     }
 
-    /// Every install, AppImages first (in name order), then the Flatpak of each installation.
     pub fn installs(&self) -> Vec<Rpcs3Install> {
         let xdg = |variable: &str, fallback: &str| {
             self.host
@@ -126,8 +100,6 @@ impl Rpcs3 {
         found
     }
 
-    /// The install `import` uses: the first whose config folder holds a `vfs.yml` or a
-    /// `config.yml`, as one that has been run does, else the first.
     pub fn install(&self) -> Result<Rpcs3Install, AdapterError> {
         let installs = self.installs();
         installs
@@ -142,7 +114,6 @@ impl Rpcs3 {
             })
     }
 
-    /// Whether RPCS3 runs: an AppImage goes by the executable inside it, the Flatpak by its app id.
     pub fn is_running(&self, processes: &dyn ProcessList) -> RunState {
         [
             run_state(processes, Some(BINARY), None),
@@ -155,9 +126,6 @@ impl Rpcs3 {
 }
 
 impl Rpcs3Install {
-    /// Where `vfs.yml` puts `/dev_hdd0/`, with `$(EmulatorDir)` replaced by the folder the file
-    /// names for it, or the config folder when it names none, as RPCS3 does. A file or a key that
-    /// is not there is RPCS3's default, `$(EmulatorDir)dev_hdd0/`.
     pub fn dev_hdd0(&self) -> Result<PathBuf, AdapterError> {
         let path = self.config.join(VFS);
         let text = match read_file(BINARY, VFS, &path) {
@@ -189,7 +157,6 @@ impl Rpcs3Install {
         Ok(PathBuf::from(hdd0.replace("$(EmulatorDir)", &emulator_dir)))
     }
 
-    /// How the install is started: the AppImage itself, or `flatpak run`.
     pub fn start(&self) -> StartCommand {
         match &self.app_id {
             None => StartCommand::program(&self.program),
@@ -197,7 +164,6 @@ impl Rpcs3Install {
         }
     }
 
-    /// The install as `doctor` names it: the AppImage's path, or the Flatpak's id.
     pub fn describe(&self) -> String {
         match self.kind {
             InstallKind::Flatpak => format!("the Flatpak {FLATPAK_ID}"),
@@ -205,16 +171,10 @@ impl Rpcs3Install {
         }
     }
 
-    /// RPCS3's log, which an install writes what went wrong into.
     pub fn log(&self) -> PathBuf {
         self.cache.join("RPCS3.log")
     }
 
-    /// The installed build: what `rpcs3 --version` prints, run with RPCS3's own folders moved
-    /// aside, else the build its log was last written by. `--version` opens RPCS3's window code
-    /// and fails with no display (the watch unit, a remote shell); the log names the build that
-    /// ran last, and every package install rewrites it. `run` runs a command to its end within a
-    /// time limit, giving what it wrote or why it could not be run.
     pub fn version(
         &self,
         run: &dyn Fn(Command, Duration) -> Result<RunOutput, String>,
@@ -242,8 +202,6 @@ impl Rpcs3Install {
         }
     }
 
-    /// Runs `rpcs3 --version`, with RPCS3's own folders moved aside, and reads the build it
-    /// prints.
     fn printed_version(
         &self,
         run: &dyn Fn(Command, Duration) -> Result<RunOutput, String>,
@@ -270,9 +228,6 @@ impl Rpcs3Install {
         })
     }
 
-    /// What prints the version: `rpcs3 --version`, with RPCS3's config and cache folders moved to
-    /// `scratch` (an AppImage) or the sandbox's own `/tmp` (the Flatpak), since every start
-    /// creates `games.yml` and rewrites the log.
     pub fn version_command(&self, scratch: &Path) -> Command {
         let mut command = Command::new(&self.program);
         match &self.app_id {
@@ -294,8 +249,6 @@ impl Rpcs3Install {
         command
     }
 
-    /// What installs `package` without a window: `rpcs3 --headless --installpkg <package>`, which
-    /// installs that package and nothing else beside it. The Flatpak is let read its folder.
     pub fn install_command(&self, package: &Path) -> Command {
         let mut command = Command::new(&self.program);
         if let Some(app_id) = &self.app_id {
@@ -310,8 +263,6 @@ impl Rpcs3Install {
 }
 
 impl Rpcs3 {
-    /// The build in what `rpcs3 --version` printed (`RPCS3 0.0.42-19759-ffc50905 Alpha`) or in the
-    /// first line of RPCS3's log (`RPCS3 v0.0.42-19759-ffc50905 Alpha | master`).
     pub fn version_in(printed: &str) -> Option<Version> {
         printed.lines().find_map(|line| {
             let rest = line

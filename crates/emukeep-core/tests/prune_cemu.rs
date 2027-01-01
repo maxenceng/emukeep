@@ -1,7 +1,3 @@
-//! `prune` on Cemu: Cemu reads a game's own profile instead of the one it ships, never both, so a
-//! key a game's profile lacks reads as Cemu's built-in value, and deleting the file brings the
-//! shipped profile back.
-
 mod support;
 
 use emukeep_core::apply::Status;
@@ -53,8 +49,6 @@ fn a_key_that_equals_the_built_in_value_is_redundant_whatever_its_case_and_form(
 
 #[test]
 fn the_profile_cemu_ships_is_no_layer_under_a_game_profile() {
-    // Cemu ships `startWithPadView = true` for this title, and reads it only when the game has no
-    // file: with one, a key it lacks is the built-in `false`, so the key is redundant.
     let fixture = machine("cemu-native", "cemu", "");
     write(
         &fixture,
@@ -105,7 +99,6 @@ fn a_file_with_nothing_left_is_deleted_when_cemu_ships_no_profile_for_the_title(
 fn the_graphics_api_is_compared_with_settings_xml() {
     let fixture = machine("cemu-native", "cemu", "");
     write(&fixture, OWN, "[Graphics]\ngraphics_api = 1\n");
-    // The fixture's settings.xml holds no <api>: Cemu's own default decides.
     assert_eq!(redundant(&dry(&fixture)), Vec::<String>::new());
 
     write(
@@ -122,7 +115,6 @@ fn the_graphics_api_is_compared_with_settings_xml() {
 #[test]
 fn a_controller_profile_that_is_not_there_is_listed_and_one_that_is_is_not() {
     let fixture = machine("cemu-native", "cemu", "");
-    // The fixture has controllerProfiles/controller0.xml.
     write(
         &fixture,
         OWN,

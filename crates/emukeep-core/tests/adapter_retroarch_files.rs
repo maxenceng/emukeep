@@ -1,5 +1,3 @@
-//! RetroArch's logical files: where each is, what a new one starts as, and which cores are known.
-
 mod support;
 
 use std::fs;
@@ -100,7 +98,6 @@ fn the_settings_for_the_folders_are_followed_and_an_empty_config_folder_is_the_f
     );
     assert_eq!(text(&adapter, "Flycast.opt"), "a = \"1\"\n");
 
-    // Set but empty: RetroArch's `retroarch.cfg` folder is the config folder.
     let home = Home::from_fixture("retroarch-native");
     append_to_config(&home, "rgui_config_directory = \"\"\n");
     fs::create_dir_all(home.path().join(CONFIG).join("Flycast")).expect("create");
@@ -162,7 +159,6 @@ fn a_new_folders_options_or_remaps_file_starts_as_a_copy_of_the_cores_and_an_ove
         text(&adapter, "Flycast.rmp")
     );
     assert_eq!(text(&adapter, "Flycast/New Folder.cfg"), "");
-    // No core file to copy: nothing but the entries.
     assert_eq!(text(&adapter, "Beetle PSX HW/New Folder.rmp"), "");
 
     let install = &adapter.installs()[0];
@@ -284,12 +280,10 @@ fn a_core_with_only_an_info_file_or_only_a_folder_is_known() {
     let adapter = native(&home);
     let install = &adapter.installs()[0];
 
-    // Info only: `Mupen64Plus-Next` has an info file and no folder.
     let info_only = adapter
         .open(install, "Mupen64Plus-Next.opt")
         .expect("opened");
     assert_eq!(info_only.codec.render(), "");
-    // Folder only: `dolphin_emu` is the folder the Dolphin core makes, named by no info file.
     let folder_only = adapter.open(install, "dolphin_emu.opt").expect("opened");
     assert!(folder_only.codec.render().contains("dolphin_efb_scale"));
 }
@@ -298,7 +292,6 @@ fn a_core_with_only_an_info_file_or_only_a_folder_is_known() {
 fn the_info_files_are_read_from_the_cfgs_info_folder_and_from_what_the_install_ships() {
     let home = Home::from_fixture("retroarch-flatpak");
     let adapter = flatpak(&home);
-    // `Mupen64Plus-Next`: only the Flatpak's shipped info names it.
     assert!(
         adapter
             .open(&adapter.installs()[0], "Mupen64Plus-Next.opt")
@@ -307,7 +300,6 @@ fn the_info_files_are_read_from_the_cfgs_info_folder_and_from_what_the_install_s
 
     let home = Home::from_fixture("retroarch-appimage");
     let (adapter, _) = support::retroarch::appimage(&home, support::appimage::StandIn::new());
-    // Named by `libretro_info_path = "~/.config/retroarch/info"` in the fixture's cfg.
     assert!(
         adapter
             .open(&adapter.installs()[0], "Mupen64Plus-Next.opt")

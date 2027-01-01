@@ -1,8 +1,3 @@
-//! A reader for the zip files emulators ship their content in (PCSX2's `patches.zip`): the
-//! central directory, and entries that are stored or deflated. Nothing is written, and nothing is
-//! trusted: an offset or a size that does not fit the file is an error, and so is an entry whose
-//! inflated size is not the one its directory says.
-
 use std::collections::BTreeMap;
 use std::io;
 
@@ -10,7 +5,6 @@ const END_OF_DIRECTORY: &[u8] = b"PK\x05\x06";
 const DIRECTORY_ENTRY: &[u8] = b"PK\x01\x02";
 const LOCAL_ENTRY: &[u8] = b"PK\x03\x04";
 
-/// What the central directory says of one entry.
 #[derive(Debug, Clone, Copy)]
 struct Member {
     method: u16,
@@ -19,7 +13,6 @@ struct Member {
     header_at: usize,
 }
 
-/// A zip file in memory, with its entries found.
 #[derive(Debug)]
 pub(super) struct Zip {
     bytes: Vec<u8>,
@@ -46,9 +39,7 @@ fn u32_at(bytes: &[u8], at: usize) -> io::Result<usize> {
 }
 
 impl Zip {
-    /// Finds the entries of `bytes`; an error when they are not a zip file's.
     pub fn open(bytes: Vec<u8>) -> io::Result<Self> {
-        // The end record is the last 22 bytes, or earlier when an archive comment follows it.
         let end = bytes
             .windows(END_OF_DIRECTORY.len())
             .rposition(|window| window == END_OF_DIRECTORY)
@@ -85,7 +76,6 @@ impl Zip {
         Ok(Self { bytes, members })
     }
 
-    /// The bytes of the entry called `name` (exactly); `None` when there is none.
     pub fn read(&self, name: &str) -> io::Result<Option<Vec<u8>>> {
         let Some(member) = self.members.get(name) else {
             return Ok(None);

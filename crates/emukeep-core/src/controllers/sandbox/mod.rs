@@ -1,10 +1,3 @@
-//! In-sandbox enumeration: asking a Flatpak's own sandbox which pads its libSDL3 lists.
-//!
-//! A Flatpak's bundled libSDL3 is built for its runtime and may not load on the host. emukeep then
-//! runs itself inside the sandbox, `flatpak run --command=<emukeep>` in place of the emulator, with
-//! its own binary exposed read-only, in a mode (`sdl-enumerate`) that loads the sandbox's copy,
-//! lists the pads and prints them as JSON, which is read back. The emulator is never started.
-
 use std::path::PathBuf;
 
 use super::wire;
@@ -14,17 +7,14 @@ mod system;
 
 pub use system::SystemRunner;
 
-/// The command that holds the in-sandbox mode.
 pub const MODE: &str = "sdl-enumerate";
 
-/// Where a Flatpak runtime keeps libSDL3, after the app's own copies.
 const RUNTIME_LIBRARIES: [&str; 3] = [
     "/usr/lib/x86_64-linux-gnu/libSDL3.so.0",
     "/usr/lib/libSDL3.so.0",
     "/usr/lib64/libSDL3.so.0",
 ];
 
-/// What a command printed and how it ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Output {
     pub success: bool,
@@ -32,16 +22,12 @@ pub struct Output {
     pub stderr: String,
 }
 
-/// What runs a command, so no test starts `flatpak`.
 pub trait Runner {
-    /// Runs `program` with `args` to the end and returns what it printed, or why it did not run.
     fn run(&self, program: &str, args: &[String]) -> Result<Output, String>;
 }
 
-/// Enumerates a [`Library::Sandbox`] by running emukeep inside the Flatpak.
 pub struct FlatpakEnumerator<R> {
     runner: R,
-    /// This binary, as the host sees it; the sandbox sees it at the same path.
     emukeep: PathBuf,
 }
 
@@ -52,12 +38,10 @@ impl<R: Runner> FlatpakEnumerator<R> {
 }
 
 impl FlatpakEnumerator<SystemRunner> {
-    /// The enumerator that runs `flatpak` and this binary.
     pub fn system() -> Result<Self, std::io::Error> {
         Ok(Self::new(SystemRunner::flatpak(), std::env::current_exe()?))
     }
 
-    /// The same, giving up on a sandbox that has not printed the pads within `timeout`.
     pub fn system_within(timeout: std::time::Duration) -> Result<Self, std::io::Error> {
         Ok(Self::new(
             SystemRunner::with_timeout(timeout),
@@ -118,7 +102,6 @@ impl<R: Runner> PadEnumerator for FlatpakEnumerator<R> {
     }
 }
 
-/// The libraries the mode is asked to try: the app's own, then the runtime's.
 fn sandbox_candidates(app: &[PathBuf]) -> Vec<PathBuf> {
     app.iter()
         .cloned()
@@ -126,8 +109,6 @@ fn sandbox_candidates(app: &[PathBuf]) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The in-sandbox mode: the first of `libraries` that `enumerator` can use, printed as the JSON
-/// [`FlatpakEnumerator`] reads back. Fails naming every library when none loads.
 pub fn serve(
     enumerator: &dyn PadEnumerator,
     libraries: &[PathBuf],

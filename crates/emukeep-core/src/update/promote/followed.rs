@@ -1,7 +1,3 @@
-//! The install `update` follows, read from its adapter: the one `launch` starts, when it is an
-//! AppImage of an emulator with releases to download or a Flatpak from Flathub. Every other
-//! install is left to whatever installed it, with the reason.
-
 use std::collections::BTreeSet;
 
 use super::steps::{Age, Followed, Promotable};
@@ -11,20 +7,15 @@ use crate::intent::{Intent, Scope, TargetKind};
 use crate::update::candidate::{Candidate, has_release};
 use crate::update::flatpak::REMOTE;
 
-/// The targets that have an updater of their own, which `update` leaves them to.
 const SELF_UPDATING: [&str; 2] = ["esde", "vita3k"];
 
-/// Why [`followed`] gives no install.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refusal {
-    /// emukeep never promotes this target as it is installed.
     Never(String),
-    /// It cannot be told now, or nothing of it is found: it may be one emukeep promotes.
     NotNow(String),
 }
 
 impl Refusal {
-    /// What a person is told.
     pub fn into_reason(self) -> String {
         match self {
             Self::Never(why) | Self::NotNow(why) => why,
@@ -32,12 +23,10 @@ impl Refusal {
     }
 }
 
-/// Whether `target` has an updater of its own.
 pub(super) fn updates_itself(target: &str) -> bool {
     SELF_UPDATING.contains(&target)
 }
 
-/// The install of `emulator` that `update` promotes, or why emukeep does not update it.
 pub fn followed(
     intent: &Intent,
     emulator: &str,
@@ -136,20 +125,15 @@ pub fn followed(
     })
 }
 
-/// Refuses an install of `emulator` that `check-update` cannot probe, or a Flatpak from a remote
-/// emukeep does not update from.
 pub(super) fn refused_as_installed(
     emulator: &str,
     adapter: &dyn Adapter,
     install: &Install,
 ) -> Result<(), Refusal> {
-    // Nothing is promoted without `check-update`'s gate, so an install it cannot probe is not
-    // updated, whatever its kind.
     if let Err(unsupported) = adapter.probe_recipe(install) {
         let why = format!(
             "check-update cannot probe this install of {emulator} ({unsupported}), and nothing is updated without it"
         );
-        // An adapter also refuses an install that went away since it was found.
         return Err(if adapter.installs().contains(install) {
             Refusal::Never(why)
         } else {
@@ -167,7 +151,6 @@ pub(super) fn refused_as_installed(
     }
 }
 
-/// The candidate's version against `installed`: the build's own, else its release's tag.
 pub fn age(adapter: &dyn Adapter, installed: Option<&Version>, candidate: &Candidate) -> Age {
     let scheme = adapter.version_scheme();
     let version = adapter

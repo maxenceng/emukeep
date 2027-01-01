@@ -1,5 +1,3 @@
-//! Loading an intent that names Eden, with the adapter registry as the catalog.
-
 use std::path::Path;
 
 use emukeep_core::adapters::AdapterRegistry;
@@ -12,7 +10,6 @@ fn files(emukeep: &str, eden: &str) -> Result<Intent, Vec<String>> {
         std::fs::create_dir_all(path.parent().expect("a parent")).expect("create a dir");
         std::fs::write(path, text).expect("write an intent file");
     }
-    // Dolphin renders the gamecube layout the tests set beside this emulator's own.
     std::fs::write(dir.path().join("emulators/dolphin.toml"), "").expect("write dolphin.toml");
     let registry = AdapterRegistry::new(Path::new("/path/to/home"));
     load(dir.path(), &registry)
@@ -130,7 +127,6 @@ fn a_native_entry_on_a_binding_a_layout_owns_is_refused_at_load() {
     let pad = "[\"qt-config.ini\".Controls]\nplayer_0_button_a = \"engine:sdl,button:1\"\n";
     let refused = files(switch, pad);
     assert!(refused.expect_err("refused")[0].contains("written by layout `switch`"));
-    // A layout of another system does not own them.
     assert!(files("[layout.gamecube]\na = \"south\"\n", pad).is_ok());
 }
 
@@ -175,7 +171,6 @@ fn the_catalog_reports_the_keys_of_a_profile_and_a_layout_including_their_per_ga
         )),
         "Eden has eight players, from 0"
     );
-    // A system Eden does not emulate owns nothing.
     let gamecube = files("[layout.gamecube]\na = \"south\"\n", "").expect("loads");
     assert!(
         registry
@@ -208,8 +203,6 @@ fn a_native_entry_on_the_disabled_add_ons_loads_when_nothing_is_enabled() {
 
 #[test]
 fn any_profile_owns_the_docked_flag_even_one_that_leaves_it_unset() {
-    // Unset, the flag follows the device and the Switch layouts follow it: a native entry beside
-    // it would let the file and the controller type disagree.
     let docked = "[\"qt-config.ini\".System]\nuse_docked_mode = 0\n";
     let refused = files(
         "[profile.tv]\nmatch = { min_height = 2000 }\n[profile.default]\n",

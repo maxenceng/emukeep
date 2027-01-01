@@ -1,6 +1,3 @@
-//! The track files a `.cue` or `.gdi` sheet names, which move with the sheet.
-
-/// Whether `file` is a sheet: a `.cue` or a `.gdi`, in any case.
 pub fn is_sheet(file: &str) -> bool {
     matches!(extension(file).as_str(), "cue" | "gdi")
 }
@@ -12,8 +9,6 @@ fn extension(file: &str) -> String {
         .unwrap_or_default()
 }
 
-/// The track files the sheet `file` names, in the order named and once each. A track that is not
-/// a file of the sheet's own folder (a path) is refused, as moving it would leave the folder.
 pub fn tracks(file: &str, text: &str) -> Result<Vec<String>, String> {
     let named: Vec<String> = match extension(file).as_str() {
         "gdi" => text
@@ -45,7 +40,6 @@ pub fn tracks(file: &str, text: &str) -> Result<Vec<String>, String> {
     Ok(found)
 }
 
-/// The words of `line`, a quoted one being a word whole.
 fn words(line: &str) -> Vec<String> {
     let mut words = Vec::new();
     let mut rest = line.trim_start();

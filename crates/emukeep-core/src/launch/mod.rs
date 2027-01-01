@@ -1,5 +1,3 @@
-//! The launch context: starting an emulator the way the user set it up.
-
 mod close;
 mod combo;
 mod evdev;

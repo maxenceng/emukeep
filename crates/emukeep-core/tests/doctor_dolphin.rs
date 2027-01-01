@@ -1,6 +1,3 @@
-//! `doctor` on Dolphin's fixture homes: its installs with their versions, and what its entries
-//! need at each install's version.
-
 mod support;
 
 use emukeep_core::adapters::{AdapterRegistry, Host};
@@ -53,7 +50,6 @@ fn a_dolphin_target_builds_through_the_registry_and_doctor_lists_its_installs_wi
 fn writing_a_key_dropped_by_the_installs_release_is_reported_naming_that_release() {
     let toml = "[\"Dolphin.ini\".Core]\nAudioStretch = false\n";
 
-    // 2603a is after 2506, which dropped it.
     let translations = check(&examine("dolphin-native", toml), "translations of dolphin");
 
     assert_eq!(translations.status, Status::Missing);
@@ -88,7 +84,6 @@ fn an_install_with_no_readable_version_still_writes_native_values_but_not_names(
     );
     let refused = check(&examine("dolphin-legacy", named), "translations of dolphin");
 
-    // A name cannot be translated at an unknown version; a number is written as it is.
     assert!(
         refused.detail.contains("could not be read"),
         "{}",

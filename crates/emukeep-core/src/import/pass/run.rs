@@ -1,6 +1,3 @@
-//! The import run: the lock, the import passes over the watch folders for as long as a download is
-//! still being written, then the notification and `merge-discs`.
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
@@ -16,13 +13,11 @@ use super::{Machine, Request, Selection};
 use crate::intent::Intent;
 use crate::notify::Urgency;
 
-/// A watch folder of a system that has an importer.
 struct Watched {
     system: String,
     folder: PathBuf,
 }
 
-/// Starts an import run. Everything the request names is imported, or reported as it was.
 pub fn run(intent: &Intent, machine: &Machine<'_>, request: &Request<'_>) -> Report {
     let home = request.paths.home;
     let mut unsupported = Vec::new();
@@ -77,8 +72,6 @@ pub fn run(intent: &Intent, machine: &Machine<'_>, request: &Request<'_>) -> Rep
 }
 
 impl Run<'_> {
-    /// Passes over the watch folders until nothing is left to do and nothing is still being
-    /// written, or the run has waited as long as it may.
     fn watch(&mut self, watched: &[Watched]) {
         for watch in watched {
             self.remove_stale_scratch(&watch.folder);
@@ -111,7 +104,6 @@ impl Run<'_> {
         }
     }
 
-    /// Waits `time`, in slices short enough to see an interruption.
     fn wait(&mut self, time: Duration) {
         let slice = Duration::from_secs(1);
         let mut left = time;
@@ -122,10 +114,6 @@ impl Run<'_> {
         }
     }
 
-    /// One import pass: every settled item of every watch folder that this run has not handled
-    /// yet. Whether anything was done. An item handled once is not handled again in the same run,
-    /// even when it is still there (the Trash or the failed folder could not take it): the run
-    /// warned about it, and going round again would only repeat that until the cap.
     fn pass(&mut self, watched: &[Watched]) -> bool {
         let mut did = false;
         for watch in watched {
@@ -158,7 +146,6 @@ impl Run<'_> {
                 .into_iter()
                 .filter(|(name, _)| !taken.contains(&watch.folder.join(name)))
                 .collect();
-            // Stable: by name within each rank.
             names.sort_by_key(|(name, _)| importer.order(&watch.folder.join(name)));
             let now = self.machine.clock.now();
             let has_work = names.iter().any(|(name, _)| {
@@ -202,7 +189,6 @@ impl Run<'_> {
         did
     }
 
-    /// Whether any item is still being written: not settled, and changed in the last 10 minutes.
     fn writing(&self, watched: &[Watched]) -> bool {
         let now = self.machine.clock.now();
         watched.iter().any(|watch| {
@@ -218,7 +204,6 @@ impl Run<'_> {
         })
     }
 
-    /// What follows a pass: the notification, and `merge-discs` when one was asked for.
     fn finish(&mut self, intent: &Intent) {
         if let Some((title, body)) = self.report.notification() {
             match self.machine.notify {
@@ -238,8 +223,6 @@ impl Run<'_> {
 }
 
 impl Run<'_> {
-    /// Runs `merge-discs` when the run was given it. What it says is logged; a refusal is no
-    /// failure of the import.
     fn merge_discs(&mut self, intent: &Intent) {
         let Some(merge) = &self.machine.merge else {
             return;

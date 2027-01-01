@@ -1,5 +1,3 @@
-//! Reading `emulators/*.toml`: targets, native entries, games, `[paths]` and content.
-
 use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 
@@ -257,7 +255,6 @@ impl Loader<'_> {
         }
     }
 
-    /// One logical file's table: sectionless keys directly, and sections one level down.
     pub(super) fn native_file(
         &mut self,
         source: &Source,
@@ -413,7 +410,6 @@ impl Loader<'_> {
                     );
                     continue;
                 }
-                // Resolved, so a symlink under files/ cannot reach outside it.
                 let files = self.dir.join(FILES_DIR);
                 let resolved = files.canonicalize().and_then(|files| {
                     files
@@ -451,8 +447,6 @@ impl Loader<'_> {
         }
     }
 
-    /// The name an `enable` or a `place` item gives, and the presets an `enable` table gives with
-    /// it: `{ name = "...", presets = { <category> = "<preset>" } }` beside the plain string.
     fn content_name(
         &mut self,
         source: &Source,
@@ -489,7 +483,6 @@ impl Loader<'_> {
         name.map(|name| (name, presets))
     }
 
-    /// The category → preset table of an `enable` table.
     fn presets(
         &mut self,
         source: &Source,

@@ -1,15 +1,7 @@
-//! The native keys Eden's semantic entries own: what display profiles write, and what controller
-//! layouts write. A global or profile-scoped native entry on one of them next to a semantic entry
-//! is refused at load. A per-game entry is not: it overrides semantic entries as it overrides
-//! global ones, so the game-file keys listed here say what a semantic entry writes for a game, not
-//! what is refused. Turning a profile or a layout into values for these keys is not done here.
-
 use crate::intent::{NativeKey, SemanticEntry};
 
 use super::{CONFIG, GAME_FILE};
 
-/// The binding keys of a player (`Settings::NativeButton`, `NativeAnalog`, `NativeMotion` and
-/// `NativeVibration` in `settings_input.cpp`), saved as `player_N_<name>` in `[Controls]`.
 const BINDINGS: &[&str] = &[
     "button_a",
     "button_b",
@@ -44,14 +36,8 @@ const BINDINGS: &[&str] = &[
     "type",
 ];
 
-/// The players Eden has (`Settings::NativeButton` is per `players[8]`), counted from 0.
 const PLAYERS: std::ops::RangeInclusive<u8> = 0..=7;
 
-/// The native keys `entry` writes. A profile owns the resolution it has a target for, the aspect
-/// it sets and the docked flag whether it sets it or not (unset, it follows the device, and the
-/// Switch layouts follow it too), in `qt-config.ini` and in a game's file; a layout owns
-/// every binding of the players of `switch`, and the per-game profile name of each player that
-/// makes a game use an input profile. A system Eden does not emulate owns none.
 pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     match entry {
         SemanticEntry::Hotkeys(_) => vec![NativeKey::new(CONFIG, Some("UI"), super::layout::EXIT)],

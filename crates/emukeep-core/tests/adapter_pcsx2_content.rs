@@ -1,7 +1,3 @@
-//! Placing `.pnach` files from `files/` for a game, and enabling patches and cheats by name in
-//! the game's settings: from a file placed in the same run, a file already in the patches or
-//! cheats folder, and the patches PCSX2 ships (`resources/patches.zip`).
-
 mod support;
 
 use std::fs;
@@ -14,9 +10,7 @@ use support::appimage::StandIn;
 use support::homes::Home;
 
 const FILE: &str = "GameSettings.ini";
-/// The game of the fixture home, whose settings file exists.
 const GAME: &str = "SLUS-21269_28703748";
-/// A game PCSX2 ships patches for, in the fixture's `patches.zip`.
 const SHIPPED: &str = "SCUS-97113_6F8545DB";
 const PNACH: &str = "gametitle=Example\n\n[60 fps]\nauthor=a\npatch=1,EE,00000004,word,00000000\n\n[Skip logos]\npatch=1,EE,00000008,word,00000000\n";
 
@@ -31,7 +25,6 @@ fn native(home: &Home) -> Pcsx2Adapter {
     Pcsx2Adapter::new("pcsx2", native_host(home))
 }
 
-/// A `files/` dir holding the given files.
 fn files(contents: &[(&str, &str)]) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("temp dir");
     for (path, text) in contents {
@@ -50,7 +43,6 @@ fn enable(name: &str) -> Content {
     Content::Enable(name.into())
 }
 
-/// Stages `contents` in order into the game's files, as `apply` would, and returns them.
 fn stage_all(
     adapter: &dyn Adapter,
     game: &str,
@@ -72,7 +64,6 @@ fn stage_all(
     Ok(game_files)
 }
 
-/// What staging refused with; the files of a game are not `Debug`.
 fn refusal(result: Result<GameFiles, AdapterError>) -> AdapterError {
     match result {
         Ok(_) => panic!("staging was not refused"),
@@ -145,7 +136,6 @@ fn a_file_whose_parent_folder_is_cheats_goes_to_the_cheats_folder() {
         at("pcsx2/cheats/infinite.pnach"),
         root(&home).join("cheats/SLUS-21269_28703748.pnach")
     );
-    // Only the immediate parent counts, and only by that exact name.
     assert_eq!(
         at("pcsx2/cheatsheet/other.pnach"),
         root(&home).join("patches/SLUS-21269_28703748.pnach")
@@ -199,7 +189,6 @@ fn an_identical_file_is_left_untouched_and_a_different_one_is_replaced() {
     let same = stage_all(&adapter, GAME, first.path(), &[place("fps.pnach")]).expect("staged");
     assert_eq!(same.changed().count(), 0, "nothing to save");
 
-    // A patch corrected in files/ reaches PCSX2: the old file is not merged with, nor kept beside.
     let corrected = "[60 fps]\npatch=1,EE,00000004,word,11111111\n";
     let second = files(&[("fps.pnach", corrected)]);
     let replaced = stage_all(&adapter, GAME, second.path(), &[place("fps.pnach")]).expect("staged");
@@ -268,7 +257,6 @@ fn a_patch_already_in_the_patches_folder_can_be_enabled_whatever_its_file_is_cal
     let home = Home::from_fixture("pcsx2-native");
     let patches = root(&home).join("patches");
     fs::create_dir_all(&patches).expect("create patches/");
-    // PCSX2 reads `<serial>_<crc>*.pnach` and `<crc>*.pnach`, and no other file.
     fs::write(
         patches.join("SLUS-21269_28703748 extras.pnach"),
         "[Extra]\npatch=1,EE,0,word,0\n",
@@ -360,7 +348,6 @@ fn a_patch_pcsx2_ships_is_enabled_from_each_kind_of_install() {
     ];
 
     for (kind, adapter) in &adapters {
-        // ICO's shipped `60 fps`, in the entry named with the game's serial and CRC.
         let staged =
             stage_all(adapter.as_ref(), SHIPPED, nowhere, &[enable("60 fps")]).expect(kind);
         assert_eq!(
@@ -368,7 +355,6 @@ fn a_patch_pcsx2_ships_is_enabled_from_each_kind_of_install() {
             "[Patches]\nEnable = 60 fps\n",
             "{kind}: created holding only what the entry writes"
         );
-        // An entry named by the CRC alone, which PCSX2 looks for when there is none with the serial.
         let crc_only = stage_all(
             adapter.as_ref(),
             "SLUS-20000_FF3DB201",
@@ -398,7 +384,6 @@ fn shipped_patches_are_not_used_when_a_file_of_the_game_has_an_unlabelled_patch(
     let home = Home::from_fixture("pcsx2-native");
     let patches = root(&home).join("patches");
     fs::create_dir_all(&patches).expect("create patches/");
-    // An unnamed patch makes PCSX2 leave the shipped patches of the game unused.
     fs::write(
         patches.join("SCUS-97113_6F8545DB.pnach"),
         "patch=1,EE,00000000,word,00000000\n[Mine]\npatch=1,EE,1,word,1\n",
@@ -415,7 +400,6 @@ fn shipped_patches_are_not_used_when_a_file_of_the_game_has_an_unlabelled_patch(
     let own = stage_all(&adapter, SHIPPED, nowhere, &[enable("Mine")]).expect("its own patch");
     assert_eq!(enables_of(settings(&own)), ["Mine"]);
 
-    // A name before the first patch line is a labelled file: the shipped patches stay in use.
     fs::write(
         patches.join("SCUS-97113_6F8545DB.pnach"),
         "[Mine]\npatch=1,EE,1,word,1\n",
@@ -598,7 +582,6 @@ fn a_name_found_nowhere_is_refused_naming_the_patch_and_the_game_and_nothing_is_
     assert_eq!(support::doctor::snapshot(home.path()), before);
 }
 
-/// The reason an enable of the shipped `60 fps` gives when the shipped patches cannot be read.
 fn unreadable_reason(adapter: &dyn Adapter) -> String {
     let nowhere = Path::new("/nonexistent");
     let err = refusal(stage_all(adapter, SHIPPED, nowhere, &[enable("60 fps")]));
@@ -624,7 +607,6 @@ fn an_appimage_that_cannot_be_run_is_named_as_why_a_patch_was_not_found() {
     assert!(unrunnable.contains("pcsx2-Qt.AppImage"), "{unrunnable}");
     assert!(unrunnable.contains("not executable"), "{unrunnable}");
 
-    // It runs, but holds no patches where they are expected.
     let without = unreadable_reason(&adapter(StandIn::new()));
     assert!(without.contains("resources/patches.zip"), "{without}");
 }

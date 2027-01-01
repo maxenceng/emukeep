@@ -1,48 +1,23 @@
-//! Reading a Switch container far enough to say whether it is whole, which title its ticket
-//! names, and whether its compressed NCAs are block-compressed.
-//!
-//! An NSP or NSZ is a PFS0: `PFS0`, a file count, the size of the name table and 4 reserved bytes,
-//! then 0x18 bytes for each file (offset, size, name offset, 4 reserved), the name table, and the
-//! data, whose offsets count from its start. An XCI or XCZ has `HEAD` at 0x100, the end of its
-//! valid data at 0x118 (a 0x200-byte unit, counted from 0, so the data is that plus one units
-//! long) and its root HFS0 at the offset at 0x130; an HFS0 is a PFS0 with 0x40 bytes for each file
-//! (offset, size, name offset, hashed size, 8 reserved, a 32-byte hash), and the root holds one
-//! HFS0 for each partition.
-//!
-//! An NCZ, the compressed form of an NCA that nsz writes, is the NCA's first 0x4000 bytes as they
-//! are, then `NCZSECTN`, a u64 section count and 0x40 bytes for each section, then, only when it was
-//! compressed in blocks, `NCZBLOCK` and the block header; a solid one has the compressed stream
-//! right there. That is what nsz's own decompressor reads (`Decompressor.py`, `Header.py`), and
-//! what tells the two apart: Eden reads only the block form.
-
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
 use crate::adapters::SwitchTitleId;
 
-/// How an NCZ is compressed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Compression {
-    /// Nothing in the file is an NCZ, or every NCZ is compressed in blocks.
     Blocks,
-    /// At least one NCZ is a single compressed stream.
     Solid,
 }
 
-/// What reading a container found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Inspection {
-    /// The title id the ticket of an NSP is named after, when it holds one.
     pub ticket_title: Option<SwitchTitleId>,
     pub compression: Compression,
 }
 
-/// The size of an NCA header, which an NCZ keeps as it was before its own headers.
 const NCA_HEADER: u64 = 0x4000;
 
-/// Reads the container at `path`, an NSP or NSZ (`xci` false) or an XCI or XCZ. The reason is the
-/// text a failed import gives.
 pub fn inspect(path: &Path, xci: bool) -> Result<Inspection, String> {
     let mut file = File::open(path).map_err(|err| format!("it cannot be read: {err}"))?;
     let length = file
@@ -56,7 +31,6 @@ pub fn inspect(path: &Path, xci: bool) -> Result<Inspection, String> {
     if xci { reader.xci() } else { reader.nsp() }
 }
 
-/// One entry of a PFS0 or HFS0: where its data is in the file, and its name.
 struct Entry {
     name: String,
     offset: u64,
@@ -82,8 +56,6 @@ impl Reader<'_> {
         Ok(bytes)
     }
 
-    /// The entries of the PFS0 (`entry_size` 0x18) or HFS0 (0x40) at `at`, with their offsets made
-    /// absolute, and whether the data they name is all in the file.
     fn table(&mut self, at: u64, magic: &[u8; 4], entry_size: u64) -> Result<Vec<Entry>, String> {
         let head = self.bytes(at, 16)?;
         if &head[..4] != magic {
@@ -149,8 +121,6 @@ impl Reader<'_> {
         if valid > self.length {
             return Err(PAST_THE_END.to_owned());
         }
-        // A partition tree that cannot be read is not a reason to refuse the file: it is read
-        // only to find out whether the compression is in blocks, and `nsz` is the judge of the rest.
         let compression = self
             .partitions(u64_at(&header, 0x130))
             .and_then(|entries| self.compression(&entries))
@@ -161,7 +131,6 @@ impl Reader<'_> {
         })
     }
 
-    /// The files of every partition of the root HFS0 at `root`.
     fn partitions(&mut self, root: u64) -> Result<Vec<Entry>, String> {
         let mut files = Vec::new();
         for partition in self.table(root, b"HFS0", 0x40)? {
@@ -170,7 +139,6 @@ impl Reader<'_> {
         Ok(files)
     }
 
-    /// Whether every NCZ among `entries` is compressed in blocks.
     fn compression(&mut self, entries: &[Entry]) -> Result<Compression, String> {
         for entry in entries
             .iter()
@@ -217,14 +185,11 @@ fn u64_at(bytes: &[u8], at: usize) -> u64 {
         .map_or(0, u64::from_le_bytes)
 }
 
-/// Whether the name is an NCA or the compressed form of one.
 fn is_content(name: &str) -> bool {
     let name = name.to_lowercase();
     name.ends_with(".nca") || name.ends_with(".ncz")
 }
 
-/// The title id a ticket's name starts with: `<rights id>.tik`, where the rights id is the title id
-/// and 16 more digits.
 fn ticket_title(name: &str) -> Option<SwitchTitleId> {
     let stem = name.to_lowercase().strip_suffix(".tik")?.to_owned();
     SwitchTitleId::parse(stem.get(..16)?)

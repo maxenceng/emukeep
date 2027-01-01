@@ -1,6 +1,3 @@
-//! PSN packages: installed by RPCS3, judged on disk whatever RPCS3 exits with, and a base game
-//! given a serial file and a game list entry that ES-DE starts by serial.
-
 mod support;
 
 use std::time::Duration;
@@ -207,7 +204,6 @@ fn an_update_rpcs3_did_not_install_over_an_installed_game_fails() {
     );
 }
 
-/// Sets everything under `folder` to an hour ago, as a game installed earlier is.
 fn filetime_back(folder: &std::path::Path) {
     let hour_ago = std::time::SystemTime::now() - Duration::from_secs(3600);
     let mut pending = vec![folder.to_owned()];

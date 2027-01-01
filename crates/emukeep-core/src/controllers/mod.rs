@@ -1,5 +1,3 @@
-//! The controllers context: which physical pads are connected, as SDL3 sees them.
-
 mod binding;
 mod cache;
 mod connected;

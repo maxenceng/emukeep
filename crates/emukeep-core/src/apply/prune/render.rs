@@ -1,15 +1,11 @@
-//! The prune report as a person reads it, and as `--json` writes it.
-
 use std::fmt::Write as _;
 
 use super::outcome::{FileOutcome, Report, Whole};
 use crate::apply::Status;
 use crate::json::{optional, string};
 
-/// The version of the `--json` layout.
 pub const SCHEMA_VERSION: u32 = 1;
 
-/// One line per target, then each file with what was found in it, then the folder of the backups.
 pub fn text(report: &Report) -> String {
     let mut out = String::new();
     if !report.apply {
@@ -108,7 +104,6 @@ fn file_text(out: &mut String, file: &FileOutcome, apply: bool) {
     }
 }
 
-/// The whole report as one line of JSON.
 pub fn json(report: &Report) -> String {
     let targets: Vec<String> = report.targets.iter().map(target_json).collect();
     format!(

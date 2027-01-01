@@ -1,6 +1,3 @@
-//! Golden edits on the hand-written quirk files: CRLF, BOM, no final newline, odd spacing,
-//! `@Variant`, `\default`, nesting.
-
 mod support;
 
 use emukeep_core::adapters::codec::{Format, open};
@@ -10,7 +7,6 @@ use support::edits::{run, set, text, unset};
 #[test]
 fn quirky_files_keep_their_quirks_through_an_edit() {
     let cases = [
-        // A variant that already holds the number, with its default flag already false: no change.
         set(
             "quirks/qt-variants.ini",
             Some("Core"),
@@ -286,8 +282,6 @@ fn quirky_files_keep_their_quirks_through_an_edit() {
     }
 }
 
-/// The byte order mark sits on the first line, so removing or adding a line there must step
-/// over it rather than take it along.
 #[test]
 fn a_bom_survives_edits_to_the_first_line() {
     let key = |k: &str| NativeKey::new("f", None, k);
@@ -314,7 +308,6 @@ fn a_bom_survives_edits_to_the_first_line() {
     codec.unset(&in_r).unwrap();
     assert!(!codec.render().contains("<a>"), "{:?}", codec.render());
 
-    // Qt writes `key\default` before its key in this section, so the pin lands on line 1.
     let mut codec = open(Format::QtIni, "f", "\u{feff}k=1\nb\\default=false\nb=2\n").unwrap();
     codec.set(&key("k"), &Value::Integer(2)).unwrap();
     assert!(
@@ -353,8 +346,6 @@ fn yaml_double_quoted_escapes_read_as_the_characters_they_stand_for() {
 
 #[test]
 fn a_qt_value_the_emulator_marked_as_its_default_is_hidden_from_a_read_but_not_from_its_save() {
-    // Azahar and Eden save a value equal to their default with `key\default=true`: Qt then reads
-    // the default instead, so `get` sees nothing, but the build that saved it holds that value.
     let codec = open(
         Format::QtIni,
         "f",

@@ -1,11 +1,8 @@
-//! Loading layouts, the hotkey set and the player order: what is refused when the intent loads.
-
 use emukeep_core::intent::{
     AdapterKind, Element, Hotkey, Intent, Motion, NativeKey, Problem, SemanticEntry, TargetCatalog,
     load,
 };
 
-/// Knows dolphin as an emulator, with the 6-character game ids it takes.
 struct FakeCatalog;
 
 impl TargetCatalog for FakeCatalog {

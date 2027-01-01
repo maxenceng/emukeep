@@ -1,11 +1,3 @@
-//! The pad ids of Dolphin's pad configs.
-//!
-//! `GCPadNew.ini` holds `[GCPad1]` to `[GCPad4]`, `WiimoteNew.ini` `[Wiimote1]` to `[Wiimote4]`,
-//! and each saved profile (`Profiles/**/*.ini`) a `[Profile]`; each has a `Device`, which for an
-//! SDL pad is `SDL/<index>/<name>`: the pad's SDL name, and the index among the connected pads
-//! of that name. Dolphin's reader ignores case in a section and a key, and a repeated key keeps
-//! its last value, so this does too.
-
 use std::path::{Path, PathBuf};
 
 use super::plugging::Socket;
@@ -18,8 +10,6 @@ use crate::adapters::{
 
 const PAD_CONFIGS: [(&str, &str); 2] = [("GCPadNew.ini", "gcpad"), ("WiimoteNew.ini", "wiimote")];
 
-/// The files of `install` that hold pad ids, each with whether it is an active config. A folder of
-/// profiles that cannot be listed is one of the unreadable.
 fn files(install: &Install) -> (Vec<(PathBuf, Option<&'static str>)>, Vec<Unreadable>) {
     let mut found = Vec::new();
     let mut config: Option<PathBuf> = None;
@@ -39,7 +29,6 @@ fn files(install: &Install) -> (Vec<(PathBuf, Option<&'static str>)>, Vec<Unread
     (found, unreadable)
 }
 
-/// Every `.ini` below `dir`, at any depth.
 fn walk(dir: &Path, found: &mut Vec<PathBuf>, unreadable: &mut Vec<Unreadable>) {
     for path in entries(dir, unreadable) {
         if path.is_dir() {
@@ -67,8 +56,6 @@ pub(super) fn read(install: &Install) -> Bindings {
     all
 }
 
-/// Marks each binding of a player whose GameCube port or Wii Remote holds nothing. A file that
-/// cannot be read marks none: its bindings are judged as plugged in.
 fn mark_unplugged(install: &Install, found: &mut [StoredBinding]) {
     for (config, socket) in [
         ("GCPadNew.ini", Socket::port as fn(usize) -> Socket),
@@ -113,8 +100,6 @@ pub(super) fn stage_fixes(
     Ok(staged)
 }
 
-/// The devices of a file: those of `prefix`'s sections, 1 to 4, when it is a pad config, and the
-/// `[Profile]` section when it is a saved profile.
 fn scan(bytes: &[u8], prefix: Option<&str>) -> Vec<Occurrence> {
     let mut found: Vec<Occurrence> = Vec::new();
     for line in lines(bytes) {
@@ -142,7 +127,6 @@ fn scan(bytes: &[u8], prefix: Option<&str>) -> Vec<Occurrence> {
             spans: vec![line.value],
             unplugged: false,
         };
-        // The last device of a section is the one Dolphin keeps.
         found.retain(|earlier| {
             !(earlier.slot == occurrence.slot
                 && earlier.place.eq_ignore_ascii_case(&occurrence.place))
@@ -152,7 +136,6 @@ fn scan(bytes: &[u8], prefix: Option<&str>) -> Vec<Occurrence> {
     found
 }
 
-/// What a `Device` names: `SDL/<index>/<name>` is an SDL pad by name.
 fn id_of(text: &str) -> StoredId {
     let mut parts = text.splitn(3, '/');
     match (parts.next(), parts.next(), parts.next()) {

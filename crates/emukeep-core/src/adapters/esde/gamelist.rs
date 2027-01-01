@@ -1,6 +1,3 @@
-//! One system's `gamelist.xml`: the games it lists and the few edits a merge makes. Every other
-//! byte of the file stays as it is, `<alternativeEmulator>` and the games' own fields included.
-
 use crate::adapters::AdapterError;
 use crate::adapters::codec::{Codec, XmlDocument};
 use crate::intent::{NativeKey, Value};
@@ -8,26 +5,20 @@ use crate::intent::{NativeKey, Value};
 const FILE: &str = "gamelist.xml";
 const GAMES: &str = "gameList";
 
-/// One `<game>` of the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameEntry {
-    /// Where the game stands in the list now; an edit that removes a game moves the later ones up.
     pub index: usize,
-    /// The `<path>` as written: `./Chrono Cross (USA).m3u`.
     pub path: String,
     pub name: Option<String>,
-    /// The `<altemulator>` label of a game that is not started with the system's emulator.
     pub emulator: Option<String>,
 }
 
 impl GameEntry {
-    /// The file the entry names, when its path is relative to the system's folder (`./name`).
     pub fn file(&self) -> Option<&str> {
         self.path.strip_prefix("./")
     }
 }
 
-/// A `gamelist.xml` in memory.
 pub struct Gamelist {
     doc: XmlDocument,
 }
@@ -39,8 +30,6 @@ impl Gamelist {
         })
     }
 
-    /// The label of the emulator the system starts its games with instead of its default, when
-    /// the list names one.
     pub fn system_emulator(&self) -> Result<Option<String>, AdapterError> {
         let key = NativeKey::new(FILE, Some("alternativeEmulator"), "label");
         Ok(self
@@ -49,7 +38,6 @@ impl Gamelist {
             .filter(|label| !label.trim().is_empty()))
     }
 
-    /// Every game, in list order.
     pub fn games(&self) -> Result<Vec<GameEntry>, AdapterError> {
         let rows = self
             .doc
@@ -71,23 +59,18 @@ impl Gamelist {
             .collect())
     }
 
-    /// Points the game at `index` at `path`.
     pub fn set_path(&mut self, index: usize, path: &str) -> Result<(), AdapterError> {
         self.set(index, "path", path)
     }
 
-    /// Renames the game at `index`.
     pub fn set_name(&mut self, index: usize, name: &str) -> Result<(), AdapterError> {
         self.set(index, "name", name)
     }
 
-    /// A list with no game in it, for a system that has none yet.
     pub fn empty() -> Result<Self, AdapterError> {
         Self::parse("<?xml version=\"1.0\"?>\n<gameList>\n</gameList>\n")
     }
 
-    /// Adds a game after the others: its `path` (`./Game.ps3`), its name, and the label of the
-    /// command ES-DE starts it with, whatever the system's own emulator is.
     pub fn add(&mut self, path: &str, name: &str, emulator: &str) -> Result<(), AdapterError> {
         let index = self.doc.count(Some(GAMES), "game")?;
         self.set(index, "path", path)?;
@@ -95,12 +78,10 @@ impl Gamelist {
         self.set(index, "altemulator", emulator)
     }
 
-    /// Removes the game at `index` whole.
     pub fn remove(&mut self, index: usize) -> Result<(), AdapterError> {
         Ok(self.doc.remove_element(Some(GAMES), "game", index)?)
     }
 
-    /// The file as it is now.
     pub fn text(&self) -> &str {
         self.doc.render()
     }

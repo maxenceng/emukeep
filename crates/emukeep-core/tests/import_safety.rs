@@ -1,6 +1,3 @@
-//! What `merge-discs` refuses, what it skips, and what it puts back: ES-DE running, a process list
-//! that cannot be read, an emulator running, a failure or an interruption partway through a set.
-
 mod support;
 
 use std::cell::Cell;
@@ -120,8 +117,6 @@ fn a_set_whose_active_emulator_runs_is_skipped_with_the_reason_and_the_others_ar
     assert!(report.succeeded(), "a skipped set does not fail the run");
 }
 
-/// Two sets in psx; the second has media in a folder that is then made unwritable, so its last
-/// step fails after the files moved.
 fn failing_second_set() -> Rig {
     let rig = Rig::new();
     two_discs(&rig, "Alpha");
@@ -153,7 +148,6 @@ fn a_failure_partway_puts_that_set_back_whole_and_the_set_done_before_it_stays_d
     let put_back: Vec<_> = report.of(Kind::PutBack).collect();
     assert_eq!(put_back.len(), 1, "{report:?}");
     assert!(put_back[0].title.starts_with("Beta"));
-    // Beta is as it was: files, media and the game list's games for it.
     assert!(rig.exists("roms/psx/Beta (USA) (Disc 1).chd"));
     assert!(rig.exists("roms/psx/Beta (USA) (Disc 2).chd"));
     assert!(!rig.exists("roms/psx/Beta (USA).m3u"));
@@ -164,7 +158,6 @@ fn a_failure_partway_puts_that_set_back_whole_and_the_set_done_before_it_stays_d
         "Beta's games are back"
     );
     assert!(list_now.contains("<path>./Beta (USA) (Disc 1).chd</path>"));
-    // Alpha, done before, stays done.
     assert!(rig.exists("roms/psx/Alpha (USA).m3u/Alpha (USA).m3u"));
     assert!(list_now.contains("<path>./Alpha (USA).m3u</path>"));
     assert!(!list_now.contains("Alpha (USA) (Disc 2).chd"));
@@ -188,8 +181,6 @@ fn a_failure_partway_puts_that_set_back_whole_and_the_set_done_before_it_stays_d
 fn an_interruption_puts_the_set_it_is_in_back_and_starts_no_other() {
     let rig = failing_second_set();
     let list = rig.read("ES-DE/gamelists/psx/gamelist.xml");
-    // Asked once for the system, once before the first set, then before each step: it fires after
-    // a few steps of the first set.
     let calls = Cell::new(0);
     let interrupted = || {
         calls.set(calls.get() + 1);
@@ -213,8 +204,6 @@ fn an_interruption_puts_the_set_it_is_in_back_and_starts_no_other() {
 fn an_interruption_between_sets_keeps_the_set_done_starts_no_other_and_fails_the_run() {
     let rig = failing_second_set();
     let calls = Cell::new(0);
-    // Asked once for the system, once before Alpha, once before each of Alpha's five steps, and
-    // then before Beta: it fires there.
     let interrupted = || {
         calls.set(calls.get() + 1);
         calls.get() >= 8

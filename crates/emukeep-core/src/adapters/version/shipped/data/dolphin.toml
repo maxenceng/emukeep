@@ -1,23 +1,3 @@
-# Dolphin (https://github.com/dolphin-emu/dolphin), checked against the source of every release
-# tag from 2407 (the first with the `YYMM` scheme) to 2612, and against master at c0e9ed325a
-# (2026-12-30). Dolphin's own settings and enums are in `Source/Core/Core/Config/` and
-# `Source/Core/VideoCommon/VideoConfig.h`.
-#
-# A range runs from `from` up to, not including, `until`. The newest range of each key ends at
-# 2701, the month after the last release read. That takes in the hotfixes and dev builds of 2612, as
-# a dev build `2612-114` counts as a version of its own month, and leaves out the next release
-# however early it comes: a newer release is unknown until its source is read and the range
-# extended. A dev build of 2612 made after that master commit is inside the range unread, taken to
-# hold the same values. Versions before 2407 (`5.0-NNNNN` builds) are not vouched for.
-#
-# Names are the enum's, lower-cased with `_` between words.
-
-# GFX.ini [Settings] AspectRatio is `Config::GFX_ASPECT_RATIO`
-# (`{System::GFX, "Settings", "AspectRatio"}`, `Core/Config/GraphicsSettings.cpp`), stored as the
-# index of `enum class AspectMode` in `VideoCommon/VideoConfig.h`. The enum is the same, line for
-# line, at tags 2407, 2409, 2412, 2503, 2506, 2509, 2512, 2603, 2606, 2609b, 2612 and on master.
-# Custom and Raw (commit 41b19e262f "Add custom relative and raw (squared pixels) aspect ratio modes",
-# 2023-12-18) came before 2407, so no release of this scheme lacks them.
 [[enum]]
 file = "GFX.ini"
 section = "Settings"
@@ -26,11 +6,6 @@ from = "2407"
 until = "2701"
 values = { auto = 0, force_wide = 1, force_standard = 2, stretch = 3, custom = 4, custom_stretch = 5, raw = 6 }
 
-# GFX.ini [Settings] ShaderCompilationMode is `Config::GFX_SHADER_COMPILATION_MODE`
-# (`{System::GFX, "Settings", "ShaderCompilationMode"}`), stored as the index of
-# `enum class ShaderCompilationMode` in `VideoCommon/VideoConfig.h`: Synchronous,
-# SynchronousUberShaders, AsynchronousUberShaders, AsynchronousSkipRendering. It is the same at the
-# same tags and on master as AspectMode.
 [[enum]]
 file = "GFX.ini"
 section = "Settings"
@@ -39,22 +14,12 @@ from = "2407"
 until = "2701"
 values = { synchronous = 0, synchronous_ubershaders = 1, asynchronous_ubershaders = 2, asynchronous_skip_rendering = 3 }
 
-# Keys Dolphin no longer reads, each from the first release (or dev build) whose source does not
-# have it. Each is the key of an `Info` in `Core/Config/*Settings.cpp`, present in the source of
-# the release before and absent from the first one named here. A hotfix holds what its release
-# holds, and a dev build holds what master held at that count.
-
-# `GFX_USE_FFV1` is in 2412 and not in 2503: the FFV1 frame dump codec was replaced by Ut Video
-# (PR 13233, merged 2025-01-05).
 [[dropped]]
 file = "GFX.ini"
 section = "Settings"
 key = "UseFFV1"
 from = "2503"
 
-# `MAIN_AUDIO_STRETCH` and `MAIN_AUDIO_STRETCH_LATENCY` are in 2503a and not in 2506: granule
-# synthesis replaced them with AudioBufferSize, AudioFillGaps and AudioPreservePitch, with no
-# mapping (PR 13352, merged 2025-03-14).
 [[dropped]]
 file = "Dolphin.ini"
 section = "Core"
@@ -67,32 +32,17 @@ section = "Core"
 key = "AudioStretchMaxLatency"
 from = "2506"
 
-# `MAIN_GBA_THREADS` is in 2603a and not in 2606: GBA cores always run threaded (commit
-# 26583fd026, 2026-04-02).
 [[dropped]]
 file = "Dolphin.ini"
 section = "GBA"
 key = "Threads"
 from = "2606"
 
-# `MAIN_BB_DUMP_PORT` is still in 2609b. Commit b4c90227c1 "HW/WiimoteReal: Remove BBDumpPort
-# feature." (2026-11-12) is on master, 207 commits after 2609, so the first version without it is
-# the dev build `2609-207`. The first release without it is 2612.
 [[dropped]]
 file = "Dolphin.ini"
 section = "Core"
 key = "BBDumpPort"
 from = "2609-207"
-
-# The SDL Dolphin reads input through (`Source/Core/InputCommon/ControllerInterface/SDL/SDL.cpp`),
-# checked at every tag from 2407 to 2612. SDL2 up to 2506; SDL3 from 2509 (6da3f5f26a "InputCommon:
-# Update to use SDL3", 2025-06-07). Only hints that change which pads SDL lists, or how, are kept:
-# - from 2512, `SDL_JOYSTICK_HIDAPI_GAMECUBE` is 1 unless a Wii U GameCube adapter is set on a
-#   serial port, in which case Dolphin drives the adapter itself and sets 0;
-# - from 2603, the hints are config values, `[SDL_Hints]` of Dolphin.ini, whose defaults combine the
-#   Joy-Cons into one pad, held sideways.
-# These are the defaults: what a user sets in `[SDL_Hints]`, and a configured Wii U adapter, are not
-# read yet, so such a setup is enumerated as a default one.
 
 [[sdl]]
 from = "2407"
@@ -115,10 +65,6 @@ from = "2603"
 major = 3
 hints = ["SDL_JOYSTICK_HIDAPI_COMBINE_JOY_CONS=1", "SDL_JOYSTICK_HIDAPI_VERTICAL_JOY_CONS=0", "SDL_JOYSTICK_HIDAPI_GAMECUBE=1"]
 
-# The largest internal resolution a display profile's render target is written as. GFX.ini
-# [Settings] InternalResolution is capped by `MaxInternalResolution` (`GFX_MAX_EFB_SCALE`,
-# `Core/Config/GraphicsSettings.cpp`), whose default is 12 at tags 2407, 2609b and 2612 and
-# on master.
 [[scale]]
 file = "GFX.ini"
 section = "Settings"

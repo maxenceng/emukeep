@@ -1,5 +1,3 @@
-//! Checks across files, run once every file has been read.
-
 use std::collections::BTreeMap;
 
 use super::super::catalog::SemanticEntry;
@@ -33,7 +31,6 @@ impl Loader<'_> {
         }
     }
 
-    /// A generic target places files only into a folder it declares.
     pub(super) fn check_generic_content_dirs(&mut self) {
         let mut found = Vec::new();
         for item in &self.content {
@@ -57,9 +54,6 @@ impl Loader<'_> {
         }
     }
 
-    /// A layout is refused when none of the intent's targets renders its system: nothing would
-    /// write it. An emulator file that did not parse or was refused counts as declared, so its own
-    /// problem is not echoed here.
     pub(super) fn check_layout_renderers(&mut self) {
         let mut found = Vec::new();
         for layout in &self.layouts {
@@ -152,12 +146,9 @@ impl Loader<'_> {
         let mut written: BTreeMap<&str, Vec<(NativeKey, &str, &Place)>> = BTreeMap::new();
         let mut found = Vec::new();
         for entry in &self.entries {
-            // Per-game entries override semantic ones, as they override global ones.
             if matches!(entry.scope, Scope::Game { .. }) {
                 continue;
             }
-            // Every profile's semantic keys count, not only the entry's own profile's:
-            // one owner per key, even across profiles that never apply together.
             let keys = written.entry(entry.target.as_str()).or_insert_with(|| {
                 semantic
                     .iter()
@@ -185,9 +176,6 @@ impl Loader<'_> {
         self.problems.extend(found);
     }
 
-    /// A native entry on a key enabling rewrites, in an intent that enables content for the same
-    /// target, is two inputs for one setting: keep one. Without an enabling, the native entry is
-    /// the only way to set the key and is kept.
     pub(super) fn check_native_vs_enabling(&mut self) {
         let mut found = Vec::new();
         for entry in &self.entries {
@@ -213,8 +201,6 @@ impl Loader<'_> {
         self.problems.extend(found);
     }
 
-    /// An `enable` that chooses a preset category a display profile chooses too is two inputs for
-    /// one preset: keep one. Categories are told apart by case, as a pack's author may not.
     pub(super) fn check_presets_vs_profiles(&mut self) {
         let mut found = Vec::new();
         for content in &self.content {
@@ -242,7 +228,6 @@ impl Loader<'_> {
         self.problems.extend(found);
     }
 
-    /// A key and the twin a write to it is copied to are two inputs for one setting: keep one.
     pub(super) fn check_mirrored_pairs(&mut self) {
         let mut found = Vec::new();
         for entry in &self.entries {

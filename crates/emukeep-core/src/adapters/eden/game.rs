@@ -1,9 +1,3 @@
-//! Eden's native id: the base title id, sixteen upper-case hex digits ending in `000`
-//! (`01007300020FA000`), which names `custom/<TITLEID>.ini` and the game's `load/<TITLEID>`
-//! folder. An update (`...800`) and a DLC id name content of a game, not the game: Eden reads no
-//! file of that name.
-
-/// Whether `id` is a base title id. Anything else is refused with the reason, which names `id`.
 pub(super) fn check(id: &str) -> Result<(), String> {
     let refuse = |reason: &str| {
         Err(format!(
@@ -30,7 +24,6 @@ pub(super) fn check(id: &str) -> Result<(), String> {
     }
 }
 
-/// The title id as the decimal number `[DisabledAddOns]` keys a game by. `id` is a base id.
 pub(super) fn decimal(id: &str) -> Option<u64> {
     check(id).ok()?;
     u64::from_str_radix(id, 16).ok()

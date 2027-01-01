@@ -1,6 +1,3 @@
-//! Ctrl-C and SIGTERM (a stopped service) during a run: each item is either fully imported or still
-//! in its watch folder, the scratch folder is removed, and nothing after it is touched.
-
 mod support;
 
 use std::fs;
@@ -93,7 +90,6 @@ fn an_interruption_during_the_import_of_an_archive_leaves_it_and_removes_the_scr
 
     let go = rig.go().importing(&["switch"]).extractor(&seven.program);
     let seen = go.seen.clone();
-    // The signal comes once the importer is at work on the extracted tree.
     let go = go.interrupted_when(move || !seen.borrow().is_empty());
     let report = go.run();
 

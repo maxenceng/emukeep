@@ -1,13 +1,5 @@
-//! The keys of `Config.json` Ryubing reads from the global file only. `ConfigurationState.Load`
-//! takes a game's file for everything else, and keeps the global value of these
-//! (`shouldLoadFromFile ? cff.<Key> : <the value already loaded>`, "Get from global config only"
-//! in the source), so one of them in a game's file is silently ignored. The list is the same at
-//! 1.3.3, 1.4.0 and Canary 1.4.15, read by the property: a nested object counts by its own name
-//! (`window_startup`, `gui_columns`, ...), whatever its members are called.
-
 use crate::intent::NativeKey;
 
-/// The keys as the file spells them.
 pub(super) const GLOBAL_ONLY: &[&str] = &[
     "application_sort",
     "autoload_dirs",
@@ -40,7 +32,6 @@ pub(super) const GLOBAL_ONLY: &[&str] = &[
     "window_startup",
 ];
 
-/// Whether Ryubing reads `key` from the global file only.
 pub(super) fn is_global_only(key: &NativeKey) -> bool {
     let top = match &key.section {
         Some(section) => section.split('/').next().unwrap_or(section),
@@ -49,7 +40,6 @@ pub(super) fn is_global_only(key: &NativeKey) -> bool {
     GLOBAL_ONLY.contains(&top)
 }
 
-/// Why `key` cannot be set for a game, when Ryubing reads it only from the global file.
 pub(super) fn problem(key: &NativeKey) -> Option<String> {
     is_global_only(key).then(|| {
         format!(

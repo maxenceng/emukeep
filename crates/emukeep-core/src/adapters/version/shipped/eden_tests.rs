@@ -1,6 +1,3 @@
-//! The keys Eden dropped, each at the first release whose source no longer has it, with a
-//! version on both sides of every boundary.
-
 use super::*;
 use crate::adapters::version::Version;
 use crate::intent::NativeKey;
@@ -9,7 +6,6 @@ fn version(text: &str) -> Version {
     eden().unwrap().version(text).expect("an Eden version")
 }
 
-/// The release that dropped the key, when `at` is at or after it.
 fn dropped(file: &str, section: &str, key: &str, at: &str) -> Option<String> {
     let key = NativeKey::new(file, Some(section), key);
     eden()
@@ -18,8 +14,6 @@ fn dropped(file: &str, section: &str, key: &str, at: &str) -> Option<String> {
         .map(|dropped| eden().unwrap().scheme().format(&dropped.from))
 }
 
-/// Each key, its sections, and the first release without it; the keys Eden saves per game are in
-/// both files.
 const SWITCHABLE: [(&str, &str, &str, &str); 4] = [
     ("Cpu", "cpu_debug_mode", "0.0.3", "0.0.4-rc1"),
     ("Cpu", "use_fast_cpu_time", "0.0.4", "0.1.0-rc1"),

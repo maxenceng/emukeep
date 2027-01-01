@@ -1,5 +1,3 @@
-//! The quit combo: Share and Options held together for 0.6 s on one pad.
-
 use std::time::{Duration, Instant};
 
 use emukeep_core::launch::{Button, Combo, HOLD};

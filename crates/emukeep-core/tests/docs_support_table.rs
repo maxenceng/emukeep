@@ -1,11 +1,3 @@
-//! The README's support tables say what the adapters report.
-//!
-//! What no adapter reports is kept by hand: which system `import` hands to which emulator (only that
-//! every system has one is checked), the version an emulator was run on, the range of versions its
-//! settings were read for (only whether there is one is checked), what a frontend's files are used
-//! for, and the sentences around the tables. The registry lists no names, so a new adapter is added
-//! to [`EMULATORS`] or [`FRONTENDS`] here.
-
 mod support;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -20,7 +12,6 @@ use support::homes::Home;
 
 const README: &str = include_str!("../../../README.md");
 
-/// Each emulator the README must have a row for, by the name it writes and the intent's.
 const EMULATORS: [(&str, &str); 12] = [
     ("Cemu", "cemu"),
     ("Eden", "eden"),
@@ -42,7 +33,6 @@ fn registry() -> AdapterRegistry {
     AdapterRegistry::new(Path::new("/path/to/home"))
 }
 
-/// The table whose first heading is `first`: each row by its first cell, as heading → cell.
 fn table(first: &str) -> BTreeMap<String, BTreeMap<String, String>> {
     let cells = |line: &str| -> Vec<String> {
         line.trim_matches('|')
@@ -70,20 +60,16 @@ fn yes(does: bool) -> String {
     if does { "yes" } else { "no" }.to_owned()
 }
 
-/// What the adapter called `name` reports for each column that is checked, asked of an install in
-/// a fixture home: an adapter says it has no per-game files of an install it does not find.
 fn reported(name: &str) -> BTreeMap<&'static str, String> {
     let home = match name {
         "rpcs3" | "shadps4" | "ppsspp" | "primehack" => Home::from_fixture(name),
         _ => Home::from_fixture(&format!("{name}-native")),
     };
-    // The homes of these two hold a config and no install.
     if matches!(name, "rpcs3" | "shadps4") {
         let applications = home.path().join("Applications");
         fs::create_dir_all(&applications).expect("create Applications");
         fs::write(applications.join(format!("{name}.AppImage")), "").expect("write an AppImage");
     }
-    // The fixture homes of the named emulators have their binaries in `usr/bin`.
     let registry = AdapterRegistry::on(Host {
         path: vec![home.path().join("usr/bin")],
         flatpak_system: None,
@@ -96,7 +82,6 @@ fn reported(name: &str) -> BTreeMap<&'static str, String> {
         .adapter(name, &Target::bare(kind))
         .expect("an adapter");
     let installs = adapter.installs();
-    // With no install every cell asked of one would be `no`, whatever the adapter does.
     assert!(
         registry.kind(name).is_none() || !installs.is_empty(),
         "no install of {name} in its fixture home"
@@ -112,7 +97,6 @@ fn reported(name: &str) -> BTreeMap<&'static str, String> {
                 .any(|target| target == name)
         })
         .collect();
-    // An emulator with a source knows its channels, so it refuses one that is not there.
     let released = unknown_channel(name, "no such channel").is_some();
     BTreeMap::from([
         (
@@ -131,7 +115,6 @@ fn reported(name: &str) -> BTreeMap<&'static str, String> {
         ),
         (
             "check-update, update",
-            // The generic adapter says it can be probed and has no recipe, so its kind is asked too.
             match (
                 adapter.can_probe() && registry.kind(name).is_some(),
                 released,

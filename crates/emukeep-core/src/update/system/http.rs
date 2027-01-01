@@ -1,5 +1,3 @@
-//! HTTPS over ureq with rustls. Every wait is capped: a connect, the answer, and a download.
-
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{Read as _, Write as _};
@@ -13,18 +11,12 @@ use ureq::tls::{TlsConfig, TlsProvider};
 
 use crate::update::candidate::{Http, Reply};
 
-/// The longest an API answer may take.
 const API_WAIT: Duration = Duration::from_secs(30);
-/// The longest a download may take: a build is under 150 MB.
 const DOWNLOAD_WAIT: Duration = Duration::from_secs(30 * 60);
-/// The largest API answer read.
 const API_LIMIT: u64 = 8 * 1024 * 1024;
 
-/// The real network.
 pub struct SystemHttp;
 
-// ring's provider is marked deprecated only for lacking post-quantum key exchange, which the
-// release servers do not need.
 #[allow(deprecated)]
 fn agent(wait: Duration) -> Agent {
     let tls = TlsConfig::builder()

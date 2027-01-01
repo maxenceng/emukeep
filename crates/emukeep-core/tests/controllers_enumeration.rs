@@ -1,6 +1,3 @@
-//! Choosing the copy of libSDL3 to enumerate with and keeping what it listed, with a fake in
-//! place of SDL: no test here loads a library or needs a pad.
-
 mod support;
 
 use std::cell::RefCell;
@@ -14,7 +11,6 @@ use emukeep_core::controllers::{
     SdlGuid, Setup, Used,
 };
 
-/// A fake SDL: what each library does when it is asked, and what it was asked.
 struct Fake {
     works: Vec<Library>,
     asked: RefCell<Vec<(Library, Setup)>>,
@@ -326,7 +322,6 @@ fn an_sdl2_emulator_is_enumerated_with_sdl3_and_marked_so() {
     assert!(!sdl3.is_sdl3_for_sdl2_emulator());
 }
 
-/// A resolver with a cache in a scratch dir and a fixture sysfs.
 struct Cached {
     dir: tempfile::TempDir,
     fake: Fake,
@@ -459,7 +454,6 @@ fn a_corrupt_cache_enumerates_again_instead_of_failing() {
 fn a_cache_that_cannot_be_written_does_not_fail_the_enumeration() {
     let t = Cached::new();
     t.plug(7, "aa");
-    // A file where the cache's folder should be.
     fs::create_dir_all(t.dir.path().join("cache")).expect("create cache");
     fs::write(t.dir.path().join("cache/emukeep"), "in the way").expect("a file");
 

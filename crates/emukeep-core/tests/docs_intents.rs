@@ -1,10 +1,3 @@
-//! The example intents of the user docs load, name files the emulator has, and the controls listed for
-//! each system are the ones the loader takes.
-//!
-//! In a page checked here, a `toml` block whose first line is `# emukeep.toml` or
-//! `# emulators/<name>.toml` is that file of an intent dir. The blocks under one `##` heading are
-//! one intent dir, and what they `place` is taken to be in its `files/`.
-
 mod support;
 
 use std::fs;
@@ -21,7 +14,6 @@ const PAGES: [(&str, &str); 3] = [
     ("update.md", include_str!("../../../docs/update.md")),
 ];
 
-/// The blocks of one section: where each is written in the intent dir, and its text.
 fn blocks(section: &str) -> Vec<(String, String)> {
     let mut found = Vec::new();
     let mut lines = section.lines();
@@ -45,7 +37,6 @@ fn blocks(section: &str) -> Vec<(String, String)> {
     found
 }
 
-/// The names in the `place = [...]` lists of `text`.
 fn placed(text: &str) -> Vec<&str> {
     text.lines()
         .filter_map(|line| line.strip_prefix("place = ["))
@@ -53,8 +44,6 @@ fn placed(text: &str) -> Vec<&str> {
         .collect()
 }
 
-/// The global entries of `intent` that name a file their emulator does not have, asked of an
-/// install in a fixture home: loading takes any file name.
 fn unknown_files(intent: &Intent) -> Vec<String> {
     let mut unknown = Vec::new();
     for (name, target) in intent.targets() {

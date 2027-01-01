@@ -1,7 +1,3 @@
-//! What a display profile writes in Ryubing: `res_scale` (a whole multiplier from 1 to 4; its
-//! `res_scale_custom` is only read when `res_scale` is -1, so it is left as it is), `aspect_ratio`
-//! and `docked_mode`.
-
 use super::{CONFIG, RyubingAdapter};
 use crate::adapters::display::{self, AspectKey, ProfileEntries, Switch};
 use crate::adapters::{AdapterError, Install, version};

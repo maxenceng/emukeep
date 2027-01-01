@@ -1,9 +1,3 @@
-//! `emukeep check-update --candidate` run as a binary on a Dolphin installed as a Flatpak, with a
-//! `flatpak` and an `ostree` that stand in for Flathub: what is asked of them, what is refused or
-//! inconclusive, and that the checkout is gone and the installed commit untouched afterwards.
-//! Their commands are called by absolute path: a script under a fixture PATH loses `cat` and
-//! `mkdir` silently.
-
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
@@ -25,9 +19,6 @@ fn script(home: &Path, name: &str, body: &str) {
     emukeep_testkit::write_executable(&path, format!("#!/bin/sh\n{body}\n"));
 }
 
-/// A home with Dolphin deployed as Flatpak leaves it, an intent with no entries (so a candidate
-/// that is obtained is judged without starting a build), and a Flathub whose `remote-info` says
-/// `remote`.
 fn home(remote: &str, flatpak_ends_with: &str) -> tempfile::TempDir {
     let home = tempfile::tempdir().expect("temp dir");
     let root = home.path().join(".local/share/flatpak/app").join(APP);

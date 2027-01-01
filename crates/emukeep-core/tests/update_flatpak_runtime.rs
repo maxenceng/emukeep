@@ -1,7 +1,3 @@
-//! A Flatpak candidate on another runtime branch than the installed app's: the branch is installed
-//! for real in the app's own installation unless the user said not to, and the probe runs on it
-//! with `--runtime-version`.
-
 mod support;
 
 use std::fs;
@@ -27,7 +23,6 @@ struct Setup {
     adapter: Box<dyn Adapter>,
 }
 
-/// An installed Azahar on runtime 6.8, and a candidate folder on `runtime`.
 fn setup(runtime: &str) -> Setup {
     let home = Home::from_fixture("azahar-flatpak");
     home.deploy_flatpak(

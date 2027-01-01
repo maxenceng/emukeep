@@ -1,7 +1,3 @@
-//! Cemu's controller layout: player 1 as the Wii U GamePad in `controllerProfiles/controller0.xml`
-//! and players 2 to 4 as Wii U Pro Controllers in `controller1.xml` to `controller3.xml`, each
-//! whole, with the pad's own mapping, and the profiles a game with a layout of its own selects.
-
 use std::path::PathBuf;
 
 use super::{CemuAdapter, GAME_FILE, installs, unplug};
@@ -11,10 +7,8 @@ use crate::adapters::player_slot::{self, Axis, PlayerSlot, Source};
 use crate::intent::Value;
 use crate::layout::{Element, LayoutPlan, Motion, ResolvedLayout};
 
-/// The system Cemu renders a layout of.
 pub(super) const SYSTEM: &str = "wiiu";
 
-/// The emulated controller a player is.
 #[derive(Clone, Copy)]
 enum Kind {
     GamePad,
@@ -33,8 +27,6 @@ impl Kind {
         }
     }
 
-    /// The number Cemu gives `control` in `<mapping>`: the Pro Controller has a Home button at 11,
-    /// which moves what follows it up by one.
     fn number(self, number: u8) -> u8 {
         match self {
             Self::GamePad => number,
@@ -44,8 +36,6 @@ impl Kind {
     }
 }
 
-/// The GamePad's buttons by the number Cemu gives them in `<mapping>`, and the control of the
-/// layout that is each. The sticks are further down.
 const BUTTONS: [(u8, &str); 16] = [
     (1, "a"),
     (2, "b"),
@@ -65,16 +55,13 @@ const BUTTONS: [(u8, &str); 16] = [
     (16, "right_stick_click"),
 ];
 
-/// The mappings of a stick: up, down, left and right, by number.
 const STICKS: [(&str, [u8; 4]); 2] = [
     ("left_stick", [17, 18, 19, 20]),
     ("right_stick", [21, 22, 23, 24]),
 ];
 
-/// The deadzone of every axis, as Cemu's own defaults have it.
 const DEADZONE: &str = "0.25";
 
-/// The profile a game's layout is written as for the player in `slot`.
 fn profile_name(id: &str, slot: usize) -> String {
     if slot == 0 {
         format!("emukeep-{SYSTEM}-{id}")
@@ -83,8 +70,6 @@ fn profile_name(id: &str, slot: usize) -> String {
     }
 }
 
-/// The code Cemu gives the SDL input `source`: the buttons are SDL's own numbers, and each axis
-/// has a code for each direction.
 fn code(source: Source) -> u8 {
     match source {
         Source::Button(button) => button,
@@ -99,7 +84,6 @@ fn code(source: Source) -> u8 {
     }
 }
 
-/// The code of the direction of the stick control mapped to `element`, or of `element` itself.
 fn stick_code(element: Element, direction: usize) -> u8 {
     let Source::Whole(stick) = Source::of(element) else {
         return code(Source::of(element));
@@ -114,7 +98,6 @@ fn stick_code(element: Element, direction: usize) -> u8 {
     code(Source::Half { axis, positive })
 }
 
-/// The mappings of `layout` for `kind`, by number.
 fn mappings(kind: Kind, layout: &ResolvedLayout) -> Vec<(u8, u8)> {
     let mut found = Vec::new();
     for (number, control) in BUTTONS {
@@ -133,8 +116,6 @@ fn mappings(kind: Kind, layout: &ResolvedLayout) -> Vec<(u8, u8)> {
     found
 }
 
-/// The `<controller>` blocks of `text`, each in emukeep's own line ends: the whole text is given
-/// the file's at the end, and a block kept with them would gain a carriage return on each run.
 fn blocks(text: &str) -> Vec<String> {
     let mut found = Vec::new();
     let mut rest = text;
@@ -153,12 +134,8 @@ fn is_api(block: &str, api: &str) -> bool {
     block.contains(&format!("<api>{api}</api>"))
 }
 
-/// The DSU server a profile reads motion from: slot 0 at 127.0.0.1:26760, where EmuDeck's
-/// `GyroDSU` serves the Deck's gyro, as EmuDeck's own gyro profile has it.
 const DSU_BLOCK: &str = "\t<controller>\n\t\t<api>DSUController</api>\n\t\t<uuid>0</uuid>\n\t\t<display_name>Controller 1</display_name>\n\t\t<motion>true</motion>\n\t\t<ip>127.0.0.1</ip>\n\t\t<port>26760</port>\n\t\t<mappings />\n\t</controller>\n";
 
-/// What the profile's motion is: whether the SDL pad reads its own sensors, and the DSU block
-/// beside it, if any. `None` keeps what `existing` has, for a pad SDL reads no sensor on.
 fn motion_of(motion: Option<Motion>, existing: &[String]) -> (bool, Option<String>) {
     match motion {
         Some(Motion::Pad) => (true, None),
@@ -176,7 +153,6 @@ fn motion_of(motion: Option<Motion>, existing: &[String]) -> (bool, Option<Strin
     }
 }
 
-/// The profile file as emukeep writes it, for the pad `uuid` named `name`.
 fn render(
     kind: Kind,
     uuid: &str,
@@ -202,7 +178,6 @@ fn render(
         "\t\t<display_name>{}</display_name>\n",
         escape(name)
     ));
-    // The motion as the layout's source says, and the rumble off.
     text.push_str(&format!(
         "\t\t<motion>{sdl_motion}</motion>\n\t\t<rumble>0</rumble>\n"
     ));
@@ -219,8 +194,6 @@ fn render(
     }
     text.push_str("\t\t</mappings>\n\t</controller>\n");
     if layout.keep_keyboard {
-        // The keyboard and other devices; the SDL pad is written above, and a DSU server is the
-        // motion's.
         for block in &existing {
             if !is_api(block, "SDLController") && !is_api(block, "DSUController") {
                 text.push_str(block);
@@ -241,7 +214,6 @@ fn escape(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
-/// Puts `text` in the place of what `file` holds.
 fn replace(file: &mut OpenFile, text: &str) -> Result<(), AdapterError> {
     if file.codec.render() != text {
         file.codec = codec::open(Format::Xml, "controllerProfiles", text)?;
@@ -250,7 +222,6 @@ fn replace(file: &mut OpenFile, text: &str) -> Result<(), AdapterError> {
 }
 
 impl CemuAdapter {
-    /// Where the controller profile `name` is in `install`.
     fn profile_path(&self, install: &Install, name: &str) -> Result<PathBuf, AdapterError> {
         let config = install
             .files
@@ -263,7 +234,6 @@ impl CemuAdapter {
         Ok(config.join(installs::PROFILES).join(format!("{name}.xml")))
     }
 
-    /// Stages `player`'s profile `name` for `layout`, when the pad has an id.
     fn stage_profile(
         &self,
         install: &Install,
@@ -311,7 +281,6 @@ impl CemuAdapter {
                 ));
             }
         }
-        // A profile that cannot be read stays as it is: only its own player is concerned.
         let absent = player_slot::absent(plan, SYSTEM);
         let (unplugged, not) = player_slot::unplug_each(absent, &self.name, SYSTEM, |slot| {
             let path = self.profile_path(install, &format!("controller{slot}"))?;
@@ -351,7 +320,6 @@ impl CemuAdapter {
             })?;
             let key = format!("controller{}", slot + 1);
             let at = player_slot::key_of(settings, Some("Controller"), &key);
-            // Only emukeep's own profile for the slot, which would plug the player back in.
             let ours = settings.codec.get(&at)? == Some(Value::String(profile_name(id, slot)));
             if ours {
                 settings.codec.unset(&at)?;

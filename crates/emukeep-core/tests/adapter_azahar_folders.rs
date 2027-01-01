@@ -1,6 +1,3 @@
-//! Azahar's mods and textures for a game: a folder placed whole, and the warning for textures
-//! that stay off.
-
 mod support;
 
 use std::fs;
@@ -223,7 +220,6 @@ fn textures_that_stay_off_are_placed_with_a_warning_naming_the_entry_to_add() {
     let home = Home::from_fixture("azahar-native");
     let source = files(&[("textures/Pack/t.png", "t")]);
 
-    // The fixture's global `custom_textures` is false and the game follows it.
     let staged = stage(
         &native(&home),
         GAME,

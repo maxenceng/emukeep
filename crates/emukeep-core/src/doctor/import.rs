@@ -1,8 +1,3 @@
-//! The checks of `import`: each watch folder there or makeable, ES-DE's ROM folder of each watched
-//! system writable, `7z` and `notify-send` found, what Switch files need (`nsz`, Eden's keys and
-//! content folder), what PS3 files need (RPCS3, PS3Dec), what PS4 files need (shadPS4,
-//! `ps4-pkg-tool`), what Wii U files need (Cemu's MLC and game path), and the systems nothing imports yet.
-
 use std::path::{Path, PathBuf};
 
 use rustix::fs::{Access, access};
@@ -11,32 +6,19 @@ use super::{Check, Machine, Status};
 use crate::adapters::AdapterError;
 use crate::intent::Intent;
 
-/// What the machine has for `import`, asked when the checks run.
 pub trait ImportTools {
-    /// The systems that have an importer.
     fn importers(&self) -> Vec<String>;
-    /// Whether `7z` is on `PATH`; the reason when it is not.
     fn seven_zip(&self) -> Result<(), String>;
-    /// Whether `notify-send` is installed; the reason when it is not.
     fn notify_send(&self) -> Result<(), String>;
-    /// Where `nsz` is: the program the intent names (`[import.tools] nsz`) when it does, else
-    /// the one on `PATH`. The reason when there is none.
     fn nsz(&self, configured: Option<&Path>) -> Result<PathBuf, String>;
-    /// Where PS3Dec is on `PATH`; the reason when it is not.
     fn ps3dec(&self) -> Result<PathBuf, String>;
-    /// Where `ps4-pkg-tool` is: the program the intent names (`[import.tools] ps4-pkg-tool`) when
-    /// it does, else the one on `PATH`. The reason when there is none.
     fn ps4_pkg_tool(&self, configured: Option<&Path>) -> Result<PathBuf, String>;
-    /// The version of an RPCS3 install, read by running it as `import` does. No default: a
-    /// test double that forgot it would start the program.
     fn rpcs3_version(
         &self,
         install: &crate::adapters::Rpcs3Install,
     ) -> Result<crate::adapters::version::Version, String>;
 }
 
-/// `None` when nothing says the feature is used: the intent lists no `[import.watch]` and none of
-/// the default watch folders is there.
 pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check>> {
     let home = (machine.env)("HOME").map(PathBuf::from).unwrap_or_default();
     let folders: Vec<(String, PathBuf)> = intent
@@ -98,7 +80,6 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check
     Some(checks)
 }
 
-/// A watch folder that is there and writable, or that can be made.
 fn watch_folder(system: &str, folder: &Path) -> Check {
     let name = format!("watch folder: {system}");
     if folder.is_dir() {
@@ -137,7 +118,6 @@ fn watch_folder(system: &str, folder: &Path) -> Check {
     }
 }
 
-/// ES-DE's ROM folder of the system, where an importer puts games: there and writable.
 fn rom_folder(
     system: &str,
     library: Option<&Result<crate::adapters::EsDeLibrary, AdapterError>>,

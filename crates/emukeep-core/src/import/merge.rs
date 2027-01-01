@@ -1,10 +1,3 @@
-//! The plan of one set's merge: every change to disk, as steps that can be undone.
-//!
-//! A set `Game` becomes the folder `Game.m3u/` holding its discs and the playlist `Game.m3u`,
-//! which lists them relatively in disc order. The first disc's game in `gamelist.xml` becomes the
-//! folder's, its media take the folder's name (`Game.m3u.png`), and RetroArch's saves are renamed
-//! to the playlist's.
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -15,33 +8,25 @@ use super::saves;
 use super::set::DiscSet;
 use super::steps::Step;
 
-/// A system's folders and its game list as it is now.
 pub(super) struct Place<'a> {
     pub folder: &'a Path,
     pub media: &'a Path,
-    /// The game list's path and text, when the system has one.
     pub gamelist: Option<(&'a Path, &'a str)>,
 }
 
-/// What a set's merge does.
 #[derive(Debug)]
 pub(super) struct Plan {
     pub steps: Vec<Step>,
     pub notes: Vec<String>,
-    /// The game list after the merge, when it changes.
     pub gamelist: Option<String>,
-    /// Whether the set's folder was already there and discs are added to it.
     pub extends: bool,
 }
 
-/// The set's folder name: `Game.m3u`.
 pub(super) fn folder_name(set: &DiscSet) -> String {
     format!("{}.m3u", set.name())
 }
 
 impl DiscSet {
-    /// The plan of the set's merge, moving what is not in its folder yet; the reason it cannot be
-    /// merged when it cannot.
     pub(super) fn plan(
         &self,
         place: &Place<'_>,
@@ -115,7 +100,6 @@ impl DiscSet {
     }
 }
 
-/// The step that writes the playlist: the discs' files in order, one per line, relative.
 fn playlist(target: &Path, set: &DiscSet) -> Result<Step, String> {
     let path: PathBuf = target.join(folder_name(set));
     let mut text = String::new();

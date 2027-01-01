@@ -1,11 +1,3 @@
-//! The Cemu adapter: Wii U, as an AppImage, the Flatpak and a native install keep it.
-//!
-//! The main config is `settings.xml` and a controller's bindings `controllerProfiles/*.xml`,
-//! both XML. A game's own profile is `gameProfiles/<title id>.ini`, read the way Cemu's INI
-//! reader does ([`ini`]); Cemu starts one from the profile it ships for the title when the user
-//! has none. Graphic packs are global: placing one puts its folder under `graphicPacks/`, and
-//! enabling one is an `<Entry>` of `settings.xml`, with the presets chosen ([`packs`]).
-
 use crate::adapters::version::{ShippedTable, TableError};
 use crate::layout::Motion;
 use std::path::{Path, PathBuf};
@@ -48,45 +40,33 @@ pub use choose::{AspectRatio, ChosenPresets, PixelSize, PresetChoice, PresetPick
 pub use rules::{GraphicPackPreset, GraphicPackRules};
 pub use wiiu::WiiuStorage;
 
-/// The systems whose layouts the adapter renders.
 pub(super) const LAYOUT_SYSTEMS: &[&str] = &[layout::SYSTEM];
 
-/// The motion sources Cemu's layout writes: the pad's sensors (`<motion>` of the SDL controller), a
-/// DSU server (a `DSUController` beside it, as EmuDeck's gyro profile has), or none.
 pub(super) const MOTION_SOURCES: &[Motion] = &[Motion::Pad, Motion::Dsu, Motion::Off];
 
-/// The logical file of a game's own profile, which is `gameProfiles/<title id>.ini` of the
-/// config folder.
 const GAME_FILE: &str = "gameProfile.ini";
 
-/// The logical file of the main config.
 const CONFIG: &str = installs::CONFIG;
 
-/// The native keys a semantic entry of Cemu writes.
 pub(super) fn owned_keys(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     keys::owned(entry)
 }
 
-/// The preset categories a semantic entry of Cemu chooses.
 pub(super) fn owned_presets(entry: SemanticEntry<'_>) -> Vec<String> {
     keys::owned_presets(entry)
 }
 
-/// Why `id` is not a Cemu title id, when it is not.
 pub(super) fn check_game_id(id: &str) -> Result<(), String> {
     game::check(id)
 }
 
-/// Why content scoped to the game `id` is refused: Cemu's graphic packs are global.
 pub(super) fn game_content_problem(id: &str) -> String {
     format!(
         "Cemu's graphic packs are global, whichever titles their rules.txt names: place or enable them for the target, not for game {id}"
     )
 }
 
-/// Whether enabling a pack rewrites `key`: the list of packs in `settings.xml`.
 pub(super) fn enabling_owns(key: &NativeKey) -> bool {
-    // A number picks one of several same-named elements: `content/0` is `content`.
     let list = |section: &str| {
         let mut names = section
             .split('/')
@@ -97,10 +77,8 @@ pub(super) fn enabling_owns(key: &NativeKey) -> bool {
     key.file == CONFIG && key.section.as_deref().is_some_and(list)
 }
 
-/// A `settings.xml` with nothing set, as a first run's seeds are written into.
 const EMPTY_CONFIG: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<content>\n</content>\n";
 
-/// The adapter of the target called `name` in the intent.
 #[derive(Debug, Clone)]
 pub struct CemuAdapter {
     name: String,
@@ -109,12 +87,10 @@ pub struct CemuAdapter {
 }
 
 impl CemuAdapter {
-    /// An adapter that reads an AppImage with the AppImage's own runtime.
     pub fn new(name: &str, host: Host) -> Self {
         Self::with_runtime(name, host, Arc::new(RunsImage))
     }
 
-    /// An adapter that reads an AppImage with `runtime`.
     pub fn with_runtime(name: &str, host: Host, runtime: Arc<dyn AppImageRuntime>) -> Self {
         Self {
             name: name.to_owned(),
@@ -123,7 +99,6 @@ impl CemuAdapter {
         }
     }
 
-    /// Where `install` is, with Cemu's own folders.
     fn location(&self, install: &Install) -> Option<installs::Location> {
         locate::find(
             installs::locations(&self.host),
@@ -223,8 +198,6 @@ impl Adapter for CemuAdapter {
         let location = self.location(install).ok_or(Unsupported {
             what: "per-game files of an install that is gone",
         })?;
-        // A game with no profile of its own starts from the one Cemu ships for it, which Cemu
-        // would otherwise read: the file is then not created unless an entry changes it.
         let original = match read_file(&self.name, file, &path) {
             Ok(text) => text,
             Err(AdapterError::NotFound { .. }) => location
@@ -306,8 +279,6 @@ impl Adapter for CemuAdapter {
     }
 
     fn is_running(&self, processes: &dyn ProcessList) -> RunState {
-        // A native install goes by its binary's name, the Flatpak by its app id, and an AppImage,
-        // whose command name is `AppRun`, by the executable inside it, whatever it is called.
         installs::NATIVE_NAMES
             .into_iter()
             .flat_map(|name| {
@@ -336,11 +307,6 @@ impl Adapter for CemuAdapter {
     }
 
     fn probe_recipe(&self, install: &Install) -> Result<ProbeRecipe, Unsupported> {
-        // Read from Cemu's source, as its research records: it starts in a nested display and
-        // closes on `WM_DELETE_WINDOW`, as SIGTERM exits without the save of its settings. It
-        // asks to set itself up when `settings.xml` is missing, offers an update check
-        // (`check_update` defaults to true) and starts from the user's MLC folder, which a probe
-        // must not touch: an empty `mlc_path` is the default one beside the scratch data.
         self.location(install).ok_or(Unsupported {
             what: "probing an install that is gone",
         })?;
@@ -368,8 +334,6 @@ impl Adapter for CemuAdapter {
         true
     }
 
-    /// The title id after `-t` (or `--title-id`) of the arguments, else the one a `.wiiu` file
-    /// holds: a text file named after the game, which `-t` starts.
     fn launched_game(
         &self,
         rom: Option<&std::path::Path>,
@@ -395,7 +359,6 @@ impl Adapter for CemuAdapter {
         }
     }
 
-    /// It has no controller quit hotkey.
     fn has_quit_hotkey(&self) -> bool {
         false
     }
@@ -430,7 +393,6 @@ impl Adapter for CemuAdapter {
     }
 
     fn content_destination(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {
-        // A graphic pack is a folder, which is staged with the files and not copied by itself.
         Err(Unsupported {
             what: "a single file as content",
         }

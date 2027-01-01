@@ -1,7 +1,3 @@
-//! The schedule: a systemd user timer that starts `update --scheduled` daily, and a scheduled run
-//! that acts only when the last good run is 7 or more days old. systemctl is a fake: nothing here
-//! reaches a real systemd user directory.
-
 use std::cell::RefCell;
 use std::fs;
 use std::path::Path;

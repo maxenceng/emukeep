@@ -40,7 +40,6 @@ fn a_later_disc_names_the_first_discs_serial_and_a_first_disc_or_a_lone_game_nam
 
 #[test]
 fn a_serial_already_in_an_earlier_set_is_not_a_member_of_a_later_one() {
-    // The third set lists SLUS-00002 again: DuckStation keeps it in the second.
     assert_eq!(first_disc_of(YAML, "SLUS-00009").as_deref(), None);
     assert_eq!(
         first_disc_of(YAML, "SLUS-00002").as_deref(),

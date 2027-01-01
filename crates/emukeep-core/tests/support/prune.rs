@@ -1,6 +1,3 @@
-//! Running `prune` on a fixture machine: the doctor report gives each target's gate, as the binary
-//! does, and nothing here reads a real user config.
-
 use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -11,8 +8,6 @@ use emukeep_core::doctor::{AdapterSource, Feature, Gate, Targets};
 
 use super::doctor::Fixture;
 
-/// Backups kept in a folder of the test's own, each file under its own path, as the real store
-/// keeps them. `fail` makes every copy fail.
 pub struct Kept {
     folder: PathBuf,
     pub fail: bool,
@@ -32,7 +27,6 @@ impl Kept {
         &self.folder
     }
 
-    /// Where `path` is copied to.
     pub fn copy_of(&self, path: &Path) -> PathBuf {
         self.folder.join(path.strip_prefix("/").unwrap_or(path))
     }
@@ -59,7 +53,6 @@ impl Backups for Kept {
     }
 }
 
-/// `prune` of the named targets (all when none) on the fixture machine; `apply` writes.
 pub fn run(
     fixture: &Fixture,
     registry: &AdapterRegistry,
@@ -90,7 +83,6 @@ pub fn run(
     )
 }
 
-/// Writes `text` to `relative` under the fixture home.
 pub fn write(fixture: &Fixture, relative: &str, text: &str) {
     let path = fixture.home.path().join(relative);
     fs::create_dir_all(path.parent().expect("a parent")).expect("create a folder");

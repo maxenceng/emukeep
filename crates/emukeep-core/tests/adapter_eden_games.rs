@@ -1,5 +1,3 @@
-//! Per-game files: Eden's `custom/<TITLEID>.ini`, written the way Eden writes it.
-
 mod support;
 
 use std::fs;

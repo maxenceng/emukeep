@@ -1,7 +1,3 @@
-//! The systemd user units emukeep writes: what a unit file holds, that a unit emukeep did not write
-//! is never touched, and what `systemctl` is asked. `systemctl` is a fake or a script: nothing here
-//! reaches a real systemd.
-
 use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -11,7 +7,6 @@ use emukeep_core::systemd::{
     Answer, MARKER, SystemSystemctl, enable_now, is_enabled, path_text, write_unit,
 };
 
-/// A script; commands inside it are called by absolute path.
 fn script(dir: &Path, name: &str, body: &str) -> PathBuf {
     let path = dir.join(name);
     emukeep_testkit::write_executable(&path, format!("#!/bin/sh\n{body}\n"));

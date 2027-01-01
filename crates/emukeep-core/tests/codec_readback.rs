@@ -1,6 +1,3 @@
-//! Reading a file back from other text, and listing the keys a file holds: what `check-update`
-//! does with the config a probed build saved.
-
 use emukeep_core::adapters::codec::{self, Format};
 use emukeep_core::intent::{NativeKey, Value};
 

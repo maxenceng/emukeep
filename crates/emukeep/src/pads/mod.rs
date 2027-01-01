@@ -1,10 +1,3 @@
-//! `emukeep pads`: every pad binding of the targets, judged against the pads connected now, and
-//! with `--fix` rewritten.
-//!
-//! This crate is where the adapters and `controllers` meet: an adapter lists the bindings and
-//! says the id it writes for a pad; `controllers` says which binding is ok, drifted or stale and
-//! which pad a fix points at. Neither names the other's types.
-
 mod fix;
 mod inspect;
 mod model;
@@ -21,12 +14,8 @@ pub use fix::automap_refusal;
 pub use model::{AutoMapState, AutoMapView, Report, Request};
 pub use render::text;
 
-/// What the doctor's checks of `pads` say of one target: the warnings to print, or the missing
-/// checks that stop it.
 pub type Gate = Result<Vec<String>, Vec<String>>;
 
-/// The doctor's checks of `pads` for one target, as `pads` and the drift fix of `launch` both
-/// take them.
 pub fn gate(report: &doctor::Report, name: &str) -> Gate {
     let say = |check: &&doctor::Check| doctor::check_text(check).trim_end().to_owned();
     match report.gate(Feature::Pads, Targets::One(name)) {
@@ -35,20 +24,15 @@ pub fn gate(report: &doctor::Report, name: &str) -> Gate {
     }
 }
 
-/// What `pads` reads of the machine.
 pub struct Machine<'a> {
     pub registry: &'a AdapterRegistry,
     pub host: &'a Host,
     pub resolver: &'a Resolver<'a>,
     pub processes: &'a dyn ProcessList,
     pub automap: &'a AutoMapView,
-    /// The doctor's checks of `pads` for a target.
     pub gate: &'a dyn Fn(&str) -> Gate,
 }
 
-/// Lists, judges and with `--fix` rewrites the bindings of `targets` (the intent's) that `request`
-/// names, or of every emulator of the intent. A target that cannot be done does not stop the
-/// others.
 pub fn run(
     targets: &BTreeMap<String, Target>,
     machine: &Machine<'_>,
@@ -170,7 +154,6 @@ fn one(
     report(name, model::TargetState::Installs(reports), notes)
 }
 
-/// What to say of AutoMap when `pads` only reports for the target.
 fn automap_note(name: &str, view: &AutoMapView, request: &Request<'_>) -> Option<String> {
     match view {
         AutoMapView::Known(states)

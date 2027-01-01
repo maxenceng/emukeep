@@ -1,30 +1,14 @@
-//! A graphic pack's `rules.txt`: the presets it offers, as Cemu reads them
-//! (`GraphicPack2::GraphicPack2`). The file is read with Cemu's INI reader ([`ini`]); a
-//! `[Preset]` section needs a `name`, and its `category` (none: the pack's uncategorised presets)
-//! and `condition` are optional. The variables a preset sets are the options whose name starts
-//! with `$`, the type after a `:` left out (`$width:int`).
-//!
-//! What Cemu does with a preset beyond reading it is not done here: a `condition` is not
-//! evaluated, and a preset whose variables Cemu fails to evaluate, which it then drops, is read
-//! as any other.
-
 use super::ini;
 
-/// One `[Preset]` of a `rules.txt`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GraphicPackPreset {
-    /// The category the preset is chosen in; empty for a pack's uncategorised presets.
     pub category: String,
     pub name: String,
-    /// When the pack offers the preset only beside another: an expression Cemu evaluates over
-    /// the variables of the presets chosen, which emukeep does not.
     pub condition: Option<String>,
     variables: Vec<(String, String)>,
 }
 
 impl GraphicPackPreset {
-    /// The value the preset gives the variable `name` (written without its `$`), as text; the
-    /// first line of that name when it is given twice.
     pub fn variable(&self, name: &str) -> Option<&str> {
         first(&self.variables, name)
     }
@@ -37,7 +21,6 @@ fn first<'a>(variables: &'a [(String, String)], name: &str) -> Option<&'a str> {
         .map(|(_, value)| value.as_str())
 }
 
-/// The variables `section` sets: its options whose name starts with `$`.
 fn variables(section: &ini::Section) -> Vec<(String, String)> {
     section
         .options
@@ -50,17 +33,13 @@ fn variables(section: &ini::Section) -> Vec<(String, String)> {
         .collect()
 }
 
-/// The presets of a graphic pack's `rules.txt`, in the order the file gives them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GraphicPackRules {
     presets: Vec<GraphicPackPreset>,
-    /// The variables of `[Default]`, which hold where no chosen preset sets them.
     defaults: Vec<(String, String)>,
 }
 
 impl GraphicPackRules {
-    /// The presets `text`, the content of a `rules.txt`, offers. A `[Preset]` with no `name`,
-    /// which Cemu skips, is not one.
     pub fn parse(text: &str) -> Self {
         let sections = ini::parse(text);
         let defaults = sections
@@ -84,8 +63,6 @@ impl GraphicPackRules {
         Self { presets, defaults }
     }
 
-    /// The value of the variable `name` (written without its `$`) with `preset` chosen: the
-    /// preset's own, else the one `[Default]` gives.
     pub fn variable<'a>(&'a self, preset: &'a GraphicPackPreset, name: &str) -> Option<&'a str> {
         preset
             .variable(name)
@@ -96,14 +73,12 @@ impl GraphicPackRules {
         &self.presets
     }
 
-    /// The preset `name` of `category`, the first of them when the file gives it twice.
     pub fn preset(&self, category: &str, name: &str) -> Option<&GraphicPackPreset> {
         self.presets
             .iter()
             .find(|preset| preset.category == category && preset.name == name)
     }
 
-    /// Whether the pack has presets in `category`.
     pub fn has_category(&self, category: &str) -> bool {
         self.presets
             .iter()

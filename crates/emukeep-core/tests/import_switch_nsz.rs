@@ -1,6 +1,3 @@
-//! Compressed Switch files: kept as they are when Eden reads them (and, for a base game, ES-DE
-//! lists them), else decompressed with the user's `nsz` into the library. A fake `nsz` stands in.
-
 mod support;
 
 use emukeep_core::import::pass::Found;

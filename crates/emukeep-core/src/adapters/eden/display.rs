@@ -1,10 +1,3 @@
-//! What a display profile writes in Eden: `[Renderer] resolution_setup` as the name of a whole
-//! multiplier (`2x`, which the version tables turn into the index the install reads), `aspect_ratio`
-//! and `[System] use_docked_mode`.
-//!
-//! The largest multiplier is the largest whole one the install's enum has a name for, so the
-//! cap follows the same table the name is translated by.
-
 use super::{CONFIG, EdenAdapter};
 use crate::adapters::display::{AspectKey, ProfileEntries, Switch};
 use crate::adapters::version::Lookup;
@@ -39,8 +32,6 @@ impl EdenAdapter {
     }
 }
 
-/// The largest whole multiplier the install's `resolution_setup` enum names (`8x`), or why that
-/// is not known.
 fn largest(adapter: &str, install: &Install, key: &NativeKey) -> Result<u32, String> {
     let nothing = |why: String| format!("{adapter}: the render target is not written: {why}");
     let tables = version::eden().map_err(|err| nothing(err.to_string()))?;

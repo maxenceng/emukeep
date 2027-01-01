@@ -1,5 +1,3 @@
-//! A prune run: each target read, judged and, when asked, changed.
-
 use super::judge::{Judged, judge};
 use super::outcome::{Report, TargetOutcome};
 use super::pins::Pins;
@@ -9,8 +7,6 @@ use crate::adapters::{AdapterError, GameFile};
 use crate::apply::{Status, running_refusal};
 use crate::intent::{Intent, Target};
 
-/// Prunes the targets `request` names, or all of them. A target that is refused or fails does not
-/// stop the others.
 pub fn run(intent: &Intent, machine: &Machine<'_>, request: &Request<'_>) -> Report {
     let named = !request.targets.is_empty();
     let mut names: Vec<&str> = if named {
@@ -82,7 +78,6 @@ fn one(
                 any_files = true;
                 warnings.extend(found.warnings);
                 for file in found.files {
-                    // Installs that share a data folder show the same file.
                     if !files.iter().any(|seen| seen.file.path == file.file.path) {
                         files.push(file);
                     }

@@ -1,6 +1,3 @@
-//! `apply` on Ryubing's fixture home after a pad has gone: an unplugged player has no item in
-//! `input_config`, as Ryubing gives a keyboard to an item whose pad is not there.
-
 mod support;
 
 use emukeep_core::adapters::{Adapter, Host, RyubingAdapter};
@@ -24,7 +21,6 @@ fn ryubing(intent: &str) -> Fixture {
     fixture
 }
 
-/// The players that have an item in `input_config` of `file`, in order.
 fn items(fixture: &Fixture, file: &str) -> Vec<String> {
     let text = fixture.home.read(file);
     let from = text.find("\"input_config\"").expect("an input list");

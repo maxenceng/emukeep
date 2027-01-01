@@ -1,7 +1,3 @@
-//! `emukeep update`, step by step, on fixture folders and fake steps: what each verdict of
-//! `check-update` does, the backup before a promotion, what a failure puts back, the record, the
-//! notifications, and what one emulator's failure does to the others.
-
 mod support;
 
 use std::cell::RefCell;
@@ -17,29 +13,24 @@ use emukeep_core::update::{
 };
 use support::flatpak::FakeFlatpak;
 
-/// 2026-12-24 10:00:00 UTC.
 const NOW: u64 = 1_798_106_400;
 const COMMIT_OLD: &str = "1111111111111111111111111111111111111111111111111111111111111111";
 const COMMIT_NEW: &str = "2222222222222222222222222222222222222222222222222222222222222222";
 
-/// A fixture home, with a program install of `cemu` and a Flatpak `eden`.
 struct Rig {
     home: tempfile::TempDir,
     store: Store,
-    /// What each step answers, by emulator.
     verdicts: RefCell<BTreeMap<String, Report>>,
     apply_fails: RefCell<Vec<String>>,
     running: RefCell<Vec<String>>,
     frontend: RefCell<Option<String>>,
     unreachable: RefCell<Vec<String>>,
     applied: RefCell<Vec<String>>,
-    /// What apply finds in the config when it runs.
     config_seen: RefCell<Vec<Vec<u8>>>,
     candidate_tag: RefCell<String>,
     older: RefCell<bool>,
     interrupt_at_apply: RefCell<bool>,
     interrupt_at_probe: RefCell<bool>,
-    /// Whether the installed build's version cannot be read.
     version_unreadable: RefCell<bool>,
     interrupted: RefCell<bool>,
     notes: RefCell<Vec<(Urgency, String, String)>>,
@@ -742,7 +733,6 @@ fn an_allowed_downgrade_restores_the_backup_from_its_version_before_apply() {
     assert_eq!(*rig.config_seen.borrow(), [b"<written by 2.5/>".to_vec()]);
 }
 
-/// A `flatpak` with one app installed that no step of [`Rig`] handles.
 fn with_a_browser() -> FakeFlatpak {
     FakeFlatpak {
         apps: Some(vec![InstalledApp {

@@ -4,8 +4,6 @@ use std::path::{Path, PathBuf};
 use super::Unreadable;
 use crate::adapters::{AdapterError, GameFiles};
 
-/// What a game's content is, which decides where it goes: patches change the game, cheats are
-/// the player's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::adapters) enum Kind {
     Patch,
@@ -13,7 +11,6 @@ pub(in crate::adapters) enum Kind {
 }
 
 impl Kind {
-    /// The section of the game's settings whose `Enable` lines turn content of this kind on.
     pub fn section(self) -> &'static str {
         match self {
             Self::Patch => "Patches",
@@ -22,9 +19,6 @@ impl Kind {
     }
 }
 
-/// The text of each file of the game in `folder`, which `is_for_game` tells by its name: the
-/// staged ones, and those on disk that are not replaced by a staged one. A staged file stands for
-/// the file at its path, so a patch placed in a run can be enabled in the same run.
 pub(in crate::adapters) fn texts_in(
     files: &GameFiles,
     folder: &Path,
@@ -61,8 +55,6 @@ pub(in crate::adapters) fn texts_in(
     texts
 }
 
-/// The refusal for a name found nowhere: shipped content that could not be read is named, as the
-/// name may be one of its; else the name is not known.
 pub(in crate::adapters) fn not_found(
     target: &str,
     game: &str,

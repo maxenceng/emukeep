@@ -1,6 +1,3 @@
-//! Azahar's per-game files for `prune`: `custom/<TITLEID>.ini` over the global `qt-config.ini`,
-//! as [`qt_games`] reads them.
-
 use super::{AdapterError, AzaharAdapter, CONFIG, GAME_FILE, Install};
 use crate::adapters::PerGame;
 use crate::adapters::prune::{QtGames, qt_games};

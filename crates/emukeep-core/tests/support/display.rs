@@ -1,6 +1,3 @@
-//! A matched display profile for a test, built from what the test says was detected: no real
-//! display, sysfs or X server is read.
-
 use std::path::{Path, PathBuf};
 
 use emukeep_core::adapters::display::ProfileEntries;
@@ -10,7 +7,6 @@ use emukeep_core::intent::{
     Aspect, Device, GpuClass, NativeEntry, Place, RenderTarget, Setting, Value,
 };
 
-/// What a profile asks for and what was detected.
 #[derive(Clone)]
 pub struct Wanted {
     pub profile: &'static str,
@@ -18,12 +14,10 @@ pub struct Wanted {
     pub aspect: Option<Aspect>,
     pub docked: Option<bool>,
     pub device: Reading<Device>,
-    /// The detected output's width and height; `None` is an output that was not detected.
     pub output: Option<(u32, u32)>,
 }
 
 impl Wanted {
-    /// A desktop with a 2560x1440 output and a profile that asks for nothing.
     pub fn nothing() -> Self {
         Self {
             profile: "tv",
@@ -70,7 +64,6 @@ impl Wanted {
         self
     }
 
-    /// The profile `tv` as matched on this detection.
     pub fn matched(&self) -> Matched {
         Matched {
             profile: self.profile.to_owned(),
@@ -98,7 +91,6 @@ impl Wanted {
     }
 }
 
-/// What each entry sets, as `(file, section, key, value)`, in the order written.
 pub fn written(shown: &ProfileEntries) -> Vec<(String, String, String, Value)> {
     shown
         .entries
@@ -117,7 +109,6 @@ pub fn written(shown: &ProfileEntries) -> Vec<(String, String, String, Value)> {
         .collect()
 }
 
-/// `written`'s tuple for an integer.
 pub fn int(file: &str, section: &str, key: &str, value: i64) -> (String, String, String, Value) {
     (
         file.to_owned(),
@@ -127,7 +118,6 @@ pub fn int(file: &str, section: &str, key: &str, value: i64) -> (String, String,
     )
 }
 
-/// `written`'s tuple for a string.
 pub fn text(file: &str, section: &str, key: &str, value: &str) -> (String, String, String, Value) {
     (
         file.to_owned(),
@@ -137,7 +127,6 @@ pub fn text(file: &str, section: &str, key: &str, value: &str) -> (String, Strin
     )
 }
 
-/// The host of a fixture home whose binaries are in `usr/bin` of it.
 pub fn native_host(home: &Path) -> Host {
     Host {
         path: vec![home.join("usr/bin")],
@@ -146,7 +135,6 @@ pub fn native_host(home: &Path) -> Host {
     }
 }
 
-/// The first install the adapter finds, on a fixture home.
 pub fn install_of(adapter: &dyn Adapter) -> Install {
     adapter.installs().remove(0)
 }

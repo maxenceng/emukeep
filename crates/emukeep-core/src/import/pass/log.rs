@@ -1,5 +1,3 @@
-//! `import.log`: every detail of a run, one line each, with the time.
-
 use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -8,7 +6,6 @@ use std::time::UNIX_EPOCH;
 use super::clock::Clock;
 use crate::civil::Civil;
 
-/// How serious a line is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Level {
     Ok,
@@ -33,7 +30,6 @@ impl Level {
 pub(super) struct Log<'a> {
     path: PathBuf,
     clock: &'a dyn Clock,
-    /// Why the log could not be written, said once.
     pub(super) broken: Option<String>,
 }
 
@@ -46,7 +42,6 @@ impl<'a> Log<'a> {
         }
     }
 
-    /// Appends `message`, a line to each of its lines that is not blank.
     pub(super) fn note(&mut self, level: Level, message: &str) {
         let seconds = self
             .clock

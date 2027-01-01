@@ -1,7 +1,3 @@
-//! The probe's real ports, on real processes and a real inotify: a started build is closed by
-//! SIGTERM, a build that ignores it is killed, a write in a watched folder is seen, and the
-//! engine's cap ends a build that never writes.
-
 use std::fs;
 use std::time::{Duration, Instant};
 
@@ -146,8 +142,6 @@ fn a_build_that_never_writes_is_killed_at_the_cap_and_the_probe_says_so() {
 
 #[test]
 fn a_sandbox_is_asked_through_the_same_env_the_build_runs_behind() {
-    // A `flatpak` that runs what follows the app id, as `--command=env` does in the sandbox, with
-    // nothing of the caller's environment.
     let dir = tempfile::tempdir().expect("temp dir");
     let flatpak = dir.path().join("flatpak");
     emukeep_testkit::write_executable(

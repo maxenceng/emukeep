@@ -1,5 +1,3 @@
-//! A machine for `check-update` tests: a clock that only moves when slept on, and a build that
-//! does what the test says to the scratch the probe gave it.
 #![allow(dead_code)]
 
 use std::cell::{Cell, RefCell};
@@ -10,7 +8,6 @@ use std::time::Duration;
 
 use emukeep_core::update::{Clock, Exit, Launch, Launcher, Running, Watch, Watcher};
 
-/// What the build does when it starts: given the environment it was started with.
 pub type Behaviour = Box<dyn Fn(&BTreeMap<String, String>)>;
 
 pub struct Machine {
@@ -18,11 +15,8 @@ pub struct Machine {
     behaviour: Behaviour,
     wrote: Cell<bool>,
     pub launches: RefCell<Vec<Launch>>,
-    /// What the sandbox reports for a redirected variable; `None` follows the launch.
     pub sandbox: RefCell<Option<Vec<Option<String>>>>,
-    /// How the build was closed, in order: `close window`, `terminate`, `kill`.
     pub closes: RefCell<Vec<&'static str>>,
-    /// Whether the build saves a config when it starts.
     saves: bool,
 }
 
@@ -39,7 +33,6 @@ impl Machine {
         })
     }
 
-    /// A build that writes nothing, as one that finds nothing to migrate.
     pub fn silent() -> Rc<Self> {
         Rc::new(Self {
             now: Cell::new(Duration::ZERO),
@@ -53,10 +46,6 @@ impl Machine {
     }
 }
 
-/// The variables a launch sets, whether as the environment or as a Flatpak's `--env=`.
-/// The variables a launch gives the build: its own environment, or for a Flatpak the
-/// `NAME=value` that `--command=env` is given after the app id, before the app's command.
-/// `--env=` is not one: Flatpak sets the XDG folders after it, so those never reach the app.
 pub fn variables(launch: &Launch) -> BTreeMap<String, String> {
     let mut vars: BTreeMap<String, String> = launch.env.iter().cloned().collect();
     if let Some(app) = &launch.flatpak_app
@@ -73,8 +62,6 @@ pub fn variables(launch: &Launch) -> BTreeMap<String, String> {
     vars
 }
 
-/// The command a Flatpak launch runs behind `env`: the first argument after the app id that is
-/// no `NAME=value`.
 pub fn flatpak_command(launch: &Launch) -> Option<String> {
     let app = launch.flatpak_app.as_ref()?;
     let at = launch.args.iter().position(|arg| arg == app)?;
@@ -129,7 +116,6 @@ impl Watch for Seen {
         if self.0.wrote.get() {
             return true;
         }
-        // A wait for a write that does not come is time passing.
         self.0.now.set(self.0.now.get() + within);
         false
     }

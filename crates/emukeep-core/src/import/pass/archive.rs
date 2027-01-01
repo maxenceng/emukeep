@@ -1,6 +1,3 @@
-//! An archive in a watch folder: its volumes settle together, `7z` extracts it into a scratch
-//! folder on the watch folder's own filesystem, and the importer works on the extracted tree.
-
 use std::path::Path;
 
 use super::extract::{Extraction, extract};
@@ -9,13 +6,9 @@ use super::item::{Handled, Run, display_name};
 use super::log::Level;
 use super::names::clean_title;
 
-/// What marks a scratch folder as this pass's own. An importer names its scratch folders with it
-/// too, so a run that was killed has them removed by the next one.
 pub(in crate::import) const SCRATCH_PREFIX: &str = ".emukeep-import-";
 
 impl Run<'_> {
-    /// Removes the scratch folders a run that was killed left in `folder`: they hold copies of
-    /// archives that are still where they were.
     pub(super) fn remove_stale_scratch(&mut self, folder: &Path) {
         let Ok(entries) = std::fs::read_dir(folder) else {
             return;
@@ -43,11 +36,6 @@ impl Run<'_> {
         }
     }
 
-    /// Extracts the archive whose first volume is `first`, with the later `parts` beside it, and
-    /// imports what is in it. The archive and its volumes are consumed when the importer
-    /// imported or skipped something; they go to the failed folder when `7z` cannot extract them,
-    /// nothing in them is usable or everything found failed; an interruption leaves them where
-    /// they are.
     pub(super) fn archive(
         &mut self,
         system: &str,
@@ -127,7 +115,6 @@ impl Run<'_> {
         }
     }
 
-    /// Sends the archive and every volume to the failed folder, as one failure.
     fn fail_archive(
         &mut self,
         system: &str,
@@ -139,13 +126,10 @@ impl Run<'_> {
         self.send_archive_to_failed(system, first, parts);
     }
 
-    /// Moves the archive and every volume to the failed folder. The failure itself is reported by
-    /// the caller.
     fn send_archive_to_failed(&mut self, system: &str, first: &Path, parts: &[std::path::PathBuf]) {
         self.send_to_failed(system, first);
         let name = display_name(first);
         for part in parts {
-            // The archive is the failure; its volumes follow it without a failure of their own.
             self.note(
                 Level::Fail,
                 &format!("{}: a volume of {name}, which failed", display_name(part)),
@@ -154,7 +138,6 @@ impl Run<'_> {
         }
     }
 
-    /// Logs the files the importer left in the extracted tree.
     fn note_leftovers(&mut self, archive: &str, tree: &Path) {
         let mut left = Vec::new();
         let mut pending = vec![tree.to_owned()];

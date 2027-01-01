@@ -1,7 +1,3 @@
-//! The real `flatpak` and `ostree`. Every call is capped, so a Flathub that does not answer, or a
-//! pull that never ends, is a failure of the probe and not a hang, and every call can be stopped by
-//! Ctrl-C or SIGTERM: the program runs in a process group of its own, which is killed whole.
-
 mod read;
 
 use std::ffi::OsStr;
@@ -19,17 +15,11 @@ use read::{apps_of, branches_of, field, is_missing, parse_size, remote_of};
 use crate::adapters::Installation;
 use crate::update::flatpak::{Flatpak, Lookup, Remote};
 
-/// How long each kind of call is given before it is stopped.
 #[derive(Debug, Clone, Copy)]
 pub struct Waits {
-    /// Asking the remote or the installation: Flathub answered in 1 to 2 s when measured.
     pub ask: Duration,
-    /// Pulling a commit: an app's commit is tens of MB, and a pull is a delta against the commit
-    /// the installation has.
     pub pull: Duration,
-    /// Installing a runtime, which is hundreds of MB.
     pub install: Duration,
-    /// Checking a commit out, which took 0.2 s for 61 MB.
     pub checkout: Duration,
 }
 
@@ -46,11 +36,8 @@ impl Default for Waits {
 
 const POLL: Duration = Duration::from_millis(20);
 
-/// Why a program gave no output.
 enum Failed {
-    /// There is no such program.
     Absent(String),
-    /// It ran badly, or what it printed cannot be read.
     Said(String),
 }
 
@@ -68,12 +55,10 @@ impl From<String> for Failed {
     }
 }
 
-/// The machine's `flatpak` and `ostree`.
 pub struct SystemFlatpak<'a> {
     flatpak: PathBuf,
     ostree: PathBuf,
     waits: Waits,
-    /// Whether the user asked emukeep to stop.
     interrupted: &'a dyn Fn() -> bool,
 }
 
@@ -82,7 +67,6 @@ impl<'a> SystemFlatpak<'a> {
         Self::at("flatpak", "ostree", Waits::default(), interrupted)
     }
 
-    /// With the programs at `flatpak` and `ostree` and each call given `waits`.
     pub fn at(
         flatpak: impl Into<PathBuf>,
         ostree: impl Into<PathBuf>,
@@ -97,9 +81,6 @@ impl<'a> SystemFlatpak<'a> {
         }
     }
 
-    /// Runs `program` and gives what it printed; why it failed, with what it said, when it did
-    /// not end well within `wait`. The language is C, so what is read does not depend on the
-    /// user's locale (sizes are `22.1 MB` and not `22,1 MB`).
     fn run<S: AsRef<OsStr>>(
         &self,
         program: &Path,
@@ -157,8 +138,6 @@ impl<'a> SystemFlatpak<'a> {
             std::thread::sleep(POLL);
         };
         let read = |file: &mut File| {
-            // Lossy, as a call that went well did so whatever it printed; what is read from the
-            // text refuses the replacement character where it matters.
             let mut bytes = Vec::new();
             file.seek(SeekFrom::Start(0))
                 .and_then(|_| file.read_to_end(&mut bytes))
@@ -268,7 +247,6 @@ impl Flatpak for SystemFlatpak<'_> {
             .map_err(String::from)
         {
             Ok(_) => Ok(true),
-            // `flatpak info` ends with 1 and says it is not installed.
             Err(why) if why.contains("not installed") => Ok(false),
             Err(why) => Err(why),
         }

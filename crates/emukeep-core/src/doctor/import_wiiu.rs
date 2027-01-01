@@ -1,10 +1,3 @@
-//! The checks of `import` that are about Wii U files: Cemu's MLC, where decrypted folders are
-//! installed, Cemu's game path, where NUS dumps go, and whether ES-DE's `wiiu` system lists
-//! `.wiiu`, which a base game's entry needs.
-//!
-//! All are warnings: without one, only what needs it fails (a folder, a dump, a base game) and
-//! the import of image files and of every other system goes on.
-
 use std::path::Path;
 
 use rustix::fs::{Access, access};
@@ -20,7 +13,6 @@ pub(super) fn checks(machine: &Machine<'_>) -> Vec<Check> {
     vec![mlc(&facts), game_path(&facts), entry_extension(&facts)]
 }
 
-/// A folder that is there and writable, or what is wrong with it.
 fn usable(what: &str, dir: &Path) -> Result<(), String> {
     if !dir.is_dir() {
         return Err(format!(

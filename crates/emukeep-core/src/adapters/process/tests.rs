@@ -58,15 +58,12 @@ fn flatpak_ps_output_is_one_app_id_per_line() {
 #[test]
 fn a_process_also_has_the_executable_it_runs_whatever_it_is_called() {
     let root = tempfile::tempdir().expect("temp dir");
-    // An AppImage's command name is `AppRun` and its first argument is the AppImage, renamed
-    // however the user likes; what it runs is the binary inside.
     process(root.path(), "101", "AppRun", b"/apps/renamed.AppImage\0");
     std::os::unix::fs::symlink(
         "/tmp/.mount_renamed/usr/bin/pcsx2-qt",
         root.path().join("101/exe"),
     )
     .expect("link exe");
-    // No exe link: another user's process, or one that exited.
     process(root.path(), "202", "bash", b"bash\0");
     fs::create_dir(root.path().join("self")).expect("a non-process entry");
 
@@ -125,6 +122,5 @@ fn a_process_list_that_does_not_list_executables_leaves_it_not_known() {
             Ok(Vec::new())
         }
     }
-    // Claiming none run would be a guess: a list that cannot say leaves it not known.
     assert_eq!(runs_executable(&Names, "pcsx2-qt"), RunState::CannotList);
 }

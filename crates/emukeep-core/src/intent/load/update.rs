@@ -1,6 +1,3 @@
-//! Reading the `[update.<emulator>]` tables of `emukeep.toml`: the channel an emulator updates
-//! from and the version it is pinned to.
-
 use toml::Spanned;
 use toml::de::DeValue;
 
@@ -15,7 +12,6 @@ impl Loader<'_> {
         };
         for (name, fields) in updates.iter() {
             let emulator = name.get_ref().to_string();
-            // A target a generic file adapter handles declares no version to update.
             if self.catalog.kind(&emulator) != Some(AdapterKind::Emulator) {
                 self.problem(
                     source.place(name.span()),

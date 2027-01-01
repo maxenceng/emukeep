@@ -1,10 +1,3 @@
-//! The layouts and hotkeys emukeep ships: what a system's pad does when the intent says nothing.
-//!
-//! The face buttons of the Nintendo systems follow positions: the emulated A is the button on the
-//! right, as on the pad it copies. A DualShock's cross is the south button, so the emulated B is
-//! the cross. The GameCube and the Wii remote have layouts of their own, made for a pad with a
-//! right stick and shoulder buttons.
-
 use std::collections::BTreeMap;
 
 use crate::layout::{Element, Hotkey, HotkeySet};
@@ -25,8 +18,6 @@ const CLASSIC_DPAD: [(&str, Element); 4] = [
     ("classic_dpad_right", DpadRight),
 ];
 
-/// The face buttons of a Nintendo pad by position, and the shoulders and triggers on the same
-/// places the DualShock has them.
 const NINTENDO_FACES: [(&str, Element); 4] = [("a", East), ("b", South), ("x", North), ("y", West)];
 
 const GAMECUBE: &[(&str, Element)] = &[
@@ -142,8 +133,6 @@ const RETROPAD: &[(&str, Element)] = &[
     ("right_stick", RightStick),
 ];
 
-/// The controls of `system` that its default layout binds, with the element each is bound to, as
-/// positions. `None` for a system with no layout.
 pub fn default_controls(system: &str) -> Option<BTreeMap<&'static str, Element>> {
     let nintendo = |own: &'static [(&'static str, Element)]| {
         DPAD.iter()
@@ -175,8 +164,6 @@ pub fn default_controls(system: &str) -> Option<BTreeMap<&'static str, Element>>
     })
 }
 
-/// The hotkeys as EmuDeck sets them: the Share button (`back`) with Options, R3, R1, L1 or R2,
-/// and Options (`start`) with R1 or L1 for the slots.
 pub fn default_hotkeys() -> HotkeySet {
     HotkeySet::new(BTreeMap::from([
         (Hotkey::Quit, vec![Back, Start]),
@@ -189,7 +176,6 @@ pub fn default_hotkeys() -> HotkeySet {
     ]))
 }
 
-/// The hotkeys with the combos the intent sets in place of the defaults.
 pub fn hotkeys(overrides: &BTreeMap<Hotkey, Vec<Element>>) -> HotkeySet {
     let mut combos: BTreeMap<Hotkey, Vec<Element>> = Hotkey::ALL
         .into_iter()

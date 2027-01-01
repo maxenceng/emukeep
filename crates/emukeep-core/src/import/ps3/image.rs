@@ -1,9 +1,3 @@
-//! Disc images (`.iso`). A decrypted image is placed in ES-DE's `ps3` folder as `<Title>.iso` when
-//! the installed RPCS3 boots images, else extracted with `7z` into a `<Title>.ps3/` disc folder. An
-//! encrypted Redump image takes its `.dkey`: placed as it is with the key beside it, named after it,
-//! when RPCS3 boots encrypted images (it looks for `<image stem>.dkey` beside the image), else
-//! decrypted with the user's PS3Dec first.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -19,7 +13,6 @@ use crate::import::sfo::Sfo;
 use crate::import::tool::{self, Ran};
 use crate::import::undo::Journal;
 
-/// The `.dkey` of `image`'s own name beside it, in any case.
 pub(super) fn key_beside(image: &Path) -> Option<PathBuf> {
     let stem = image.file_stem()?.to_string_lossy().into_owned();
     let folder = image.parent()?;
@@ -39,14 +32,11 @@ pub(super) fn key_beside(image: &Path) -> Option<PathBuf> {
     keys.into_iter().next()
 }
 
-/// What is read of an image before anything is done with it.
 struct Inspected {
     sfo: Option<Sfo>,
     encrypted: bool,
 }
 
-/// Reads `image`'s `PARAM.SFO` (which an encrypted image may not give) and whether its
-/// `EBOOT.BIN` is encrypted.
 fn inspect(image: &Path) -> Result<Inspected, String> {
     let mut iso = Iso::open(image)?;
     let eboot = iso.read("PS3_GAME/USRDIR/EBOOT.BIN", 4)?.ok_or_else(|| {
@@ -62,7 +52,6 @@ fn inspect(image: &Path) -> Result<Inspected, String> {
 }
 
 impl Job<'_> {
-    /// A disc image, with the keys of its tree to pick from.
     pub(super) fn image(&self, image: &Path, keys: &[PathBuf]) -> Vec<Found> {
         let inspected = match inspect(image) {
             Ok(inspected) => inspected,
@@ -189,7 +178,6 @@ impl Job<'_> {
         self.decrypted(&out, image, Some(&scratch), &title, id.as_deref(), &how)
     }
 
-    /// A decrypted image at `image`, which is `source` or what was made from it in `scratch`.
     fn decrypted(
         &self,
         image: &Path,
@@ -264,7 +252,6 @@ impl Job<'_> {
         }
     }
 
-    /// Places `image` (and `key` beside it) in ES-DE's `ps3` folder and lists it.
     fn place_image(
         &self,
         image: &Path,

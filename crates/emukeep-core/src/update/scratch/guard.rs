@@ -1,30 +1,19 @@
-//! A promise that the user's own files are as they were: their bytes taken before a probe and
-//! compared after it, whatever the probe's result. A build that writes where it was told not to
-//! (a sandbox that ignores a redirect) is undone from those bytes, never from a decoded copy.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// What one path of the user's was.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Was {
     Missing,
     File(Vec<u8>),
-    /// A link to a folder: kept as the link it is, never followed into, so the folder it points
-    /// at is not taken as files a build added.
     FolderLink(PathBuf),
 }
 
-/// The files of the user's a probe must not change, as they were.
 pub struct Snapshot {
     files: Vec<(PathBuf, Was)>,
-    /// The folders taken whole, so a file a build adds to one is found.
     folders: Vec<PathBuf>,
 }
 
 impl Snapshot {
-    /// The bytes of `paths`, and of every file under a folder among them. The reason, when a file
-    /// that is there cannot be read: a probe that could not be undone is not started.
     pub fn take(paths: &[PathBuf]) -> Result<Self, String> {
         let mut files: Vec<(PathBuf, Was)> = Vec::new();
         let unreadable =
@@ -35,8 +24,6 @@ impl Snapshot {
             if files.iter().any(|(seen, _)| *seen == path) {
                 continue;
             }
-            // A path the probe was given is followed when it is a link; one found inside a folder
-            // is kept as the link it is.
             let given = paths.contains(&path);
             let link = fs::symlink_metadata(&path).is_ok_and(|meta| meta.file_type().is_symlink());
             match fs::metadata(&path) {
@@ -63,13 +50,10 @@ impl Snapshot {
         Ok(Self { files, folders })
     }
 
-    /// Puts back every file that is not as it was and returns them. The reason, when one could not
-    /// be put back.
     pub fn restore(&self) -> Result<Vec<PathBuf>, String> {
         let mut changed = Vec::new();
         let mut stuck = Vec::new();
         for (path, before) in &self.files {
-            // A path that cannot be read is not taken as unchanged: it is put back.
             let now = now(path, before).unwrap_or_default();
             if now.as_ref() == Some(before) {
                 continue;
@@ -110,8 +94,6 @@ impl Snapshot {
     }
 }
 
-/// What `path` is now, as [`Was`] knows it: `None` for what it never was (a folder where a file
-/// was). The error when it cannot be read, which is never taken as missing.
 fn now(path: &Path, before: &Was) -> std::io::Result<Option<Was>> {
     let meta = match fs::symlink_metadata(path) {
         Ok(meta) => meta,
@@ -128,13 +110,11 @@ fn now(path: &Path, before: &Was) -> std::io::Result<Option<Was>> {
     match fs::read(path) {
         Ok(bytes) => Ok(Some(Was::File(bytes))),
         Err(err) if err.kind() == std::io::ErrorKind::IsADirectory => Ok(None),
-        // A dangling link reads as missing, as it did when taken.
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(Some(Was::Missing)),
         Err(err) => Err(err),
     }
 }
 
-/// Takes away what is at `path`, a folder a build made included.
 fn remove(path: &Path) -> std::io::Result<()> {
     match fs::symlink_metadata(path) {
         Ok(meta) if meta.is_dir() => fs::remove_dir_all(path),
@@ -144,8 +124,6 @@ fn remove(path: &Path) -> std::io::Result<()> {
     }
 }
 
-/// Every file under `dir`, links included and never followed, as they are listed; and each folder
-/// that could not be listed, with why.
 fn files_under(dir: &Path) -> (Vec<PathBuf>, Vec<(PathBuf, std::io::Error)>) {
     let mut found = Vec::new();
     let mut unlisted = Vec::new();
@@ -178,8 +156,6 @@ fn files_under(dir: &Path) -> (Vec<PathBuf>, Vec<(PathBuf, std::io::Error)>) {
 }
 
 fn put(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    // A symlink is replaced by the file it was, never written through; a folder made where the
-    // file was goes too.
     if fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink() || meta.is_dir()) {
         remove(path)?;
     }
