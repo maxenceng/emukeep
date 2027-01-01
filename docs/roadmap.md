@@ -30,8 +30,8 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
   to 2128.0-alpha1 and Canary 1.4.18. So are #145, player 2 when only one pad is connected, and #170,
   the rules of the Rust skill that `make verify` now holds. The rest are drafts, so nothing is ready
   to start. #181, the first `apply` that failed for a game with both a layout and a native entry, is
-  fixed, and #186 runs `apply` over every combination of settings. The known bugs come first, and the
-  next to refine is #180.
+  fixed, and #186 runs `apply` over every combination of settings. #190 removed every code comment, and
+  `make verify` now fails on a new one. The known bugs come first, and the next to refine is #180.
 - Next: phase 10, releases. All its tickets are drafts.
 
 **v1 is done when** every supported emulator is feature complete and several pads are managed (#165).
@@ -127,6 +127,7 @@ Rules for the code (done):
 
 - [x] #170 enforce rules of the `ddd-backend-rust` skill with checks, and remove them from it
 - [x] #186 test `apply` across combinations and orders of settings for every emulator
+- [x] #190 remove every code comment, and keep the reasons in the docs
 
 Bugs, next, in this order:
 
@@ -137,6 +138,18 @@ Bugs, next, in this order:
 - [ ] #184 a helper command's output that could not be read to its end is taken as complete
 - [ ] #146 swapped face buttons on Nintendo-type pads in emulators that read SDL2
 - [ ] #176 `apply` reports Azahar's default `graphics_api` as written again after each run of Azahar
+
+Found while removing the comments. The bugs were read in the code, and none was seen happening. Their
+place in the order above is not decided:
+
+- [ ] #192 a PS4 update import can delete the only copy of a download left by a killed run
+- [ ] #193 with identical pads, the `pads` fix may pick another player's pad
+- [ ] #194 the Azahar layout may write button numbers that Azahar reads as raw joystick numbers
+- [ ] #195 restoring after a failed scratch redirect replaces a symlinked config with a regular file
+- [ ] #196 `SteamVirtualGamepadInfo` is not in the pad cache key, although SDL reads it
+- [ ] #197 two RetroArch readers disagree on which of a repeated key counts
+- [ ] #198 `apply` asks for a RetroArch resolution to be set by hand that is then refused at load
+- [ ] #199 four docs are out of date: layouts, glossary, launch and research page 52
 
 Several pads (done):
 
