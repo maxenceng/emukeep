@@ -5,42 +5,52 @@
 mod json;
 mod markup;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::Path;
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
-/// Every file of a home by its path under it.
-pub type Snapshot = BTreeMap<String, Vec<u8>>;
+/// Every file of a home by its path under it. Equal contents are one allocation (see [`shared`]),
+/// so most files are told equal without reading them.
+pub type Snapshot = BTreeMap<String, Arc<[u8]>>;
 
 /// A key of a file: the file's path under the home, and the key's path in it.
 pub type At = (String, String);
 
-/// Each key with its values, in order. A file that exists has the key `""`.
-pub type Doc = BTreeMap<At, Vec<String>>;
+/// Each key of one file with its values, in order. A file that exists has the key `""`.
+pub type Keys = BTreeMap<String, Vec<String>>;
+
+/// Each file's keys, shared by every state that holds the same contents.
+pub type Doc = BTreeMap<String, Arc<Keys>>;
 
 /// The values `diff` gives each key; `None` for a key that is gone.
 pub type Diff = BTreeMap<At, Option<Vec<String>>>;
 
 /// What stands for the home's own path in a file's bytes, so that two homes compare.
-const HOME: &[u8] = b"$HOME";
+const HOME: &str = "$HOME";
 
-/// `bytes` with each `from` replaced by `to`.
-fn replaced(bytes: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
-    let mut found = Vec::with_capacity(bytes.len());
-    let mut at = 0;
-    while at < bytes.len() {
-        if bytes[at..].starts_with(from) {
-            found.extend_from_slice(to);
-            at += from.len();
-        } else {
-            found.push(bytes[at]);
-            at += 1;
-        }
+/// The one allocation for `bytes`: a run reads the same few files many thousands of times.
+pub fn shared(bytes: &[u8]) -> Arc<[u8]> {
+    static SEEN: LazyLock<Mutex<HashSet<Arc<[u8]>>>> = LazyLock::new(Mutex::default);
+    let mut seen = SEEN.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(found) = seen.get(bytes) {
+        return Arc::clone(found);
     }
+    let found: Arc<[u8]> = Arc::from(bytes);
+    seen.insert(Arc::clone(&found));
     found
 }
 
-pub fn snapshot(home: &Path) -> Snapshot {
+/// `bytes` with each `from` replaced by `to`, when it is text.
+fn replaced(bytes: &[u8], from: &str, to: &str) -> Option<Vec<u8>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    text.contains(from)
+        .then(|| text.replace(from, to).into_bytes())
+}
+
+/// `last` is what the home held when last read, where most files still are.
+pub fn snapshot(home: &Path, last: &Snapshot) -> Snapshot {
+    let path_of_home = home.to_str().expect("a home with a UTF-8 path");
     let mut found = Snapshot::new();
     let mut folders = vec![home.to_owned()];
     while let Some(folder) = folders.pop() {
@@ -51,8 +61,13 @@ pub fn snapshot(home: &Path) -> Snapshot {
             } else {
                 let name = path.strip_prefix(home).expect("under the home");
                 let bytes = fs::read(&path).expect("read a home file");
-                let bytes = replaced(&bytes, home.as_os_str().as_encoded_bytes(), HOME);
-                found.insert(name.to_string_lossy().into_owned(), bytes);
+                let name = name.to_string_lossy().into_owned();
+                let bytes = replaced(&bytes, path_of_home, HOME).unwrap_or(bytes);
+                let bytes = match last.get(&name) {
+                    Some(held) if **held == *bytes => Arc::clone(held),
+                    _ => shared(&bytes),
+                };
+                found.insert(name, bytes);
             }
         }
     }
@@ -61,6 +76,7 @@ pub fn snapshot(home: &Path) -> Snapshot {
 
 /// Makes the files of `home`, which hold `now`, hold `wanted`.
 pub fn restore(home: &Path, now: &Snapshot, wanted: &Snapshot) {
+    let path_of_home = home.to_str().expect("a home with a UTF-8 path");
     for name in now.keys().filter(|name| !wanted.contains_key(*name)) {
         fs::remove_file(home.join(name)).expect("remove a file of the home");
     }
@@ -68,8 +84,11 @@ pub fn restore(home: &Path, now: &Snapshot, wanted: &Snapshot) {
         if now.get(name) != Some(bytes) {
             let path = home.join(name);
             fs::create_dir_all(path.parent().expect("a parent")).expect("create a home folder");
-            let bytes = replaced(bytes, HOME, home.as_os_str().as_encoded_bytes());
-            fs::write(path, bytes).expect("restore a home file");
+            match replaced(bytes, HOME, path_of_home) {
+                Some(bytes) => fs::write(path, bytes),
+                None => fs::write(path, bytes),
+            }
+            .expect("restore a home file");
         }
     }
 }
@@ -85,32 +104,60 @@ pub fn differing(before: &Snapshot, after: &Snapshot) -> BTreeSet<String> {
 }
 
 pub fn read(state: &Snapshot) -> Doc {
-    read_those(state, |_| true)
+    state
+        .iter()
+        .map(|(name, bytes)| (name.clone(), parsed(name, bytes)))
+        .collect()
 }
 
-/// The keys of the files of `state` that `wanted` takes.
-pub fn read_those(state: &Snapshot, wanted: impl Fn(&str) -> bool) -> Doc {
-    let mut doc = Doc::new();
-    for (name, bytes) in state.iter().filter(|(name, _)| wanted(name)) {
-        doc.insert((name.clone(), String::new()), Vec::new());
-        for (key, value) in keys(name, bytes) {
-            doc.entry((name.clone(), key)).or_default().push(value);
+/// The keys of a file called `name` that holds `bytes`, read once for each contents.
+fn parsed(name: &str, bytes: &Arc<[u8]>) -> Arc<Keys> {
+    type Read = HashMap<(Format, Arc<[u8]>), Arc<Keys>>;
+    static READ: LazyLock<Mutex<Read>> = LazyLock::new(Mutex::default);
+    let format = Format::of(name);
+    let key = (format, Arc::clone(bytes));
+    let lock = || READ.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(found) = lock().get(&key) {
+        return Arc::clone(found);
+    }
+    let mut keys = Keys::from([(String::new(), Vec::new())]);
+    for (at, value) in format.keys(bytes) {
+        keys.entry(at).or_default().push(value);
+    }
+    Arc::clone(lock().entry(key).or_insert_with(|| Arc::new(keys)))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Format {
+    Ini,
+    Json,
+    Xml,
+    Yaml,
+    Text,
+}
+
+impl Format {
+    fn of(name: &str) -> Self {
+        match name.rsplit('.').next().unwrap_or_default() {
+            "ini" | "cfg" | "opt" | "rmp" | "sh" => Self::Ini,
+            "json" => Self::Json,
+            "xml" => Self::Xml,
+            "yml" | "yaml" => Self::Yaml,
+            _ => Self::Text,
         }
     }
-    doc
-}
 
-fn keys(name: &str, bytes: &[u8]) -> Vec<(String, String)> {
-    let Ok(text) = std::str::from_utf8(bytes) else {
-        return vec![("bytes".to_owned(), format!("{bytes:?}"))];
-    };
-    let extension = name.rsplit('.').next().unwrap_or_default();
-    match extension {
-        "ini" | "cfg" | "opt" | "rmp" | "sh" => ini(text),
-        "json" => json::keys(text),
-        "xml" => markup::xml(text),
-        "yml" | "yaml" => markup::yaml(text),
-        _ => vec![("text".to_owned(), text.to_owned())],
+    fn keys(self, bytes: &[u8]) -> Vec<(String, String)> {
+        let Ok(text) = std::str::from_utf8(bytes) else {
+            return vec![("bytes".to_owned(), format!("{bytes:?}"))];
+        };
+        match self {
+            Self::Ini => ini(text),
+            Self::Json => json::keys(text),
+            Self::Xml => markup::xml(text),
+            Self::Yaml => markup::yaml(text),
+            Self::Text => vec![("text".to_owned(), text.to_owned())],
+        }
     }
 }
 
@@ -132,21 +179,28 @@ fn ini(text: &str) -> Vec<(String, String)> {
     found
 }
 
-/// What changed from `before` to `after`.
-pub fn diff(before: &Doc, after: &Doc) -> Diff {
-    before
-        .keys()
-        .chain(after.keys())
-        .filter(|at| before.get(*at) != after.get(*at))
-        .map(|at| (at.clone(), after.get(at).cloned()))
-        .collect()
+/// The values of the key `at` in `doc`.
+pub fn value<'a>(doc: &'a Doc, at: &At) -> Option<&'a Vec<String>> {
+    doc.get(&at.0)?.get(&at.1)
 }
 
-pub fn overlay(doc: &mut Doc, diff: &Diff) {
-    for (at, values) in diff {
-        match values {
-            Some(values) => doc.insert(at.clone(), values.clone()),
-            None => doc.remove(at),
-        };
+/// What changed from `before` to `after`.
+pub fn diff(before: &Doc, after: &Doc) -> Diff {
+    let names: BTreeSet<&String> = before.keys().chain(after.keys()).collect();
+    let mut found = Diff::new();
+    for name in names {
+        let (old, new) = (before.get(name), after.get(name));
+        if let (Some(old), Some(new)) = (old, new)
+            && Arc::ptr_eq(old, new)
+        {
+            continue;
+        }
+        for key in old.into_iter().chain(new).flat_map(|keys| keys.keys()) {
+            let value = new.and_then(|keys| keys.get(key));
+            if old.and_then(|keys| keys.get(key)) != value {
+                found.insert((name.clone(), key.clone()), value.cloned());
+            }
+        }
     }
+    found
 }

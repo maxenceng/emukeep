@@ -30,6 +30,8 @@ pub struct World<'a> {
     /// The home as it is before any apply.
     pub original: Snapshot,
     now: Snapshot,
+    /// The intent files as last written.
+    written: Vec<(String, String)>,
     pub applies: usize,
 }
 
@@ -38,13 +40,14 @@ impl<'a> World<'a> {
         let home = Home::from_fixture(target.home);
         (target.setup)(home.path());
         let intent = tempfile::tempdir().expect("temp dir");
-        let original = state::snapshot(home.path());
+        let original = state::snapshot(home.path(), &Snapshot::new());
         let world = Self {
             target,
             home,
             intent,
             now: original.clone(),
             original,
+            written: Vec::new(),
             applies: 0,
         };
         for (name, text) in &target.files {
@@ -78,20 +81,22 @@ impl<'a> World<'a> {
         })
     }
 
-    fn write_intent(&self, set: Set, more: &[Line]) {
-        for name in ["emukeep.toml", "emulators"] {
-            let path = self.intent.path().join(name);
-            if path.is_dir() {
-                fs::remove_dir_all(path).expect("clear the intent");
-            } else if path.exists() {
-                fs::remove_file(path).expect("clear the intent");
+    fn write_intent(&mut self, set: Set, more: &[Line]) {
+        let files = self.target.intent(set, more);
+        if files == self.written {
+            return;
+        }
+        for (name, _) in &self.written {
+            if !files.iter().any(|(kept, _)| kept == name) {
+                fs::remove_file(self.intent.path().join(name)).expect("clear the intent");
             }
         }
-        for (name, text) in self.target.intent(set, more) {
+        for (name, text) in &files {
             let path = self.intent.path().join(name);
             fs::create_dir_all(path.parent().expect("a parent")).expect("create the intent dir");
             fs::write(path, text).expect("write an intent file");
         }
+        self.written = files;
     }
 
     /// `apply` of the intent of `set` and `more` with `pads` pads connected, on the home as it is.
@@ -127,7 +132,7 @@ impl<'a> World<'a> {
                 display: display.as_ref(),
             },
         );
-        self.now = state::snapshot(self.home.path());
+        self.now = state::snapshot(self.home.path(), &self.now);
         match report.targets.first() {
             // A frontend the intent says nothing of is no target of it.
             None => Ended::Unchanged,

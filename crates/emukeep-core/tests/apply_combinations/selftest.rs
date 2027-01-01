@@ -2,9 +2,11 @@
 
 use std::collections::BTreeMap;
 
-use crate::check::{self, Case, Run};
+use crate::check::{Case, Run};
+use crate::judge::{self, Step};
 use crate::known::{Known, verdict};
 use crate::model::{Tag, Target};
+use crate::state::Snapshot;
 use crate::{complete, state, targets};
 
 fn table(name: &str) -> Target {
@@ -51,6 +53,62 @@ fn a_rendered_system_with_no_layout_is_named() {
         complete::missing_systems(&table),
         ["`dolphin` renders `wii` and has no layout of it"]
     );
+}
+
+fn snapshot(files: &[(&str, &str)]) -> Snapshot {
+    files
+        .iter()
+        .map(|(name, text)| ((*name).to_owned(), state::shared(text.as_bytes())))
+        .collect()
+}
+
+/// What the run says of the step that takes a game's layout out from beside its own entries,
+/// where the game's file held `held`, the step left `after`, and the untouched home and the
+/// smaller intent on it both hold `untouched`.
+fn removal(untouched: &str, held: &str, after: &str) -> Vec<String> {
+    let table = table("ryubing");
+    let set = |names: &[&str]| {
+        table.closure(
+            names
+                .iter()
+                .fold(0, |set, name| set | 1 << table.index(name)),
+        )
+    };
+    let game =
+        |text: &str| snapshot(&[(".config/Ryujinx/games/01007300020fa000/Config.json", text)]);
+    let [untouched, held, after] = [untouched, held, after].map(game);
+    let step = Step {
+        from: set(&["game layout", "game native"]),
+        to: set(&["layout", "game native"]),
+        pads: 1,
+        before: &state::read(&untouched),
+        held: &held,
+        wanted: &untouched,
+        after: &after,
+    };
+    let mut problems = Vec::new();
+    judge::judge_step(&table, &step, &mut problems);
+    problems
+}
+
+#[test]
+fn a_removed_setting_that_loses_its_value_is_found() {
+    // The kind that stays owns every key of the file, and writes this one nowhere.
+    let (untouched, held) = (r#"{"stick": 1}"#, r#"{"stick": 2}"#);
+    assert_eq!(removal(untouched, held, held), Vec::<String>::new());
+    let found = removal(untouched, held, untouched);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].contains("/stick is Some([\"1\"]): it held"),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn a_kind_that_stays_may_write_its_value_back() {
+    let untouched = r#"{"use_input_global_config": true}"#;
+    let held = r#"{"use_input_global_config": false}"#;
+    assert_eq!(removal(untouched, held, untouched), Vec::<String>::new());
 }
 
 fn run_of(problems: &[&str]) -> Run {
@@ -116,7 +174,11 @@ fn a_change_no_kind_owns_and_a_wrong_value_are_found() {
     let mut table = table("primehack");
     table.kinds[0].owns.clear();
     table.probes[0].want = Some(vec!["not this".to_owned()]);
-    let problems: Vec<String> = check::run(&table).cases.into_values().flatten().collect();
+    let problems: Vec<String> = crate::check::run(&table)
+        .cases
+        .into_values()
+        .flatten()
+        .collect();
     for says in ["a stray change to", "not Some([\"not this\"])"] {
         assert!(
             problems.iter().any(|problem| problem.contains(says)),
@@ -134,17 +196,14 @@ fn a_glob_takes_any_text_for_a_star() {
         ("a/*/c", "a/b/d", false),
         ("a", "ab", false),
     ] {
-        assert_eq!(check::matches(pattern, text), matches, "{pattern} {text}");
+        assert_eq!(judge::matches(pattern, text), matches, "{pattern} {text}");
     }
 }
 
 #[test]
 fn a_lost_comment_and_a_stray_file_show_in_a_difference() {
-    let before = state::Snapshot::from([("a.ini".to_owned(), b"[S]\n; kept\nk = 1\n".to_vec())]);
-    let after = state::Snapshot::from([
-        ("a.ini".to_owned(), b"[S]\nk = 1\n".to_vec()),
-        ("new.ini".to_owned(), Vec::new()),
-    ]);
+    let before = snapshot(&[("a.ini", "[S]\n; kept\nk = 1\n")]);
+    let after = snapshot(&[("a.ini", "[S]\nk = 1\n"), ("new.ini", "")]);
     let changed: Vec<_> = state::diff(&state::read(&before), &state::read(&after))
         .into_keys()
         .collect();

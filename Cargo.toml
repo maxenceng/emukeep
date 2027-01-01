@@ -57,11 +57,6 @@ unwrap_used = "warn"
 expect_used = "warn"
 panic = "warn"
 
-# Tests apply thousands of intents (`tests/apply_combinations`), which unoptimised take half as long
-# again.
-[profile.test.package.emukeep-core]
-opt-level = 1
-
 [profile.release]
 lto = true
 codegen-units = 1

@@ -9,6 +9,7 @@ mod support;
 
 mod check;
 mod complete;
+mod judge;
 mod known;
 mod model;
 mod selftest;
