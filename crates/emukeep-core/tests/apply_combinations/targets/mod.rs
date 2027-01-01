@@ -19,7 +19,7 @@ use std::path::Path;
 
 use emukeep_core::controllers::ConnectedPad;
 
-use crate::model::{Kind, Line, Probe, Refusal, Tag, Target};
+use crate::model::{Expected, Kind, Line, Refusal, Tag, Target};
 use crate::support::layouts::ds4;
 
 /// Every table, by the order of the README's rows.
@@ -108,8 +108,8 @@ impl Refusal {
     }
 }
 
-impl Probe {
-    /// The probe, holding only with `pads` pads connected.
+impl Expected {
+    /// The expectation, holding only with `pads` pads connected.
     pub fn with_pads(mut self, pads: usize) -> Self {
         self.pads = pads;
         self
@@ -117,43 +117,43 @@ impl Probe {
 }
 
 /// With all of `when`, the key `key` of `file` holds `value`.
-pub fn probe(when: &[&'static str], file: &str, key: &str, value: &str) -> Probe {
-    Probe {
+pub fn expected(when: &[&'static str], file: &str, key: &str, value: &str) -> Expected {
+    Expected {
         when: when.to_vec(),
         pads: 0,
         file: file.to_owned(),
         key: key.to_owned(),
         want: Some(vec![value.to_owned()]),
+        among: false,
     }
 }
 
-/// [`probe`] of a Qt config: the key, and its `\default` twin saying it is not the default.
-pub fn qt(when: &[&'static str], file: &str, key: &str, value: &str) -> [Probe; 2] {
+/// With all of `when`, `value` is one of the values of `key` of `file`, a list's lines being the
+/// key `<section>/#`.
+pub fn listed(when: &[&'static str], file: &str, key: &str, value: &str) -> Expected {
+    Expected {
+        among: true,
+        ..expected(when, file, key, value)
+    }
+}
+
+/// [`expected`] of a Qt config: the key, and its `\default` twin saying it is not the default.
+pub fn qt(when: &[&'static str], file: &str, key: &str, value: &str) -> [Expected; 2] {
     [
-        probe(when, file, key, value),
-        probe(when, file, &format!("{key}\\default"), "false"),
+        expected(when, file, key, value),
+        expected(when, file, &format!("{key}\\default"), "false"),
     ]
 }
 
 /// With all of `when`, `file` has no key `key`.
-pub fn gone(when: &[&'static str], file: &str, key: &str) -> Probe {
-    Probe {
+pub fn gone(when: &[&'static str], file: &str, key: &str) -> Expected {
+    Expected {
         when: when.to_vec(),
         pads: 0,
         file: file.to_owned(),
         key: key.to_owned(),
         want: None,
-    }
-}
-
-/// With all of `when`, `file` is there.
-pub fn there(when: &[&'static str], file: &str) -> Probe {
-    Probe {
-        when: when.to_vec(),
-        pads: 0,
-        file: file.to_owned(),
-        key: String::new(),
-        want: Some(Vec::new()),
+        among: false,
     }
 }
 

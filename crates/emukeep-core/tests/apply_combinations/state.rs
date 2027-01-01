@@ -29,6 +29,10 @@ pub type Diff = BTreeMap<At, Option<Vec<String>>>;
 /// What stands for the home's own path in a file's bytes, so that two homes compare.
 const HOME: &str = "$HOME";
 
+/// The key of a file for how its lines end and whether it starts with a byte order mark, which a
+/// reader of keys does not see. A file with no line end has none.
+pub const ENDS: &str = "line ends";
+
 /// The one allocation for `bytes`: a run reads the same few files many thousands of times.
 pub fn shared(bytes: &[u8]) -> Arc<[u8]> {
     static SEEN: LazyLock<Mutex<HashSet<Arc<[u8]>>>> = LazyLock::new(Mutex::default);
@@ -74,11 +78,19 @@ pub fn snapshot(home: &Path, last: &Snapshot) -> Snapshot {
     found
 }
 
-/// Makes the files of `home`, which hold `now`, hold `wanted`.
+/// Makes the files of `home`, which hold `now`, hold `wanted`. A folder left empty goes too, so
+/// that an apply finds none of the folders the one before it made.
 pub fn restore(home: &Path, now: &Snapshot, wanted: &Snapshot) {
     let path_of_home = home.to_str().expect("a home with a UTF-8 path");
     for name in now.keys().filter(|name| !wanted.contains_key(*name)) {
-        fs::remove_file(home.join(name)).expect("remove a file of the home");
+        let path = home.join(name);
+        fs::remove_file(&path).expect("remove a file of the home");
+        for folder in path.ancestors().skip(1).take_while(|at| *at != home) {
+            // It fails on a folder that still holds something, which stays, as do those above it.
+            if fs::remove_dir(folder).is_err() {
+                break;
+            }
+        }
     }
     for (name, bytes) in wanted {
         if now.get(name) != Some(bytes) {
@@ -124,7 +136,23 @@ fn parsed(name: &str, bytes: &Arc<[u8]>) -> Arc<Keys> {
     for (at, value) in format.keys(bytes) {
         keys.entry(at).or_default().push(value);
     }
+    if let Some(ends) = ends(bytes) {
+        keys.insert(ENDS.to_owned(), vec![ends]);
+    }
     Arc::clone(lock().entry(key).or_insert_with(|| Arc::new(keys)))
+}
+
+fn ends(bytes: &[u8]) -> Option<String> {
+    let lines = bytes.iter().filter(|byte| **byte == b'\n').count();
+    let crlf = bytes.windows(2).filter(|pair| pair == b"\r\n").count();
+    let kind = match (lines, crlf) {
+        (0, _) => return None,
+        (_, 0) => "LF",
+        (lines, crlf) if lines == crlf => "CRLF",
+        _ => "mixed",
+    };
+    let mark = bytes.starts_with(b"\xef\xbb\xbf");
+    Some(format!("{kind}{}", if mark { " after a mark" } else { "" }))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

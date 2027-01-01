@@ -1,4 +1,4 @@
-use super::{Kind, Refusal, Tag, Target, dualshock, gone, line, no_setup, probe, qt};
+use super::{Kind, Refusal, Tag, Target, dualshock, expected, gone, line, no_setup, qt};
 
 const EMU: &str = "emulators/azahar.toml";
 const MAIN: &str = "emukeep.toml";
@@ -57,30 +57,30 @@ pub fn target() -> Target {
                     "game.0004000000033500.\"custom.ini\".Renderer",
                     &["resolution_factor = 2"],
                 )
-                .owns(game, &["*"]),
+                .owns(game, &["Renderer/resolution_factor*"]),
         ],
-        probes: [
+        expected: [
             qt(&["global native"], config, "Renderer/frame_limit", "50").to_vec(),
             vec![
                 gone(&["unset"], config, "Miscellaneous/log_filter"),
                 gone(&["unset"], config, "Miscellaneous/log_filter\\default"),
             ],
             qt(&["display"], config, "Layout/screen_gap", "4").to_vec(),
-            vec![probe(
+            vec![expected(
                 &["display"],
                 config,
                 "Renderer/resolution_factor",
                 "9",
             )],
             vec![
-                probe(
+                expected(
                     &["place"],
                     &format!("{data}/load/mods/0004000000033500/romfs/new.txt"),
                     "text",
                     "new\n",
                 ),
                 // Nintendo positions: A is the east button, 1.
-                probe(
+                expected(
                     &["layout"],
                     config,
                     "Controls/profiles\\1\\button_a",

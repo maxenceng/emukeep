@@ -1,4 +1,4 @@
-use super::{Kind, Refusal, Tag, Target, dualshock, gone, line, no_setup, probe};
+use super::{Kind, Refusal, Tag, Target, dualshock, expected, gone, line, no_setup};
 
 const MAIN: &str = "emukeep.toml";
 
@@ -34,14 +34,13 @@ pub fn target() -> Target {
                     "profile.default.emudeck.\"settings.json\"",
                     &["bezels = false"],
                 )
-                .owns(json, &["/bezels"])
-                .owns(sh, &["*"]),
+                .owns(json, &["/bezels"]),
         ],
-        probes: vec![
-            probe(&["global native"], json, "/automap/dolphin", "true"),
-            probe(&["global native"], sh, "/autoMapDolphin", "true"),
+        expected: vec![
+            expected(&["global native"], json, "/automap/dolphin", "true"),
+            expected(&["global native"], sh, "/autoMapDolphin", "true"),
             gone(&["unset"], sh, "/system"),
-            probe(&["display"], json, "/bezels", "false"),
+            expected(&["display"], json, "/bezels", "false"),
         ],
         refusals: vec![
             Refusal::new(

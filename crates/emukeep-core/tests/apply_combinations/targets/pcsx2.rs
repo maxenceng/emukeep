@@ -1,4 +1,4 @@
-use super::{Kind, Refusal, Tag, Target, dualshock, gone, line, no_setup, probe};
+use super::{Kind, Refusal, Tag, Target, dualshock, expected, gone, line, no_setup};
 
 const EMU: &str = "emulators/pcsx2.toml";
 const MAIN: &str = "emukeep.toml";
@@ -84,104 +84,111 @@ pub fn target() -> Target {
                     "game.SLUS-21269_28703748.\"GameSettings.ini\".EmuCore",
                     &["InputProfileName = \"Handheld\""],
                 )
-                .owns(game, &["*"]),
+                .owns(
+                    game,
+                    &[
+                        "EmuCore/GS/upscale_multiplier",
+                        "EmuCore/InputProfileName",
+                        "EmuCore/",
+                    ],
+                ),
         ],
-        probes: vec![
-            probe(
+        expected: vec![
+            expected(
                 &["global native"],
                 config,
                 "EmuCore/GS/VsyncEnable",
                 "false",
             ),
             gone(&["unset"], config, "EmuCore/EnableDiscordPresence"),
-            probe(&["display"], config, "EmuCore/GS/ScreenshotQuality", "80"),
-            probe(&["display"], config, "EmuCore/GS/AspectRatio", "Stretch"),
-            probe(&["display"], config, "EmuCore/GS/upscale_multiplier", "6"),
-            probe(
+            expected(&["display"], config, "EmuCore/GS/ScreenshotQuality", "80"),
+            expected(&["display"], config, "EmuCore/GS/AspectRatio", "Stretch"),
+            expected(&["display"], config, "EmuCore/GS/upscale_multiplier", "6"),
+            expected(
                 &["place"],
                 ".config/PCSX2/patches/SLUS-21269_28703748.pnach",
                 "text",
                 "gametitle=Bully\n\n[60 fps]\nauthor=a\npatch=1,EE,00000004,word,00000000\n",
             ),
-            probe(
+            expected(
                 &["enable"],
                 ".config/PCSX2/gamesettings/SCUS-97113_6F8545DB.ini",
                 "Patches/Enable",
                 "60 fps",
             ),
-            probe(&["layout"], config, "Pad1/Cross", "SDL-0/FaceSouth"),
-            probe(&["layout"], config, "Pad2/Type", "None").with_pads(1),
-            probe(&["layout"], config, "Pad2/Type", "DualShock2").with_pads(2),
-            probe(&["layout"], config, "Pad2/Cross", "SDL-1/FaceSouth").with_pads(2),
+            expected(&["layout"], config, "Pad1/Cross", "SDL-0/FaceSouth"),
+            expected(&["layout"], config, "Pad2/Type", "None").with_pads(1),
+            expected(&["layout"], config, "Pad2/Type", "DualShock2").with_pads(2),
+            expected(&["layout"], config, "Pad2/Cross", "SDL-1/FaceSouth").with_pads(2),
             // The native entry wins on a plug key, whatever pads are connected.
-            probe(&["global native"], config, "Pad2/Type", "DualShock2"),
-            probe(
+            expected(&["global native"], config, "Pad2/Type", "DualShock2"),
+            expected(
                 &["hotkeys"],
                 config,
                 "Hotkeys/OpenPauseMenu",
                 "SDL-0/Back & SDL-0/RightStick",
             ),
-            probe(
+            expected(
                 &["game layout"],
                 game,
                 "EmuCore/InputProfileName",
                 "emukeep-ps2-SLUS-21269_28703748",
             ),
-            probe(&["game layout"], profile, "Pad1/Cross", "SDL-0/FaceEast"),
+            expected(&["game layout"], profile, "Pad1/Cross", "SDL-0/FaceEast"),
             // A plug key's entry goes into a game's input profile too.
-            probe(
+            expected(
                 &["game layout", "global native"],
                 profile,
                 "Pad2/Type",
                 "DualShock2",
             ),
             // A game's input profile holds the hotkeys too, which it is read with.
-            probe(&["game layout", "hotkeys"], profile, "Hotkeys/", "[]"),
-            probe(
+            expected(&["game layout", "hotkeys"], profile, "Hotkeys/", "[]"),
+            expected(
                 &["game layout", "hotkeys"],
                 profile,
                 "Hotkeys/LoadStateFromSlot",
                 "SDL-0/Back & SDL-0/LeftShoulder",
             ),
-            probe(
+            expected(
                 &["game layout", "hotkeys"],
                 profile,
                 "Hotkeys/NextSaveStateSlot",
                 "SDL-0/Start & SDL-0/RightShoulder",
             ),
-            probe(
+            expected(
                 &["game layout", "hotkeys"],
                 profile,
                 "Hotkeys/OpenPauseMenu",
                 "SDL-0/Back & SDL-0/RightStick",
             ),
-            probe(
+            expected(
                 &["game layout", "hotkeys"],
                 profile,
                 "Hotkeys/PreviousSaveStateSlot",
                 "SDL-0/Start & SDL-0/LeftShoulder",
             ),
-            probe(
+            expected(
                 &["game layout", "hotkeys"],
                 profile,
                 "Hotkeys/SaveStateToSlot",
                 "SDL-0/Back & SDL-0/RightShoulder",
             ),
-            probe(
+            expected(
                 &["game layout", "hotkeys"],
                 profile,
                 "Hotkeys/ShutdownVM",
                 "SDL-0/Back & SDL-0/Start",
             ),
-            probe(
+            expected(
                 &["game layout", "hotkeys"],
                 profile,
                 "Hotkeys/ToggleTurbo",
                 "SDL-0/Back & SDL-0/+RightTrigger",
             ),
-            probe(&["game layout", "global native"], profile, "Pad2/", "[]"),
-            probe(&["game native"], game, "EmuCore/GS/upscale_multiplier", "4"),
-            probe(
+            expected(&["game layout", "global native"], profile, "Pad2/", "[]"),
+            expected(&["game native"], game, "EmuCore/GS/upscale_multiplier", "4"),
+            expected(
                 &["game native"],
                 game,
                 "EmuCore/InputProfileName",

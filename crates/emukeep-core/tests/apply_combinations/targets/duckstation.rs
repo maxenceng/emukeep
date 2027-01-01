@@ -1,4 +1,4 @@
-use super::{Kind, Refusal, Tag, Target, dualshock, gone, line, no_setup, probe};
+use super::{Kind, Refusal, Tag, Target, dualshock, expected, gone, line, no_setup};
 
 const EMU: &str = "emulators/duckstation.toml";
 const MAIN: &str = "emukeep.toml";
@@ -80,100 +80,107 @@ pub fn target() -> Target {
                     "game.SLUS-00594.\"GameSettings.ini\".ControllerPorts",
                     &["InputProfileName = \"Handheld\""],
                 )
-                .owns(game, &["*"]),
+                .owns(
+                    game,
+                    &[
+                        "GPU/ResolutionScale",
+                        "ControllerPorts/InputProfileName",
+                        "ControllerPorts/",
+                    ],
+                ),
         ],
-        probes: vec![
-            probe(&["global native"], config, "GPU/PGXPEnable", "true"),
+        expected: vec![
+            expected(&["global native"], config, "GPU/PGXPEnable", "true"),
             gone(&["unset"], config, "Console/Region"),
-            probe(&["display"], config, "GPU/TextureFilter", "Bilinear"),
-            probe(
+            expected(&["display"], config, "GPU/TextureFilter", "Bilinear"),
+            expected(
                 &["display"],
                 config,
                 "Display/AspectRatio",
                 "Stretch To Fill",
             ),
-            probe(&["display"], config, "GPU/ResolutionScale", "9"),
-            probe(
+            expected(&["display"], config, "GPU/ResolutionScale", "9"),
+            expected(
                 &["place"],
                 ".local/share/duckstation/patches/SCUS-94164.cht",
                 "text",
                 "[Fresh Patch]\n80010000 0000\n",
             ),
-            probe(&["enable"], game, "Cheats/Enable", "Infinite Health"),
-            probe(&["enable"], game, "Cheats/EnableCheats", "true"),
-            probe(&["layout"], config, "Pad1/Cross", "SDL-0/FaceSouth"),
-            probe(&["layout"], config, "Pad2/Type", "None").with_pads(1),
-            probe(&["layout"], config, "Pad2/Type", "AnalogController").with_pads(2),
-            probe(&["layout"], config, "Pad2/Cross", "SDL-1/FaceSouth").with_pads(2),
+            expected(&["enable"], game, "Cheats/Enable", "Infinite Health"),
+            expected(&["enable"], game, "Cheats/EnableCheats", "true"),
+            expected(&["layout"], config, "Pad1/Cross", "SDL-0/FaceSouth"),
+            expected(&["layout"], config, "Pad2/Type", "None").with_pads(1),
+            expected(&["layout"], config, "Pad2/Type", "AnalogController").with_pads(2),
+            expected(&["layout"], config, "Pad2/Cross", "SDL-1/FaceSouth").with_pads(2),
             // The native entry wins on a plug key, whatever pads are connected.
-            probe(&["global native"], config, "Pad2/Type", "AnalogController"),
-            probe(
+            expected(&["global native"], config, "Pad2/Type", "AnalogController"),
+            expected(
                 &["hotkeys"],
                 config,
                 "Hotkeys/PowerOff",
                 "SDL-0/Back & SDL-0/Start",
             ),
-            probe(
+            expected(
                 &["game layout"],
                 game,
                 "ControllerPorts/InputProfileName",
                 "emukeep-ps1-SLUS-00594",
             ),
-            probe(&["game layout"], profile, "Pad1/Cross", "SDL-0/FaceEast"),
-            probe(
+            expected(&["game layout"], profile, "Pad1/Cross", "SDL-0/FaceEast"),
+            expected(
                 &["game layout", "global native"],
                 profile,
                 "Pad2/Type",
                 "AnalogController",
             ),
             // A game's input profile holds the hotkeys too, which it is read with.
-            probe(&["game layout", "hotkeys"], profile, "Hotkeys/", "[]"),
-            probe(
+            expected(&["game layout", "hotkeys"], profile, "Hotkeys/", "[]"),
+            expected(
                 &["game layout", "hotkeys"],
                 profile,
                 "Hotkeys/LoadSelectedSaveState",
                 "SDL-0/Back & SDL-0/LeftShoulder",
             ),
-            probe(
+            expected(
                 &["game layout", "hotkeys"],
                 profile,
                 "Hotkeys/OpenPauseMenu",
                 "SDL-0/Back & SDL-0/RightStick",
             ),
-            probe(
+            expected(
                 &["game layout", "hotkeys"],
                 profile,
                 "Hotkeys/PowerOff",
                 "SDL-0/Back & SDL-0/Start",
             ),
-            probe(
+            expected(
                 &["game layout", "hotkeys"],
                 profile,
                 "Hotkeys/SaveSelectedSaveState",
                 "SDL-0/Back & SDL-0/RightShoulder",
             ),
-            probe(
+            expected(
                 &["game layout", "hotkeys"],
                 profile,
                 "Hotkeys/SelectNextSaveStateSlot",
                 "SDL-0/Start & SDL-0/RightShoulder",
             ),
-            probe(
+            expected(
                 &["game layout", "hotkeys"],
                 profile,
                 "Hotkeys/SelectPreviousSaveStateSlot",
                 "SDL-0/Start & SDL-0/LeftShoulder",
             ),
-            probe(
+            expected(
                 &["game layout", "hotkeys"],
                 profile,
                 "Hotkeys/ToggleFastForward",
                 "SDL-0/Back & SDL-0/+RightTrigger",
             ),
-            probe(&["game layout", "global native"], profile, "Pad2/", "[]"),
-            probe(&["game native"], game, "GPU/ResolutionScale", "2"),
+            expected(&["game layout", "global native"], profile, "Pad2/", "[]"),
+            expected(&["game native"], game, "GPU/ResolutionScale", "2"),
             // A game's own native entry wins over its layout.
-            probe(
+            expected(
                 &["game native"],
                 game,
                 "ControllerPorts/InputProfileName",

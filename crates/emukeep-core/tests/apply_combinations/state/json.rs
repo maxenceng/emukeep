@@ -4,6 +4,7 @@ pub(super) fn keys(text: &str) -> Vec<(String, String)> {
     let mut found = Vec::new();
     let mut rest = text.trim_start_matches('\u{feff}');
     value(&mut rest, "", &mut found);
+    assert!(rest.trim().is_empty(), "the JSON goes on after its end");
     found
 }
 
@@ -27,10 +28,15 @@ fn value(rest: &mut &str, path: &str, found: &mut Vec<(String, String)>) {
     *rest = &rest[1..];
     let mut index = 0;
     loop {
-        *rest = rest.trim_start_matches(|c: char| c.is_whitespace() || c == ',');
+        *rest = rest.trim_start();
         if let Some(after) = rest.strip_prefix(close) {
             *rest = after;
             break;
+        }
+        if index > 0 {
+            let next = rest.strip_prefix(',').map(str::trim_start);
+            *rest = next.unwrap_or_else(|| panic!("the JSON at {path} lacks a `,`"));
+            assert!(!rest.starts_with(close), "the JSON at {path} ends on a `,`");
         }
         assert!(!rest.is_empty(), "the JSON at {path} is not closed");
         let name = if close == '}' {

@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{Kind, Refusal, Tag, Target, dualshock, gone, line, probe, put};
+use super::{Kind, Refusal, Tag, Target, dualshock, expected, gone, line, listed, put};
 
 const EMU: &str = "emulators/dolphin.toml";
 const MAIN: &str = "emukeep.toml";
@@ -84,43 +84,46 @@ pub fn target() -> Target {
                     "game.GALE01.\"GameSettings.ini\".Controls",
                     &["PadProfile1 = \"GC_xbox_layout\""],
                 )
-                .owns(game, &["*"]),
+                .owns(game, &["Video_Settings/*", "Controls/*"]),
         ],
-        probes: vec![
-            probe(&["global native"], gfx, "Settings/ShowFPS", "True"),
-            probe(&["global native"], main, "Core/SIDevice1", "12"),
+        expected: vec![
+            expected(&["global native"], gfx, "Settings/ShowFPS", "True"),
+            expected(&["global native"], main, "Core/SIDevice1", "12"),
             gone(&["unset"], gfx, "Settings/SWDrawEnd"),
-            probe(&["display"], gfx, "Enhancements/MaxAnisotropy", "2"),
-            probe(&["display"], gfx, "Settings/AspectRatio", "3"),
-            probe(&["display"], gfx, "Settings/InternalResolution", "5"),
-            probe(&["layout"], pads, "GCPad1/Buttons/Z", "`Shoulder L`"),
-            probe(
+            expected(&["display"], gfx, "Enhancements/MaxAnisotropy", "2"),
+            expected(&["display"], gfx, "Settings/AspectRatio", "3"),
+            expected(&["display"], gfx, "Settings/InternalResolution", "5"),
+            listed(&["place"], game, "Gecko/#", "$Fly"),
+            listed(&["place"], game, "Gecko/#", "04000000 00000001"),
+            listed(&["enable"], game, "Gecko_Enabled/#", "$Trophy Viewer"),
+            expected(&["layout"], pads, "GCPad1/Buttons/Z", "`Shoulder L`"),
+            expected(
                 &["layout"],
                 remotes,
                 "Wiimote1/Classic/Buttons/A",
                 "`Button S`",
             ),
-            probe(&["layout"], pads, "GCPad2/Device", "SDL/1/PS4 Controller").with_pads(2),
-            probe(&["layout"], main, "Core/SIDevice1", "0").with_pads(1),
-            probe(&["layout"], main, "Core/SIDevice1", "6").with_pads(2),
+            expected(&["layout"], pads, "GCPad2/Device", "SDL/1/PS4 Controller").with_pads(2),
+            expected(&["layout"], main, "Core/SIDevice1", "0").with_pads(1),
+            expected(&["layout"], main, "Core/SIDevice1", "6").with_pads(2),
             // The native entry wins on a plug key, whatever pads are connected.
-            probe(&["global native"], main, "Core/SIDevice1", "12"),
-            probe(
+            expected(&["global native"], main, "Core/SIDevice1", "12"),
+            expected(
                 &["hotkeys"],
                 hotkeys,
                 "Hotkeys/General/Exit",
                 "@(`Back`+`Start`)",
             ),
-            probe(
+            expected(
                 &["game layout"],
                 game,
                 "Controls/PadProfile1",
                 "emukeep-gamecube-GALE01",
             ),
-            probe(&["game layout"], profile, "Profile/Buttons/A", "`Button E`"),
-            probe(&["game native"], game, "Video_Settings/MSAA", "2"),
+            expected(&["game layout"], profile, "Profile/Buttons/A", "`Button E`"),
+            expected(&["game native"], game, "Video_Settings/MSAA", "2"),
             // A game's own native entry wins over its layout.
-            probe(
+            expected(
                 &["game native"],
                 game,
                 "Controls/PadProfile1",

@@ -1,4 +1,4 @@
-use super::{Kind, Refusal, Tag, Target, dualshock, line, no_setup, there};
+use super::{Kind, Refusal, Tag, Target, dualshock, expected, line, no_setup};
 
 const MAIN: &str = "emukeep.toml";
 
@@ -21,9 +21,19 @@ pub fn target() -> Target {
                 )
                 .owns("ES-DE/custom_systems/*", &["*"]),
         ],
-        probes: vec![
-            there(&["place"], "ES-DE/custom_systems/es_systems.xml"),
-            there(&["place"], "ES-DE/custom_systems/es_find_rules.xml"),
+        expected: vec![
+            expected(
+                &["place"],
+                "ES-DE/custom_systems/es_systems.xml",
+                "/systemList[0]/",
+                "",
+            ),
+            expected(
+                &["place"],
+                "ES-DE/custom_systems/es_find_rules.xml",
+                "/ruleList[0]/",
+                "",
+            ),
         ],
         refusals: vec![Refusal::new(
             "a native entry, which ES-DE takes none of",

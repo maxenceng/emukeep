@@ -13,6 +13,13 @@ pub(super) fn xml(text: &str) -> Vec<(String, String)> {
         if !between.is_empty() {
             found.push((open.last().expect("a root").0.clone(), between.to_owned()));
         }
+        if let Some(comment) = rest[from..].strip_prefix("<!--") {
+            let (comment, after) = comment.split_once("-->").expect("a closed comment");
+            let parent = &open.last().expect("a root").0;
+            found.push((format!("{parent}/#"), comment.trim().to_owned()));
+            rest = after;
+            continue;
+        }
         let to = from + rest[from..].find('>').expect("a closed tag");
         let tag = &rest[from + 1..to];
         rest = &rest[to + 1..];
@@ -31,6 +38,7 @@ pub(super) fn xml(text: &str) -> Vec<(String, String)> {
         let path = format!("{parent}/{name}[{index}]");
         *index += 1;
         found.push((format!("{path}/"), String::new()));
+        assert!(!attributes.contains("='"), "an attribute in single quotes");
         let mut quoted = attributes.split('"');
         while let (Some(name), Some(value)) = (quoted.next(), quoted.next()) {
             let name = name.trim().trim_end_matches('=').trim_end();
@@ -39,6 +47,9 @@ pub(super) fn xml(text: &str) -> Vec<(String, String)> {
         if !closed {
             open.push((path, BTreeMap::new()));
         }
+    }
+    if !rest.trim().is_empty() {
+        found.push((String::from("/"), rest.trim().to_owned()));
     }
     found
 }

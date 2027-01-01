@@ -85,8 +85,7 @@ impl DuckstationAdapter {
         }
     }
 
-    /// Where `install` is, with DuckStation's own folders. An AppImage is told from another by
-    /// its version when their files are the same, which is one data root for all of them.
+    /// Where `install` is, with DuckStation's own folders.
     fn location(&self, install: &Install) -> Option<installs::Location> {
         locate::find(
             installs::locations(&self.host),

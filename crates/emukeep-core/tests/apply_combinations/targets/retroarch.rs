@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{Kind, Refusal, Tag, Target, dualshock, edit, gone, line, probe, put};
+use super::{Kind, Refusal, Tag, Target, dualshock, edit, expected, gone, line, put};
 
 const EMU: &str = "emulators/retroarch.toml";
 const MAIN: &str = "emukeep.toml";
@@ -56,8 +56,11 @@ pub fn target() -> Target {
                     "profile.default.retroarch.\"retroarch.cfg\"",
                     &["video_vsync = false"],
                 )
-                .owns(config, &["/*"])
-                .owns(".config/retroarch/config/*", &["*"]),
+                .owns(config, &["/video_vsync", "/aspect_ratio_index"])
+                .owns(
+                    ".config/retroarch/config/*",
+                    &["/*_internal_resolution", "/mupen64plus-*screensize"],
+                ),
             Kind::new("place", &[Tag::GamePlace])
                 .with(
                     EMU,
@@ -90,41 +93,41 @@ pub fn target() -> Target {
                     "game.\"Crazy Taxi\".\"Flycast.opt\"",
                     &["reicast_texupscale = \"2\""],
                 )
-                .owns(overrides, &["*"])
+                .owns(overrides, &["/input_player1_a_btn"])
                 .owns(options, &["*"]),
         ],
-        probes: vec![
-            probe(&["global native"], config, "/video_fullscreen", "\"false\""),
+        expected: vec![
+            expected(&["global native"], config, "/video_fullscreen", "\"false\""),
             gone(&["unset"], config, "/audio_driver"),
-            probe(&["display"], config, "/video_vsync", "\"false\""),
-            probe(&["display"], config, "/aspect_ratio_index", "\"24\""),
-            probe(
+            expected(&["display"], config, "/video_vsync", "\"false\""),
+            expected(&["display"], config, "/aspect_ratio_index", "\"24\""),
+            expected(
                 &["display"],
                 ".config/retroarch/config/Flycast/Flycast.opt",
                 "/reicast_internal_resolution",
                 "\"1920x1440\"",
             ),
-            probe(
+            expected(
                 &["place"],
                 ".config/retroarch/cheats/Flycast/Crazy Taxi.cht",
                 "text",
                 "cheats = 1\n\ncheat0_desc = \"Fly\"\ncheat0_code = \"11111111 22222222\"\ncheat0_enable = false\n",
             ),
             // Nintendo positions: A is the east button, 1.
-            probe(&["layout"], config, "/input_player1_a_btn", "\"1\""),
-            probe(&["layout"], config, "/input_player2_a_btn", "\"1\"").with_pads(2),
-            probe(&["hotkeys"], config, "/input_exit_emulator_btn", "\"6\""),
-            probe(&["game layout"], overrides, "/input_player1_a_btn", "\"0\""),
+            expected(&["layout"], config, "/input_player1_a_btn", "\"1\""),
+            expected(&["layout"], config, "/input_player2_a_btn", "\"1\"").with_pads(2),
+            expected(&["hotkeys"], config, "/input_exit_emulator_btn", "\"6\""),
+            expected(&["game layout"], overrides, "/input_player1_a_btn", "\"0\""),
             // A game's own file takes the profile's resolution beside its own entries.
-            probe(
+            expected(
                 &["display", "game native"],
                 options,
                 "/reicast_internal_resolution",
                 "\"1920x1440\"",
             ),
             // A game's own native entry wins over its layout.
-            probe(&["game native"], overrides, "/input_player1_a_btn", "\"7\""),
-            probe(&["game native"], options, "/reicast_texupscale", "\"2\""),
+            expected(&["game native"], overrides, "/input_player1_a_btn", "\"7\""),
+            expected(&["game native"], options, "/reicast_texupscale", "\"2\""),
         ],
         refusals: vec![
             Refusal::new(

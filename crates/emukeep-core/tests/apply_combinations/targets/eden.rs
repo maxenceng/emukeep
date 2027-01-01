@@ -1,6 +1,6 @@
 use emukeep_core::controllers::{ConnectedPad, SdlGuid};
 
-use super::{Kind, Refusal, Tag, Target, dualshock, gone, line, no_setup, probe, qt};
+use super::{Kind, Refusal, Tag, Target, dualshock, expected, gone, line, no_setup, qt};
 
 const EMU: &str = "emulators/eden.toml";
 const MAIN: &str = "emukeep.toml";
@@ -106,9 +106,12 @@ pub fn target() -> Target {
                         "player_0_profile_name = \"Handheld\"",
                     ],
                 )
-                .owns(game, &["*"]),
+                .owns(
+                    game,
+                    &["Renderer/gpu_accuracy*", "Controls/player_*", "Controls/"],
+                ),
         ],
-        probes: [
+        expected: [
             qt(&["global native"], config, "Renderer/gpu_accuracy", "2").to_vec(),
             vec![
                 gone(&["unset"], config, "Cpu/fast_cpu_time"),
@@ -118,42 +121,42 @@ pub fn target() -> Target {
             qt(&["display"], config, "System/use_docked_mode", "0").to_vec(),
             qt(&["display"], config, "Renderer/resolution_setup", "7").to_vec(),
             vec![
-                probe(
+                expected(
                     &["place"],
                     ".local/share/eden/load/01007300020FA000/Fresh/exefs/main.pchtxt",
                     "text",
                     "a patch\n",
                 ),
-                probe(&["enable"], config, "DisabledAddOns/1\\disabled\\size", "1"),
-                probe(
+                expected(&["enable"], config, "DisabledAddOns/1\\disabled\\size", "1"),
+                expected(
                     &["enable"],
                     config,
                     "DisabledAddOns/1\\disabled\\1\\d",
                     "ModB",
                 ),
                 // Nintendo positions: A is the east button, 1.
-                probe(
+                expected(
                     &["layout"],
                     config,
                     "Controls/player_0_button_a",
                     &button(0, 1),
                 ),
-                probe(
+                expected(
                     &["layout"],
                     config,
                     "Controls/player_1_button_a",
                     &button(1, 1),
                 )
                 .with_pads(2),
-                probe(&["layout"], config, "Controls/player_1_connected", "true").with_pads(2),
+                expected(&["layout"], config, "Controls/player_1_connected", "true").with_pads(2),
                 // The quit hotkey is the Switch buttons the layout makes of Share and Options.
-                probe(
+                expected(
                     &["layout", "hotkeys"],
                     config,
                     "UI/Shortcuts\\Main%20Window\\Exit%20Eden\\Controller_KeySeq",
                     "Minus+Plus",
                 ),
-                probe(
+                expected(
                     &["layout", "hotkeys"],
                     config,
                     "UI/Shortcuts\\Main%20Window\\Exit%20Eden\\Controller_KeySeq\\default",

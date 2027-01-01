@@ -1,4 +1,4 @@
-use super::{Kind, Refusal, Tag, Target, dualshock, gone, line, no_setup, probe};
+use super::{Kind, Refusal, Tag, Target, dualshock, expected, gone, line, no_setup};
 
 const EMU: &str = "emulators/cemu.toml";
 const MAIN: &str = "emukeep.toml";
@@ -22,14 +22,14 @@ pub fn target() -> Target {
         kinds: vec![
             Kind::new("global native", &[Tag::Native])
                 .with(EMU, "\"settings.xml\".content", &["fullscreen = true"])
-                .owns(config, &["*"]),
+                .owns(config, &["/content[0]/fullscreen[0]"]),
             Kind::new("unset", &[Tag::Unset])
                 .with(
                     EMU,
                     "\"settings.xml\".content",
                     &["vk_warning = { unset = true }"],
                 )
-                .owns(config, &["*"]),
+                .owns(config, &["/content[0]/vk_warning[0]*"]),
             Kind::new("display", &[Tag::Display])
                 .with(
                     MAIN,
@@ -41,13 +41,19 @@ pub fn target() -> Target {
                     "profile.default.cemu.\"settings.xml\".content",
                     &["logflag = 1"],
                 )
-                .owns(config, &["*"]),
+                .owns(
+                    config,
+                    &[
+                        "/content[0]/logflag[0]",
+                        "/content[0]/GraphicPack[0]/Entry[0]/Preset[*",
+                    ],
+                ),
             Kind::new("place", &[Tag::Place])
                 .with(EMU, "", &["place = [\"Fresh\"]"])
                 .owns(".local/share/Cemu/graphicPacks/Fresh/*", &["*"]),
             Kind::new("enable", &[Tag::Enable])
                 .with(EMU, "", &["enable = [\"Alpha\", \"Beta\"]"])
-                .owns(config, &["*"]),
+                .owns(config, &["/content[0]/GraphicPack[0]/Entry[1]/@disabled"]),
             Kind::new("layout", &[Tag::Layout])
                 .with(MAIN, "layout.wiiu", &[])
                 .owns(".config/Cemu/controllerProfiles/*", &["*"]),
@@ -74,18 +80,18 @@ pub fn target() -> Target {
                     "game.00050000101c9500.\"gameProfile.ini\".Controller",
                     &["controller1 = \"mine\""],
                 )
-                .owns(game, &["*"]),
+                .owns(game, &["CPU/*", "Controller/*"]),
         ],
-        probes: vec![
-            probe(
+        expected: vec![
+            expected(
                 &["global native"],
                 config,
                 "/content[0]/fullscreen[0]",
                 "true",
             ),
             gone(&["unset"], config, "/content[0]/vk_warning[0]"),
-            probe(&["display"], config, "/content[0]/logflag[0]", "1"),
-            probe(
+            expected(&["display"], config, "/content[0]/logflag[0]", "1"),
+            expected(
                 &["place"],
                 ".local/share/Cemu/graphicPacks/Fresh/rules.txt",
                 "text",
@@ -93,7 +99,7 @@ pub fn target() -> Target {
             ),
             // Beta is the second entry, which was off; the display profile chooses Alpha's
             // resolution once the intent turns Alpha on.
-            probe(
+            expected(
                 &["enable"],
                 config,
                 "/content[0]/GraphicPack[0]/Entry[1]/@filename",
@@ -104,41 +110,41 @@ pub fn target() -> Target {
                 config,
                 "/content[0]/GraphicPack[0]/Entry[1]/@disabled",
             ),
-            probe(
+            expected(
                 &["enable", "display"],
                 config,
                 "/content[0]/GraphicPack[0]/Entry[0]/Preset[0]/preset[0]",
                 "1920x1080 (Full HD)",
             ),
             // Nintendo positions: the GamePad's A is the east button, 1.
-            probe(
+            expected(
                 &["layout"],
                 pad0,
                 "/emulated_controller[0]/controller[0]/mappings[0]/entry[0]/button[0]",
                 "1",
             ),
-            probe(
+            expected(
                 &["layout"],
                 pad1,
                 "/emulated_controller[0]/type[0]",
                 "Wii U Pro Controller",
             )
             .with_pads(2),
-            probe(
+            expected(
                 &["game layout"],
                 game,
                 "Controller/controller1",
                 "emukeep-wiiu-00050000101c9500",
             ),
-            probe(
+            expected(
                 &["game layout"],
                 profile,
                 "/emulated_controller[0]/controller[0]/mappings[0]/entry[0]/button[0]",
                 "0",
             ),
-            probe(&["game native"], game, "CPU/threadQuantum", "45000"),
+            expected(&["game native"], game, "CPU/threadQuantum", "45000"),
             // A game's own native entry wins over its layout.
-            probe(&["game native"], game, "Controller/controller1", "mine"),
+            expected(&["game native"], game, "Controller/controller1", "mine"),
         ],
         refusals: vec![
             Refusal::new(

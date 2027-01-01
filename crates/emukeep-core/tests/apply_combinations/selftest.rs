@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::check::{Case, Run};
+use crate::check::{Case, Run, workers};
 use crate::judge::{self, Step};
 use crate::known::{Known, verdict};
 use crate::model::{Tag, Target};
@@ -173,7 +173,7 @@ fn an_entry_that_matches_no_case_fails() {
 fn a_change_no_kind_owns_and_a_wrong_value_are_found() {
     let mut table = table("primehack");
     table.kinds[0].owns.clear();
-    table.probes[0].want = Some(vec!["not this".to_owned()]);
+    table.expected[0].want = Some(vec!["not this".to_owned()]);
     let problems: Vec<String> = crate::check::run(&table)
         .cases
         .into_values()
@@ -214,4 +214,61 @@ fn a_lost_comment_and_a_stray_file_show_in_a_difference() {
             ("new.ini".to_owned(), String::new()),
         ]
     );
+}
+
+#[test]
+fn a_kind_that_owns_a_whole_file_may_not_change_how_its_lines_end() {
+    let mut table = table("primehack");
+    let file = "folder/a.ini";
+    table.kinds[0].owns = vec![(file.to_owned(), "*".to_owned())];
+    table.expected.clear();
+    let judged = |before: &str, after: &str| {
+        let [before, after] = [before, after].map(|text| state::read(&snapshot(&[(file, text)])));
+        let added = state::diff(&before, &after);
+        let increments = judge::Increments::from([((0, 1), Some(added))]);
+        let mut problems = Vec::new();
+        judge::judge_fresh(&table, (1, 1), &before, &after, &increments, &mut problems);
+        problems
+    };
+
+    assert!(judged("k = 1\r\n", "k = 2\r\n").is_empty());
+    for after in ["k = 1\n", "k = 1\r\nl = 1\n", "\u{feff}k = 1\r\n"] {
+        let problems = judged("k = 1\r\n", after);
+        assert!(
+            problems.iter().any(|found| found.contains("the line ends")),
+            "{after:?}: {problems:?}"
+        );
+    }
+}
+
+#[test]
+fn a_line_missing_from_a_list_is_found() {
+    let wanted = targets::listed(&[], "a.ini", "S/#", "$Fly");
+    let lines = |lines: &[&str]| lines.iter().map(ToString::to_string).collect::<Vec<_>>();
+
+    assert!(wanted.holds(Some(&lines(&["$Run", "$Fly"]))));
+    assert!(!wanted.holds(Some(&lines(&["$Run"]))));
+    assert!(!wanted.holds(None));
+}
+
+#[test]
+fn a_restored_home_has_none_of_the_folders_an_apply_made() {
+    let home = tempfile::tempdir().expect("temp dir");
+    targets::put(home.path(), "kept/a.txt", "a");
+    let before = state::snapshot(home.path(), &Snapshot::new());
+    targets::put(home.path(), "kept/new/deep/b.txt", "b");
+    let after = state::snapshot(home.path(), &before);
+
+    state::restore(home.path(), &after, &before);
+
+    assert!(!home.path().join("kept/new").exists());
+    assert!(home.path().join("kept/a.txt").exists());
+}
+
+#[test]
+fn the_workers_are_as_many_as_the_tests_may_use() {
+    assert_eq!(workers(Some("2"), 16), 2);
+    for unusable in [None, Some("0"), Some("-1"), Some("many"), Some("")] {
+        assert_eq!(workers(unusable, 16), 16, "{unusable:?}");
+    }
 }

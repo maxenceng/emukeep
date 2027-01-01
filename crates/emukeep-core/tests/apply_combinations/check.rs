@@ -1,9 +1,10 @@
 //! Running a target's combinations and single steps, and judging each apply. What is expected of
 //! a combination is composed from what each of its kinds writes alone, in the order the table lists
-//! them, and the probes say which value wins where two kinds meet.
+//! them, and the expected values say which value wins where two kinds meet.
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, PoisonError};
 use std::thread;
 
 use crate::judge::{Increments, Step, judge_fresh, judge_step};
@@ -105,6 +106,15 @@ fn increments(target: &Target, fresh: &BTreeMap<Key, Fresh>) -> Increments {
         .collect()
 }
 
+/// How many workers to start: what `RUST_TEST_THREADS` asks for, as libtest does, and the
+/// available parallelism when it is unset or no positive number.
+pub fn workers(limit: Option<&str>, available: usize) -> usize {
+    limit
+        .and_then(|limit| limit.parse().ok())
+        .filter(|limit| *limit > 0)
+        .unwrap_or(available)
+}
+
 pub fn run(target: &Target) -> Run {
     let combinations = target.combinations();
     let keys: Vec<Key> = [1, 2]
@@ -117,7 +127,13 @@ pub fn run(target: &Target) -> Run {
                 .map(move |set| (set, pads))
         })
         .collect();
-    let workers = thread::available_parallelism().map_or(1, usize::from);
+    // libtest runs the targets beside each other, and each would start workers of its own: one
+    // target at a time has them all. A target that panicked leaves nothing half done for the next.
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+    let limit = std::env::var("RUST_TEST_THREADS").ok();
+    let available = thread::available_parallelism().map_or(1, usize::from);
+    let workers = workers(limit.as_deref(), available);
     let mut worlds: Vec<World<'_>> = (0..workers.min(keys.len()))
         .map(|_| World::new(target))
         .collect();

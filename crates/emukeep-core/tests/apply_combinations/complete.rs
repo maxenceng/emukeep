@@ -4,7 +4,7 @@
 //! name that is not there and reading why it was refused.
 //!
 //! Nothing can say which of a target's keys are plug keys, which an adapter leaves out of what its
-//! layout writes, so no target is asked for a plug-key case. Nothing says a key can be unset
+//! layout writes, so the targets that have some are listed here. Nothing says a key can be unset
 //! either: a target that takes native entries needs an `unset` kind, or a refusal of one. Nor can
 //! an adapter be asked which of its keys a combination would make two kinds share.
 
@@ -18,6 +18,9 @@ use emukeep_core::intent::{
 use crate::model::{Tag, Target};
 use crate::targets::line;
 use crate::world::{Ended, World};
+
+/// The targets with a plug key, as the glossary lists them.
+const PLUG_KEYS: [&str; 3] = ["dolphin", "pcsx2", "duckstation"];
 
 const README: &str = include_str!("../../../../README.md");
 
@@ -135,6 +138,9 @@ fn supported(table: &Target) -> BTreeSet<Tag> {
         if per_game.is_some() {
             found.insert(Tag::GameLayout);
         }
+    }
+    if PLUG_KEYS.contains(&name) {
+        found.insert(Tag::PlugKey);
     }
     if adapter.renders_hotkeys() {
         found.insert(Tag::Hotkeys);

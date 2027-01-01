@@ -19,8 +19,7 @@ pub enum Tag {
     Enable,
     GamePlace,
     GameEnable,
-    /// A native entry on a plug key, which wins over a layout. No adapter reports its plug keys,
-    /// so nothing requires this of a target.
+    /// A native entry on a plug key, which wins over a layout.
     PlugKey,
 }
 
@@ -34,10 +33,10 @@ pub struct Line {
 }
 
 /// A value that must be in a file after an apply of a combination that has all of `when`. Of the
-/// probes that hold for one key, the last listed says what it is: an override is written after
+/// expectations that hold for one key, the last listed says what it is: an override is written after
 /// what it overrides.
 #[derive(Debug, Clone)]
-pub struct Probe {
+pub struct Expected {
     pub when: Vec<&'static str>,
     /// The number of pads it holds for; 0 for any.
     pub pads: usize,
@@ -45,6 +44,19 @@ pub struct Probe {
     pub key: String,
     /// The value or values of the key; `None` for a key that must not be there.
     pub want: Option<Vec<String>>,
+    /// Whether `want` is among the values of the key, which has others: a line of a list.
+    pub among: bool,
+}
+
+impl Expected {
+    pub fn holds(&self, found: Option<&Vec<String>>) -> bool {
+        match (&self.want, found) {
+            (Some(want), Some(found)) if self.among => {
+                want.iter().all(|value| found.contains(value))
+            }
+            (want, found) => want.as_ref() == found,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -83,7 +95,7 @@ pub struct Target {
     /// The files of the intent's `files/`.
     pub files: Vec<(&'static str, &'static str)>,
     pub kinds: Vec<Kind>,
-    pub probes: Vec<Probe>,
+    pub expected: Vec<Expected>,
     pub refusals: Vec<Refusal>,
     /// Values a layout leaves alone once a key holds them, as `file`, key and value: what an
     /// entry taken out of the intent leaves there stays.
@@ -154,14 +166,14 @@ impl Target {
         })
     }
 
-    /// The probes that hold for `set`, one for each key, the last listed winning.
-    pub fn probes_of(&self, set: Set, pads: usize) -> Vec<&Probe> {
-        let mut found: Vec<&Probe> = Vec::new();
-        for probe in &self.probes {
-            let holds = probe.pads == 0 || probe.pads == pads;
-            if holds && probe.when.iter().all(|name| self.has(set, name)) {
-                found.retain(|old| (&old.file, &old.key) != (&probe.file, &probe.key));
-                found.push(probe);
+    /// The expectations that hold for `set`, one for each key, the last listed winning.
+    pub fn expected_of(&self, set: Set, pads: usize) -> Vec<&Expected> {
+        let mut found: Vec<&Expected> = Vec::new();
+        for wanted in &self.expected {
+            let holds = wanted.pads == 0 || wanted.pads == pads;
+            if holds && wanted.when.iter().all(|name| self.has(set, name)) {
+                found.retain(|old| (&old.file, &old.key) != (&wanted.file, &wanted.key));
+                found.push(wanted);
             }
         }
         found

@@ -1,5 +1,5 @@
 //! What is wrong with an apply's files: a combination on the untouched home, judged against the
-//! probes and against what its kinds write one at a time, and a step from one combination to
+//! expected values and against what its kinds write one at a time, and a step from one combination to
 //! another.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -16,7 +16,10 @@ fn owned(target: &Target, set: Set, at: &At) -> bool {
         target.kinds[target.index(name)]
             .owns
             .iter()
-            .any(|(file, key)| matches(file, &at.0) && (at.1.is_empty() || matches(key, &at.1)))
+            .any(|(file, key)| {
+                matches(file, &at.0)
+                    && (at.1.is_empty() || at.1 == state::ENDS || matches(key, &at.1))
+            })
     })
 }
 
@@ -46,18 +49,22 @@ pub fn judge_fresh(
     increments: &Increments,
     problems: &mut Vec<String>,
 ) {
-    let probes = target.probes_of(set, pads);
-    for probe in &probes {
-        let found = state::value(doc, &(probe.file.clone(), probe.key.clone()));
-        if found != probe.want.as_ref() {
+    let expected = target.expected_of(set, pads);
+    for wanted in &expected {
+        let found = state::value(doc, &(wanted.file.clone(), wanted.key.clone()));
+        if !wanted.holds(found) {
             problems.push(format!(
                 "{} {} is {found:?}, not {:?}",
-                probe.file, probe.key, probe.want
+                wanted.file, wanted.key, wanted.want
             ));
         }
     }
     let changed = state::diff(before, doc);
     for (at, value) in &changed {
+        // No kind may change how a file that has lines ends them.
+        if at.1 == state::ENDS && state::value(before, at).is_some() && value.is_some() {
+            problems.push(format!("the line ends of {} became {value:?}", at.0));
+        }
         if !owned(target, set, at) {
             problems.push(format!(
                 "a stray change to {} {}: {:?} became {value:?}",
@@ -79,9 +86,10 @@ pub fn judge_fresh(
         };
         composed.extend(added.iter().map(|(at, value)| (at, value.as_ref())));
     }
-    let decided: BTreeSet<At> = probes
+    let decided: BTreeSet<At> = expected
         .iter()
-        .map(|probe| (probe.file.clone(), probe.key.clone()))
+        .filter(|wanted| !wanted.among)
+        .map(|wanted| (wanted.file.clone(), wanted.key.clone()))
         .collect();
     let keys: BTreeSet<&At> = changed.keys().chain(composed.keys().copied()).collect();
     for at in keys {
@@ -116,7 +124,7 @@ pub struct Step<'a> {
 
 /// After a step: what `to` writes on the untouched home is in the files, and every other key is as
 /// it was, so a setting taken out keeps its value. A key that the untouched home's value is wanted
-/// of may hold that value again only when a kind that stays is probed to write it there.
+/// of may hold that value again only when a kind that stays is expected to write it there.
 pub fn judge_step(target: &Target, step: &Step<'_>, problems: &mut Vec<String>) {
     let added = step.from & !step.to == 0;
     if added && step.after == step.wanted {
@@ -137,9 +145,9 @@ pub fn judge_step(target: &Target, step: &Step<'_>, problems: &mut Vec<String>) 
         .chain(state::diff(&wanted, &after).into_keys())
         .collect();
     let rewritten: BTreeSet<At> = target
-        .probes_of(step.to, step.pads)
+        .expected_of(step.to, step.pads)
         .into_iter()
-        .map(|probe| (probe.file.clone(), probe.key.clone()))
+        .map(|wanted| (wanted.file.clone(), wanted.key.clone()))
         .collect();
     for at in &keys {
         let found = state::value(&after, at);

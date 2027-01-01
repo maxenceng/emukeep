@@ -1,4 +1,4 @@
-use super::{Kind, Refusal, Tag, Target, dualshock, line, no_setup, probe};
+use super::{Kind, Refusal, Tag, Target, dualshock, expected, line, no_setup};
 
 const EMU: &str = "emulators/ryubing.toml";
 const MAIN: &str = "emukeep.toml";
@@ -60,7 +60,10 @@ pub fn target() -> Target {
                     "layout.switch.game.01007300020fa000",
                     &["a = \"south\""],
                 )
-                .owns(game, &["*"])
+                .owns(
+                    game,
+                    &["/input_config*", "/use_input_global_config", "/docked_mode"],
+                )
                 .owns(".config/Ryujinx/profiles/controller/*", &["*"]),
             Kind::new("game native", &[Tag::GameNative])
                 .with(
@@ -68,59 +71,59 @@ pub fn target() -> Target {
                     "game.01007300020fa000.\"Config.json\"",
                     &["audio_volume = 0.25", "use_input_global_config = true"],
                 )
-                .owns(game, &["*"]),
+                .owns(game, &["/audio_volume", "/use_input_global_config"]),
         ],
-        probes: vec![
-            probe(&["global native"], config, "/audio_volume", "0.5"),
-            probe(&["display"], config, "/res_scale", "2"),
-            probe(&["display"], config, "/docked_mode", "false"),
-            probe(&["display"], config, "/anti_aliasing", "\"Fxaa\""),
-            probe(
+        expected: vec![
+            expected(&["global native"], config, "/audio_volume", "0.5"),
+            expected(&["display"], config, "/res_scale", "2"),
+            expected(&["display"], config, "/docked_mode", "false"),
+            expected(&["display"], config, "/anti_aliasing", "\"Fxaa\""),
+            expected(
                 &["place"],
                 &format!("{mods}/Fresh/exefs/main.pchtxt"),
                 "text",
                 "a patch\n",
             ),
             // The cheats a game's `enable` names are the ones that are on.
-            probe(
+            expected(
                 &["enable"],
                 &format!("{mods}/cheats/enabled.txt"),
                 "text",
                 "0123456789ABCDEF-<Infinite HP Cheat>\n",
             ),
-            probe(
+            expected(
                 &["layout"],
                 config,
                 "/input_config/0/id",
                 "\"0-00000003-054c-0000-cc09-000000006800\"",
             ),
-            probe(
+            expected(
                 &["layout"],
                 config,
                 "/input_config/1/id",
                 "\"1-00000003-054c-0000-cc09-000000006800\"",
             )
             .with_pads(2),
-            probe(&["game layout"], game, "/use_input_global_config", "false"),
+            expected(&["game layout"], game, "/use_input_global_config", "false"),
             // Nintendo positions, by SDL's labels: a game's `a = "south"` is the pad's A.
-            probe(
+            expected(
                 &["game layout"],
                 game,
                 "/input_config/0/right_joycon/button_a",
                 "\"A\"",
             ),
-            probe(&["game native"], game, "/audio_volume", "0.25"),
+            expected(&["game native"], game, "/audio_volume", "0.25"),
             // A game's own file takes the profile's values beside its own entries.
-            probe(
+            expected(
                 &["display", "game native"],
                 game,
                 "/anti_aliasing",
                 "\"Fxaa\"",
             ),
-            probe(&["display", "game native"], game, "/docked_mode", "false"),
-            probe(&["display", "game native"], game, "/res_scale", "2"),
+            expected(&["display", "game native"], game, "/docked_mode", "false"),
+            expected(&["display", "game native"], game, "/res_scale", "2"),
             // A game's own native entry wins over its layout.
-            probe(&["game native"], game, "/use_input_global_config", "true"),
+            expected(&["game native"], game, "/use_input_global_config", "true"),
         ],
         refusals: vec![
             Refusal::new(

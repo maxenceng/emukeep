@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{Kind, Refusal, Tag, Target, dualshock, gone, line, probe, put};
+use super::{Kind, Refusal, Tag, Target, dualshock, expected, gone, line, put};
 
 const EMU: &str = "emulators/rpcs3.toml";
 const MAIN: &str = "emukeep.toml";
@@ -63,23 +63,23 @@ pub fn target() -> Target {
                 .with(EMU, "game.BLES00335", &["enable = [\"60 FPS\"]"])
                 .owns(".config/rpcs3/patch_config.yml", &["*"]),
         ],
-        probes: vec![
-            probe(&["global native"], config, "Core/PPU Threads", "4"),
+        expected: vec![
+            expected(&["global native"], config, "Core/PPU Threads", "4"),
             gone(&["unset"], config, "Core/PPU Debug"),
-            probe(&["display"], config, "Video/Resolution Scale", "150"),
-            probe(
+            expected(&["display"], config, "Video/Resolution Scale", "150"),
+            expected(
                 &["place"],
                 ".config/rpcs3/patches/NPUA80706_patch.yml",
                 "Version",
                 "1.2",
             ),
-            probe(
+            expected(
                 &["game place"],
                 ".config/rpcs3/patches/BLES00335_patch.yml",
                 "Version",
                 "1.2",
             ),
-            probe(
+            expected(
                 &["enable"],
                 ".config/rpcs3/patch_config.yml",
                 "PPU-499ef508be74e55261bf810e07271147e424cfd0/60 FPS/Fallout 3/BLES00335/01.61/Enabled",

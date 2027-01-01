@@ -1,6 +1,6 @@
 //! PPSSPP and PrimeHack, which are generic targets: their files are declared in the intent.
 
-use super::{Kind, Refusal, Tag, Target, dualshock, gone, line, no_setup, probe};
+use super::{Kind, Refusal, Tag, Target, dualshock, expected, gone, line, no_setup};
 
 const MAIN: &str = "emukeep.toml";
 
@@ -52,11 +52,11 @@ fn generic(
                 .with(file, "", &["place = [\"codes.ini\"]"])
                 .owns(&format!("{folder}/content/*"), &["*"]),
         ],
-        probes: vec![
-            probe(&["global native"], relative, native.2, values.0),
+        expected: vec![
+            expected(&["global native"], relative, native.2, values.0),
             gone(&["unset"], relative, unset.2),
-            probe(&["display"], relative, display.2, values.1),
-            probe(
+            expected(&["display"], relative, display.2, values.1),
+            expected(
                 &["place"],
                 &format!("{folder}/content/codes.ini"),
                 "/#",

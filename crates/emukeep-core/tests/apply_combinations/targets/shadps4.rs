@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{Kind, Refusal, Tag, Target, dualshock, gone, line, probe, put};
+use super::{Kind, Refusal, Tag, Target, dualshock, expected, gone, line, put};
 
 const EMU: &str = "emulators/shadps4.toml";
 const MAIN: &str = "emukeep.toml";
@@ -72,35 +72,35 @@ pub fn target() -> Target {
                 .with(EMU, "game.CUSA00207", &["enable = [\"50% Text scale\"]"])
                 .owns(&format!("{patches}/shadPS4/*"), &["*"]),
         ],
-        probes: vec![
-            probe(&["global native"], config, "/GPU/full_screen", "false"),
+        expected: vec![
+            expected(&["global native"], config, "/GPU/full_screen", "false"),
             gone(&["unset"], config, "/GPU/hdr_allowed"),
-            probe(&["display"], config, "/GPU/internal_screen_height", "1080"),
-            probe(
+            expected(&["display"], config, "/GPU/internal_screen_height", "1080"),
+            expected(
                 &["place"],
                 &format!("{patches}/Mine/files.json"),
                 "/Mine.xml/0",
                 "\"CUSA99999\"",
             ),
-            probe(
+            expected(
                 &["game place"],
                 &format!("{patches}/Game/files.json"),
                 "/Game.xml/0",
                 "\"CUSA00207\"",
             ),
-            probe(
+            expected(
                 &["enable"],
                 &format!("{patches}/shadPS4/Bloodborne.xml"),
                 "/Patch[0]/Metadata[2]/@Name",
                 "50% Text scale",
             ),
-            probe(
+            expected(
                 &["enable"],
                 &format!("{patches}/shadPS4/Bloodborne.xml"),
                 "/Patch[0]/Metadata[2]/@isEnabled",
                 "true",
             ),
-            probe(
+            expected(
                 &["enable"],
                 &format!("{patches}/shadPS4/Bloodborne.xml"),
                 "/Patch[0]/Metadata[0]/@isEnabled",
