@@ -43,7 +43,8 @@ issue under map #1. What is left is in [docs/roadmap.md](docs/roadmap.md).
 - `make check-real-test`: by hand, the same check passing and failing on stand-ins
 - `make try ARGS="apply --dry-run"`: run any command on a throwaway home, away from the real one
   (`FRESH=1` for a new home); [docs/user-actions.md](docs/user-actions.md) lists what to try
-- `make verify`: toolchain pins, lint, build and test; needs only the pinned Rust
+- `make check-comments`: fail on a comment in any file but the test fixtures
+- `make verify`: toolchain pins, comments, lint, build and test; needs the pinned Rust and `python3`
 - `make ci`: `verify`, then `release` and `smoke`: exactly what CI runs
 
 ## Decided design
@@ -93,6 +94,8 @@ Settled. Act on these rather than asking.
   unfinished piece goes on its ticket. Lint policy lives in `Cargo.toml` and `clippy.toml`; what a
   lint cannot see (file length, files outside the build, `mockall`) is in the testkit's
   `tests/source_files.rs`.
+- No comment in code or config, documentation comments included. A reason goes in a name, a test, an
+  ADR (a decision), `docs/research/` (a fact about an emulator or a tool) or the ticket.
 
 ## Where to look
 

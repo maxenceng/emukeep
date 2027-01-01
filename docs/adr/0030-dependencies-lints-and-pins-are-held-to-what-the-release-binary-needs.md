@@ -60,6 +60,13 @@ files.
   included), and a crate that depends on `mockall`. It reads only the sources and `Cargo.lock`, so
   it can be copied into another project.
 
+- **Code and config carry no comment** (`make check-comments`, part of `make verify`). Nothing keeps a
+  comment in step with the code, and several here had gone stale. `scripts/check-comments.py` is an unchanged
+  copy of the `ddd-workflow` plugin's script, not a Rust rewrite, so that there is one version to keep; this is
+  why `make verify` needs `python3`. `scripts/check-no-comments.sh` gives it every file git knows or would add,
+  not only the files changed since `main`, so CI needs no git history. Only `tests/fixtures/` is left out, as its
+  files are copies of emulator files compared byte for byte.
+
 ### Pins
 
 - **`rust-toolchain.toml` and `rust-version` name the same exact version,** and `make check-pins`

@@ -8,7 +8,7 @@ GLIBC_FLOOR := 2.31
 BULLSEYE_IMAGE := debian:bullseye@sha256:6f519a81440354a85eb592c5f32109ab80605f6b892455983a6f618bf87fabe9
 RELEASE_BIN := target/$(RELEASE_TARGET)/release/emukeep
 
-.PHONY: help docs docs-serve build test fmt lint check-pins release smoke check-real check-real-test try verify ci
+.PHONY: help docs docs-serve build test fmt lint check-pins check-comments release smoke check-real check-real-test try verify ci
 
 help: ## List the targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -38,6 +38,9 @@ lint: ## Fail on a format diff or a clippy warning
 check-pins: ## Fail when rust-toolchain.toml and Cargo.toml rust-version differ
 	scripts/check-toolchain-pin.sh
 
+check-comments: ## Fail on a comment in any file but the test fixtures (needs python3)
+	scripts/check-no-comments.sh
+
 release: ## Build the release binary with cargo-zigbuild against glibc 2.31 (needs zig and cargo-zigbuild)
 	cargo zigbuild --release --locked -p emukeep --target $(RELEASE_TARGET).$(GLIBC_FLOOR)
 
@@ -56,6 +59,6 @@ try: ## Run emukeep on a throwaway home, away from yours (ARGS="apply --dry-run"
 	@cargo build -q -p emukeep --locked
 	@scripts/try-emukeep.sh $(if $(FRESH),--fresh) $(ARGS)
 
-verify: check-pins lint build test ## Pins, lint, build and test: what every change must pass
+verify: check-pins check-comments lint build test ## Pins, comments, lint, build and test: what every change must pass
 
 ci: verify release smoke ## verify, then the glibc 2.31 build and its bullseye run: what CI runs
