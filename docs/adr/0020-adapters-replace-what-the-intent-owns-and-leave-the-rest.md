@@ -43,6 +43,16 @@ through a link or guessing at a line looks harmless and loses something.
   gun or a mouse in the emulator keeps the pad's old lines, which the new controller does not read.
   For a controller type whose keys emukeep does not know, every key counts. An absent player who
   cannot be judged gets a warning and does not stop the others.
+- **The file a placement replaces is only compared with the new one,** so one that is not UTF-8 is still
+  replaced and not refused (`adapters/content/place.rs` `stage_text_in`).
+- **The cache of what an install ships is used even after a panic left its lock poisoned,** as each entry is
+  added only once it has been read whole (`adapters/content/shipped.rs` `cached`).
+- **A Dolphin player who cannot be plugged in gets a warning, and the bindings are still written,** as they
+  are of use without it: the person can plug the player in in Dolphin (`adapters/dolphin/layout.rs`).
+- **When the file that says whether a player is plugged in cannot be read, its bindings are judged as
+  plugged in** (`adapters/dolphin/bindings.rs`).
+- **When the PCSX2 or DuckStation config cannot be read, no input profile is listed,** as where they are is
+  not known (`installs.rs` of both).
 
 ## Consequences
 

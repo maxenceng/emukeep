@@ -36,6 +36,13 @@ combination of settings (#186), which also has to say what it cannot check.
 - **A `toml` block of `docs/intent.md`, `docs/emudeck.md` or `docs/update.md` whose first line is
   `# emukeep.toml` or `# emulators/<name>.toml` is loaded by `tests/docs_intents.rs`.** The blocks under one
   `##` heading are one intent dir. A block without that first line is not checked.
+- **The docs test asks an install in a fixture home which files its emulator has,** as loading an intent
+  takes any file name (`tests/docs_intents.rs`).
+- **What no adapter reports is kept by hand in the README's tables:** which system `import` hands to which
+  emulator (only that every system has one is checked), the version an emulator was run on, the range of
+  versions its settings were read for (only whether there is one is checked), what a frontend's files are
+  used for, and the sentences around the tables. The registry lists no names, so a new adapter is added to
+  `EMULATORS` or `FRONTENDS` in `tests/docs_support_table.rs`.
 
 ### The combination tests (`crates/emukeep-core/tests/apply_combinations`)
 
@@ -62,6 +69,30 @@ combination of settings (#186), which also has to say what it cannot check.
   the targets side by side and each would start workers of its own.
 - **A known failure is listed in `known.rs`, as narrow as the defect is known to be.** An unlisted
   failure fails the test, and so does a listed case that passes.
+
+### What some fixtures and counts stand for
+
+- **An interruption test counts how often the code asks whether to stop.** The PS3 and PS4 importers ask
+  once before each thing they import, the PS4 one also after a move, and a copy asks before each piece.
+  `merge-discs` asks once for the system, once before each set and once before each step
+  (`tests/import_ps3_interrupt.rs`, `import_ps4_interrupt.rs`, `import_safety.rs`).
+- **`a_move_across_drives_is_copied_back` crosses drives only where `/tmp` is a tmpfs,** as on most
+  desktops. Elsewhere it passes on one drive. Its two folders are the system's temporary one and one beside
+  the build (`import/undo.rs`).
+- **A 241 character game name makes a save fail:** the file can have that name, and the longer name of the
+  sibling file a save goes through cannot (`tests/apply_retroarch_content.rs`).
+- **A file where a folder belongs stands for a folder that cannot be listed,** as it fails for any user who
+  runs the test (`tests/apply_ryubing_content.rs`).
+- **`Jet Set.opt` is the file made unsavable because it is the last of the games' files to be saved,** so
+  the others were already written (`tests/apply_retroarch_games.rs`).
+- **Each format needs a fixture from every source that can have one** (`tests/codec_fixtures.rs`). JSON is
+  required from EmuDeck only: the author's machine has no Ryubing config. A shell file is not required from
+  EmuDeck, whose own settings are written by its app and not shipped. A game's Qt-INI file is not required
+  at all, as the `QtIni` fixtures cover it.
+- **`detect` counts as the display's detection only as a path,** as the word alone is common: the adapters
+  detect installs (`tests/context_dependencies.rs`).
+- **Equal file contents share one allocation in the combination tests,** as a run reads the same few files
+  many thousands of times (`tests/apply_combinations/state.rs`).
 
 ## Consequences
 

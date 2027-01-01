@@ -37,6 +37,11 @@ or `.rmp`, not a stack; Ryubing loads a game's `Config.json` whole.
   leaves the target unchanged. There is no undo command.
 - **The `apply` context takes a `Backups` port**, which the CLI implements over `update`'s store, as
   contexts do not read each other.
+- **A `retroarch.cfg` that is not there does not stop `prune`.** It stands for RetroArch's defaults, whose
+  folders still hold what RetroArch wrote. One that cannot be read refuses the target
+  (`adapters/retroarch/prune.rs`).
+- **A shipped Dolphin game file is read even when it is not text,** as such a file names nothing a key could
+  be read from (`adapters/dolphin/prune.rs`).
 
 ## Consequences
 

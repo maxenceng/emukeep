@@ -28,6 +28,8 @@ each thing twice. Paths are relative to `crates/emukeep-core/src`. Saved from th
   (`doctor/update.rs` `RUNTIME_ROOM`).
 - **`ImportTools::rpcs3_version` has no default.** A test double that forgot it would start the
   real program (`doctor/import.rs`).
+- **A first run that writes an install's main config is taken to write the rest of its files,** so none of
+  them is reported as missing (`doctor/first_run.rs` `makes`).
 
 ## Consequences
 

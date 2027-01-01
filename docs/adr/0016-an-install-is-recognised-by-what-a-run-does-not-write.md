@@ -57,6 +57,13 @@ would run it against the user's config.
   `FLATPAK_SYSTEM_DIR` moves the system one.
 - **A libSDL3 inside an AppImage is not looked for** (`adapters/sdl.rs`). It cannot be loaded from
   the squashfs without unpacking it, and an unpacked copy has a new path each time.
+- **A native build's metainfo is looked for beside the `bin` folder of the path that was found,** without
+  following a link, as that is where a package puts it, wherever the link leads (Azahar, Eden and
+  DuckStation, `installs.rs`).
+- **No SDL copy is named for a native install,** as its libraries are the system's (`adapters/dolphin`,
+  `duckstation` and `eden`, `installs.rs`).
+- **An environment variable whose name is not UTF-8 is left out,** as no adapter reads one
+  (`adapters/host.rs`).
 
 ## Consequences
 

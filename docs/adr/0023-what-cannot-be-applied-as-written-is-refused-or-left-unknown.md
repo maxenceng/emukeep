@@ -33,6 +33,12 @@ for a display it did not detect, would be written as if the user had asked for i
   inputs are unknown.
 - **Absent players are listed for every system at once** (`LayoutPlan::absent`). An adapter reads
   them through `adapters/player_slot`, which returns none for a system with no layout.
+- **A layout's game id is refused only when no emulator that renders the system would take it.** Two
+  emulators can render one system, and the id may be in the other's form: the one that does not take it
+  leaves that game alone (`adapters/registry.rs` `layout_game_id_problem`, `game_id_problem`).
+- **Every display profile owns Eden's docked flag, even one that leaves it unset.** Unset, the flag follows
+  the device and the Switch layouts follow it, so a native entry beside it would let the file and the
+  controller type disagree.
 
 ## Consequences
 

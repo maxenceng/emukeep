@@ -149,6 +149,8 @@ without them is written as 0.2.2-rc0.
 - Compressed games (`.nsz`, `.xcz`): read from source only, not run. Master 58968bd12 (after v0.2.1) reads
   block-compressed NCZ in its content provider and file system code; v0.2.1 and earlier do not. A solid
   NCZ is not read, which the importer tells from the file. No tag past v0.2.1 on 2026-12-24.
+- The Steam bypass of the console applet modes changes the SDL hints as well. Someone who turns it on is
+  listed with the default hints, as emukeep does not read that setting.
 
 ## EmuDeck (`emudeck.toml`)
 

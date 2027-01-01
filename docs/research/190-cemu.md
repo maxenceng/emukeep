@@ -37,6 +37,8 @@ A fact here was not checked again against upstream unless it says so. Paths are 
 - Cemu's default axis deadzone is 0.25.
 - `<uuid>` is `<index>_<SDL_GUIDToString>`, CRC included, the index counting connected pads of that GUID. Cemu compares the text. `<display_name>` is the pad's own name bytes, which need not be UTF-8.
 - Cemu 2.6 gives a game a controller for every loaded profile that has a `<type>`, whether the pad is there or not (`adapters/cemu/unplug.rs`).
+- The DSU block emukeep writes for motion (slot 0 at 127.0.0.1:26760) has the form of EmuDeck's own gyro
+  profile, a `DSUController` beside the SDL controller (`adapters/cemu/layout.rs`).
 
 ## Graphic packs in `settings.xml` (`adapters/cemu/packs/settings.rs`)
 

@@ -41,6 +41,12 @@ Flatpak starts a sandbox, which is too slow for every launch.
 - **The cache and the sandbox's answer are JSON written and read by hand** (`json.rs`,
   `json_read.rs`), as a serialiser would be a larger dependency than these small flat values.
   `json_read` refuses fractions and exponents, which emukeep never writes.
+- **A pad that names no vendor is in no group of the roster, and is a player of its own all the same**
+  (`controllers/layouts/order.rs` `order`).
+- **In Ryubing, `Player1` is slot 0 and the handheld is the first player's.** `Auto` and `Unknown` name no
+  slot, so a stale id there is not pointed at a pad (`adapters/ryubing/bindings.rs` `slot_of`).
+- **While `launch` watches for the pads' buttons, a device that cannot be opened is tried again next time,**
+  as it may not be the user's or may be gone (`launch/evdev.rs`).
 
 ## Consequences
 

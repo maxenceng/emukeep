@@ -54,6 +54,11 @@ comments (#190).
 - **A file system's times are given a second of slack.** They are only kept to within a second or
   two, so RPCS3 is taken to have written a file dated up to one second before it started
   (`import/ps3/package.rs` `written_since`).
+- **A game path of Cemu that is not there holds nothing, and is no error,** as Cemu reads nothing from it
+  either (`import/wiiu/installed.rs` `holding`).
+- **The files holding an id are named after their system** (`.ps3`, `.ps4`, `.wiiu`). Those are the only
+  systems that write one, and a system whose file extension differs from its name would need a field of its
+  own (`import/library.rs` `Library`).
 
 ## Consequences
 

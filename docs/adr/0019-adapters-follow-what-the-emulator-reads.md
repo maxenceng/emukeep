@@ -51,6 +51,11 @@ on [RetroArch](../research/190-retroarch.md), [Cemu](../research/190-cemu.md) an
   pad lacks the element, and Eden saves it as the user's value.
 - **An Eden config that cannot be read is an error when placing mods,** not the default folder, and a
   run that moves `load_directory` places mods in the new one.
+- **A whole stick bound to a button control is written as the stick's click** in PCSX2 and DuckStation
+  (`LeftStick`, `RightStick`). A whole stick has no one binding, and its click is the nearest a button gets
+  (`adapters/player_slot/sdl_ini.rs` `binding`).
+- **A RetroArch game's own files are looked for among its staged files before the run's,** as they are not
+  in the run until the game's content is staged (`adapters/retroarch/content.rs` `warn`).
 
 ## Consequences
 

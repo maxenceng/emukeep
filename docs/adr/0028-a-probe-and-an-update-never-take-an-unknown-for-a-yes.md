@@ -54,6 +54,23 @@ someone who does not know what it guards. Paths are relative to `emukeep-core`'s
   there.
 - **What updates itself is never written**, so whether it runs is not asked
   (`update/promote/run.rs`).
+- **The user's folders are replaced in a copied config longest first,** so a folder inside another is
+  rewritten as itself (`update/scratch/layout.rs` `Layout::new`).
+- **A link that leads nowhere reads as missing,** both when the user's files are taken and when they are
+  compared (`update/scratch/guard.rs`).
+- **A probe that ends in any way leaves nothing of the build running:** dropping it kills its process group
+  (`update/system/launcher.rs`).
+- **An interrupted wait for a file counts as a wait that ended,** and the caller looks again
+  (`update/system/watcher.rs`).
+- **The folder that held a checkout or a scratch goes with its last one.** It is removed only when empty, so
+  a release's download or another probe's scratch keeps it (`update/candidate/flathub.rs`,
+  `update/check.rs`).
+- **A candidate cache that cannot be written is no failure,** as the next run is only slower
+  (`update/candidate/fetch.rs`).
+- **`--version` gets 10 s although it does no work,** which leaves room for a cold start off a slow disk
+  (`update/system/tools.rs` `VERSION_WAIT`).
+- **A helper's output is read for at least 100 ms after it ended,** so one that ended just inside its limit
+  is still heard (`capped.rs` `DRAIN_GRACE`).
 
 ## Consequences
 

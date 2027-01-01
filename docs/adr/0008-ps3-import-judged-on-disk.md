@@ -61,6 +61,8 @@ whole was a warning.
   is not read: those are the two installs EmuDeck makes and #61 named, and a declared command line
   does not say where its `dev_hdd0` or log is. With a portable RPCS3 declared there, import still
   installs into the AppImage's or the Flatpak's; `docs/import.md` says so.
+- **PS3Dec and `7z` get a long time limit for one image,** as a 50 GB disc takes minutes
+  (`import/ps3/mod.rs` `Waits::image`).
 
 ## Consequences
 

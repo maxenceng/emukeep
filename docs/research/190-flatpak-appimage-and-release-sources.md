@@ -29,6 +29,9 @@ are relative to a crate's `src`.
 | Commit ids | 64 hexadecimal digits. OSTree reads lowercase only. | `update/candidate/flathub.rs`, `is_commit` |
 | Deploy file | A deployment's `deploy` file is a GVariant whose first member is the origin remote. | `emukeep-core` `tests/update_flathub.rs`, `installed_from` |
 | Durations | Asking Flathub took 1 to 2 s, and checking out 61 MB took 0.2 s (measured). An app's commit is tens of MB and a pull is a delta against the installed commit. A runtime is hundreds of MB. | `update/system/flatpak/mod.rs`, `Waits` |
+- `flatpak ps` answers in well under a second; it is given 10 s (`adapters/process.rs`, `LISTING_WAIT`).
+- `printenv NAME` exits 1 when the variable is not set, which is how a sandbox is asked for one
+  (`update/system/launcher.rs`).
 
 ## polkit
 

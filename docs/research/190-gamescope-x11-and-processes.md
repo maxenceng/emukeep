@@ -26,6 +26,8 @@ See also [the display detection research](14-display-gpu-detection.md),
   Waiting for the reply of any later request prevents it (observed, see the real probes).
 - `tests/x11_close.rs` shows the loss only in a release build:
   `cargo test --release --test x11_close -- --ignored`, with gamescope installed.
+- A window can be gone by the time it is asked about. An error for one window then means it is no candidate,
+  not that the search failed (`x11.rs`, `candidate` and `client_pid`).
 
 ## Hyprland
 
@@ -60,6 +62,9 @@ Used in `display/gpu.rs`.
 - A command whose output is not read while it runs never ends once it fills the pipe.
 - With no user manager, `systemctl` waits on D-Bus. With no notification daemon, `notify-send`
   does too. So both are given a time limit (`systemd.rs`, `notify.rs`).
+- `/proc/<pid>/exe` cannot be read for another user's process and is gone for one that exited. Such a
+  process is left out of the list of executables (`adapters/process.rs`).
+- A process may exit between being listed and being read, and then counts as not there (`procs.rs`).
 
 ## systemd unit files
 

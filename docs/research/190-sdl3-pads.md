@@ -41,6 +41,9 @@ Used in `controllers/sdl3/ffi.rs`.
   cannot be known (`controllers/family`).
 - A third-party pad can be typed as a maker's: a HORIPAD mini4 (`0f0d:00ee`) as PS4, a PDP pad
   (`0e6f:02a4`) as Xbox One.
+- The Cemu and Azahar fixtures hold `03008fe54c050000cc09000000006800` for a DualShock 4. The tests call it
+  the pad over Bluetooth as SDL2 reports it. That was not checked: [research 15](15-ryujinx-guid-order.md)
+  gives bus 3 for USB and 5 for Bluetooth.
 
 ## The kernel's input devices
 

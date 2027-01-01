@@ -54,6 +54,8 @@ importer has returned.
   dirs; a `param.sfo` is not trusted to hold no path.
 - **The free space is asked of the filesystem by the command that composes the importer**
   (`Options::free_space`), as `import` may not name `update`, where the function lives.
+- **`ps4-pkg-tool` gets a long time limit for one package,** as a 50 GB game takes minutes
+  (`import/ps4/mod.rs` `Options::extraction`).
 
 ## Consequences
 

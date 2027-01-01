@@ -37,6 +37,8 @@ another crate is named.
   that is not due and `--install-timer` run no checks (`promotion.rs`, `run`).
 - **An `EMUKEEP_PROFILE` that is not UTF-8 is refused like an unknown profile**, not read as unset.
   An empty one forces nothing (`display.rs`, `forced`).
+- **SIGHUP is caught but never handed back,** as nobody passes it on to the emulator
+  (`update/system/signals.rs`).
 
 ## Consequences
 

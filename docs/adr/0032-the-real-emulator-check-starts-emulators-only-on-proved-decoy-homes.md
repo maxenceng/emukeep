@@ -34,6 +34,11 @@ emulator folders hold the user's settings and saves.
 - **It is run by hand, not in `verify` or `ci`.** `make check-real-test` shows it passing and failing
   on stand-ins, through `EMUKEEP_BIN`. Its cases run at the same time, but for the one whose stand-in
   the others would see running.
+- **The real folders are listed with a slash at the end of the path,** as `find` does not go into a folder
+  that is a link without it, and a leak there would go unseen.
+- **An `apply` may take 180 s,** as it starts each build a target has once, at most 60 s each (`APPLY_CAP`).
+- **The Ctrl-C case of `make check-real-test` starts the check with `env --default-signal=INT`.** A job
+  started in the background has SIGINT ignored, which a terminal's has not.
 
 ## Consequences
 

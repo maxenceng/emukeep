@@ -79,6 +79,8 @@ States follow the same steps with the `savestate` settings. Overrides and option
 - RetroArch has at most 16 players and reads those up to `input_max_users`.
 - Button numbers depend on `input_joypad_driver`. The layout's numbers are the `sdl2` driver's. A config not yet written means the default driver, `udev`. EmuDeck sets `sdl2` (`adapters/retroarch/layout.rs`, `mod.rs`).
 - Hotkeys: one enable button (`input_enable_hotkey_btn`), and each action is that button plus one other input.
+- A config RetroArch writes has keyboard bindings too, such as `input_player1_a = "x"` and
+  `input_exit_emulator = "escape"`.
 
 ## Core resolution options (`adapters/retroarch/keys.rs`, `display.rs`)
 

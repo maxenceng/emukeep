@@ -49,6 +49,17 @@ Observed on never-run installs of eight emulators, on decoy homes:
 - **`update` leaves an emulator with no config alone.** Its probe needs a config to copy, so without
   one it can only be inconclusive, and a first run made after a promotion would replace files that
   the config backup does not hold.
+- **A Flatpak list that cannot be read ends that wait.** It says nothing either way, and the program has
+  ended. Elsewhere an unreadable list is never taken for "not running" (`gone`).
+- **A failure record that cannot be removed is not reported,** as it only matters if the config goes away
+  again (`Runner::forget` in `first_run/mod.rs`).
+- **What cannot be worked out counts as something to write.** When the display entries or the layout plan of
+  a target that was never run are refused, the first run still goes ahead and staging then gives the reason
+  (`apply/first_run/need.rs`, `apply/layouts.rs` `write_in`).
+- **Whether the layouts write anything is asked last,** and only of an install whose config is missing, as
+  answering it may list the pads (`needed` in `apply/first_run/need.rs`).
+- **The installs are looked for again after a first run,** as what it wrote may say where the target keeps
+  its files (`apply/target.rs`).
 
 ## Consequences
 

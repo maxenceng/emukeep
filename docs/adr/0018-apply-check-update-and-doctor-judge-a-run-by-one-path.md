@@ -62,3 +62,5 @@ cover only releases whose source was read.
 - A change to one DuckStation rename after the last build read is not known until its table says so.
 - A new emulator that renders layouts is added to `LAYOUT_TARGETS` as well as to `NAMED`
   (`adapters/registry.rs`).
+- A test uses a catalog in which no emulator renders any layout, as the lists of which adapter renders which
+  system could drift apart (`tests/intent_layout_targets.rs`, `NoRenderers`).

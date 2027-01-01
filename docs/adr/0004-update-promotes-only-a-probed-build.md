@@ -93,6 +93,11 @@ not.
 - **The polkit check asks polkit itself.** `doctor` runs `pkcheck` on its own process rather than
   guessing from session types, which is exactly the question `flatpak update --system` puts to the
   helper. The check appears only when a system-installation Flatpak target is installed.
+- **What a run that was killed left is removed first,** and never mixed into the new one: a config backup
+  folder of the same name (`promote/backup.rs`), the copied build `.<name>.emukeep-new`
+  (`promote/program.rs`) and the staging folder (`promote/run.rs` `keep_previous`).
+- **A link of the config that leads nowhere, and still does, is as it was,** so restoring leaves it
+  (`promote/backup.rs` `put_file_back`).
 
 ## Consequences
 

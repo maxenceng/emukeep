@@ -47,12 +47,16 @@ Keyboard defaults (`QtConfig::default_buttons`), Qt key codes, 0 is no key (`ada
 | `rstick` up, down, left, right | 73, 75, 74, 76 |
 
 A stick on the keyboard is `engine:analog_from_button` with `up:engine$0keyboard$1code$0<code>$1` and so on. Eden saves these defaults as the player's own values (`\default=false`).
+- A player's keys carry no `use_global` line in a game's file, unlike the settings Eden can switch per game
+  (`adapters/eden/unplug.rs`, `held_in_game`).
 
 ## Ryubing: version (`adapters/ryubing/binary.rs`)
 
 - The executable carries the version resource of each assembly, in UTF-16LE: `ProductName`, the assembly's name, `ProductVersion`, `<major>.<minor>.<patch>+<commit>` (`1.4.15+5716537`). Read from the tarballs of Canary 1.4.15, stable 1.4.0 and 1.3.3.
 - Libraries have their own blocks. Only the product `Ryujinx` is Ryubing's. A block is under 100 bytes.
 - `ReleaseInformation.BuildVersion`, shown in the About window, cannot be told from other text in the file.
+- In the binary's resource block a header byte may leave the next text on an odd offset. So the reader steps
+  one byte when it is not inside a text, and two when it is (`utf16_runs`).
 
 ## Ryubing: `Config.json`
 

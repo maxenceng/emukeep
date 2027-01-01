@@ -50,6 +50,8 @@ opened at run time. `controllers/sdl3/ffi.rs` is the only module with `unsafe`
   closed once. SDL gives a serial only for an open joystick.
 - **`face_labels`**: `SDL_GetGamepadButtonLabelForType` is a lookup in SDL's tables and needs only
   a loaded library.
+- **`reason`**: `libloading` keeps the dynamic loader's message in the source of its error, so the sources
+  are followed and printed too.
 
 ## Consequences
 

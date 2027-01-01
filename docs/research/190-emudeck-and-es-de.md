@@ -37,3 +37,5 @@ to `crates/emukeep-core/src/`.
 - A command starts an emulator as `%EMULATOR_<NAME>%`, RetroArch's core as the file after `-L`.
 - Whether an emulator reads `.m3u` is a compiled-in table from each emulator's source
   (`adapters/esde/emulator.rs`, `CORES`), explained in [the multi-disc research](53-multi-disc.md).
+- ES-DE lists a game that is in a subfolder of a system's ROM folder, so `import` looks for Switch games
+  there at any depth (`import/switch/library.rs`, `scan`).

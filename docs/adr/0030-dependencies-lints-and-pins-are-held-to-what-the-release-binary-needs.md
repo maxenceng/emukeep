@@ -39,6 +39,10 @@ files.
   linked in either.
 - **`rustls` is named only to choose the `ring` provider,** which is handed to the `ureq` agent.
 - **`sha2` is pure Rust.** It checks a download against the sha256 a GitHub release publishes.
+- **The displays are read in the process,** through `x11rb` and Hyprland's socket. No tool such as `xrandr` or
+  `hyprctl` is run, so none has to be installed (`display/system.rs`).
+- **Dates are worked out in the code,** with Howard Hinnant's algorithm for a civil date from the days since
+  1970-01-01 (`civil.rs`, `launch/log.rs`, `update/candidate/time.rs`).
 - **`tempfile` is a normal dependency of `emukeep-core`:** AppImages are asked to extract into a
   scratch folder that is removed when dropped.
 
@@ -60,6 +64,9 @@ files.
   1000 lines, a file no `mod` line reaches (the compiler drops it without a word, its tests
   included), and a crate that depends on `mockall`. It reads only the sources and `Cargo.lock`, so
   it can be copied into another project.
+- **Who depends on `mockall` is read from `Cargo.lock`.** A package with no `source` is a workspace member
+  or a local path dependency, and its `dependencies` hold the renamed, dev, build and target-specific ones
+  too. `--locked` builds keep the file current.
 
 ### Pins
 

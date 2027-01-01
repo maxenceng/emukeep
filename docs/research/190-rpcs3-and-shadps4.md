@@ -27,6 +27,8 @@ says how the adapters use these files.
 - `patch_config.yml` is hash, patch name, game title, serial, app version, `Enabled: true`. RPCS3
   also reads a bare boolean where the `Enabled:` map goes, its older form, as yaml-cpp reads a
   boolean. Boot never rewrites the file (`adapters/rpcs3/patch_config.rs`).
+- A patch that was never turned on has no entry in `patch_config.yml`, and emukeep writes none to say it is
+  off.
 
 ## shadPS4: folders and settings
 

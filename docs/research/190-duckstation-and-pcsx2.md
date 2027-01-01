@@ -28,6 +28,9 @@ to `crates/emukeep-core/src/`.
   (`Core::SetAppRootAndResources`). The Flatpak unpacks the AppImage into `/app/squashfs-root`.
 - Shipped in `resources`: `patches.zip` and `cheats.zip` (one `<SERIAL>.cht` each) and
   `discsets.yaml`.
+- A tool that does not look at `XDG_CONFIG_HOME` may write to the other data root, so emukeep knows both
+  (`adapters/duckstation/installs.rs`, `other_root`).
+- emukeep's zip reader does not check an entry's CRC (`adapters/zip`).
 
 ## DuckStation: INI files
 
@@ -42,6 +45,8 @@ Read by `INISettingsInterface::LoadFromString`, with no SimpleIni since build 10
 - A line that opens a section and never closes it is skipped, so the lines after it stay in the
   section before.
 - True booleans (`StringUtil::FromChars<bool>`), any case: `true`, `yes`, `on`, `1`, `enabled`.
+- When a key is on several lines, DuckStation reads the first one for a single value
+  (`adapters/duckstation/ini.rs`, `first`).
 
 ## DuckStation: `.cht` files, patches and cheats
 
@@ -89,6 +94,10 @@ Read by `Cheats::ParseFile` and `FindChtFilesOnDisk` (`adapters/duckstation/cht.
   not fill them in, so a first run seeds nothing. The seeds and what was observed are in
   [the headless probing research](20-headless-probing-steamos.md).
 - Process names: `duckstation-qt` for a native install. An AppImage's command name is `AppRun`.
+- Every SDL binding needs the SDL input source on: `SDL` and `SDLControllerEnhancedMode` in
+  `[InputSources]`. The layouts of both emulators turn them on.
+- `Type = None` in `[Pad2]` is the default of both DuckStation and PCSX2 for player 2. A game sees the
+  controller of a `Type` whether its pad is there or not.
 
 ## PCSX2: folders and shipped patches
 
@@ -100,6 +109,8 @@ Read by `Cheats::ParseFile` and `FindChtFilesOnDisk` (`adapters/duckstation/cht.
   these values as text: a folder called `2024.10` would otherwise be taken for a number.
 - `patches.zip` is at `usr/bin/resources/` in an AppImage, at `bin/resources` in a Flatpak, and under
   `share/PCSX2` (`PCSX2_APP_DATADIR`) in a distribution's package.
+- An empty value in `[Folders]` means the default folder, as a missing key or file does
+  (`adapters/pcsx2/installs.rs`, `folders`).
 
 ## PCSX2: INI files
 
@@ -124,6 +135,8 @@ Read in `pcsx2/Patch.cpp`, the same from v2.0.0 to v2.9.226 (`adapters/pcsx2/pna
 - `Enable` is read from `[Patches]` and `[Cheats]`. Then `[Patches] Disable` is taken out of the
   patches, so a name in both stays off. emukeep removes the `Disable` line when it enables a patch.
 - `[Cheats]` is ignored unless `[EmuCore] EnableCheats` is true.
+- PCSX2 leaves its shipped patches out when a file of the game has an unnamed patch, to avoid applying a fix
+  twice.
 
 ## PCSX2: ids, pads, display
 
