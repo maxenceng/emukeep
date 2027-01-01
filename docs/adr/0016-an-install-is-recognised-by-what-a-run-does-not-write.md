@@ -25,8 +25,21 @@ would run it against the user's config.
   card: the cap only ends an image that will never answer. `RemembersImages` unpacks each image and
   pattern once, as every run of it takes tens of milliseconds.
 - **A version comes from the AppStream metainfo file or from the binary's text**
-  (`adapters/metainfo.rs`, `adapters/binary_version.rs`;
-  [ADR 19](0019-adapters-follow-what-the-emulator-reads.md) says which emulator takes which). A native
+  (`adapters/metainfo.rs`, `adapters/binary_version.rs`), never from starting the emulator. A binary
+  that holds two different releases gives no version, rather than a guess. Which one is read depends on
+  the emulator (each adapter's `installs.rs`):
+
+  | Emulator | AppImage | Flatpak | Native build |
+  |---|---|---|---|
+  | Cemu, Ryubing | binary | metainfo | binary, as Cemu's metainfo is stale |
+  | RetroArch | binary | metainfo, then binary | binary |
+  | Azahar | binary | metainfo, then binary | metainfo, then binary |
+  | DuckStation | binary | metainfo | metainfo, then binary |
+  | Eden | metainfo, then binary | metainfo | metainfo, then binary |
+  | PCSX2 | metainfo | metainfo | metainfo |
+  | Dolphin | none is published | metainfo | metainfo |
+
+  A native
   install shares its metainfo folder with every other app, so only `<app_id>.metainfo.xml` and
   `<app_id>.appdata.xml` are read there.
 - **In a binary, only one release's name counts.** A build writes its name and version as one string

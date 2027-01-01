@@ -1,4 +1,6 @@
+use std::ffi::OsStr;
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -22,8 +24,16 @@ fn repository(files: &[(&str, &str)]) -> TempDir {
     root
 }
 
+fn outside_the_callers_repository(program: impl AsRef<OsStr>) -> Command {
+    let mut command = Command::new(program);
+    for variable in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"] {
+        command.env_remove(variable);
+    }
+    command
+}
+
 fn git(root: &Path, arguments: &[&str]) {
-    let output = Command::new("git")
+    let output = outside_the_callers_repository("git")
         .arg("-C")
         .arg(root)
         .args(arguments)
@@ -33,7 +43,7 @@ fn git(root: &Path, arguments: &[&str]) {
 }
 
 fn check(root: &Path) -> Output {
-    Command::new(script())
+    outside_the_callers_repository(script())
         .arg(root)
         .output()
         .expect("run the check")
@@ -113,6 +123,34 @@ fn a_file_that_cannot_be_read_fails() {
 }
 
 #[test]
+fn a_file_named_like_an_option_does_not_hide_a_comment() {
+    let root = repository(&[("-h", "text\n"), ("src/b.rs", COMMENT)]);
+    fs::write(root.path().join("+listed-first"), "text\n").expect("write a file");
+
+    assert_fails_saying(&check(root.path()), "src/b.rs:1: comment");
+}
+
+#[test]
+fn a_file_list_git_did_not_finish_fails() {
+    let root = repository(&[("src/a.rs", "fn a() {}\n")]);
+    let tools = tempfile::tempdir().expect("a temp dir");
+    emukeep_testkit::write_executable(
+        &tools.path().join("git"),
+        "#!/bin/sh\nprintf 'src/a.rs\\0'\nexit 128\n",
+    );
+    let path = std::env::var_os("PATH").expect("a PATH");
+    let folders = std::iter::once(tools.path().to_owned()).chain(std::env::split_paths(&path));
+
+    let output = outside_the_callers_repository(script())
+        .arg(root.path())
+        .env("PATH", std::env::join_paths(folders).expect("a PATH"))
+        .output()
+        .expect("run the check");
+
+    assert_fails_saying(&output, "git could not list the files");
+}
+
+#[test]
 fn a_machine_without_python3_fails() {
     let root = repository(&[("crates/a/src/lib.rs", "fn a() {}\n")]);
     let tools = tempfile::tempdir().expect("a temp dir");
@@ -121,10 +159,10 @@ fn a_machine_without_python3_fails() {
             .map(|folder| folder.join(tool))
             .find(|path| path.is_file())
             .expect("the tool is installed");
-        std::os::unix::fs::symlink(found, tools.path().join(tool)).expect("link a tool");
+        symlink(found, tools.path().join(tool)).expect("link a tool");
     }
 
-    let output = Command::new(script())
+    let output = outside_the_callers_repository(script())
         .arg(root.path())
         .env("PATH", tools.path())
         .output()

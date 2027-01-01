@@ -13,6 +13,8 @@ combination of settings (#186), which also has to say what it cannot check.
 
 ### The real machine
 
+- **The home of `make try` has a setting for `prune` to list:** its per-game file repeats a value
+  `PCSX2.ini` already holds (`scripts/try-emukeep.sh`).
 - **A test of the binary runs it with a cleared environment and a temp `HOME`.** One that looks for
   Flatpaks points `FLATPAK_SYSTEM_DIR` into that home, and `apply` tests point `EMUKEEP_SYSFS` at an
   empty folder when the machine must not choose the display profile. Where the network could be

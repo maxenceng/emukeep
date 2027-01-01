@@ -14,7 +14,8 @@ another crate is named.
   `write_all` and the error is ignored, so `emukeep doctor | head` exits with the report's code.
   `println!` would panic instead.
 - **The `--json` layouts carry a `SCHEMA_VERSION`**, raised when a field changes meaning or goes
-  away (`emukeep-core` `update/report`, `apply/render.rs`, `apply/prune/render.rs`).
+  away (`emukeep-core` `update/report`, `apply/render.rs`, `apply/prune/render.rs`,
+  `doctor/render`).
 - **A usage error keeps clap's exit 2, except under `check-update`**, where 2 means inconclusive
   ([ADR 1](0001-check-update-exit-3.md); `main.rs`, `usage_error`).
 - **`launch` exits 130 when it is stopped before the emulator starts**, as a shell reports SIGINT

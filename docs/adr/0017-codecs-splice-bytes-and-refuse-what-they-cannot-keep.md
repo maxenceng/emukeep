@@ -12,7 +12,8 @@ would not keep them. The real files use a narrow subset of each format.
 
 - **A codec indexes each entry with its byte span and splices only what an edit touches**
   (`adapters/codec`). A file with no edits renders byte-identical by construction. A refused file or
-  edit renders nothing.
+  edit renders nothing. An offset always sits on a character boundary, as it comes from scanning for
+  ASCII delimiters (`adapters/codec/text.rs`).
 - **The scanners are emukeep's own, except TOML's**, which uses `toml_edit` only for its parser and
   the span it reports for every key and value. The document is never re-serialised.
 - **What a scanner cannot edit safely is refused with its line, never guessed at.** In YAML: flow
@@ -21,7 +22,8 @@ would not keep them. The real files use a narrow subset of each format.
   beside it would break the file. Reading without editing is another mode
   ([ADR 12](0012-rpcs3-and-shadps4-have-adapters-of-their-own.md)).
 - **A name that appears twice is refused.** An edit would fix only one of the two, and in a shell file
-  which one wins depends on the order the shell reads them.
+  which one wins depends on the order the shell reads them. In plain INI a repeated key is a list, read
+  and written whole (`get_all`, `set_all`); setting it as one value is refused.
 - **A shell file that holds a command is refused whole.** A word the shell expands (`$`, a backtick or
   a leading `~` outside single quotes, or `~` after `:` in a bare word) is neither read nor rewritten,
   as what it holds depends on the shell that reads it. It may be unset.

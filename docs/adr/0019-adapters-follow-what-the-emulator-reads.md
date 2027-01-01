@@ -11,10 +11,6 @@ on [RetroArch](../research/190-retroarch.md), [Cemu](../research/190-cemu.md) an
 
 ## Decision
 
-- **A build's version is never found by starting it.** A Flatpak's comes from its metainfo. Cemu,
-  RetroArch and Ryubing AppImages and native builds are read from the binary's text, as Cemu's
-  metainfo is stale. Eden takes its metainfo first and the binary where there is none. A binary that
-  holds two different releases gives no version, rather than a guess.
 - **With several installs, `import` takes Cemu's or Eden's folders from the first that has a config,**
   in the order AppImage, Flatpak, native, so an install never run does not decide where games go.
 - **A RetroArch file is judged by the configs as the run leaves them.** An entry in the same run that

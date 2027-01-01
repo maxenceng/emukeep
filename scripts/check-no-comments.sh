@@ -16,9 +16,10 @@ while IFS= read -r -d '' file; do
     files+=("$file")
     [[ $file != *.rs ]] || rust=$((rust + 1))
 done < <(git ls-files -z --cached --others --exclude-standard -- . ':(exclude,glob)crates/*/tests/fixtures/**')
+wait "$!" || fail "git could not list the files of $PWD, so there is nothing to check"
 
 ((rust)) || fail "git lists no Rust file in $PWD, so there is nothing to check"
 
-python3 "$here/check-comments.py" --files "${files[@]}" ||
-    fail 'code carries no comment: put the reason in a name, a test, an ADR or the ticket'
+python3 "$here/check-comments.py" --files "${files[@]/#/./}" ||
+    fail 'code carries no comment: put the reason in a name, a test, an ADR, docs/research/ or the ticket'
 echo "no comment in ${#files[@]} files"

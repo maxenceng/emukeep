@@ -34,8 +34,10 @@ cover only releases whose source was read.
   any entry. With no known largest multiplier, for a version unread or newer than every range, no
   resolution is written. With the device unknown a Switch target counts from the docked 1080 lines:
   that gives the smaller multiplier, which a handheld Deck still runs.
-- **A version range ends at the first release nobody has read.** A later bound would take releases
-  unread. The exception is a DuckStation rename or scale row, which has no `until`: a build is made of
+- **A range of names, renames or multiplier caps ends at the first release nobody has read.** A later
+  bound would take releases unread. A row for something that stays true once it happened has no
+  `until`: a dropped key, an ability, reading compressed games, the newest SDL version and the newest
+  id form. The exception is a DuckStation rename or scale row, which has none either: a build is made of
   every commit, with no release series to stop at, and a table ending at the last build read would
   refuse the key on a newer build the next day.
 - **Each question about an unknown version takes its own safe side.** Names are refused

@@ -29,7 +29,7 @@ through a link or guessing at a line looks harmless and loses something.
   read stop the search, so a patch is never enabled as a cheat. PCSX2 goes on to the user's cheats
   and names the unreadable archive only when the name is nowhere. What an install ships is read only
   when the game's own files do not settle it, and once, as reading it may run an AppImage's runtime.
-- **An unreadable config is an error, never the default.** Taking the default folder would put a
+- **When placing content, an unreadable config is an error, never the default.** Taking the default folder would put a
   game's files where the emulator does not look.
 - **Pad ids are rewritten as bytes, and only the id's bytes change.** A config may not be UTF-8. A
   binding that cannot be read is listed with the reason and the rest of the file is read on. A file

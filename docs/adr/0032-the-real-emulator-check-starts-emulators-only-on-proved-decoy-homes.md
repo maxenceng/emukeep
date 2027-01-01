@@ -32,7 +32,8 @@ emulator folders hold the user's settings and saves.
 - **The script is read whole before any of it runs** (its body is one `{ }` block), so an edit made
   during a run cannot change that run.
 - **It is run by hand, not in `verify` or `ci`.** `make check-real-test` shows it passing and failing
-  on stand-ins, through `EMUKEEP_BIN`.
+  on stand-ins, through `EMUKEEP_BIN`. Its cases run at the same time, but for the one whose stand-in
+  the others would see running.
 
 ## Consequences
 

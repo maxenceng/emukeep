@@ -46,7 +46,8 @@ comments (#190).
   copies of what is still in the watch folder, and the next run removes it. An importer uses that
   prefix only for such copies. A `.emukeep-new` staging folder may hold the only copy of a download:
   the Wii U importer takes a free name beside a leftover one (`import/pass/archive.rs`
-  `SCRATCH_PREFIX`, `import/wiiu/put.rs` `put_over`).
+  `SCRATCH_PREFIX`, `import/wiiu/put.rs` `put_over`). The PS4 importer does not follow this yet: it
+  deletes a leftover one (`import/ps4/place.rs`), a possible bug noted on #190.
 - **The run lock is unlocked, not only closed.** A child forked while the lock was held keeps a copy
   of the descriptor until it execs, and the `flock` lasts as long as any copy
   (`import/pass/lock.rs` `Lock`).

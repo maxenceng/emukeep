@@ -25,8 +25,9 @@ files.
   gamescope's root atom, and with X-Resource the host pid of the client that owns a window: a
   Flatpak app's own pid is a sandbox one.
 - **`rustix` sends signals and watches files with no `unsafe` and no libc binding.** It is free to
-  add because `x11rb` already depends on it. Its `event` feature is the poll that waits on the
-  inotify descriptor with a timeout.
+  add because `x11rb` already depends on it. Its `fs` feature is
+  inotify and `statvfs` (the disk space a candidate download needs), and `event` is the poll that waits on
+  the inotify descriptor with a timeout.
 - **`signal-hook` catches SIGTERM and SIGINT** (a safe wrapper over `sigaction`), so `launch` can
   pass them to the emulator it stays the parent of.
 - **`miniz_oxide` has no default features** (so no SIMD checksum). It reads the deflated entries of
@@ -60,13 +61,6 @@ files.
   included), and a crate that depends on `mockall`. It reads only the sources and `Cargo.lock`, so
   it can be copied into another project.
 
-- **Code and config carry no comment** (`make check-comments`, part of `make verify`). Nothing keeps a
-  comment in step with the code, and several here had gone stale. `scripts/check-comments.py` is an unchanged
-  copy of the `ddd-workflow` plugin's script, not a Rust rewrite, so that there is one version to keep; this is
-  why `make verify` needs `python3`. `scripts/check-no-comments.sh` gives it every file git knows or would add,
-  not only the files changed since `main`, so CI needs no git history. Only `tests/fixtures/` is left out, as its
-  files are copies of emulator files compared byte for byte.
-
 ### Pins
 
 - **`rust-toolchain.toml` and `rust-version` name the same exact version,** and `make check-pins`
@@ -78,7 +72,8 @@ files.
   binary that needs a newer glibc symbol fails to start there. It tests the binary passed in, never one
   installed on the machine.
 - **Zensical is pinned to an exact version.** It is 0.x and ignores an unknown plugin silently, so a
-  bump is a deliberate edit.
+  bump is a deliberate edit. This and the `mkdocs.yml` choices below come from the claude-tools spring-ddd
+  template (its ADRs 0019 and 0021).
 - **`mkdocs.yml` uses no plugin, only settings Zensical reads or skips harmlessly,** so MkDocs 1.x
   stays a fallback. `validation` is for MkDocs alone (Zensical checks links and anchors by default).
   The theme has a `name` and `material/` icons because MkDocs needs a theme name and Material lacks

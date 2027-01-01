@@ -24,10 +24,10 @@ each thing twice. Paths are relative to `crates/emukeep-core/src`. Saved from th
   a command that is not about `check-update` reaches no network. `pads` is always used, as AutoMap
   can undo its fixes whatever targets the intent names (`doctor/update.rs` `UpdateTools`,
   `doctor/mod.rs` `examine`).
+- **A runtime needs free room of three times its download,** about what it takes once installed
+  (`doctor/update.rs` `RUNTIME_ROOM`).
 - **`ImportTools::rpcs3_version` has no default.** A test double that forgot it would start the
   real program (`doctor/import.rs`).
-- **The `--json` layout has a version,** raised when a field changes meaning or goes away
-  (`doctor/render/mod.rs` `SCHEMA_VERSION`).
 
 ## Consequences
 

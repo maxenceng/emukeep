@@ -25,8 +25,6 @@ Flatpak starts a sandbox, which is too slow for every launch.
   pad.** Else identical pads are taken by slot number, and past the last one, the last one. The
   index in a stored id is given in player order at launch and is not part of the pad's identity. A
   saved profile has no slot and takes the first (`controllers/binding`, `judge`).
-- **`judge` counts slots in the order SDL lists the physical pads** (`Roster::groups`). It does
-  not apply the ordering of `controllers/layouts/order.rs`.
 - **A family of a connected pad comes from SDL's type, and of a stored id from its vendor**, as
   the id holds no type. This is lopsided on purpose. Re-pointing stays within what a stored id can
   say, and a binding it cannot place stays stale and is reported, never written wrongly
@@ -47,6 +45,8 @@ Flatpak starts a sandbox, which is too slow for every launch.
 ## Consequences
 
 Two pads of one model with no serial cannot be told apart. A third-party pad's own stale binding is
-re-pointed only to that model, even when SDL types the pad as a maker's. The slot a drifted or
-stale binding is judged by can differ from the player a layout gives the same pad. A change to what
+re-pointed only to that model, even when SDL types the pad as a maker's. Known limit: `judge` still counts
+slots in the order SDL lists the pads (`Roster::groups`), not in the order the glossary gives a player
+slot and `controllers/layouts/order.rs` applies, so it can take another player's pad (a possible bug
+noted on #190). A change to what
 the cache holds needs a new format version in the key.
