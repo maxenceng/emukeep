@@ -1,22 +1,4 @@
 #!/usr/bin/env bash
-# Usage: check-real-emulators.sh [target | target=/path/to/build]...
-#
-# Runs the emukeep of this checkout against the real emulators installed here, each on a decoy home
-# where it was never run: `doctor` says apply will start it once, `apply --dry-run` creates nothing,
-# `apply` starts it and writes a one-key intent, and a second `apply` changes nothing. The user's
-# real emulator folders are listed before and after: any difference fails the check. That detects a
-# leak, it does not undo one.
-#
-# Targets: cemu azahar eden dolphin pcsx2 duckstation retroarch ryubing ppsspp; all of them when
-# none is named. A target that is not installed is skipped, or fails when it was named. A path is
-# an AppImage, or Ryubing's unpacked `publish` folder; no Flatpak or ~/Applications build of that
-# target is then used. Every build a target has is checked, but Ryubing's Flatpak, which has no
-# first run, and PPSSPP's when it has an AppImage too, as its intent names one build.
-#
-# Exits 0 when all that ran passed, 1 on a failure or when nothing ran, 2 on a wrong argument,
-# 130 when it was stopped.
-#
-# EMUKEEP_BIN runs another emukeep, for test-check-real-emulators.sh.
 set -uo pipefail
 
 # Read whole before any of it runs, so an edit made during a run cannot change that run.
@@ -40,7 +22,26 @@ die() {
 }
 
 usage() {
-    sed -n '2,/^set /{/^set /d;s/^# \{0,1\}//;p}' "${BASH_SOURCE[0]}"
+    cat <<'TEXT'
+Usage: check-real-emulators.sh [target | target=/path/to/build]...
+
+Runs the emukeep of this checkout against the real emulators installed here, each on a decoy home
+where it was never run: `doctor` says apply will start it once, `apply --dry-run` creates nothing,
+`apply` starts it and writes a one-key intent, and a second `apply` changes nothing. The user's
+real emulator folders are listed before and after: any difference fails the check. That detects a
+leak, it does not undo one.
+
+Targets: cemu azahar eden dolphin pcsx2 duckstation retroarch ryubing ppsspp; all of them when
+none is named. A target that is not installed is skipped, or fails when it was named. A path is
+an AppImage, or Ryubing's unpacked `publish` folder; no Flatpak or ~/Applications build of that
+target is then used. Every build a target has is checked, but Ryubing's Flatpak, which has no
+first run, and PPSSPP's when it has an AppImage too, as its intent names one build.
+
+Exits 0 when all that ran passed, 1 on a failure or when nothing ran, 2 on a wrong argument,
+130 when it was stopped.
+
+EMUKEEP_BIN runs another emukeep, for test-check-real-emulators.sh.
+TEXT
 }
 
 # What is known of a target, in these variables:
@@ -193,11 +194,11 @@ all_ended() {
             for pid in $pids; do
                 what+=" $pid ($(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null))"
             done
-            # shellcheck disable=SC2086
+            # shellcheck disable=SC2086 # one argument for each process
             kill -TERM $pids 2>/dev/null
             sleep 3
             pids=$(started_for "$1")
-            # shellcheck disable=SC2086
+            # shellcheck disable=SC2086 # one argument for each process
             [[ -z $pids ]] || kill -KILL $pids 2>/dev/null
             printf 'still running, ended by the check:%s\n' "$what"
             return 1

@@ -50,11 +50,10 @@ fn sets(yaml: &str) -> Vec<Vec<String>> {
             let rest = rest.trim();
             if rest.is_empty() {
                 listing = Some(key_indent);
-            } else if let Some(inline) = rest.strip_prefix('[').and_then(|r| r.strip_suffix(']')) {
-                // `serials: [A, B]`, which YAML allows for a list.
-                if let Some(set) = sets.last_mut() {
-                    set.extend(inline.split(',').map(scalar));
-                }
+            } else if let Some(inline) = rest.strip_prefix('[').and_then(|r| r.strip_suffix(']'))
+                && let Some(set) = sets.last_mut()
+            {
+                set.extend(inline.split(',').map(scalar));
             }
         } else if let Some(at) = listing {
             match text.strip_prefix('-') {
