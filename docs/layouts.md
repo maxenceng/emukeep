@@ -109,7 +109,8 @@ skipped with a warning, and an `EMUKEEP_PLAYER1` that names no family is left ou
 - With no pad listed, or SDL3 unavailable, PCSX2, DuckStation and RetroArch layouts are still
   written by position; Cemu, Eden, Azahar, Ryubing and Dolphin skip theirs with a warning and the
   rest of the target is written. `emukeep doctor` reports this need under `apply / prune`.
-- A native entry on a key the layout writes is refused, except on a [plug key](#a-line-of-your-own-wins).
+- A global native entry on a key the layout writes is refused, except on a
+  [plug key](#a-line-of-your-own-wins). A [game's own entry](#a-games-own-entry-wins) is not refused.
 - A player whose pad is gone is [unplugged](#a-player-whose-pad-is-gone).
 - A file a layout wrote is read back after saving; if it does not read back as staged, every file of the target is put back.
 - A second `apply` with the same pads changes nothing.
@@ -161,6 +162,30 @@ This also means that `SIDevice1 = 6` keeps player 2 plugged in when the pad is g
 wait for it. `emukeep pads` can then fail on the missing pad, as for any player who is plugged in.
 In PCSX2 and DuckStation the value is used in the input profile of a game with a layout of its own too. In
 Eden, a game's own `player_N_connected` in the intent wins in that game.
+
+### A game's own entry wins
+
+A native entry of one game, under `[game.<id>...]`, wins over a layout: the intent loads beside it,
+and `apply` writes your value in that game's file. Here player 2 stays unplugged in one game, though
+two pads are connected:
+
+```toml
+# emukeep.toml
+[layout.switch]
+[layout.switch.game.01007300020FA000]
+a = "south"
+```
+
+```toml
+# emulators/eden.toml
+[game.01007300020FA000."custom.ini".Controls]
+player_1_connected = false
+```
+
+One case does not follow this yet. For a game that also has a layout of its own, as above, the
+layout's value is still written over yours on some keys of the game's files: the name of its input
+profile (Cemu, Dolphin, DuckStation, Eden and PCSX2), RetroArch's bindings and Ryubing's
+`use_input_global_config`. Eden's `player_N_connected` is yours.
 
 `apply --dry-run` names each player it would unplug, and `apply` each one it did. With `--json`
 this is a change of kind `unplugged`, with `player`, `system` and `game`.

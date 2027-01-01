@@ -29,8 +29,8 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
   RPCS3 writes, #142, the Dolphin version tables up to 2612, and #154, the Azahar and Ryubing ones up
   to 2128.0-alpha1 and Canary 1.4.18. So are #145, player 2 when only one pad is connected, and #170,
   the rules of the Rust skill that `make verify` now holds. The rest are drafts, so nothing is ready
-  to start: the known bugs come first, and the next to refine is #181, the first `apply` that fails
-  for an Eden game with both a layout and a native entry.
+  to start. #181, the first `apply` that failed for a game with both a layout and a native entry, is
+  fixed. The known bugs come first, and the next to refine is #180.
 - Next: phase 10, releases. All its tickets are drafts.
 
 **v1 is done when** every supported emulator is feature complete and several pads are managed (#165).
@@ -128,7 +128,7 @@ Rules for the code (done):
 
 Bugs, next, in this order:
 
-- [ ] #181 the first `apply` fails and is undone for an Eden game with both a layout and a native entry
+- [x] #181 the first `apply` fails and is undone for an Eden game with both a layout and a native entry
 - [ ] #180 a controller layout for one game probably gives that game Eden's keyboard controls
 - [ ] #184 a helper command's output that could not be read to its end is taken as complete
 - [ ] #146 swapped face buttons on Nintendo-type pads in emulators that read SDL2
