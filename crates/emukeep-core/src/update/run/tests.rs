@@ -13,30 +13,20 @@ fn secs(n: u64) -> Duration {
     Duration::from_secs(n)
 }
 
-/// A machine whose time is a number: a sleep moves it, and the build is a script of what happens
-/// when. Every call is kept, so a test says what was done and in which order.
 #[derive(Default)]
 struct World {
     now: Cell<Duration>,
-    /// Sleeps taken, so a loop with no cap fails the test instead of hanging it.
     sleeps: Cell<u32>,
     calls: RefCell<Vec<String>>,
-    /// When the window is up, the build writes its config, and the build ends on its own.
     window_at: Option<Duration>,
     write_at: Option<Duration>,
     exits_at: Option<Duration>,
-    /// Whether SIGTERM, or the close request, ends it.
     stubborn: bool,
     ends_on_close_request: bool,
-    /// The build has no window to close.
     no_window: bool,
-    /// A close request sent sooner than this after the window came up is lost, as Azahar loses
-    /// one sent the moment its window maps.
     close_lost_within: Option<Duration>,
-    /// The write seen already, so one write is reported once.
     reported: Cell<bool>,
     term_ends_at: Cell<Option<Duration>>,
-    /// When the user stops emukeep.
     interrupt_at: Option<Duration>,
 }
 
@@ -496,8 +486,6 @@ fn a_build_with_no_window_is_given_the_settle_time_before_it_is_closed() {
 
 #[test]
 fn a_build_that_writes_at_start_has_its_window_left_to_settle_before_it_is_asked_to_close() {
-    // Azahar writes its config before its window maps, loses a close request sent the moment it
-    // does, and ignores SIGTERM: closed at once, it is killed and saves nothing.
     let world = Rc::new(World {
         write_at: Some(secs(1)),
         window_at: Some(secs(1)),

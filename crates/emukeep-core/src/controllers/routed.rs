@@ -1,8 +1,5 @@
-//! One enumerator for both kinds of library.
-
 use super::{ConnectedPad, EnumerateError, Library, PadEnumerator, Setup};
 
-/// Hands a file on the host to one enumerator and a copy in a Flatpak's sandbox to another.
 pub struct Routed<'a> {
     pub host: &'a dyn PadEnumerator,
     pub sandbox: &'a dyn PadEnumerator,

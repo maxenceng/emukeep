@@ -1,7 +1,3 @@
-//! What `doctor` says `check-update` and `update` need: gamescope's headless backend for an
-//! emulator that opens a window, a new enough Flatpak for a Flatpak install, GitHub's API with its
-//! rate limit, and the room a candidate takes. Each is ready, a warning or missing, with a fix.
-
 mod support;
 
 use emukeep_core::adapters::{AdapterRegistry, Host};
@@ -183,7 +179,6 @@ fn a_channel_the_emulators_releases_do_not_have_is_missing_naming_the_ones_there
 const EDEN_APP: &str = "dev.eden_emu.eden";
 const COMMIT: &str = "d9d4e0994cd845e911622f1d5de8ecfda4658cfb9e3d49b166b1a74c169142a7";
 
-/// Eden installed as a Flatpak in the shape Flatpak leaves it, on `branch`, with `intent`.
 fn examine_deployed(branch: &str, shared: &str, tools: &Tools) -> Report {
     let fixture = Fixture {
         home: Home::from_fixture("eden-flatpak"),
@@ -379,7 +374,6 @@ fn the_tips_runtime_is_needed_only_when_no_installation_has_it_and_says_its_down
     assert!(failed.is_err_and(|why| why.contains("resolve")));
 }
 
-/// Eden deployed in the system installation, as Flatpak leaves it, examined with `tools`.
 fn examine_system_flatpak(tools: &Tools) -> Report {
     let fixture = Fixture {
         home: Home::from_fixture("eden-flatpak"),

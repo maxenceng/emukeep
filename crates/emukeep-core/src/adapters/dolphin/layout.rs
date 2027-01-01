@@ -1,6 +1,3 @@
-//! Dolphin's controller layout: the `[GCPadN]` and `[WiimoteN]` sections of `GCPadNew.ini` and
-//! `WiimoteNew.ini`, `Hotkeys.ini`, and the profile a game with a layout of its own selects.
-
 use std::path::{Path, PathBuf};
 
 use super::DolphinAdapter;
@@ -14,7 +11,6 @@ use crate::layout::{
     ConnectedFacts, Element, Hotkey, HotkeySet, LayoutPlan, Motion, ResolvedLayout,
 };
 
-/// How `Hotkeys.ini` names each action of the set.
 pub(super) const HOTKEYS: &[(Hotkey, &str)] = &[
     (Hotkey::Quit, "General/Exit"),
     (Hotkey::Menu, "General/Toggle Pause"),
@@ -34,11 +30,8 @@ pub(super) const HOTKEYS: &[(Hotkey, &str)] = &[
     ),
 ];
 
-/// What a control of the layout is in the pad's section.
 enum Place {
-    /// One or more keys that hold the same input.
     Keys(&'static [&'static str]),
-    /// A stick: the keys `<prefix>/Up`, `/Down`, `/Left` and `/Right`.
     Stick(&'static str),
 }
 
@@ -109,19 +102,13 @@ const WII: &[(&str, Place)] = &[
     ("classic_right_stick", Sticks("Classic/Right Stick")),
 ];
 
-/// One system Dolphin renders.
 struct System {
     name: &'static str,
-    /// The logical file of the pad sections.
     file: &'static str,
-    /// `GCPad` or `Wiimote`: the section's name before the number, and the profile folder.
     section: &'static str,
-    /// The `[Controls]` key of a game that selects a profile, before the number.
     selector: &'static str,
     places: &'static [(&'static str, Place)],
-    /// Settings the layout needs beside the bindings.
     settings: &'static [(&'static str, &'static str)],
-    /// Where the player in a slot is plugged in.
     socket: fn(usize) -> Socket,
 }
 
@@ -146,8 +133,6 @@ const SYSTEMS: [System; 2] = [
     },
 ];
 
-/// The Wii Remote's motion keys and the input of the SDL pad each reads when the motion source is
-/// the pad: its accelerometer and gyro, by the names Dolphin's SDL backend gives their axes.
 pub(super) const MOTION: [(&str, &str); 12] = [
     ("IMUAccelerometer/Up", "Accel Up"),
     ("IMUAccelerometer/Down", "Accel Down"),
@@ -163,9 +148,6 @@ pub(super) const MOTION: [(&str, &str); 12] = [
     ("IMUGyroscope/Yaw Right", "Gyro Yaw Right"),
 ];
 
-/// Writes the Wii Remote motion of `section` for `motion`: the pad's sensors, or none, which
-/// removes the keys as Dolphin's own default has them. `None` leaves them as they are; a DSU server
-/// is refused when the intent loads.
 fn motion(file: &mut OpenFile, section: &str, motion: Option<Motion>) -> Result<(), AdapterError> {
     for (key, input) in MOTION {
         let at = player_slot::key_of(file, Some(section), key);
@@ -178,14 +160,12 @@ fn motion(file: &mut OpenFile, section: &str, motion: Option<Motion>) -> Result<
     Ok(())
 }
 
-/// The systems Dolphin renders a layout of.
 pub(super) const SYSTEM_NAMES: &[&str] = &["gamecube", "wii"];
 
 fn profile_name(system: &str, id: &str) -> String {
     format!("emukeep-{system}-{id}")
 }
 
-/// Dolphin's name of an input of an SDL pad.
 fn input(element: Element) -> String {
     let name = match Source::of(element) {
         Source::Button(button) => match button {
@@ -229,7 +209,6 @@ fn input(element: Element) -> String {
     quoted(&name)
 }
 
-/// A name with a space is quoted with backticks, as Dolphin writes it.
 fn quoted(name: &str) -> String {
     if name.contains(' ') || name.contains('+') || name.contains('-') {
         format!("`{name}`")
@@ -238,7 +217,6 @@ fn quoted(name: &str) -> String {
     }
 }
 
-/// The input a direction of the whole stick `element` is.
 fn stick_input(element: Element, direction: &str) -> String {
     let Source::Whole(stick) = Source::of(element) else {
         return input(element);
@@ -262,8 +240,6 @@ fn stick_input(element: Element, direction: &str) -> String {
     format!("`{side} {letter}{sign}`")
 }
 
-/// The device of the pad of `player`: Dolphin counts the pads of one name, in the order SDL lists
-/// them.
 fn device(player: &PlayerSlot<'_>, connected: &[ConnectedFacts]) -> Option<String> {
     let pad = player.pad?;
     let earlier = connected
@@ -273,14 +249,12 @@ fn device(player: &PlayerSlot<'_>, connected: &[ConnectedFacts]) -> Option<Strin
     Some(format!("SDL/{earlier}/{}", pad.name))
 }
 
-/// Whether a value Dolphin holds names an input of a device other than the section's own.
 fn has_other_device(value: &str) -> bool {
     ["`XInput2/", "`evdev/", "`DInput/", "`Pointer"]
         .iter()
         .any(|device| value.contains(device))
 }
 
-/// Sets `key` of `section` to `ours`, keeping what binds another device when `keep`.
 fn bind(
     file: &mut OpenFile,
     section: &str,
@@ -304,7 +278,6 @@ fn bind(
     Ok(())
 }
 
-/// One player's section: the device, the settings and what each control is.
 fn section(
     file: &mut OpenFile,
     system: &System,
@@ -373,7 +346,6 @@ impl DolphinAdapter {
                 if socket.is_pinned(&files.pins) {
                     continue;
                 }
-                // The bindings are of use without it: the player can be plugged in in Dolphin.
                 if let Err(err) = self
                     .ini(install, files, socket.file)
                     .and_then(|file| socket.plug(file))
@@ -437,7 +409,6 @@ impl DolphinAdapter {
                     .join("Profiles")
                     .join(system.section)
                     .join(format!("{name}.ini"));
-                // One profile file holds one player's pad, so each player has a file of their own.
                 let own = if player.slot == 0 {
                     path.clone()
                 } else {
@@ -466,7 +437,6 @@ impl DolphinAdapter {
         Ok(())
     }
 
-    /// The logical INI file `file` among `files`.
     fn ini<'a>(
         &self,
         install: &Install,
@@ -477,7 +447,6 @@ impl DolphinAdapter {
         player_slot::own(files, &self.name, file, &path, Format::Ini)
     }
 
-    /// Where the logical file `file` is in `install`.
     fn logical(&self, install: &Install, file: &str) -> Result<PathBuf, AdapterError> {
         install
             .files
@@ -490,7 +459,6 @@ impl DolphinAdapter {
     }
 }
 
-/// `Hotkeys.ini`: each action is the combo on the first player's pad.
 fn hotkeys(file: &mut OpenFile, device: &str, set: &HotkeySet) -> Result<(), AdapterError> {
     let at = player_slot::key_of(file, Some("Hotkeys"), "Device");
     file.codec.set(&at, &Value::String(device.to_owned()))?;

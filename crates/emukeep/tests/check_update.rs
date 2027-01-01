@@ -1,6 +1,3 @@
-//! `emukeep check-update` run as a binary on a temp home: what it refuses before anything is
-//! probed, with exit 3 and the reason, as text and as JSON.
-
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -9,7 +6,6 @@ const GENERIC: &str = "[paths]\n\"config.yml\" = { path = \"~/.config/demo/confi
                        [process]\nname = \"emukeep-absent\"\n\
                        [\"config.yml\".Video]\nScale = 200\n";
 
-/// An executable file at `relative`, written from a child process.
 fn executable(home: &Path, relative: &str, text: &str) {
     let path = home.join(relative);
     fs::create_dir_all(path.parent().expect("a parent")).expect("create dirs");
@@ -33,7 +29,6 @@ fn generic_home() -> tempfile::TempDir {
     home
 }
 
-/// A home with an Eden install and an entry for it, on a machine with no gamescope.
 fn eden_home() -> tempfile::TempDir {
     let home = tempfile::tempdir().expect("temp dir");
     executable(home.path(), "usr/bin/eden", "#!/bin/sh\n");

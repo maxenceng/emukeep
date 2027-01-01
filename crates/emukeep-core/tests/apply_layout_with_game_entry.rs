@@ -1,6 +1,3 @@
-//! The first `apply` of a game's layout together with a native entry for the same game. The run
-//! saves a new input profile, which the install it is read back through did not have.
-
 mod support;
 
 use std::fs;
@@ -81,7 +78,6 @@ fn dolphin() {
     );
 }
 
-/// The blocks of the example under the heading, as `(file, text)`.
 fn example(heading: &str) -> Vec<(&'static str, String)> {
     let page = include_str!("../../../docs/layouts.md");
     let (_, section) = page.split_once(heading).expect("the heading");
@@ -107,7 +103,6 @@ fn a_games_own_entry_wins_as_the_example_of_the_layouts_page_says() {
         pads: Some(vec![eden_pad(0), eden_pad(1)]),
         docked: true,
     };
-    // Without the entry the layout plugs player 2 in, so the value is the entry's doing.
     for (entries, connected) in [("", "true"), (entries.as_str(), "false")] {
         let fixture = machine("eden-native", "eden", entries);
         fixture.intent_file("emukeep.toml", layout);

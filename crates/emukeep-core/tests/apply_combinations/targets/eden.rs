@@ -5,7 +5,6 @@ use super::{Kind, Refusal, Tag, Target, dualshock, expected, gone, line, no_setu
 const EMU: &str = "emulators/eden.toml";
 const MAIN: &str = "emukeep.toml";
 
-/// The pad as Eden's own SDL lists it: over Bluetooth, under SDL3's bus number.
 fn pad(order: usize) -> ConnectedPad {
     let mut pad = dualshock(order);
     pad.guid = SdlGuid::parse("05008fe54c050000cc09000000006800").expect("a GUID");
@@ -14,7 +13,6 @@ fn pad(order: usize) -> ConnectedPad {
 
 const GUID: &str = "050000004c050000cc09000000006800";
 
-/// Eden's line for button `number` of the pad on `port`.
 fn button(port: usize, number: u8) -> String {
     format!("\"engine:sdl,port:{port},guid:{GUID},button:{number}\"")
 }
@@ -134,7 +132,6 @@ pub fn target() -> Target {
                     "DisabledAddOns/1\\disabled\\1\\d",
                     "ModB",
                 ),
-                // Nintendo positions: A is the east button, 1.
                 expected(
                     &["layout"],
                     config,
@@ -149,7 +146,6 @@ pub fn target() -> Target {
                 )
                 .with_pads(2),
                 expected(&["layout"], config, "Controls/player_1_connected", "true").with_pads(2),
-                // The quit hotkey is the Switch buttons the layout makes of Share and Options.
                 expected(
                     &["layout", "hotkeys"],
                     config,
@@ -179,7 +175,6 @@ pub fn target() -> Target {
                 "false",
             )
             .to_vec(),
-            // A game's own native entry wins over its layout.
             qt(
                 &["game native"],
                 game,
@@ -233,8 +228,6 @@ pub fn target() -> Target {
                 )],
             ),
         ],
-        // A game's `connected = false` is the person's or the intent's, and the layout's plugging
-        // leaves it.
         kept: vec![(
             ".config/eden/custom/01007300020FA000.ini",
             "Controls/player_1_connected",

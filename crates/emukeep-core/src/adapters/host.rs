@@ -1,37 +1,22 @@
-//! What an adapter reads of the machine it runs on, handed in so no test reads the real one.
-
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-/// Where under sysfs the firmware names the machine: `board_vendor` and `product_name`.
 const DMI: &str = "devices/virtual/dmi/id";
 
-/// What a Steam Deck's firmware calls itself: the LCD model and the OLED one.
 const DECK_PRODUCTS: [&str; 2] = ["Jupiter", "Galileo"];
 
-/// Where the user's home is, which variables are set, what is on `PATH` and where the system's
-/// Flatpak installation is. [`Host::at`] is a machine with nothing set and no system installs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Host {
     pub home: PathBuf,
-    /// The environment variables that are set, whichever an adapter reads. A variable whose name
-    /// is not UTF-8 is left out: no adapter reads one.
     pub env: BTreeMap<String, OsString>,
-    /// The directories of `PATH`, in order.
     pub path: Vec<PathBuf>,
-    /// The system installation of Flatpak, when there is one to look in.
     pub flatpak_system: Option<PathBuf>,
-    /// The machine's DMI product name (`Jupiter` for a Steam Deck LCD, `Galileo` for an OLED), when
-    /// it has one. EmuDeck's launchers read it to tell a Deck from any other machine.
     pub product_name: Option<String>,
-    /// The machine's DMI board vendor (`Valve` for a Steam Deck), when it has one.
     pub board_vendor: Option<String>,
 }
 
 impl Host {
-    /// A machine whose home is `home` and which has no variable set, nothing on `PATH` and no
-    /// system Flatpak: what a test starts from.
     pub fn at(home: &Path) -> Self {
         Self {
             home: home.to_owned(),
@@ -43,9 +28,6 @@ impl Host {
         }
     }
 
-    /// The machine whose environment is `vars` (`std::env::vars_os()` for the real one), with
-    /// Flatpak's usual system installation and the names its firmware reports under `sysfs`
-    /// (`/sys` for the real one).
     pub fn from_env(
         home: &Path,
         vars: impl IntoIterator<Item = (OsString, OsString)>,
@@ -70,8 +52,6 @@ impl Host {
                 .map(|path| std::env::split_paths(path).collect())
                 .unwrap_or_default(),
             env,
-            // Flatpak's own variable moves its system installation, which a test points at an
-            // empty folder so the machine's apps are not found.
             flatpak_system: Some(flatpak_system),
             product_name: firmware("product_name"),
             board_vendor: firmware("board_vendor"),
@@ -79,9 +59,6 @@ impl Host {
         }
     }
 
-    /// Whether this is a Steam Deck: its firmware's board vendor is `Valve` and it calls itself
-    /// `Jupiter` (LCD) or `Galileo` (OLED). The one rule every context uses; EmuDeck's launchers
-    /// read the product name alone, which every Deck agrees with.
     pub fn is_steam_deck(&self) -> bool {
         self.board_vendor.as_deref() == Some("Valve")
             && self
@@ -90,8 +67,6 @@ impl Host {
                 .is_some_and(|product| DECK_PRODUCTS.contains(&product))
     }
 
-    /// The first of `names` that a directory of `PATH` holds as a file, looked for directory by
-    /// directory in `PATH`'s order.
     pub(super) fn find_binary(&self, names: &[&str]) -> Option<PathBuf> {
         self.path
             .iter()
@@ -99,13 +74,11 @@ impl Host {
             .find(|binary| binary.is_file())
     }
 
-    /// `name` as a path, when it is set and absolute: the XDG rule, which ignores a relative one.
     pub fn absolute_env(&self, name: &str) -> Option<PathBuf> {
         let path = PathBuf::from(self.env.get(name)?);
         path.is_absolute().then_some(path)
     }
 
-    /// `name` as a path, whatever it holds, when it is set and not empty.
     pub fn path_env(&self, name: &str) -> Option<PathBuf> {
         self.env
             .get(name)

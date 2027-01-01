@@ -1,6 +1,3 @@
-//! `doctor` on DuckStation's fixture homes: its installs with their versions, what its entries
-//! need at each install's version, and the data root it may not be using.
-
 mod support;
 
 use std::fs;
@@ -97,7 +94,6 @@ fn an_appimage_that_cannot_be_run_is_listed_with_its_version_unknown() {
 fn writing_a_key_dropped_by_the_installs_build_is_reported_naming_that_build() {
     let toml = "[\"settings.ini\".GPU]\nTrueColor = true\n";
 
-    // 13119 is after 8791, which dropped it.
     let translations = check(
         &examine("duckstation-native", toml),
         "translations of duckstation",

@@ -85,7 +85,6 @@ fn two_ranges_of_one_key_may_not_overlap() {
 
 #[test]
 fn ranges_that_only_touch_do_not_overlap() {
-    // SCALE's first range ends where its second begins.
     scale();
 }
 
@@ -489,7 +488,6 @@ fn a_scale_without_a_largest_multiplier_is_refused() {
 fn a_stored_value_is_named_by_the_table_of_the_version_asked_about() {
     let tables = scale();
 
-    // The same stored 1 is `high` below the boundary and `mid` at it.
     assert_eq!(
         tables.name_of(&key(), &Value::Integer(1), &v("1.9.9")),
         Named::Is("high")

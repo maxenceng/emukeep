@@ -1,14 +1,3 @@
-//! PSN packages, installed by the user's RPCS3 with `--headless --installpkg <package>`, and
-//! licences on their own.
-//!
-//! The licences (`.rap`) and `.edat` files of a package's item are copied into
-//! `dev_hdd0/home/00000001/exdata/` first, as RPCS3 does with those of a folder it is handed.
-//! RPCS3 is then handed the package itself: handed a folder it installs every package in it, and
-//! a folder of only this one would mean a copy of the package wherever hard links are not to be had
-//! (an exFAT SD card). It installs into `dev_hdd0/game/<serial>/`. Its exit says nothing: build
-//! 19759 aborts as it closes (exit 134) whether or not the install worked, so what it did is judged
-//! on disk, and what went wrong is read from its log.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -21,14 +10,11 @@ use crate::import::sfo::Sfo;
 use crate::import::tool::{self, Ran};
 use crate::import::undo::Journal;
 
-/// The smallest licence RPCS3 copies: it refuses files under 16 bytes.
 const LICENCE_SIZE: u64 = 0x10;
 
-/// Where RPCS3 keeps the licences of its first user, under `dev_hdd0`.
 const EXDATA: &str = "home/00000001/exdata";
 
 impl Job<'_> {
-    /// A licence with no package beside it: copied into `exdata`, where RPCS3 reads it.
     pub(super) fn licence(&self, licence: &Path) -> Vec<Found> {
         let name = name_of(licence);
         let size = match fs::metadata(licence) {
@@ -57,7 +43,6 @@ impl Job<'_> {
         }
     }
 
-    /// A package, with every licence and `.edat` of the tree.
     pub(super) fn package(
         &self,
         package: &Path,
@@ -152,7 +137,6 @@ impl Job<'_> {
         found
     }
 
-    /// A game RPCS3 already holds: skipped when ES-DE lists it, else given only its entry.
     fn installed_already(&self, package: &Path, id: &str, game: &Path) -> Vec<Found> {
         let library = match self.library() {
             Ok(library) => library,
@@ -172,8 +156,6 @@ impl Job<'_> {
         }
     }
 
-    /// Gives the game `id`, installed into RPCS3, its serial file and game list entry. `how` says
-    /// how it came to be in RPCS3.
     pub(super) fn serial_entry(
         &self,
         source: &Path,
@@ -212,15 +194,11 @@ impl Job<'_> {
     }
 }
 
-/// How a file came to be in `exdata`.
 enum Copied {
     New,
-    /// The same bytes were there already.
     Held,
 }
 
-/// Copies `file` into `exdata` under its own name, whole or not at all. A different file of that
-/// name there is refused, as nothing would put it back.
 fn to_exdata(file: &Path, exdata: &Path) -> Result<Copied, String> {
     let name = name_of(file);
     let target = exdata.join(&name);
@@ -250,9 +228,6 @@ fn to_exdata(file: &Path, exdata: &Path) -> Result<Copied, String> {
     Ok(Copied::New)
 }
 
-/// Copies a package's licences and `.edat` files into `exdata`, as RPCS3 does with those of a
-/// folder it is handed: a licence under 16 bytes is left, as RPCS3 leaves it. The file that could
-/// not be copied, and why.
 fn handed_files<'a>(
     licences: &'a [PathBuf],
     edats: &'a [PathBuf],
@@ -270,15 +245,12 @@ fn handed_files<'a>(
     Ok(())
 }
 
-/// The files in `folder`, none when it cannot be read.
 fn listing(folder: &Path) -> Vec<PathBuf> {
     fs::read_dir(folder)
         .map(|entries| entries.filter_map(Result::ok).map(|e| e.path()).collect())
         .unwrap_or_default()
 }
 
-/// Whether anything under `folder` was written at `since` or after. A file system keeps times to
-/// within a second or two, so a second is allowed.
 fn written_since(folder: &Path, since: SystemTime) -> bool {
     let since = since - Duration::from_secs(1);
     let mut pending = vec![folder.to_owned()];
@@ -298,14 +270,12 @@ fn written_since(folder: &Path, since: SystemTime) -> bool {
     false
 }
 
-/// The last error RPCS3 logged (`·E` or `·F`), without its time.
 fn last_error(log: &Path) -> Option<String> {
     let text = fs::read_to_string(log).ok()?;
     text.lines().rev().find_map(|line| {
         let rest = line
             .strip_prefix("·E ")
             .or_else(|| line.strip_prefix("·F "))?;
-        // `0:00:00.060305 PKG: PKG file size mismatch`: the time goes.
         let (_, said) = rest.split_once(' ')?;
         Some(said.trim().to_owned())
     })

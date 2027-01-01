@@ -1,16 +1,10 @@
 #!/usr/bin/env bash
-# Usage: test-check-real-emulators.sh
-#
-# Shows check-real-emulators.sh passing and failing, on stand-ins: a made-up home, fake emulators,
-# a fake gamescope and no Flatpak. Starts nothing real and never reads or writes the user's home.
-# The cases run at the same time, but for the one whose stand-in the others would see running.
 set -uo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 top=$(mktemp -d)
 trap 'rm -rf "$top"' EXIT
 
-# A home at $top/$1 with a fake gamescope, and a Flatpak that has no app and runs none.
 stand_in() {
     home=$top/$1
     mkdir -p "$home/bin" "$home/run" "$home/Applications" "$home/.config/Cemu"
@@ -26,13 +20,11 @@ SH
     chmod +x "$home/bin/"*
 }
 
-# A fake AppImage $1 whose body is stdin. emukeep asks an AppImage's runtime for its version.
 emulator() {
     { printf '#!/bin/sh\ncase "$1" in --appimage*) exit 1 ;; esac\n' && cat; } >"$home/Applications/$1.AppImage"
     chmod +x "$home/Applications/$1.AppImage"
 }
 
-# Writes a config at its start, as PCSX2 does, then ends.
 PCSX2='mkdir -p "$HOME/.config/PCSX2/inis"
 printf "[UI]\nSettingsVersion = 1\n[EmuCore]\nEnableCheats = false\n" >"$HOME/.config/PCSX2/inis/PCSX2.ini"'
 
@@ -43,7 +35,6 @@ run() {
     code=$?
 }
 
-# $1 the exit wanted, then each text the output must hold.
 expect() {
     local wanted=$1 text
     shift
@@ -67,7 +58,6 @@ case_a_seed_left_behind_fails_and_keeps_the_decoy() {
     emulator azahar <<'SH'
 printf '[Renderer]\nresolution_factor=1\n' >>"$HOME/.config/azahar-emu/qt-config.ini"
 SH
-    # An emukeep that forgets to remove a seed.
     cat >"$home/bin/forgetful" <<SH
 #!/bin/sh
 "$root/target/debug/emukeep" "\$@"
@@ -98,7 +88,6 @@ SH
     expect 1 'passed   duckstation' 'the real home changed' "$home/.config/Cemu/settings.xml"
 }
 
-# A sandbox whose writes do not land in the decoy home: the emulator must not be started.
 case_a_sandbox_not_proved_is_not_started() {
     stand_in sandbox
     mkdir -p "$home/none/app/org.DolphinEmu.dolphin-emu/current/active/files"
@@ -116,7 +105,6 @@ SH
     [[ $(cat "$home/ran") == proof ]] || { echo "it ran: $(cat "$home/ran")"; return 1; }
 }
 
-# A sandbox whose writes land in the real home: none of the test files is left there.
 case_a_sandbox_that_writes_in_the_real_home_is_not_started_and_is_cleaned() {
     stand_in reaches
     mkdir -p "$home/none/app/org.DolphinEmu.dolphin-emu/current/active/files" \
@@ -140,7 +128,6 @@ SH
     [[ -z $(find "$home/.var" -name 'emukeep-check-*') ]] || { echo 'test files are left'; return 1; }
 }
 
-# A stop while the plan is read for a Flatpak must not pass for a plan without one.
 case_a_stop_before_the_sandbox_is_proved_starts_nothing() {
     stand_in unproved
     mkdir -p "$home/none/app/org.DolphinEmu.dolphin-emu/current/active/files"
@@ -167,7 +154,6 @@ SH
     expect 130 'stopped  dolphin'
 }
 
-# A stop that comes while a target is being set up reaches that target too.
 case_a_stop_between_two_starts_reaches_the_second() {
     stand_in between
     emulator eden <<<'exec /usr/bin/sleep 61'
@@ -215,7 +201,6 @@ case_one_that_already_runs_is_refused_and_left_running() {
     expect 1 'already running: ppsspp' 'nothing was started'
 }
 
-# Ctrl-C ends the emulator the check started, and no other process of the same program.
 case_ctrl_c_stops_what_it_started_and_nothing_else() {
     stand_in stop
     emulator eden <<'SH'
@@ -225,7 +210,6 @@ SH
     /usr/bin/sleep 62 &
     local other=$! check pid='' end=$((SECONDS + 30)) alive=0
     set -m
-    # A job in the background is started with SIGINT ignored, which a terminal's is not.
     env --default-signal=INT -i HOME="$home" PATH="$home/bin:/usr/bin:/bin" XDG_RUNTIME_DIR="$home/run" \
         FLATPAK_SYSTEM_DIR="$home/none" "$root/scripts/check-real-emulators.sh" eden >"$home/out" 2>&1 &
     check=$!

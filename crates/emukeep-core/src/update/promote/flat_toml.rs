@@ -1,12 +1,7 @@
-//! The state files' TOML: tables of string fields, one table per emulator or per file, which is
-//! all `installed.toml` and a backup's manifest hold.
-
 use std::collections::BTreeMap;
 
 use toml::de::{DeTable, DeValue};
 
-/// Each table of `text`, by name, with its string fields. A field that is not a string, or a value
-/// outside a table, is an error.
 pub fn read(text: &str) -> Result<BTreeMap<String, BTreeMap<String, String>>, String> {
     let root = DeTable::parse(text).map_err(|err| err.message().trim().to_owned())?;
     let mut tables = BTreeMap::new();
@@ -28,7 +23,6 @@ pub fn read(text: &str) -> Result<BTreeMap<String, BTreeMap<String, String>>, St
     Ok(tables)
 }
 
-/// `tables` as TOML, in the order given, each field a basic string.
 pub fn write<'a>(tables: impl IntoIterator<Item = (&'a str, Vec<(&'a str, &'a str)>)>) -> String {
     let mut out = String::new();
     for (name, fields) in tables {
@@ -48,7 +42,6 @@ pub fn write<'a>(tables: impl IntoIterator<Item = (&'a str, Vec<(&'a str, &'a st
     out
 }
 
-/// A name as a bare key when it can be one, else quoted.
 fn key(name: &str) -> String {
     if !name.is_empty()
         && name

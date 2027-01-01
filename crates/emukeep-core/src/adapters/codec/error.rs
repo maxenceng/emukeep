@@ -1,10 +1,5 @@
-//! Why a codec refused a file or an edit.
-
 use std::fmt;
 
-/// A refusal, with the logical file and, when the file is the cause, the line.
-///
-/// `also` is the second line of a conflict, such as a key that appears twice.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CodecError {
     pub file: String,
@@ -14,7 +9,6 @@ pub struct CodecError {
 }
 
 impl CodecError {
-    /// A refusal that names no line, such as an edit asking for the wrong kind of value.
     pub(in crate::adapters) fn new(file: &str, message: impl Into<String>) -> Self {
         Self {
             file: file.to_owned(),
@@ -24,7 +18,6 @@ impl CodecError {
         }
     }
 
-    /// A refusal caused by one line of the file.
     pub(super) fn at(file: &str, line: usize, message: impl Into<String>) -> Self {
         Self {
             line: Some(line),
@@ -32,7 +25,6 @@ impl CodecError {
         }
     }
 
-    /// A refusal caused by two lines of the file.
     pub(super) fn between(
         file: &str,
         line: usize,

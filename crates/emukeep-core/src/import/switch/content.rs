@@ -1,6 +1,3 @@
-//! Updates and DLC: into the first external content folder of Eden, as the newest update of their
-//! game, or as the one version of a DLC.
-
 use std::path::PathBuf;
 
 use super::library::{Held, scan};
@@ -9,20 +6,15 @@ use super::{Facts, Job, Plan};
 use crate::adapters::{SwitchContentType, SwitchTitleId};
 use crate::import::pass::Found;
 
-/// What an incoming update or DLC means for the content folder.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Verdict {
-    /// Already there, as this file.
     Already(String),
-    /// To be placed; `superseded` are the installed files it replaces, `warning` what is worth
-    /// saying about it.
     Place {
         superseded: Vec<PathBuf>,
         warning: Option<String>,
     },
 }
 
-/// Judges an incoming file against the files of its title that the folder holds.
 pub(super) fn judge(
     content: SwitchContentType,
     version: Option<u64>,
@@ -44,7 +36,6 @@ pub(super) fn judge(
                 already,
             );
     }
-    // An update.
     if let Some(version) = version
         && let Some(held) = same_title.iter().find(|held| held.version == Some(version))
     {
@@ -94,7 +85,6 @@ pub(super) fn judge(
 }
 
 impl Job<'_> {
-    /// An update or DLC: into Eden's first external content folder, unless it is there already.
     pub(super) fn plan_content(
         &self,
         name: &str,
@@ -128,7 +118,6 @@ impl Job<'_> {
         }
     }
 
-    /// Eden's first external content folder, or why there is none to place in.
     fn content_folder(&self, facts: &Facts) -> Result<PathBuf, String> {
         let eden = facts.eden.as_ref().map_err(Clone::clone)?;
         let folder = eden.content_folder.clone().ok_or_else(|| {

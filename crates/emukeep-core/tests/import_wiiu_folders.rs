@@ -1,6 +1,3 @@
-//! Decrypted Wii U folders: installed into Cemu's MLC at `usr/title/<hi>/<lo>` with the title id
-//! and version of `code/app.xml`, and a base game gets a `.wiiu` entry in ES-DE's `wiiu` folder.
-
 mod support;
 
 use emukeep_core::import::pass::Found;
@@ -468,7 +465,6 @@ fn a_game_that_cannot_be_given_its_entry_is_not_installed() {
     let home = WiiuHome::new();
     let folder = home.folder_download("dl", GAME, 32, "G", true);
     emukeep_testkit::close_folder(&home.path("roms/wiiu"));
-    // A superuser writes anywhere: the entry cannot fail there.
     if rustix::process::geteuid().is_root() {
         return;
     }

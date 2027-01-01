@@ -1,5 +1,3 @@
-//! `apply` on Eden's fixture home after a pad has gone: the player it served is unplugged.
-
 mod support;
 
 use emukeep_core::adapters::{Adapter, EdenAdapter, Host};
@@ -57,7 +55,6 @@ fn a_player_whose_pad_has_gone_is_unplugged_and_plugged_in_again_when_it_is_back
 
 const KEYBOARD: &str = "\"code:65,engine:keyboard,toggle:0\"";
 
-/// Gives `key` of the config the value `value`, as one the user set.
 fn set_key(fixture: &Fixture, key: &str, value: &str) {
     let path = fixture.home.path().join(CONFIG);
     let text = std::fs::read_to_string(&path).expect("read the config");
@@ -104,7 +101,6 @@ fn a_keyboard_player_is_left_byte_for_byte() {
 fn a_key_at_edens_keyboard_default_does_not_make_a_pad_player_mixed() {
     let fixture = eden("[layout.switch]\n");
     run(&fixture, &pads_of(2), Flags::default());
-    // What Eden 0.2.1 saves for a button and a stick nobody set, `\default=false` included.
     set_key(
         &fixture,
         "player_1_button_dup",
@@ -231,7 +227,6 @@ fn a_dry_run_names_the_player_it_would_unplug_and_a_run_the_one_it_did() {
 const GAME: &str = ".config/eden/custom/01007300020FA000.ini";
 const GAME_LAYOUT: &str = "[layout.switch]\n[layout.switch.game.01007300020FA000]\na = \"south\"\n";
 
-/// The lines of the game's file that say whether player 2 is plugged in.
 fn game_plug(fixture: &Fixture) -> Vec<String> {
     let text = fixture.home.read(GAME);
     text.lines()
@@ -388,8 +383,6 @@ fn an_absent_player_that_cannot_be_read_is_a_warning_and_the_others_are_written(
     );
 }
 
-/// Each binding of a player in the files of `adapter`'s install: the file's name, the player from
-/// 0 and whether it is read as unplugged.
 fn bound(fixture: &Fixture) -> Vec<(String, usize, bool)> {
     let adapter = EdenAdapter::new(
         "eden",

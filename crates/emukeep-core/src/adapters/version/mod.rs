@@ -1,5 +1,3 @@
-//! Versions of a target, as its adapter parses and compares them.
-
 mod shipped;
 mod tables;
 #[cfg(test)]
@@ -15,43 +13,21 @@ pub use tables::{
     TableError, Translation, TranslationGap, VersionTables, WordTable,
 };
 
-/// A target's version, comparable with others parsed by the same [`VersionScheme`].
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Version(Vec<u64>);
 
-/// How an adapter's version strings parse and compare.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VersionScheme {
-    /// Dotted numbers such as `2.6` or `2.6.1`; `2.6` and `2.6.0` are the same version.
     Dotted,
-    /// Dotted numbers as a release tag writes them, with or without the tag's leading `v`
-    /// (PCSX2's `v2.9.219`): `Dotted`, once the `v` is off.
     DottedTag,
-    /// Up to three dotted numbers, optionally followed by `-alphaN`, `-betaN` or `-rcN`, as
-    /// Azahar's tags are written (`2127.1.1`, `2128.0-alpha1`). A pre-release comes before its
-    /// release, an alpha before a beta before a release candidate; `2127` and `2127.0` are the
-    /// same version.
     DottedPre,
-    /// `major.minor.patch`, optionally followed by `-rcN`, as Eden's release tags are written,
-    /// with or without the tag's leading `v`. A release candidate comes before its release.
     DottedRc,
-    /// Dolphin's `YYMM` releases (`2509`), the hotfix letter of a release (`2503a`) and a dev
-    /// build's count of commits since the release (`2509-123`). A hotfix follows its release, and
-    /// a dev build follows every release of its month, hotfixes included: it is built from master,
-    /// which a hotfix branch does not hold.
     YearMonth,
-    /// The commits since a tag, as `git describe` counts them (DuckStation's `0.1-13119`): the tag
-    /// as dotted numbers, a dash and the count, with the tag's leading `v` and the `-g<hash>` of
-    /// a build between tags both left out of what is compared. The count orders builds.
     CommitsSinceTag,
-    /// A release and the build's number, as RPCS3 names a build (`0.0.42-19759-ffc50905`): the
-    /// dotted release, a dash, the number of commits on master, and the commit's short hash, which
-    /// is left out of what is compared. The number counts every commit, so it alone orders builds.
     NumberedBuild,
 }
 
 impl VersionScheme {
-    /// `None` when `text` is not a version in this scheme.
     pub fn parse(self, text: &str) -> Option<Version> {
         match self {
             Self::DottedRc => {
@@ -61,7 +37,6 @@ impl VersionScheme {
                     None => (text, None),
                 };
                 let mut parts = numbers(release).filter(|parts| parts.len() == 3)?;
-                // Stage 0 is a release candidate, 1 the release, so a candidate sorts before it.
                 match candidate {
                     Some(n) => parts.extend([0, n]),
                     None => parts.extend([1, 0]),
@@ -75,7 +50,6 @@ impl VersionScheme {
                 };
                 let mut parts = numbers(release).filter(|parts| parts.len() <= 3)?;
                 parts.resize(3, 0);
-                // A release is stage 3, after its alphas (0), betas (1) and candidates (2).
                 parts.extend(stage.unwrap_or([3, 0]));
                 Some(Version(parts))
             }
@@ -149,8 +123,6 @@ impl VersionScheme {
         }
     }
 
-    /// `version` written as this scheme writes it, without a leading `v`. A dotted version keeps
-    /// at least its major number.
     pub fn format(self, version: &Version) -> String {
         let dotted = |parts: &[u64]| {
             let parts: Vec<String> = parts.iter().map(u64::to_string).collect();
@@ -163,8 +135,6 @@ impl VersionScheme {
         match (self, version.0.as_slice()) {
             (Self::DottedPre, [major, minor, patch, stage, n]) => {
                 let name = PRE_RELEASES.get(usize::try_from(*stage).unwrap_or(usize::MAX));
-                // A pre-release keeps its minor number, as `2128.0-alpha1` is written. A tag with none,
-                // `2124-rc1`, is the same version and comes out as `2124.0-rc1`.
                 let kept = match (patch, minor, name) {
                     (0, 0, None) => 1,
                     (0, _, _) => 2,
@@ -202,8 +172,6 @@ impl VersionScheme {
     }
 }
 
-/// The versions a table is valid for: from `from` up to, but not including, `until`.
-/// A missing bound is open.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VersionRange {
     pub from: Option<Version>,
@@ -211,8 +179,6 @@ pub struct VersionRange {
 }
 
 impl VersionRange {
-    /// Whether some version is in both ranges. Ranges that only touch, one ending where the
-    /// other begins, do not overlap.
     pub fn overlaps(&self, other: &Self) -> bool {
         let starts_before_end = |a: &Self, b: &Self| match (&a.from, &b.until) {
             (Some(from), Some(until)) => from < until,
@@ -227,10 +193,8 @@ impl VersionRange {
     }
 }
 
-/// The words of a pre-release, by stage: an alpha comes first.
 const PRE_RELEASES: [&str; 3] = ["alpha", "beta", "rc"];
 
-/// The stage and number of a pre-release written `alpha1`, `beta2` or `rc3`.
 fn pre_release(text: &str) -> Option<[u64; 2]> {
     PRE_RELEASES.iter().zip(0..).find_map(|(word, stage)| {
         let n = plain_number(text.strip_prefix(word)?)?;
@@ -238,7 +202,6 @@ fn pre_release(text: &str) -> Option<[u64; 2]> {
     })
 }
 
-/// A number of decimal digits and nothing else.
 fn plain_number(text: &str) -> Option<u64> {
     if !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit()) {
         text.parse().ok()
@@ -247,7 +210,6 @@ fn plain_number(text: &str) -> Option<u64> {
     }
 }
 
-/// Dot-separated decimal numbers, at least one.
 fn numbers(text: &str) -> Option<Vec<u64>> {
     text.split('.')
         .map(|part| {

@@ -1,7 +1,3 @@
-//! The import pass over loose items of a watch folder, with a fake importer: what becomes of an
-//! item the importer imports, finds already in the library, does not recognise or fails, and what
-//! the pass leaves alone.
-
 mod support;
 
 use std::fs;
@@ -220,7 +216,6 @@ fn the_folders_come_from_the_intent_and_a_folder_that_is_not_there_is_not_made()
 fn an_item_that_cannot_be_moved_is_handled_once_and_the_run_ends() {
     let rig = Rig::new();
     rig.put("switch", "Game.ok", "bytes");
-    // A file where the Trash should be: nothing can be trashed.
     fs::create_dir_all(rig.path(".local/share")).expect("share");
     fs::write(rig.path(".local/share/Trash"), "not a folder").expect("blocker");
 

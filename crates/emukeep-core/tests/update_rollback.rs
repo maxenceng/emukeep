@@ -1,7 +1,3 @@
-//! `emukeep rollback`: the build kept before the last promotion goes back with the config backup
-//! taken then, a Flatpak is deployed back to its previous commit, and with nothing kept nothing
-//! changes.
-
 mod support;
 
 use std::fs;
@@ -23,7 +19,6 @@ struct Rig {
     home: tempfile::TempDir,
     store: Store,
     running: bool,
-    /// The commit the Flatpak install is deployed from now.
     deployed: std::cell::RefCell<String>,
 }
 
@@ -49,7 +44,6 @@ impl Rig {
         self.home.path().join(relative)
     }
 
-    /// An update of both emulators, as a run would make it.
     fn update(&self, flatpak: &FakeFlatpak) {
         let report = update::update_all(
             &UpdateRequest {

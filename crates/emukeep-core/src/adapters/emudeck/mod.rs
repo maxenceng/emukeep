@@ -1,11 +1,3 @@
-//! The EmuDeck adapter: the settings of the EmuDeck app, which its launcher scripts read.
-//!
-//! The app keeps its settings in `settings.json`; when it applies them it copies some into
-//! variables of `settings.sh`, which the launchers source. A write to such a mirrored key goes to
-//! both files, which [`Adapter::mirror`] asks of the caller; what is mirrored is version data.
-//! AutoMap, the launchers' rewrite of three emulators' pad bindings, is read with
-//! [`EmuDeckAdapter::automap`].
-
 use crate::adapters::version::ShippedTable;
 use std::path::{Path, PathBuf};
 
@@ -25,16 +17,11 @@ mod mirror;
 
 pub use automap::{AutoMap, AutoMapEmulator};
 
-/// The logical file of the app's settings.
 const JSON: &str = "settings.json";
-/// The logical file of the variables the launchers source.
 const SH: &str = "settings.sh";
 
-/// What the app is called in the process list: the executable inside its AppImage, and the
-/// AppImage itself.
 const PROCESSES: [&str; 3] = ["emudeck", "EmuDeck", "EmuDeck.AppImage"];
 
-/// The adapter of the target called `name` in the intent.
 #[derive(Debug, Clone)]
 pub struct EmuDeckAdapter {
     name: String,
@@ -49,11 +36,6 @@ impl EmuDeckAdapter {
         }
     }
 
-    /// Whether AutoMap is on for each of Dolphin, Cemu and Ryubing, by EmuDeck's own launcher
-    /// rules, and by what `settings.json` would make of it. `None` when EmuDeck is not installed.
-    /// A file that is there and cannot be read is an error, not a state.
-    ///
-    /// A `settings.sh` that is not there sets nothing, as the launchers source nothing from it.
     pub fn automap(&self) -> Result<Option<Vec<AutoMap>>, AdapterError> {
         let Some(install) = installs::detect(&self.host) else {
             return Ok(None);
@@ -68,9 +50,6 @@ impl EmuDeckAdapter {
         automap::read(version::emudeck()?, json.codec.as_ref(), sh.as_ref(), deck).map(Some)
     }
 
-    /// The folder EmuDeck keeps the ROMs, BIOS and downloaded media under (`emulationPath` of its
-    /// `settings.sh`), when EmuDeck is installed and says. A `settings.sh` that is there and
-    /// cannot be read is an error.
     pub fn emulation_path(&self) -> Result<Option<PathBuf>, AdapterError> {
         let Some(install) = installs::detect(&self.host) else {
             return Ok(None);
@@ -86,8 +65,6 @@ impl EmuDeckAdapter {
         })
     }
 
-    /// The setting that turns AutoMap off for `emulator`, as the person who opens the file reads
-    /// it: its key and the file that holds it.
     pub fn automap_setting(&self, emulator: AutoMapEmulator) -> String {
         format!(
             "`{}` in {}",
@@ -145,7 +122,6 @@ impl Adapter for EmuDeckAdapter {
     }
 
     fn is_running(&self, processes: &dyn ProcessList) -> RunState {
-        // The app rewrites `settings.json` while it runs, and on exit.
         PROCESSES
             .iter()
             .map(|name| run_state(processes, Some(name), None))

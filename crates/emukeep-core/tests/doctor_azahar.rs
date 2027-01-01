@@ -1,6 +1,3 @@
-//! `doctor` on Azahar's fixture homes: its installs with their versions, and what its entries
-//! need at each install's version.
-
 mod support;
 
 use std::sync::Arc;

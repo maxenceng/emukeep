@@ -1,6 +1,3 @@
-//! What only a generic target declares besides its `[paths]`: the process that tells it runs
-//! the folder it reads content from, and the commands that start it.
-
 use std::borrow::Cow;
 
 use toml::Spanned;
@@ -10,7 +7,6 @@ use super::super::model::{FirstRunStart, ProcessSpec, TargetKind};
 use super::{Loader, Source};
 
 impl Loader<'_> {
-    /// `process` or `content_dir` of `target`, refused when a named adapter knows better.
     pub(super) fn generic_setting(
         &mut self,
         source: &Source,
@@ -18,7 +14,6 @@ impl Loader<'_> {
         (key, value): (&Spanned<Cow<'_, str>>, &Spanned<DeValue<'_>>),
     ) {
         let name = key.get_ref().to_string();
-        // A named adapter that declares paths has a first run only when it says so itself.
         let generic = self
             .targets
             .get(target)
@@ -61,7 +56,6 @@ impl Loader<'_> {
         }
     }
 
-    /// `[first_run]`: exactly one of `command` and `flatpak`.
     fn first_run(
         &mut self,
         source: &Source,

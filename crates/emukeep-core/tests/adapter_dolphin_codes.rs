@@ -1,6 +1,3 @@
-//! Gecko and Action Replay codes: placed from `files/` into a game's user GameSettings and
-//! enabled by name.
-
 mod support;
 
 use std::fs;
@@ -24,7 +21,6 @@ fn adapter(home: &Home) -> DolphinAdapter {
     DolphinAdapter::new("dolphin", host)
 }
 
-/// A `files/` dir holding `dolphin/codes.ini`.
 fn files() -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("temp dir");
     fs::create_dir(dir.path().join("dolphin")).expect("create dolphin/");
@@ -174,7 +170,6 @@ fn a_code_dolphin_ships_is_enabled_without_the_shipped_file_being_touched() {
         };
         let before = support::doctor::snapshot(home.path());
 
-        // The shipped GAL.ini, for the 3-character prefix, has `Trophy Viewer`.
         let open = stage(
             &adapter,
             "GALP01",

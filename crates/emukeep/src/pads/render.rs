@@ -1,12 +1,9 @@
-//! The report as text.
-
 use std::fmt::Write as _;
 
 use emukeep_core::controllers::{Unknown, Verdict};
 
 use super::model::{Change, InstallReport, Line, Listing, Report, TargetState};
 
-/// The report as text for a person.
 pub fn text(report: &Report) -> String {
     let mut out = String::new();
     for target in &report.targets {
@@ -112,7 +109,6 @@ fn line_text(out: &mut String, line: &Line) {
     let _ = writeln!(out, "    {state:<8}  {place}: {detail}");
 }
 
-/// The state word of a line and what it adds.
 fn describe(line: &Line) -> (&'static str, String) {
     let held = if line.binding.written.is_empty() {
         "a pad position".to_owned()

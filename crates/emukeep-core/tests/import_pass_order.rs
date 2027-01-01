@@ -1,6 +1,3 @@
-//! The order a pass hands items over in: by name, except that an importer can say an item goes
-//! after the rest (a PS4 update goes after its game).
-
 mod support;
 
 use std::path::Path;
@@ -8,7 +5,6 @@ use std::path::Path;
 use emukeep_core::import::pass::{Found, Importer, Importers};
 use support::pass::Rig;
 
-/// Imports every item; `Late` goes after the others whatever its name.
 struct Ordered {
     seen: std::rc::Rc<std::cell::RefCell<Vec<String>>>,
 }

@@ -1,20 +1,9 @@
-//! The native keys Dolphin's semantic entries own: what display profiles write, and what
-//! controller layouts write. A global or profile-scoped native entry on one of them next to a
-//! semantic entry is refused at load. A per-game entry is not: it overrides semantic entries as it
-//! overrides global ones, so the game-file keys listed here say what a semantic entry writes for a
-//! game, not what is refused. Turning a profile or a layout into values for these keys is not done
-//! here.
-
 use crate::intent::{NativeKey, SemanticEntry};
 
-/// The logical file of a game's own settings.
 pub(super) const GAME_FILE: &str = "GameSettings.ini";
 
-/// Where the display keys are: `GFX.ini [Settings]`, and `[Video_Settings]` of a game's file,
-/// which Dolphin merges into it.
 const DISPLAY: [(&str, &str); 2] = [("GFX.ini", "Settings"), (GAME_FILE, "Video_Settings")];
 
-/// Binding keys of a GameCube pad section `[GCPadN]`, as `GCPadNew.ini` holds them.
 const GAMECUBE: &[&str] = &[
     "Device",
     "Buttons/A",
@@ -42,8 +31,6 @@ const GAMECUBE: &[&str] = &[
     "D-Pad/Right",
 ];
 
-/// Binding keys of a Wii remote section `[WiimoteN]`, with the Nunchuk and Classic Controller
-/// bindings it holds, as `WiimoteNew.ini` holds them.
 const WII: &[&str] = &[
     "Device",
     "Buttons/A",
@@ -103,13 +90,8 @@ const WII: &[&str] = &[
     "Rumble/Motor",
 ];
 
-/// The pad slots Dolphin has.
 const PADS: [u8; 4] = [1, 2, 3, 4];
 
-/// The native keys `entry` writes. A profile owns the resolution it has a target for and the
-/// aspect it sets; a layout owns every binding of its system's pads and the per-game profile
-/// names that select them, but not where each is plugged in, where a native entry wins. A system
-/// Dolphin does not emulate owns none.
 pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     match entry {
         SemanticEntry::Hotkeys(_) => std::iter::once("Device")
@@ -134,8 +116,6 @@ pub(super) fn owned(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
         SemanticEntry::Layout(layout) => match layout.system.as_str() {
             "gamecube" => bindings("GCPadNew.ini", "GCPad", GAMECUBE, "PadProfile"),
             "wii" => {
-                // The motion keys are the layout's only when it names a motion source: the Wii
-                // has none by default, and Dolphin's own are kept.
                 let motion = layout.names_motion().then_some(&super::layout::MOTION[..]);
                 let keys: Vec<&str> = WII
                     .iter()

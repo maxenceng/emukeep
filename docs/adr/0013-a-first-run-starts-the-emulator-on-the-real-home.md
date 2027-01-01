@@ -35,6 +35,13 @@ Observed on never-run installs of eight emulators, on decoy homes:
   take the emulator for one already run. Only files that did not exist before the run are removed,
   and the folders it made only when empty. A link that leads nowhere counts as a config: it is the
   user's.
+- **No window of a first run may reach the user's desktop.** In the nested display the child gets a Wayland
+  socket that does not exist, Qt and GTK are kept to X11, a Flatpak gets
+  `--nosocket=wayland --socket=x11`, and a program gets no session bus (`first_run/launch.rs` in the CLI).
+- **A Flatpak's first run ends only when Flatpak no longer lists the app** (`gone` in `first_run/mod.rs`).
+  It stays listed for most of a second after it ends, and the next step would take the target for running.
+- **One pair of signal handlers covers a first run from its seeds to its clean-up**
+  (`FirstRun::guarded`), as a signal that ended emukeep in the middle would leave the seeds as a config.
 - **`launch` does not repeat a first run that failed.** It would hold up every game for up to 60 s.
   The failure is kept in `first-run-failed/<target>` in the state folder; `apply` tries again, and it
   is forgotten once the target has a config. A stop is not remembered, nor is a missing gamescope,
@@ -42,6 +49,17 @@ Observed on never-run installs of eight emulators, on decoy homes:
 - **`update` leaves an emulator with no config alone.** Its probe needs a config to copy, so without
   one it can only be inconclusive, and a first run made after a promotion would replace files that
   the config backup does not hold.
+- **A Flatpak list that cannot be read ends that wait.** It says nothing either way, and the program has
+  ended. Elsewhere an unreadable list is never taken for "not running" (`gone`).
+- **A failure record that cannot be removed is not reported,** as it only matters if the config goes away
+  again (`Runner::forget` in `first_run/mod.rs`).
+- **What cannot be worked out counts as something to write.** When the display entries or the layout plan of
+  a target that was never run are refused, the first run still goes ahead and staging then gives the reason
+  (`apply/first_run/need.rs`, `apply/layouts.rs` `write_in`).
+- **Whether the layouts write anything is asked last,** and only of an install whose config is missing, as
+  answering it may list the pads (`needed` in `apply/first_run/need.rs`).
+- **The installs are looked for again after a first run,** as what it wrote may say where the target keeps
+  its files (`apply/target.rs`).
 
 ## Consequences
 

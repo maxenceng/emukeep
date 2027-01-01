@@ -1,6 +1,3 @@
-//! Per-game files: PCSX2's `gamesettings/<SERIAL>_<CRC>.ini`, in the folder `PCSX2.ini [Folders]`
-//! names or the default one.
-
 mod support;
 
 use std::fs;
@@ -49,7 +46,6 @@ fn a_moved_gamesettings_folder_is_followed_relative_to_the_data_root_or_absolute
     let relative = Home::from_fixture("pcsx2-native");
     let ini = relative.path().join(".config/PCSX2/inis/PCSX2.ini");
     let text = fs::read_to_string(&ini).expect("read the ini");
-    // The fixture's [Folders] has no GameSettings key; PCSX2 reads a key from where it finds it.
     fs::write(
         &ini,
         text.replace(

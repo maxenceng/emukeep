@@ -1,5 +1,3 @@
-//! Reading `emukeep.toml`: frontend entries, display profiles and layouts.
-
 use std::path::PathBuf;
 
 use toml::Spanned;
@@ -72,7 +70,6 @@ impl Loader<'_> {
                     "place" => {
                         self.content_item(source, &target, &Scope::Global, (file, value));
                     }
-                    // A frontend has no format knowledge of content to turn on.
                     "enable" => self.problem(
                         source.place(file.span()),
                         format!("`{target}` is a frontend, which only takes files it places: `place` them instead of `enable`"),

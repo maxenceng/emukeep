@@ -1,18 +1,9 @@
-//! Wii U files built from parts, for tests, shaped as the real ones are: `code/app.xml` and
-//! `meta/meta.xml` of a decrypted title, and the `title.tmd` of a NUS dump.
-
-/// Where a TMD keeps its title id and its title version: after the RSA-2048 signature block
-/// (`0x140` bytes) and the issuer, version, CRL and system version fields of the header.
 const TMD_TITLE_ID_AT: usize = 0x18C;
 const TMD_VERSION_AT: usize = 0x1DC;
 const TMD_CONTENT_COUNT_AT: usize = 0x1DE;
-/// The header (signature block, header and the content info records) and each content record.
 const TMD_HEADER: usize = 0xB04;
 const TMD_CONTENT: usize = 0x30;
 
-/// The `title.tmd` of `title_id` (sixteen hex digits) at `version`, holding `contents` content
-/// records, as long as a real one: signature type RSA-2048 SHA-256, the title id (big-endian
-/// `u64`) at `0x18C`, the version (`u16`) at `0x1DC` and the content count after it.
 #[must_use]
 pub fn tmd(title_id: &str, version: u16, contents: u16) -> Vec<u8> {
     let id = u64::from_str_radix(title_id, 16).expect("a title id");
@@ -25,8 +16,6 @@ pub fn tmd(title_id: &str, version: u16, contents: u16) -> Vec<u8> {
     out
 }
 
-/// The `code/app.xml` of a title: `title_id` as the console writes it (capitals) and `version` in
-/// decimal.
 #[must_use]
 pub fn app_xml(title_id: &str, version: u32) -> String {
     format!(
@@ -35,7 +24,6 @@ pub fn app_xml(title_id: &str, version: u32) -> String {
     )
 }
 
-/// The `meta/meta.xml` of a title, with `longname_en` as given (it may hold a line break).
 #[must_use]
 pub fn meta_xml(long_name_en: &str) -> String {
     format!(

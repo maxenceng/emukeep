@@ -1,6 +1,3 @@
-//! What an apply would write, told without writing it: the settings files that change, the content
-//! files placed, and the folders placed whole, which `update` backs up before a promotion.
-
 mod support;
 
 use emukeep_core::adapters::AdapterRegistry;

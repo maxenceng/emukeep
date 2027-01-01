@@ -1,24 +1,15 @@
-//! Every string of a JSON file, with the bytes it is at, for a reader that finds values by what
-//! surrounds them and not by a path it knows.
-
 use std::ops::Range;
 
 use super::tree::{self, Container, Kind, Node};
 use crate::adapters::codec::error::CodecError;
 
-/// A string value and where it is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JsonString {
-    /// The names of the objects and the indexes of the arrays leading to it.
     pub path: Vec<String>,
-    /// The bytes of the string as written, quotes included.
     pub span: Range<usize>,
-    /// The string, unescaped.
     pub value: String,
 }
 
-/// Every string of the JSON text `text`, in file order, or why it is not JSON. `file` is the
-/// logical file name, for the error.
 pub fn json_strings(file: &str, text: &str) -> Result<Vec<JsonString>, CodecError> {
     let root = tree::parse(file, text)?;
     let mut found = Vec::new();

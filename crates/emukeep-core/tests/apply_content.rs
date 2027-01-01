@@ -1,6 +1,3 @@
-//! Global content, which a target reads from a folder: placed after the target's files are saved,
-//! and put back with them when anything fails.
-
 mod support;
 
 use std::fs;
@@ -13,7 +10,6 @@ use support::doctor::{Fixture, snapshot};
 const CONFIG: &str = ".config/rpcs3/config.yml";
 const ENTRY: &str = "[\"config.yml\".Core]\n\"PPU Threads\" = 4\n";
 
-/// `rpcs3` that reads content from `~/patches`, and places one file there.
 fn placing(entries: &str) -> Fixture {
     let fixture = Fixture::new();
     fixture.intent_file(
@@ -88,7 +84,6 @@ fn a_dry_run_lists_where_global_content_would_go_and_places_nothing() {
 
 #[test]
 fn a_placement_that_fails_puts_the_saved_files_back_and_names_the_file() {
-    // PPSSPP, a generic target: it places whatever file it is given, wherever it is told to.
     let fixture = Fixture::new();
     let settings = ".config/ppsspp/ppsspp.ini";
     fs::create_dir_all(fixture.home.path().join(".config/ppsspp")).expect("dirs");
@@ -97,7 +92,6 @@ fn a_placement_that_fails_puts_the_saved_files_back_and_names_the_file() {
         "[General]\nRunCount = 5\n",
     )
     .expect("write");
-    // The content dir is under a file, which no folder can be made in.
     fixture.intent_file(
         "emulators/ppsspp.toml",
         "content_dir = \"~/.config/ppsspp/ppsspp.ini/patches\"\nplace = [\"sub/p.yml\"]\n\
@@ -119,7 +113,6 @@ fn a_placement_that_fails_puts_the_saved_files_back_and_names_the_file() {
 
 #[test]
 fn content_a_target_cannot_take_without_a_game_refuses_it_and_nothing_is_written() {
-    // Dolphin keeps codes in a game's file, so a global `place` or `enable` has no home.
     for content in ["place = [\"codes.ini\"]", "enable = [\"60 fps\"]"] {
         let fixture = machine(
             "dolphin-native",

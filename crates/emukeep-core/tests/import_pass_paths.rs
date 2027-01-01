@@ -1,7 +1,3 @@
-//! `import <path>…`: the named items are imported now, without the wait to settle, in the system of
-//! the watch folder they are in or the one named; a path in no watch folder, a download that is
-//! not finished and a system with no importer are refused before anything is touched.
-
 mod support;
 
 use std::fs;

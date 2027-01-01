@@ -1,7 +1,3 @@
-//! `apply`'s first run, made with `update`'s runner: the install's own start command on the user's
-//! real home, in a nested headless display where the recipe needs a window, closed as the recipe
-//! says. `apply` declares what it needs and names no `update` type, so the two meet here.
-
 mod failed;
 mod launch;
 #[cfg(test)]
@@ -26,27 +22,20 @@ const WORDING: Wording = Wording {
     build: "the emulator",
 };
 
-/// How long a closed Flatpak may stay listed as running.
 const GONE_WAIT: Duration = Duration::from_secs(5);
 const GONE_POLL: Duration = Duration::from_millis(100);
 
-/// The first runs of one command.
 pub struct Runner<'a> {
     home: PathBuf,
-    /// Whether the command was asked to stop, when it catches signals itself (`update`).
     caught: Option<&'a dyn Fn() -> bool>,
     came: Cell<bool>,
-    /// The signals caught while a first run goes, for a command that does not catch its own.
     passing: RefCell<Option<Passing>>,
-    /// Whether a first run is going.
     going: Cell<bool>,
     failed: Failed,
-    /// Whether a target whose last first run failed is started again.
     retries: bool,
 }
 
 impl<'a> Runner<'a> {
-    /// For a command that lets a signal end it: signals are caught only while a first run goes.
     pub fn new(home: &Path) -> Self {
         Self {
             home: home.to_owned(),
@@ -59,8 +48,6 @@ impl<'a> Runner<'a> {
         }
     }
 
-    /// For `launch`, which does not try a first run that failed again: it would wait for the same
-    /// failure before every game.
     pub fn once(home: &Path) -> Self {
         Self {
             retries: false,
@@ -68,8 +55,6 @@ impl<'a> Runner<'a> {
         }
     }
 
-    /// For a command that catches signals for as long as it runs, and says by `caught` whether
-    /// one came.
     pub fn catching(home: &Path, caught: &'a dyn Fn() -> bool) -> Self {
         Self {
             caught: Some(caught),
@@ -79,13 +64,10 @@ impl<'a> Runner<'a> {
 }
 
 impl Runner<'_> {
-    /// Forgets a failed first run of `target`, once it has a config however it got it. One that
-    /// cannot be removed only matters if that config goes again, so nothing is said.
     pub fn forget(&self, target: &str) {
         let _ = self.failed.forget(target);
     }
 
-    /// Whether a stop was asked for that this command has seen.
     fn asked_to_stop(&self) -> bool {
         self.passing.borrow().as_ref().is_some_and(Passing::came)
             || self.caught.is_some_and(|caught| caught())
@@ -116,7 +98,6 @@ impl apply::FirstRun for Runner<'_> {
                 start.target
             ));
         }
-        // Answered at once, so it is asked each time and never remembered.
         if start.recipe.start == StartMode::NestedDisplay {
             update::gamescope_headless()?;
         }
@@ -134,7 +115,6 @@ impl apply::FirstRun for Runner<'_> {
     }
 
     fn interrupted(&self) -> bool {
-        // A stop the command caught before any first run is the command's to act on.
         self.came.get() || (self.going.get() && self.asked_to_stop())
     }
 }
@@ -160,8 +140,6 @@ impl Runner<'_> {
     }
 }
 
-/// Waits until Flatpak no longer lists `app`: it does for most of a second after the app has ended,
-/// and the steps after this one would take the target for running.
 fn gone(
     app: &str,
     processes: &dyn ProcessList,
@@ -170,7 +148,6 @@ fn gone(
 ) -> Result<(), String> {
     let end = clock.elapsed() + GONE_WAIT;
     loop {
-        // A list that cannot be read says nothing either way, and the program has ended.
         let listed = processes
             .flatpak_apps()
             .is_ok_and(|apps| apps.iter().any(|listed| listed == app));
@@ -187,7 +164,6 @@ fn gone(
     }
 }
 
-/// Starts it and closes it, and says why when it did not write.
 fn make(start: &Start<'_>, home: &Path, ports: &Ports<'_>, cap: Duration) -> Result<(), String> {
     let launch = launch::of(start.command, start.recipe, home);
     let watcher = EveryFile(ports.watcher);
@@ -205,8 +181,6 @@ fn make(start: &Start<'_>, home: &Path, ports: &Ports<'_>, cap: Duration) -> Res
     }
 }
 
-/// A watch that reports a write once every file has had one, not the first of them: a generic
-/// target is done when all the files the intent writes are there.
 struct EveryFile<'a>(&'a dyn Watcher);
 
 impl Watcher for EveryFile<'_> {
@@ -219,7 +193,6 @@ impl Watcher for EveryFile<'_> {
     }
 }
 
-/// The watches of the files not written yet.
 struct Waiting(Vec<Box<dyn Watch>>);
 
 impl Watch for Waiting {
@@ -227,7 +200,6 @@ impl Watch for Waiting {
         if self.0.is_empty() {
             return false;
         }
-        // Only the first is waited for; the others are only asked what they saw.
         let mut wait = within;
         self.0
             .retain_mut(|watch| !watch.written(std::mem::take(&mut wait)));

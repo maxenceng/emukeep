@@ -1,5 +1,3 @@
-//! Every codec fixture renders byte-identical when nothing is edited.
-
 mod support;
 
 use emukeep_core::adapters::codec::{Format, open};
@@ -23,13 +21,9 @@ fn there_is_a_fixture_for_every_format() {
                 .filter(|(path, f)| *f == format && support::label(path).starts_with(source))
                 .count()
         });
-        // EmuDeck ships no Qt-INI with a home path in it and the author's machine has no Ryubing
-        // config, so only the sources that have one are required to. EmuDeck's own settings
-        // are written by its app on the machine, not shipped, so a shell file is not from it.
         let required = match format {
             Format::Json => &from_each_source[..1],
             Format::Shell => &from_each_source[1..],
-            // Not in the list above: a game's file is Qt-INI, which the fixtures of `QtIni` cover.
             Format::QtIniGame => &[],
             Format::QtIni
             | Format::Xml

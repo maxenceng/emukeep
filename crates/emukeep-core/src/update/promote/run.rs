@@ -1,7 +1,3 @@
-//! A run of `update`: for each emulator, in order, the candidate of its channel, `check-update` on
-//! it, a backup of its config, the promotion, `apply`, and the record. One emulator's failure does
-//! not stop the others; a failure after the promotion puts the previous build and the config back.
-
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
@@ -21,34 +17,24 @@ use crate::update::candidate::{Candidate, utc};
 use crate::update::flatpak::Flatpak;
 use crate::update::report::{Report, Verdict};
 
-/// How many runs' config backups are kept.
 pub const BACKUPS_KEPT: usize = 8;
 
-/// What `update` was asked.
 #[derive(Debug, Clone, Copy)]
 pub struct UpdateRequest<'a> {
-    /// The emulators named; none means every target of the intent.
     pub emulators: &'a [String],
-    /// Promote a candidate `check-update` could not judge.
     pub accept_inconclusive: bool,
-    /// Promote a candidate older than the installed build, with the config backup taken while
-    /// the emulator had that version.
     pub allow_downgrade: bool,
-    /// Seconds since the Unix epoch: the run's name and the record's date.
     pub now: u64,
 }
 
-/// What a run reaches outside itself.
 pub struct UpdateMachine<'a> {
     pub steps: &'a dyn UpdateSteps,
     pub store: &'a Store,
     pub flatpak: &'a dyn Flatpak,
     pub notify: &'a dyn Notify,
-    /// Whether Ctrl-C or SIGTERM came.
     pub interrupted: &'a dyn Fn() -> bool,
 }
 
-/// Runs `update` and notifies what it did.
 pub fn update_all(request: &UpdateRequest<'_>, machine: &UpdateMachine<'_>) -> UpdateReport {
     let mut report = UpdateReport::default();
     if let Some(why) = machine.steps.frontend_running() {
@@ -58,7 +44,6 @@ pub fn update_all(request: &UpdateRequest<'_>, machine: &UpdateMachine<'_>) -> U
     let mut installed = match Installed::read(machine.store) {
         Ok(installed) => installed,
         Err(why) => {
-            // Nothing is promoted that could not be recorded.
             let names = names(request, machine);
             report.emulators = names
                 .into_iter()
@@ -101,7 +86,6 @@ pub fn update_all(request: &UpdateRequest<'_>, machine: &UpdateMachine<'_>) -> U
     report
 }
 
-/// Lists the installed Flatpaks emukeep does not promote, in a run of every target.
 fn list_others(
     request: &UpdateRequest<'_>,
     machine: &UpdateMachine<'_>,
@@ -129,12 +113,10 @@ fn names(request: &UpdateRequest<'_>, machine: &UpdateMachine<'_>) -> Vec<String
     names
 }
 
-/// `20261224T100000Z`: a run's folder name, which sorts as runs happened.
 pub(super) fn run_name(now: u64) -> String {
     date(now).replace(['-', ':'], "")
 }
 
-/// `2026-12-24T10:00:00Z`.
 fn date(now: u64) -> String {
     utc(now).trim_end_matches(" UTC").replace(' ', "T") + "Z"
 }
@@ -146,20 +128,16 @@ struct Run<'a> {
     date: String,
 }
 
-/// The candidate, judged and ready to promote.
 struct Promotion<'a> {
     followed: &'a Followed,
     candidate: &'a Candidate,
-    /// What the record will say the candidate is.
     built: InstalledBuild,
-    /// The config backup to restore after the promotion: a downgrade's, taken from that version.
     restore: Option<Backup>,
 }
 
 impl Run<'_> {
     fn one(&self, emulator: &str, installed: &mut Installed) -> Outcome {
         let steps = self.machine.steps;
-        // What updates itself is never written, so whether it runs does not matter.
         if !updates_itself(emulator)
             && let Some(why) = steps.running(emulator)
         {
@@ -178,7 +156,6 @@ impl Run<'_> {
         };
         let candidate = obtained.candidate.clone();
         let outcome = self.judged(emulator, &followed, &candidate, installed);
-        // The checkout of a Flathub commit goes whatever the outcome.
         match (outcome, obtained.discard()) {
             (Outcome::Updated { from, to, source }, Err(why)) => Outcome::Updated {
                 from,
@@ -189,7 +166,6 @@ impl Run<'_> {
         }
     }
 
-    /// Everything from the candidate on disk to the record.
     fn judged(
         &self,
         emulator: &str,
@@ -209,8 +185,6 @@ impl Run<'_> {
             Ok(current) => current,
             Err(why) => return Outcome::Failed(why),
         };
-        // A record another tool made stale (a software centre, EmuDeck) names a build that is no
-        // longer there: the build on disk is what a rollback must put back.
         if !installed
             .get(emulator)
             .is_some_and(|recorded| is_build(recorded, &current))
@@ -240,7 +214,6 @@ impl Run<'_> {
                 None
             }
         };
-        // An interrupted probe is inconclusive, which `--accept-inconclusive` would let through.
         if (self.machine.interrupted)() {
             return Outcome::Interrupted("the run was interrupted before the promotion".to_owned());
         }
@@ -270,8 +243,6 @@ impl Run<'_> {
         outcome
     }
 
-    /// The build installed now, as the record will first say it: matched to the candidate when
-    /// it is the same file.
     fn current_build(
         &self,
         followed: &Followed,
@@ -303,7 +274,6 @@ impl Run<'_> {
         })
     }
 
-    /// The outcome when `check-update` does not let the candidate through.
     fn gate(&self, emulator: &str, candidate: &Candidate) -> Option<Outcome> {
         let report = self.machine.steps.probe(emulator, candidate);
         match &report.verdict {
@@ -329,7 +299,6 @@ impl Run<'_> {
         }
     }
 
-    /// The backup a downgrade to `version` restores, or why there is no downgrade.
     fn downgrade(
         &self,
         emulator: &str,
@@ -349,7 +318,6 @@ impl Run<'_> {
         })
     }
 
-    /// The backup, the promotion, `apply`, and what is put back when one fails.
     fn promote(
         &self,
         emulator: &str,
@@ -358,7 +326,6 @@ impl Run<'_> {
     ) -> Outcome {
         let machine = self.machine;
         let followed = promotion.followed;
-        // A backup is labelled with the scheme's version, which is what a downgrade looks it up by.
         let from = followed
             .version
             .clone()
@@ -374,8 +341,6 @@ impl Run<'_> {
             Ok(backup) => backup,
             Err(why) => return Outcome::Failed(format!("the config backup failed: {why}")),
         };
-        // The rollback folder keeps the last promotion that held until this one has: a failure
-        // below leaves the way back to it.
         let staging = machine.store.staging(emulator);
         if let Err(why) = keep_previous(&staging, &backup, emulator, previous) {
             let _ = fs::remove_dir_all(&staging);
@@ -440,7 +405,6 @@ impl Run<'_> {
         }
     }
 
-    /// Puts the previous build and the config backup back, and says how that went.
     fn put_back(&self, emulator: &str, followed: &Followed, backup: &Backup) -> String {
         let staging = self.machine.store.staging(emulator);
         let build = match &followed.promotable {
@@ -473,8 +437,6 @@ impl Run<'_> {
     }
 }
 
-/// The record of the build being replaced, and its config backup, in the staging folder; whatever
-/// an interrupted run left there goes first.
 fn keep_previous(
     keep: &Path,
     backup: &Backup,
@@ -493,8 +455,6 @@ fn keep_previous(
     record.write_at(&keep.join(super::rollback::PREVIOUS))
 }
 
-/// Makes the staging folder the rollback folder, once its promotion has held. The old rollback
-/// folder is moved aside first, so the new one replaces it by a rename.
 fn settle(staging: &Path, keep: &Path) -> Result<(), String> {
     let folder = keep
         .parent()
@@ -512,7 +472,6 @@ fn settle(staging: &Path, keep: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether `recorded` is the build `current` found on disk: the same file, or the same commit.
 fn is_build(recorded: &InstalledBuild, current: &InstalledBuild) -> bool {
     match (&current.sha256, &current.commit) {
         (Some(sha), _) => recorded.sha256.as_ref() == Some(sha),
@@ -521,7 +480,6 @@ fn is_build(recorded: &InstalledBuild, current: &InstalledBuild) -> bool {
     }
 }
 
-/// Whether the candidate is the build `current` records.
 fn is_same(current: &InstalledBuild, sha: Option<&str>, commit: Option<&str>) -> bool {
     match (sha, commit) {
         (Some(sha), _) => current.sha256.as_deref() == Some(sha),
@@ -530,8 +488,6 @@ fn is_same(current: &InstalledBuild, sha: Option<&str>, commit: Option<&str>) ->
     }
 }
 
-/// What a candidate that could not be had means: the installed commit is no update, anything else
-/// is a failure (a source that cannot be reached, a download that did not verify).
 fn no_candidate(report: &Report) -> Outcome {
     let builds = &report.builds;
     if builds.installed_commit.is_some() && builds.installed_commit == builds.candidate_commit {
@@ -564,8 +520,6 @@ fn sha256(path: &Path) -> Result<String, String> {
     Ok(hex)
 }
 
-/// One notification per emulator held back, naming its keys; one critical notification for the
-/// failures; and, with no failure, one listing what was updated.
 fn notify(report: &UpdateReport, machine: &UpdateMachine<'_>) {
     let notify = machine.notify;
     let mut updated = Vec::new();

@@ -1,14 +1,7 @@
-//! A game's own profile (`gameProfiles/<title id>.ini`) edited the way Cemu reads it. The INI
-//! codec takes a section and a key as they are written, and Cemu ignores their case and reads a
-//! section that is repeated in turn ([`ini`](super::ini)), so every key is first put in the
-//! spelling of the line Cemu reads it from, and a value is judged by what Cemu reads in it: a
-//! comment after it and its quotes are not part of it, and `1` is the boolean `true`.
-
 use super::ini::{self, Section};
 use crate::adapters::codec::{self, Codec, CodecError, Format, infer_value, same_as_text};
 use crate::intent::{NativeKey, Value};
 
-/// A game profile in memory.
 pub(super) struct GameProfile {
     inner: Box<dyn Codec>,
 }
@@ -20,13 +13,10 @@ impl GameProfile {
         })
     }
 
-    /// The sections as Cemu reads the file now.
     fn sections(&self) -> Vec<Section> {
         ini::parse(self.inner.render())
     }
 
-    /// The option of `key` Cemu reads: the first line of the name in the last section of that
-    /// name that has one, as `(section, name, value)` spelled as the file has them.
     fn effective(&self, key: &NativeKey) -> Option<(String, String, String)> {
         let section = key.section.as_deref()?;
         self.sections()
@@ -39,8 +29,6 @@ impl GameProfile {
             })
     }
 
-    /// `key` with the section and the name spelled as the line Cemu reads it from; when the file
-    /// has none, in the last section of that name as the file spells it, else as given.
     fn spelled(&self, key: &NativeKey) -> NativeKey {
         if let Some((section, name, _)) = self.effective(key) {
             return NativeKey::new(&key.file, Some(&section), &name);
@@ -58,7 +46,6 @@ impl GameProfile {
     }
 }
 
-/// Whether Cemu reads `held` as `value`: a boolean is `true` or `1`, `false` or `0`, in any case.
 fn holds(value: &Value, held: &str) -> bool {
     match value {
         Value::Boolean(flag) => {
@@ -69,9 +56,6 @@ fn holds(value: &Value, held: &str) -> bool {
     }
 }
 
-/// `value` as the line must hold it for Cemu to read it whole: text that Cemu would cut at a `#`
-/// or a `;`, or trim, goes in double quotes, which Cemu drops. A quote has no escape, so text
-/// holding one is refused.
 fn written(key: &NativeKey, value: &Value) -> Result<Value, CodecError> {
     let Value::String(text) = value else {
         return Ok(value.clone());
@@ -109,7 +93,6 @@ impl Codec for GameProfile {
     }
 
     fn unset(&mut self, key: &NativeKey) -> Result<(), CodecError> {
-        // A line Cemu does not read first is read once this one is gone: all of them go.
         let lines = self.inner.render().lines().count();
         for _ in 0..=lines {
             if self.effective(key).is_none() {

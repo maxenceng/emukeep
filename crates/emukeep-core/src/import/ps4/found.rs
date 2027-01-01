@@ -1,16 +1,10 @@
-//! What a tree holds, as the PS4 importer sees it: extracted folders (those holding
-//! `sce_sys/param.sfo`) and `.pkg` packages. An extracted folder is one thing: nothing inside it
-//! is looked at on its own.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::import::sfo::Sfo;
 
-/// What is in a tree.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Contents {
-    /// Folders holding `sce_sys/param.sfo`.
     pub folders: Vec<PathBuf>,
     pub packages: Vec<PathBuf>,
 }
@@ -21,7 +15,6 @@ impl Contents {
     }
 }
 
-/// Whether `folder` is an extracted game, update or DLC: it holds `sce_sys/param.sfo`.
 pub(super) fn is_extracted(folder: &Path) -> bool {
     folder.join("sce_sys/param.sfo").is_file()
 }
@@ -31,9 +24,6 @@ fn is_package(path: &Path) -> bool {
         .is_some_and(|extension| extension.eq_ignore_ascii_case("pkg"))
 }
 
-/// Whether `item` holds updates and nothing else: an extracted update, an update package, or a
-/// folder of them. It goes after the games. A package whose category cannot be read, and an
-/// archive, which cannot be looked into before it is extracted, count as no update.
 pub(super) fn is_update_item(item: &Path) -> bool {
     let Ok(found) = contents(item) else {
         return false;
@@ -53,8 +43,6 @@ pub(super) fn is_update_item(item: &Path) -> bool {
             .all(|package| update(super::package::category(package)))
 }
 
-/// What `tree` holds. A folder that cannot be read is the reason, so nothing in it is passed over
-/// unsaid.
 pub(super) fn contents(tree: &Path) -> Result<Contents, String> {
     let mut found = Contents::default();
     if tree.is_file() {

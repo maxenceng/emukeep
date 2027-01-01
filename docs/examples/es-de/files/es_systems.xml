@@ -1,11 +1,4 @@
 <?xml version="1.0"?>
-<!--
-  A worked es_systems.xml for ES-DE: every command starts its emulator through `emukeep launch`
-  instead of EmuDeck's launcher scripts. ES-DE takes a system defined here whole in place of the
-  one it ships, so each system lists everything its own definition does: change the extensions,
-  the paths and the commands to match the ES-DE you run, and add the systems you use.
-  `%EMULATOR_EMUKEEP%` is the find rule of es_find_rules.xml, beside this file.
--->
 <systemList>
   <system>
     <name>gc</name>
@@ -27,16 +20,6 @@
     <platform>wii</platform>
     <theme>wii</theme>
   </system>
-  <!--
-    Wii U. Images (.wua, .wud, .wux, .wuhb) and unpacked .rpx files start with the first command.
-    `emukeep import` gives each base game it installs a `<Title>.wiiu` file holding the game's
-    title id, and a game list entry naming the second command, "Cemu title id (emukeep)", which
-    starts it with `cemu -t <that id>` (ES-DE injects the file's content for %INJECT%); keep that
-    label, as import names it. ES-DE's own wiiu system does not list `.wiiu`, so this system is
-    what makes those games show. `.tmd` is left out on purpose: a NUS dump kept in a folder ES-DE
-    lists has a title.tmd, which would list the dump once more beside its `.wiiu`. emukeep never
-    writes this file.
-  -->
   <system>
     <name>wiiu</name>
     <fullname>Nintendo Wii U</fullname>

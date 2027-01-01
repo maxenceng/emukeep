@@ -1,25 +1,12 @@
-//! The GPU class, read from sysfs.
-//!
-//! The GPU is the DRM card with a connected connector (`class/drm/cardN-*/status`); with several,
-//! the one whose `boot_vga` is 1; with several still, or none, it is unknown. The Deck's own PCI
-//! ids come first, NVIDIA (`10de`) is discrete, Intel (`8086`) is integrated at `0000:00:02.0`,
-//! where every Intel iGPU sits, and discrete anywhere else (Arc). AMD (`1002`) is integrated when
-//! the card's amdgpu hwmon has an `in1_label` reading `vddnb`: the kernel shows that sensor only
-//! on APUs (`amdgpu_hwmon_attributes_visible`, since at least 5.10), so an amdgpu hwmon without it
-//! is discrete and no amdgpu hwmon is unknown. VRAM size does not tell: an APU's carve-out can be
-//! as large as a discrete card's.
-
 use std::fs;
 use std::path::Path;
 
 use super::Reading;
 use crate::intent::GpuClass;
 
-/// The PCI ids of the Steam Deck's APU.
 const DECK_LCD: &str = "1002:163f";
 const DECK_OLED: &str = "1002:1435";
 
-/// Where Intel's integrated GPUs sit on the PCI bus.
 const INTEL_IGPU_SLOT: &str = "0000:00:02.0";
 
 fn text(path: &Path) -> Option<String> {
@@ -28,7 +15,6 @@ fn text(path: &Path) -> Option<String> {
         .map(|text| text.trim().to_owned())
 }
 
-/// The trimmed text of `path`, `None` when there is no such file, and why when it cannot be read.
 fn text_or_why(path: &Path) -> Result<Option<String>, String> {
     match fs::read_to_string(path) {
         Ok(text) => Ok(Some(text.trim().to_owned())),
@@ -37,7 +23,6 @@ fn text_or_why(path: &Path) -> Result<Option<String>, String> {
     }
 }
 
-/// The GPU class of the card that drives a display.
 pub(super) fn class(sysfs: &Path) -> Reading<GpuClass> {
     let unknown = |reason: String| Reading::Unknown(reason);
     let drm = sysfs.join("class/drm");
@@ -116,7 +101,6 @@ fn of_card(device: &Path, card: &str) -> Reading<GpuClass> {
     }
 }
 
-/// An AMD card is integrated when its amdgpu hwmon has the northbridge voltage sensor.
 fn amd(device: &Path, card: &str) -> Reading<GpuClass> {
     let hwmon = device.join("hwmon");
     let amdgpu = fs::read_dir(&hwmon).ok().and_then(|entries| {
@@ -130,7 +114,6 @@ fn amd(device: &Path, card: &str) -> Reading<GpuClass> {
             "{card} is an AMD GPU with no amdgpu hwmon, so an APU cannot be told from a discrete card"
         ));
     };
-    // The sensor's absence is what says discrete; a label that cannot be read says nothing.
     match text_or_why(&path.join("in1_label")) {
         Ok(Some(label)) if label == "vddnb" => Reading::Known(GpuClass::Integrated),
         Ok(_) => Reading::Known(GpuClass::Discrete),
@@ -144,7 +127,6 @@ fn amd(device: &Path, card: &str) -> Reading<GpuClass> {
 mod tests {
     use super::*;
 
-    /// A sysfs tree under a temp dir.
     struct Sys(tempfile::TempDir);
 
     impl Sys {
@@ -158,7 +140,6 @@ mod tests {
             fs::write(path, text).expect("write the file");
         }
 
-        /// A card with a connected connector, as the kernel shows it.
         fn card(&self, card: &str, pci_id: &str, slot: &str) {
             self.put(&format!("class/drm/{card}-DP-1/status"), "connected\n");
             self.put(
@@ -221,7 +202,6 @@ mod tests {
 
     #[test]
     fn a_file_that_cannot_be_read_is_unknown_and_never_a_known_class() {
-        // A directory where the kernel puts a file reads as an error that is not "not found".
         let label = Sys::new();
         label.card("card0", "1002:73bf", "0000:03:00.0");
         label.hwmon("card0", "amdgpu", None);
@@ -273,7 +253,6 @@ mod tests {
     fn amd_with_no_amdgpu_hwmon_is_unknown_with_a_reason() {
         let sys = Sys::new();
         sys.card("card0", "1002:73bf", "0000:03:00.0");
-        // Another driver's hwmon is not the amdgpu one.
         sys.hwmon("card0", "k10temp", Some("vddnb"));
 
         let class = sys.class();
@@ -292,7 +271,6 @@ mod tests {
         nvidia.card("card0", "10DE:2484", "0000:01:00.0");
         assert_eq!(nvidia.class(), Reading::Known(GpuClass::Discrete));
 
-        // The Deck's APU would be integrated by its hwmon; its id says what it is.
         let lcd = Sys::new();
         lcd.card("card0", "1002:163F", "0000:04:00.0");
         lcd.hwmon("card0", "amdgpu", Some("vddnb"));

@@ -1,11 +1,7 @@
-//! SDL GUIDs as the emulators write them.
-
-/// The 32 lowercase hexadecimal digits SDL writes for `guid`.
 pub(crate) fn hex(guid: &[u8; 16]) -> String {
     guid.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-/// The GUID of 32 hexadecimal digits, in either case.
 pub(crate) fn guid_from_hex(text: &str) -> Option<[u8; 16]> {
     if text.len() != 32 || !text.is_ascii() {
         return None;
@@ -17,7 +13,6 @@ pub(crate) fn guid_from_hex(text: &str) -> Option<[u8; 16]> {
     Some(guid)
 }
 
-/// `guid` with the bytes of its CRC (2 and 3) zeroed, as Eden and Ryubing write it.
 pub(crate) fn zero_crc(mut guid: [u8; 16]) -> [u8; 16] {
     guid[2] = 0;
     guid[3] = 0;

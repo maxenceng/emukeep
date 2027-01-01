@@ -1,20 +1,12 @@
-//! The cases that fail because of a defect not fixed yet, each as narrow as the defect is known to
-//! be, and the verdict on a run: an unlisted failure fails, and so does a listed case that passes.
-
 use crate::check::{Case, Run};
 
 pub struct Known {
     pub target: &'static str,
-    /// What goes wrong, in words.
     pub symptom: &'static str,
-    /// The cases it shows in: every one of them must fail this way.
     pub shows_in: fn(&Case) -> bool,
-    /// What the failure of each says.
     pub says: &'static str,
 }
 
-/// A combination applied to the untouched home that has a game's layout and its own entry on a key
-/// that layout writes.
 fn game_entry_beside_game_layout(case: &Case) -> bool {
     case.from.is_none()
         && case.forbidden.is_none()
@@ -89,8 +81,6 @@ pub const ALL: &[Known] = &[
     hotkey_not_refused("duckstation"),
 ];
 
-/// What is wrong with `run` of `target`, given what is `known`; nothing when every failure is
-/// listed and every listed case fails.
 pub fn verdict(target: &str, run: &Run, known: &[Known]) -> Vec<String> {
     let mine: Vec<&Known> = known
         .iter()
@@ -118,7 +108,6 @@ pub fn verdict(target: &str, run: &Run, known: &[Known]) -> Vec<String> {
             wrong.push(format!("listed and no case: {}", entry.symptom));
         }
     }
-    // A broken rule shows in thousands of cases, and the first few say which.
     if wrong.len() > 20 {
         let more = wrong.len() - 20;
         wrong.truncate(20);

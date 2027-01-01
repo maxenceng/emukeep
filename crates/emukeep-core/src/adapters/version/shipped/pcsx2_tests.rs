@@ -6,7 +6,6 @@ fn version(text: &str) -> Version {
     pcsx2().unwrap().version(text).expect("a PCSX2 version")
 }
 
-/// A key of `PCSX2.ini`; the tables hold each of the three enums for a game's own file as well.
 fn key(file: &str, section: &str, key: &str) -> NativeKey {
     NativeKey::new(file, Some(section), key)
 }
@@ -38,7 +37,6 @@ fn renderer_gains_vulkan_metal_and_direct3d_12_in_the_releases_that_added_them()
             other => panic!("{at}: {other:?}"),
         };
 
-        // Auto, Direct3D 11, the null renderer, OpenGL and the software renderer are the first.
         assert_eq!(value(&renderer, "1.7.2187", "auto"), Value::Integer(-1));
         assert_eq!(value(&renderer, "1.7.2187", "dx11"), Value::Integer(3));
         assert_eq!(value(&renderer, "1.7.2187", "null"), Value::Integer(11));
@@ -57,7 +55,6 @@ fn renderer_gains_vulkan_metal_and_direct3d_12_in_the_releases_that_added_them()
         assert_eq!(value(&renderer, "1.7.2208", "vk"), Value::Integer(14));
         assert_eq!(value(&renderer, "1.7.2549", "metal"), Value::Integer(17));
         assert_eq!(value(&renderer, "1.7.2605", "dx12"), Value::Integer(15));
-        // The last range holds every release through the 2.9 nightlies.
         assert_eq!(value(&renderer, "2.0.0", "dx12"), Value::Integer(15));
         assert_eq!(value(&renderer, "2.9.226", "vk"), Value::Integer(14));
         assert_eq!(value(&renderer, "2.9.226", "auto"), Value::Integer(-1));
@@ -134,7 +131,6 @@ fn ee_cycle_rate_names_its_seven_rates_from_the_release_that_labelled_them() {
     }
 }
 
-/// The name the intent's `OutputVolume` is written under at `at`.
 fn written_as(at: &str) -> Lookup<String> {
     let volume = key("PCSX2.ini", "SPU2/Output", "OutputVolume");
     match pcsx2().unwrap().rename(&volume, &version(at)) {

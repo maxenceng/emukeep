@@ -1,9 +1,3 @@
-//! DuckStation's native id: the game's serial (`SLUS-00594`), which names its
-//! `gamesettings/<SERIAL>.ini` and its `.cht` files. DuckStation also names a game it has no
-//! serial for `HASH-<hash>` or `LSP-<hash>`; those are not accepted.
-
-/// Whether `id` is a serial: four upper-case letters, a dash and five digits. Anything else is
-/// refused with the reason, which names `id`.
 pub(super) fn check(id: &str) -> Result<(), String> {
     if is_serial(id) {
         return Ok(());
@@ -19,7 +13,6 @@ pub(super) fn check(id: &str) -> Result<(), String> {
     })
 }
 
-/// A serial as the game database writes the ones of PlayStation discs.
 pub(super) fn is_serial(text: &str) -> bool {
     matches!(
         text.split_once('-'),

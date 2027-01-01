@@ -1,6 +1,3 @@
-//! The JSON codec: key order, layout and every byte outside the edited value are kept, and only
-//! the keys named change (Ryubing's `version`, for one, is never raised).
-
 mod edit;
 mod tree;
 mod walk;
@@ -21,14 +18,9 @@ pub(super) struct JsonFile {
     root: Node,
 }
 
-/// Where a section path leads.
 enum Walk<'a> {
     Found(&'a Node),
-    /// The path stops at an object that lacks the next segment.
-    Missing {
-        at: &'a Node,
-        rest: &'a [String],
-    },
+    Missing { at: &'a Node, rest: &'a [String] },
 }
 
 impl JsonFile {
@@ -49,8 +41,6 @@ impl JsonFile {
         line_of(&self.text, offset)
     }
 
-    /// The member of `container` called `name` (or the array item `name` counts), refusing a
-    /// name that appears twice.
     fn member(&self, container: &Container, name: &str) -> Result<Option<usize>, CodecError> {
         if let Some(index) = path::index(name)
             .filter(|_| container.members.first().is_some_and(|m| m.name.is_none()))
@@ -159,8 +149,6 @@ impl JsonFile {
     }
 }
 
-/// Every plain value below `node`, as the key that reads it: the path to its object and its name.
-/// An array's items are named by their position, and an array of objects is walked into.
 fn leaves(node: &Node, path: &mut Vec<String>, found: &mut Vec<NativeKey>) {
     let (Kind::Object(container) | Kind::Array(container)) = &node.kind else {
         return;
@@ -289,7 +277,6 @@ impl Codec for JsonFile {
         self.reparse()
     }
 
-    /// The list is a JSON array of strings, laid out as the object it goes in lays out its members.
     fn set_list(&mut self, key: &NativeKey, items: &[String]) -> Result<(), CodecError> {
         let segments = path::segments(key.section.as_deref());
         let rendered = format!(

@@ -1,12 +1,3 @@
-//! The files of other games and folders that matter to a run: those that keep a core-wide options
-//! or remaps entry from applying, and those a game's new file may hide.
-//!
-//! RetroArch reads a game's or a folder's file instead of the core's, so for that game the key has
-//! the value that file holds, or the core's default when it holds none, whatever the core's file
-//! says. Overrides stack instead: a narrower `.cfg` stands in the way only of the keys it holds.
-//! emukeep writes only the files the intent names, and says which others stand in the way,
-//! on every run: the one that wrote the core's file and each one after it.
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -17,16 +8,12 @@ use super::refuse::{self, Configs, Level};
 use crate::adapters::Run;
 use crate::intent::NativeEntry;
 
-/// A global entry on a core's or a folder's file, and where that file is.
 pub(super) struct Placed<'a> {
     pub named: Named,
     pub path: PathBuf,
     pub entry: &'a NativeEntry,
 }
 
-/// One warning for each file the intent does not name that leaves a core-wide entry of `placed`
-/// without effect. `config` is the config folder and `main` the `retroarch.cfg` the run leaves: files
-/// RetroArch ignores stand in no one's way.
 pub(super) fn warnings(
     config: &Path,
     main: &str,
@@ -90,10 +77,6 @@ pub(super) fn warnings(
     warnings
 }
 
-/// One warning for each options or remaps file the run makes for a game when the core has files
-/// that may be the game's folder's. RetroArch reads the folder's until the game has its own, but
-/// the intent does not say which folder a game is in, so the new file is a copy of the core's and
-/// what only the folder's holds would be lost without a word.
 pub(super) fn copied(run: &Run<'_>) -> Vec<String> {
     let files = || run.games.iter().flat_map(|(_, files)| &files.settings);
     let games: Vec<&Path> = files().map(|file| file.path.as_path()).collect();
@@ -120,7 +103,6 @@ pub(super) fn copied(run: &Run<'_>) -> Vec<String> {
         .collect()
 }
 
-/// The files beside `own` with its extension, in name order, that the intent does not name.
 fn files_like(own: &Path, named: &[&Path]) -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = own
         .parent()

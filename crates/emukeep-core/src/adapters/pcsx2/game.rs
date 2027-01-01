@@ -1,9 +1,3 @@
-//! PCSX2's native id: `<SERIAL>_<CRC>`, which names the game's `gamesettings/<SERIAL>_<CRC>.ini`
-//! and its `.pnach` files. PCSX2 also reads a CRC alone (`<CRC>.ini`), for a game it has no
-//! serial for; that form is not accepted.
-
-/// Whether `id` is `<SERIAL>_<CRC>`. A serial alone, a CRC alone and anything else are refused
-/// with the reason, which names `id`.
 pub(super) fn check(id: &str) -> Result<(), String> {
     let refuse = |reason: &str| {
         Err(format!(
@@ -20,8 +14,6 @@ pub(super) fn check(id: &str) -> Result<(), String> {
     }
 }
 
-/// A serial as the game database writes them: upper-case letters and digits, a dash between two
-/// runs of them (`SLUS-21269`, `SLPS-25045P`, `DMP-P205`).
 fn is_serial(text: &str) -> bool {
     let run = |part: &str| {
         !part.is_empty()
@@ -32,7 +24,6 @@ fn is_serial(text: &str) -> bool {
     matches!(text.split_once('-'), Some((head, tail)) if run(head) && run(tail))
 }
 
-/// PCSX2 writes the CRC as `{:08X}`: 8 digits, upper-case.
 fn is_crc(text: &str) -> bool {
     text.len() == 8
         && text

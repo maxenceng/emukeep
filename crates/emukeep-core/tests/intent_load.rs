@@ -1,5 +1,3 @@
-//! Loading an intent dir: fixture dirs and a fake catalog only, never a real `~/.config`.
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -8,9 +6,6 @@ use emukeep_core::intent::{
     Problem, RenderTarget, Scope, SemanticEntry, Setting, TargetCatalog, TargetKind, Value, load,
 };
 
-/// Knows dolphin, retroarch and cemu as emulators, emudeck and esde as frontends.
-/// A display profile with a render target writes dolphin's `GFX.ini › Settings › InternalResolution`;
-/// a GameCube layout writes dolphin's `GCPadNew.ini › GCPad1 › Buttons/A`.
 struct FakeCatalog;
 
 impl TargetCatalog for FakeCatalog {
@@ -45,7 +40,6 @@ fn fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
-/// Writes `files` (relative path, contents) into a fresh temp dir and loads it.
 fn load_files(files: &[(&str, &str)]) -> (tempfile::TempDir, Result<Intent, Vec<Problem>>) {
     let dir = tempfile::tempdir().expect("temp dir");
     for (path, contents) in files {
@@ -77,7 +71,6 @@ fn a_fixture_with_every_entry_kind_loads_into_the_model() {
     let intent = load(&fixture("full"), &FakeCatalog).unwrap();
     let res = NativeKey::new("GFX.ini", Some("Settings"), "InternalResolution");
 
-    // global native entries, of each value type, and unset
     assert_eq!(
         setting(
             &intent,
@@ -115,7 +108,6 @@ fn a_fixture_with_every_entry_kind_loads_into_the_model() {
         Some(Setting::Unset)
     );
 
-    // sectionless file keys
     assert_eq!(
         setting(
             &intent,
@@ -135,7 +127,6 @@ fn a_fixture_with_every_entry_kind_loads_into_the_model() {
         Some(Setting::Unset)
     );
 
-    // per-game entries with a label, allowed on a key a profile writes
     let melee = Scope::Game {
         id: "GALE01".into(),
         label: Some("Melee".into()),
@@ -145,7 +136,6 @@ fn a_fixture_with_every_entry_kind_loads_into_the_model() {
         Some(Setting::Set(Value::Integer(4)))
     );
 
-    // display profiles, in file order, with profile-scoped native entries
     let names: Vec<&str> = intent.profiles().iter().map(|p| p.name.as_str()).collect();
     assert_eq!(names, ["desktop", "deck", "default"]);
     let desktop = &intent.profiles()[0];
@@ -167,7 +157,6 @@ fn a_fixture_with_every_entry_kind_loads_into_the_model() {
         Some(Setting::Set(Value::String("0x00000004".into())))
     );
 
-    // layouts, with family and game overrides
     let gamecube = &intent.layouts()[0];
     assert_eq!(gamecube.system, "gamecube");
     assert_eq!(gamecube.nintendo, Some(Nintendo::Positions));
@@ -191,7 +180,6 @@ fn a_fixture_with_every_entry_kind_loads_into_the_model() {
         Some(&BTreeMap::from([("z".to_owned(), Element::L1)]))
     );
 
-    // the hotkey set and the player order
     let hotkeys = intent.hotkeys().expect("a hotkey set");
     assert_eq!(
         hotkeys.combos.get(&Hotkey::Quit),
@@ -199,7 +187,6 @@ fn a_fixture_with_every_entry_kind_loads_into_the_model() {
     );
     assert_eq!(intent.players(), ["playstation", "steam"]);
 
-    // frontend entries
     assert_eq!(intent.targets()["emudeck"].kind, TargetKind::Frontend);
     assert_eq!(
         setting(
@@ -211,7 +198,6 @@ fn a_fixture_with_every_entry_kind_loads_into_the_model() {
         Some(Setting::Set(Value::Boolean(false)))
     );
 
-    // content files
     let content: Vec<(&str, &Scope, &Content)> = intent
         .content()
         .iter()
@@ -229,7 +215,6 @@ fn a_fixture_with_every_entry_kind_loads_into_the_model() {
         &Content::Place("cemu/graphicPacks/BotW_60fps".into())
     )));
 
-    // a generic target with [paths]
     let rpcs3 = &intent.targets()["rpcs3"];
     assert_eq!(rpcs3.kind, TargetKind::Generic);
     assert_eq!(rpcs3.paths["config.yml"].path, "~/.config/rpcs3/config.yml");

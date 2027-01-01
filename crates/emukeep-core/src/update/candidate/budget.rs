@@ -1,21 +1,14 @@
-//! What is left of GitHub's rate limit, which `doctor` reports: a probe by `--candidate` asks for
-//! one release and downloads one file, so the budget only has to be above a few requests.
-
 use super::http::Http;
 use super::time::utc;
 use crate::json_read::{Json, parse};
 
-/// The core rate limit of the caller.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Budget {
     pub remaining: u64,
     pub limit: u64,
-    /// When it resets, as `YYYY-MM-DD HH:MM:SS UTC`.
     pub resets: String,
 }
 
-/// The rate limit `api.github.com` reports (asking does not use any of it). The reason when
-/// GitHub cannot be reached or answers with no limit.
 pub fn budget(http: &dyn Http, token: Option<&str>) -> Result<Budget, String> {
     let mut headers = vec![(
         "User-Agent".to_owned(),

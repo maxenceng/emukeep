@@ -1,40 +1,27 @@
-//! An XML file as an index of its elements and attributes, each with the byte span it occupies.
-//! Text between elements, comments, processing instructions and the declaration are skipped, not
-//! kept, which is why they survive an edit untouched.
-
 use crate::adapters::codec::error::CodecError;
 use crate::adapters::codec::text::{bom_len, line_of};
 
 #[derive(Debug)]
 pub(super) struct Element {
     pub(super) name: String,
-    /// The `<` of the opening tag.
     pub(super) start: usize,
-    /// Where the opening tag's name ends, which is where a new attribute goes if it has none.
     pub(super) name_end: usize,
     pub(super) attrs: Vec<Attr>,
-    /// Just after the opening tag's `>`.
     pub(super) open_end: usize,
     pub(super) self_closing: bool,
     pub(super) children: Vec<Element>,
-    /// The `<` of the closing tag; for a self-closing element, the same as `open_end`.
     pub(super) close_start: usize,
-    /// Just after the closing tag's `>`.
     pub(super) end: usize,
 }
 
 #[derive(Debug)]
 pub(super) struct Attr {
     pub(super) name: String,
-    /// Where the whitespace before the attribute begins.
     pub(super) gap_start: usize,
-    /// Just after the closing quote.
     pub(super) end: usize,
-    /// The text between the quotes.
     pub(super) value_start: usize,
     pub(super) value_end: usize,
     pub(super) quote: char,
-    /// The value with entities resolved.
     pub(super) value: String,
 }
 
@@ -121,7 +108,6 @@ fn skip_past(text: &str, from: usize, end: &str) -> Option<usize> {
     text[from..].find(end).map(|n| from + n + end.len())
 }
 
-/// `<!DOCTYPE ...>`, whose `[ ... ]` subset may hold `>`.
 fn skip_declaration(text: &str, from: usize) -> Option<usize> {
     let mut depth = 0usize;
     for (at, c) in text[from..].char_indices() {
@@ -237,8 +223,6 @@ fn element(
     }
 }
 
-/// Resolves `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;` and numeric references; anything else
-/// is left as written.
 pub(super) fn unescape(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut rest = s;

@@ -1,8 +1,3 @@
-//! Reading the small JSON this crate writes itself (`json`): the cache of enumerated pads and
-//! what the in-sandbox enumeration prints. Objects, arrays, strings, whole numbers, booleans and
-//! `null`; a fraction or an exponent is refused, as neither is ever written.
-
-/// A JSON value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Json {
     Null,
@@ -10,12 +5,10 @@ pub(crate) enum Json {
     Number(i64),
     String(String),
     Array(Vec<Json>),
-    /// In the order written; a key given twice keeps its first.
     Object(Vec<(String, Json)>),
 }
 
 impl Json {
-    /// The value of `name`, when this is an object that has it.
     pub(crate) fn get(&self, name: &str) -> Option<&Json> {
         match self {
             Self::Object(members) => members
@@ -59,7 +52,6 @@ impl Json {
     }
 }
 
-/// Parses `text`, which must hold one value and nothing after it.
 pub(crate) fn parse(text: &str) -> Result<Json, String> {
     let mut reader = Reader {
         bytes: text.as_bytes(),
@@ -74,7 +66,6 @@ pub(crate) fn parse(text: &str) -> Result<Json, String> {
     Ok(value)
 }
 
-/// How deep arrays and objects may nest: nothing written here nests more than a few.
 const MAX_DEPTH: usize = 32;
 
 struct Reader<'a> {

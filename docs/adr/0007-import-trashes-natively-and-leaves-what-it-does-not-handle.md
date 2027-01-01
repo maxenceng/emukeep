@@ -16,6 +16,8 @@ system nothing handles yet.
   filesystem of the home trash goes there; otherwise to `$topdir/.Trash-$uid`, where the topdir is
   the highest folder above it on the same device. The shared `$topdir/.Trash` is not used. When
   neither can be written the file stays and the run warns: nothing is ever deleted outright.
+  A name already in `files/` with no trashinfo (left by another tool) is taken too. A link is trashed
+  as the link. The Trash folders are made readable by their owner only, as the specification asks.
 - **`DeletionDate` is written in UTC.** The specification asks for local time, which needs a time
   zone database or a libc call (`unsafe`). A file manager may show the deletion time shifted by
   the offset; the file restores correctly.
@@ -25,6 +27,8 @@ system nothing handles yet.
   `--install-watch` and `update --install-timer` tell their own units from someone else's.
   `--install-watch` also refuses while emuscripts' `emu-import` units are enabled; retiring them is
   the user's.
+- **Every unit name is checked before any unit is written,** so one unit that is not emukeep's leaves the
+  others unwritten (`systemd.rs`, `write_units`).
 - **An archive that fails is one failure,** with its later parts following it into the failed folder.
 
 ## Consequences

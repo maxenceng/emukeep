@@ -81,7 +81,6 @@ fn dolphin_shader_compilation_mode_names_its_four_modes() {
     assert_eq!(lookup("ShaderCompilationMode", "2701"), Lookup::Unknown);
 }
 
-/// The version that dropped `key`, as the tables write it.
 fn dropped_in(file: &str, section: &str, key: &str, at: &str) -> Option<String> {
     let key = NativeKey::new(file, Some(section), key);
     dolphin()
@@ -92,7 +91,6 @@ fn dropped_in(file: &str, section: &str, key: &str, at: &str) -> Option<String> 
 
 #[test]
 fn dolphin_dropped_each_key_in_the_first_release_whose_source_lacks_it() {
-    // (file, section, key, first release without it, the release before)
     let drops = [
         ("GFX.ini", "Settings", "UseFFV1", "2503", "2412"),
         ("Dolphin.ini", "Core", "AudioStretch", "2506", "2503a"),

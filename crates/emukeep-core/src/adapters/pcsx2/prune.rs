@@ -1,17 +1,3 @@
-//! PCSX2's per-game files for `prune`.
-//!
-//! PCSX2 reads a setting from the first of its layers that holds it: the game's `gamesettings/`
-//! file, then the input profile the game names (`[EmuCore] InputProfileName`, read from
-//! `inputprofiles/`), then `PCSX2.ini` (`LayeredSettingsInterface`, `VMManager::
-//! UpdateGameSettingsLayer`). Its game database (`GameIndex.yaml`) is no layer under these: it is
-//! applied to the settings after they are read (`VMManager::ApplyGameFixes`), the same whether
-//! the game's file holds a key or not, so it cannot make a key worth keeping. A profile that is
-//! not there is ignored, so the game then reads the game's own bindings and `PCSX2.ini`'s.
-//!
-//! Hotkeys leave the profile out (`VMManager::LoadInputBindings`): they are read from the game's
-//! file over `PCSX2.ini`, unless the profile sets `[Pad] UseProfileHotkeyBindings`, when they are
-//! read from the profile alone.
-
 use super::{AdapterError, GAME_FILE, Install, Pcsx2Adapter, ini};
 use crate::adapters::PerGame;
 use crate::adapters::prune::{IniGames, Section, ini_games};

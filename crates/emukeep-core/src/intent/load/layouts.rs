@@ -1,6 +1,3 @@
-//! Reading the controller entries of `emukeep.toml`: layouts, the hotkey set and the player order.
-//! Every name is checked as it is read, and a refusal lists the names that are valid.
-
 use std::collections::BTreeMap;
 
 use toml::Spanned;
@@ -73,8 +70,6 @@ impl Loader<'_> {
         }
     }
 
-    /// The motion source of a layout, a family or a game: refused for a system with no motion,
-    /// and for a source a target of the system cannot read.
     fn motion(
         &mut self,
         source: &Source,
@@ -104,8 +99,6 @@ impl Loader<'_> {
         Some(motion)
     }
 
-    /// The `family` or `game` table of a layout: the controls and the motion each named family
-    /// or game changes.
     fn overrides(
         &mut self,
         source: &Source,
@@ -149,8 +142,6 @@ impl Loader<'_> {
         out
     }
 
-    /// One control of a layout and the element it is given, refused when the system has no such
-    /// control, the element is unknown, or it is not the kind the control takes.
     fn control(
         &mut self,
         source: &Source,
@@ -213,7 +204,6 @@ impl Loader<'_> {
         });
     }
 
-    /// The buttons of one combo: a list of at least one element, none of them a whole stick.
     fn combo(
         &mut self,
         source: &Source,

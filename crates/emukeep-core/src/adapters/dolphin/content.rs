@@ -1,5 +1,3 @@
-//! Placing and enabling Gecko and Action Replay codes in a game's file.
-
 use std::fs;
 use std::path::{Component, Path};
 
@@ -9,7 +7,6 @@ use crate::adapters::codec::{self, Format};
 use crate::adapters::{AdapterError, OpenFile};
 use crate::intent::{Content, Enabling};
 
-/// Applies `content` to the game's open `file`. `game` has been checked to be a Game ID.
 pub(super) fn stage(
     target: &str,
     found: &Found,
@@ -38,7 +35,6 @@ pub(super) fn stage(
     Ok(())
 }
 
-/// The text of the content file `relative` names under `files/`.
 fn content_file(files: &Path, relative: &Path) -> Result<String, AdapterError> {
     let path = files.join(relative);
     let inside = relative
@@ -54,9 +50,6 @@ fn content_file(files: &Path, relative: &Path) -> Result<String, AdapterError> {
     fs::read_to_string(&path).map_err(|err| io(err.to_string()))
 }
 
-/// The kind of the code `name` among the `GameSettings` Dolphin ships for `game`: its own file,
-/// then its 3-character prefix's. Revision files (`<ID>r<rev>.ini`) are not read: a code only
-/// one revision ships would stay off on every other.
 fn shipped_section(found: &Found, game: &str, name: &str) -> Option<&'static codes::Sections> {
     let dir = found.sys_game_settings.as_ref()?;
     let prefix = game.get(..3)?;

@@ -1,15 +1,9 @@
-//! PS3 files built from parts, for tests: a `PARAM.SFO`, the header of a PSN package and an ISO 9660
-//! disc image. They hold what a reader looks at and nothing else.
-
-/// A value of a `PARAM.SFO`.
 #[derive(Debug, Clone, Copy)]
 pub enum Sfo<'a> {
     Text(&'a str),
     Number(u32),
 }
 
-/// A `PARAM.SFO` holding `entries`, in order, as the PS3 lays one out: a header, an index, the keys
-/// and the values, little endian.
 #[must_use]
 pub fn sfo(entries: &[(&str, Sfo<'_>)]) -> Vec<u8> {
     let mut keys = Vec::new();
@@ -52,7 +46,6 @@ pub fn sfo(entries: &[(&str, Sfo<'_>)]) -> Vec<u8> {
     out
 }
 
-/// The `PARAM.SFO` of a game: its title id, title, category (`HG`, `GD`, `DG`) and version.
 #[must_use]
 pub fn game_sfo(title_id: &str, title: &str, category: &str, version: &str) -> Vec<u8> {
     sfo(&[
@@ -64,14 +57,9 @@ pub fn game_sfo(title_id: &str, title: &str, category: &str, version: &str) -> V
     ])
 }
 
-/// What a PSN package's metadata says it holds: a game (`GameExec`, 5) or game data such as an
-/// update or DLC (`GameData`, 4).
 pub const GAME_EXEC: u32 = 5;
 pub const GAME_DATA: u32 = 4;
 
-/// A PS3 package: its `\x7FPKG` header naming `content_id`, metadata saying `content_type` (none
-/// when `None`), and filler, the whole as long as the header says. `truncated` cuts the last bytes
-/// off, as an unfinished download is.
 #[must_use]
 pub fn pkg(content_id: &str, content_type: Option<u32>, truncated: bool) -> Vec<u8> {
     let mut meta = Vec::new();
@@ -105,7 +93,6 @@ pub fn pkg(content_id: &str, content_type: Option<u32>, truncated: bool) -> Vec<
     out
 }
 
-/// The first bytes of a PS4 package.
 #[must_use]
 pub fn ps4_pkg() -> Vec<u8> {
     let mut out = b"\x7FCNT".to_vec();
@@ -115,16 +102,12 @@ pub fn ps4_pkg() -> Vec<u8> {
 
 const SECTOR: usize = 2048;
 
-/// An ISO 9660 image holding `files`, each a path (`PS3_GAME/PARAM.SFO`) and its bytes. Folders are
-/// made from the paths. Names are written as given, with no `;1`.
 #[must_use]
 pub fn iso(files: &[(&str, &[u8])]) -> Vec<u8> {
     let mut tree = Folder::default();
     for (path, bytes) in files {
         tree.add(&path.split('/').collect::<Vec<_>>(), bytes);
     }
-    // Sectors 0-15 are the system area, 16 the primary volume descriptor, 17 the terminator; the
-    // tree is laid out after.
     let mut image = vec![0u8; 18 * SECTOR];
     let root = tree.lay_out(&mut image);
     let mut pvd = vec![0u8; SECTOR];
@@ -174,8 +157,6 @@ impl Folder {
         }
     }
 
-    /// Writes this folder's files and subfolders, then its own record list, at the end of
-    /// `image`. Its sector and size.
     fn lay_out(&self, image: &mut Vec<u8>) -> (u32, u32) {
         let mut records = Vec::new();
         for (name, folder) in &self.folders {
@@ -198,7 +179,6 @@ impl Folder {
         }
         let size = u32::try_from(list.len().next_multiple_of(SECTOR)).expect("small");
         let sector = append(image, &list);
-        // The `.` record names the folder itself.
         let at = sector as usize * SECTOR;
         image[at + 2..at + 6].copy_from_slice(&sector.to_le_bytes());
         image[at + 6..at + 10].copy_from_slice(&sector.to_be_bytes());
@@ -208,7 +188,6 @@ impl Folder {
     }
 }
 
-/// Appends `bytes` at the next sector of `image`, taking at least one sector; that sector.
 fn append(image: &mut Vec<u8>, bytes: &[u8]) -> u32 {
     let sector = u32::try_from(image.len() / SECTOR).expect("small");
     let taken = bytes.len().div_ceil(SECTOR).max(1) * SECTOR;
@@ -217,7 +196,6 @@ fn append(image: &mut Vec<u8>, bytes: &[u8]) -> u32 {
     sector
 }
 
-/// A directory record.
 fn record(name: &[u8], sector: u32, size: u32, folder: bool) -> Vec<u8> {
     let length = 33 + name.len() + (1 - name.len() % 2);
     let mut out = vec![0u8; length];
@@ -233,8 +211,6 @@ fn record(name: &[u8], sector: u32, size: u32, folder: bool) -> Vec<u8> {
     out
 }
 
-/// A disc image of a game: `PS3_GAME/PARAM.SFO` and an `EBOOT.BIN` that starts `SCE\0` when
-/// `decrypted`, and random-looking bytes when not.
 #[must_use]
 pub fn disc_iso(title_id: &str, title: &str, decrypted: bool) -> Vec<u8> {
     let sfo = game_sfo(title_id, title, "DG", "01.00");
@@ -246,7 +222,6 @@ pub fn disc_iso(title_id: &str, title: &str, decrypted: bool) -> Vec<u8> {
     ])
 }
 
-/// An `EBOOT.BIN`: a decrypted one starts `SCE\0`.
 #[must_use]
 pub fn eboot(decrypted: bool) -> Vec<u8> {
     if decrypted {

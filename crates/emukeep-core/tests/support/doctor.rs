@@ -1,6 +1,3 @@
-//! A machine for `doctor` to examine: a fixture home with an intent dir in it, a fake process
-//! list and the adapter registry. Nothing here reads a real user config.
-
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
@@ -24,14 +21,12 @@ use emukeep_core::update::{Budget, PolkitAnswer};
 use super::contract::FakeProcesses;
 use super::homes::Home;
 
-/// A fixture home and the intent dir under it, at `~/.config/emukeep`.
 pub struct Fixture {
     pub home: Home,
     pub processes: Box<dyn ProcessList>,
 }
 
 impl Fixture {
-    /// The `rpcs3` fixture home, with no intent dir yet.
     pub fn new() -> Self {
         Self {
             home: Home::from_fixture("rpcs3"),
@@ -43,7 +38,6 @@ impl Fixture {
         self.home.path().join(".config/emukeep")
     }
 
-    /// Writes `text` to `relative` in the intent dir, creating the dir.
     pub fn intent_file(&self, relative: &str, text: &str) -> &Self {
         let path = self.intent_dir().join(relative);
         fs::create_dir_all(path.parent().expect("a parent")).expect("create the intent dir");
@@ -51,22 +45,18 @@ impl Fixture {
         self
     }
 
-    /// `doctor` on this machine, with the adapter registry.
     pub fn examine(&self) -> Report {
         self.examine_with(&AdapterRegistry::new(self.home.path()))
     }
 
-    /// `doctor` on this machine, with `adapters` in place of the registry.
     pub fn examine_with(&self, adapters: &dyn AdapterSource) -> Report {
         self.examine_finding(adapters, AutoMapFinding::NotInstalled)
     }
 
-    /// `doctor` on this machine, told `automap` of EmuDeck by the command that runs it.
     pub fn examine_automap(&self, automap: AutoMapFinding) -> Report {
         self.examine_finding(&AdapterRegistry::new(self.home.path()), automap)
     }
 
-    /// `doctor` on this machine, told by `sdl` what loading each target's SDL3 found.
     pub fn examine_sdl(
         &self,
         adapters: &dyn AdapterSource,
@@ -75,7 +65,6 @@ impl Fixture {
         self.examine_all(adapters, AutoMapFinding::NotInstalled, sdl)
     }
 
-    /// `doctor` on this machine, told by `display` what its display matched in the intent.
     pub fn examine_display(
         &self,
         display: &dyn Fn(
@@ -125,7 +114,6 @@ impl Fixture {
         })
     }
 
-    /// `doctor` on this machine, told by `tools` what the machine has for a probe.
     pub fn examine_update(&self, adapters: &dyn AdapterSource, tools: &Tools) -> Report {
         let home = self.home.path().to_owned();
         let env = move |name: &str| (name == "HOME").then(|| OsString::from(&home));
@@ -142,12 +130,10 @@ impl Fixture {
         })
     }
 
-    /// `doctor` on this machine, told by `kit` what import has on it.
     pub fn examine_import(&self, kit: &ImportKit) -> Report {
         self.examine_import_on(&AdapterRegistry::new(self.home.path()), kit)
     }
 
-    /// The same, reading the adapters of `registry`.
     pub fn examine_import_on(&self, registry: &AdapterRegistry, kit: &ImportKit) -> Report {
         let home = self.home.path().to_owned();
         let env = move |name: &str| (name == "HOME").then(|| OsString::from(&home));
@@ -165,7 +151,6 @@ impl Fixture {
     }
 }
 
-/// What a machine has for `import`: every tool, and an importer for the systems named.
 pub struct ImportKit {
     pub systems: Vec<String>,
     pub seven_zip: Result<(), String>,
@@ -215,7 +200,6 @@ impl emukeep_core::doctor::ImportTools for ImportKit {
         self.ps3dec.clone()
     }
 
-    /// The program the intent names, as the command finds it; else the machine's own.
     fn ps4_pkg_tool(
         &self,
         configured: Option<&std::path::Path>,
@@ -226,7 +210,6 @@ impl emukeep_core::doctor::ImportTools for ImportKit {
         }
     }
 
-    /// Runs the fixture home's fake RPCS3, never a real one: the doctor tests put it there.
     fn rpcs3_version(
         &self,
         install: &emukeep_core::adapters::Rpcs3Install,
@@ -235,18 +218,14 @@ impl emukeep_core::doctor::ImportTools for ImportKit {
     }
 }
 
-/// What a machine has of the tools a probe needs: all of them, unless a test takes one away.
 pub struct Tools {
     pub gamescope: Result<(), String>,
     pub flatpak: Result<Vec<u64>, String>,
     pub github: Result<Budget, String>,
     pub space: Result<u64, String>,
     pub ostree: Result<(), String>,
-    /// The runtime the tip of a Flatpak needs that is not installed, with its download size.
     pub runtime: Result<Option<RuntimeNeed>, String>,
-    /// The bytes free in a Flatpak installation.
     pub installation_space: Result<u64, String>,
-    /// What polkit says of a system Flatpak update from this process.
     pub polkit: Result<PolkitAnswer, String>,
     pub notify_send: Result<(), String>,
 }
@@ -309,7 +288,6 @@ impl UpdateTools for Tools {
     }
 }
 
-/// A display that is fully known, so that no check of it warns: a desktop with a 1080p output.
 fn known() -> Detection {
     Detection {
         device: Reading::Known(Device::Desktop),
@@ -322,7 +300,6 @@ fn known() -> Detection {
     }
 }
 
-/// A system that will not list its processes.
 pub struct Unlistable;
 
 impl ProcessList for Unlistable {
@@ -335,7 +312,6 @@ impl ProcessList for Unlistable {
     }
 }
 
-/// Every file under `dir` with its bytes, to tell whether anything changed.
 pub fn snapshot(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
     super::files_under(dir)
         .into_iter()
@@ -346,8 +322,6 @@ pub fn snapshot(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
         .collect()
 }
 
-/// Knows `eden` as an emulator with the shipped Eden tables and the given installs, each with a
-/// `qt-config.ini` in the home; every other target goes to the registry, as generic.
 pub struct WithEden {
     pub registry: AdapterRegistry,
     pub installs: Vec<Install>,
@@ -398,7 +372,6 @@ impl Adapters for WithEden {
     }
 }
 
-/// An Eden install of `kind` at `version`.
 pub fn eden_install(kind: InstallKind, version: &str) -> Install {
     Install {
         kind,
@@ -413,7 +386,6 @@ pub fn eden_install(kind: InstallKind, version: &str) -> Install {
     }
 }
 
-/// Eden as far as `doctor` asks: its tables, its installs, and a process called `eden`.
 struct FakeEden {
     installs: Vec<Install>,
 }

@@ -4,7 +4,6 @@ on:
   push:
     tags: ['v*.*.*']
 
-# Read-only by default; the publish job widens its own.
 permissions:
   contents: read
 
@@ -17,11 +16,9 @@ jobs:
       - name: Install the pinned toolchain
         run: rustup show active-toolchain || rustup toolchain install
 
-      # Before anything is built, let alone published.
       - name: Tag matches the Cargo.toml version
         run: scripts/check-release-version.sh "$GITHUB_REF_NAME"
 
-      # The release stands on its own rather than trusting that the tagged commit passed CI.
       - name: Verify
         run: make verify
 

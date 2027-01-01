@@ -1,6 +1,3 @@
-//! Promoting a program build: the candidate takes the install's own path in one rename, the build
-//! it replaces is kept in the rollback store, and putting that one back is the same rename.
-
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
 

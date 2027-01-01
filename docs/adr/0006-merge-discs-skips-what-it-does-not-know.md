@@ -23,6 +23,10 @@ behind a game that will not start. ES-DE lets a game list name another emulator 
   `Missing`); a missing media folder only warns, as ES-DE makes it when it saves media.
 - **Read-only toward emulator config:** the Dolphin disc-switch setting is warned about, never
   written, because the intent decides what is written to an emulator.
+- **The folder is listed again after the repairs,** as they may have moved files, and the sets are looked
+  for in what is there then (`import/system.rs`).
+- **When saves and states are in one folder they are the same files,** so that folder is gone through once
+  (`import/saves.rs`).
 
 ## Consequences
 

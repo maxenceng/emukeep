@@ -10,7 +10,6 @@ use crate::intent::UpdateChannel;
 
 type Headers = Vec<(String, String)>;
 
-/// A server with a few URLs, and the files it serves.
 #[derive(Default)]
 struct Server {
     replies: BTreeMap<String, Reply>,

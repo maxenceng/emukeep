@@ -1,9 +1,3 @@
-//! `emukeep launch`: runs the steps before an emulator starts, then starts it.
-//!
-//! The `launch` context decides the order and what a failing step does; this crate is where the
-//! contexts it may not read meet it: the intent and the doctor's checks, `apply`, `pads`, the
-//! display and the adapters each answer the step that is theirs.
-
 mod steps;
 
 use std::path::Path;
@@ -25,26 +19,19 @@ use crate::{display, host};
 
 pub use steps::Machine;
 
-/// The exit of a launch stopped before the emulator started, as a shell reports SIGINT.
 const INTERRUPTED: u8 = 130;
 
-/// What `launch` was asked on the command line.
 pub struct Args<'a> {
     pub emulator: &'a str,
-    /// The arguments after `--`, which the emulator is given.
     pub args: &'a [String],
     pub profile: Option<&'a str>,
 }
 
-/// The registry `launch` reads installs with: an AppImage's version is read once, not by each
-/// step that lists installs, so the work before the start stays within its budget.
 pub fn registry() -> AdapterRegistry {
     AdapterRegistry::on(host())
         .with_appimage_runtime(Arc::new(RemembersImages::over(Arc::new(RunsImage))))
 }
 
-/// Runs the launch: whatever `examine` found, the emulator starts unless it runs or cannot be
-/// started. The exit code is the emulator's when this process stays its parent.
 pub fn run(
     report: &Report,
     registry: AdapterRegistry,
@@ -86,7 +73,6 @@ pub fn run(
             &mut log,
         )
     };
-    // A failed first run never blocks play, but a user who stopped one does not want the game.
     if first_run.interrupted() {
         log.note(
             Level::Failure,
@@ -95,8 +81,6 @@ pub fn run(
         warn(&mut log);
         return ExitCode::from(INTERRUPTED);
     }
-    // Dropped before the emulator starts: a process that hands itself over runs no destructor,
-    // so what the registry unpacked would stay in the temp dir.
     drop(registry);
     match decision {
         Decision::Refused(reason) => {
@@ -106,7 +90,6 @@ pub fn run(
         }
         Decision::Start(launching) if launching.parent => {
             warn(&mut log);
-            // From here the signals are the emulator's: `supervise` passes them on.
             hand_back_signals();
             let code = supervise(
                 &launching.invocation,
@@ -143,7 +126,6 @@ fn cannot_start(log: &mut Log, reason: &str) -> ExitCode {
     ExitCode::FAILURE
 }
 
-/// Writes the log. A log that cannot be written is said once, and never stops the launch.
 fn warn(log: &mut Log) {
     if let Some(problem) = log.flush() {
         eprintln!("emukeep: {problem}");

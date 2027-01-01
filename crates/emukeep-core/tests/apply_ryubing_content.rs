@@ -1,6 +1,3 @@
-//! `apply` of Ryubing's content: mods placed whole and turned on in `mods.json`, and cheat files
-//! placed with the intent deciding which cheats are on.
-
 mod support;
 
 use std::fs;
@@ -38,8 +35,6 @@ fn mods_json(fixture: &Fixture, game: &str) -> std::path::PathBuf {
         .join("mods.json")
 }
 
-/// Writes the `mods.json` Ryubing keeps for a game: each mod named, with the folder it is in and
-/// whether it is on.
 fn write_mods_json(fixture: &Fixture, game: &str, mods: &[(&str, bool)]) {
     let items: Vec<String> = mods
         .iter()
@@ -57,7 +52,6 @@ fn write_mods_json(fixture: &Fixture, game: &str, mods: &[(&str, bool)]) {
     .expect("write mods.json");
 }
 
-/// Whether the one target was refused, with a report that says `text`.
 fn refused_with(report: &emukeep_core::apply::Report, text: &str) -> bool {
     report.targets[0].status == Status::Refused && format!("{report:?}").contains(text)
 }
@@ -322,7 +316,6 @@ fn a_txt_file_that_is_no_build_id_is_refused_by_name_and_so_is_an_unknown_cheat(
 
 #[test]
 fn two_different_files_for_one_cheat_destination_are_refused_naming_both() {
-    // Same destination name from two folders with different text.
     let fixture = with_files(&format!(
         "[game.{GAME}]\nplace = [\"cheats/89abcdef01234567.txt\", \"more/89abcdef01234567.txt\"]\n"
     ));
@@ -427,7 +420,6 @@ fn a_cheats_folder_that_cannot_be_read_is_reported_and_not_taken_as_empty() {
     let dir = contents(&fixture, GAME);
     fs::create_dir_all(dir.join("cheats")).expect("contents");
     fs::remove_dir_all(dir.join("cheats")).expect("remove");
-    // A file where the folder belongs cannot be listed, whoever runs the test.
     fs::write(dir.join("cheats"), "not a folder").expect("write");
 
     let report = apply(&fixture);
@@ -442,7 +434,6 @@ fn a_cheats_folder_that_cannot_be_read_is_reported_and_not_taken_as_empty() {
 fn content_alone_leaves_the_games_settings_as_they_are() {
     const NEW: &str = "01007300020fb000";
     let global = "[\"Config.json\"]\ndocked_mode = false\n";
-    // A game with no file keeps reading the global one.
     let fixture = with_files(&format!("{global}[game.{NEW}]\nplace = [\"mods/Fresh\"]\n"));
     let report = apply(&fixture);
     assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
@@ -450,7 +441,6 @@ fn content_alone_leaves_the_games_settings_as_they_are() {
     let games = fixture.home.path().join(CONFIG).join("games");
     assert!(!games.join(NEW).exists());
 
-    // A game with its own file keeps its values, and the one that differs is named.
     let fixture = with_files(&format!(
         "{global}[game.{GAME}]\nplace = [\"mods/Fresh\"]\n"
     ));

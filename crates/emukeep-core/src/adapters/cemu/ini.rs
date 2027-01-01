@@ -1,16 +1,3 @@
-//! Cemu's INI reader (`util/IniParser/IniParser.cpp`), which reads a game profile and a graphic
-//! pack's `rules.txt`. The INI codec takes names as they are written, so an edit first asks here
-//! how Cemu reads them, and the rules reader takes its presets from here.
-//!
-//! A line is trimmed of spaces and tabs, cut at the first `#` or `;` outside double quotes, and
-//! is a `[section]` (the text up to the first `]`, not trimmed) or `name = value` split at the
-//! first `=`. A name has no space, `[`, `]`, control or non-ASCII character; a value that starts
-//! with a quote must end with one, and both are dropped; a line that is neither, or an option
-//! before the first section, is skipped. Names are compared without ASCII case, a name that is
-//! repeated in a section is read from its first line, and a section that is repeated is read in
-//! turn, so a later one overrides an earlier one.
-
-/// One `[section]` and the options under it, as spelled in the file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Section {
     pub name: String,
@@ -18,12 +5,10 @@ pub(super) struct Section {
 }
 
 impl Section {
-    /// Whether the section is called `name`.
     pub fn is(&self, name: &str) -> bool {
         self.name.eq_ignore_ascii_case(name)
     }
 
-    /// The option called `name`: the first line of that name, whatever its case.
     pub fn find(&self, name: &str) -> Option<&(String, String)> {
         self.options
             .iter()
@@ -31,11 +16,9 @@ impl Section {
     }
 }
 
-/// The sections of `text`, in order.
 pub(super) fn parse(text: &str) -> Vec<Section> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut sections: Vec<Section> = Vec::new();
-    // Cemu skips every run of line breaks, so a blank line is not even a line.
     for line in text.split(['\r', '\n']).filter(|line| !line.is_empty()) {
         let line = line.trim_start_matches([' ', '\t']);
         let line = cut_comment(line);
@@ -71,12 +54,10 @@ pub(super) fn parse(text: &str) -> Vec<Section> {
     sections
 }
 
-/// What Cemu allows in an option's name: printable ASCII, not a space and not a bracket.
 fn is_name_byte(byte: u8) -> bool {
     (32..=128).contains(&byte) && byte != b' ' && byte != b'[' && byte != b']'
 }
 
-/// `line` up to a `#` or a `;` that is not inside double quotes.
 fn cut_comment(line: &str) -> &str {
     let mut quoted = false;
     for (at, c) in line.char_indices() {

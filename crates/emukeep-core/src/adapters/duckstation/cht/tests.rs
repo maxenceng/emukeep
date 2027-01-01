@@ -32,14 +32,12 @@ fn a_manually_activated_code_is_not_one_enable_turns_on() {
 #[test]
 fn a_later_code_of_the_same_name_replaces_the_earlier() {
     let text = "[A]\nActivation = Manual\n80010000 0000\n[B]\n80010000 0000\n[A]\n80010000 0001\n";
-    // The later A is not manual, so it counts, in the place of the first.
     assert_eq!(names(text), ["A", "B"]);
 }
 
 #[test]
 fn comments_are_skipped_and_a_comment_ends_a_line_unless_escaped() {
     let text = "# note\n; note\n[A] # not part of the name? it is\n80010000 0000\n[B]\nIgnore = true # on purpose\n80010000 0000\n[C]\nDescription = a \\# b\n80010000 0000 ; code\n";
-    // The first line of `[A] # ...` does not end in `]`, so it is not a name.
     assert_eq!(names(text), ["C"]);
 }
 
@@ -49,7 +47,6 @@ fn a_legacy_group_is_in_front_of_the_name_of_the_code_it_starts_with() {
         names("#group=Items\n[Max Gil]\n80040000 FFFF\n"),
         ["Items\\Max Gil"]
     );
-    // A group named after a code's lines is gone when that code ends: DuckStation uses it up.
     assert_eq!(
         names("[A]\n80040000 FFFF\n#group=Late\n[B]\n80040000 FFFF\n"),
         ["A", "B"]

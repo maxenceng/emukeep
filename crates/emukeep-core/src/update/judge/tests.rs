@@ -10,9 +10,6 @@ fn v(text: &str) -> Version {
     SCHEME.parse(text).expect("a version")
 }
 
-/// `backend` is named `low`/`high` before 2.0 and `low`/`mid`/`high` from it, so a stored 1 is
-/// `high` before and `mid` from 2.0. `old_name` is renamed to `new_name` from 2.0, and `gone` is
-/// dropped from 2.0.
 const TABLES: &str = r#"
 [[enum]]
 file = "qt-config.ini"
@@ -74,7 +71,6 @@ fn key(section: &str, key: &str) -> NativeKey {
     NativeKey::new("qt-config.ini", Some(section), key)
 }
 
-/// What the build's save holds, by key, and the keys it marked as at its own default.
 #[derive(Default)]
 struct Saved(BTreeMap<NativeKey, Value>, Vec<NativeKey>);
 
@@ -218,7 +214,6 @@ fn an_unset_key_is_kept_while_it_stays_out_and_reset_when_the_build_writes_it_ba
 fn a_key_the_candidates_tables_call_something_else_is_renamed_with_the_new_key_as_a_hint() {
     let old = key("UI", "old_name");
     let probed = set(old.clone(), Value::Integer(1));
-    // The build kept the old key in the file: it is still renamed, as the build no longer reads it.
     let after = Saved::default().holding(old, Value::Integer(1));
     let tables = tables();
 
@@ -273,7 +268,6 @@ fn a_key_the_candidates_tables_say_it_dropped_is_dropped_even_when_the_file_stil
         ),
         Ok(Class::Dropped)
     );
-    // Unsetting a key the build no longer reads has nothing left to hold.
     let unset = entry(gone, Setting::Unset);
     assert_eq!(
         judged(&unset, None, "2.0", Some(&tables), &Saved::default()),
@@ -284,7 +278,6 @@ fn a_key_the_candidates_tables_say_it_dropped_is_dropped_even_when_the_file_stil
 #[test]
 fn the_same_stored_value_under_another_name_in_the_candidates_table_changed_meaning() {
     let backend = key("Renderer", "backend");
-    // `high` is stored as 1 by version 1.0; the candidate's table calls 1 `mid`.
     let probed = set(backend.clone(), Value::String("high".to_owned()));
     let after = Saved::default().holding(backend, Value::Integer(1));
     let tables = tables();
@@ -401,7 +394,6 @@ fn a_stored_value_the_candidates_table_gave_no_name_to_changed_meaning_to_nothin
 
 #[test]
 fn a_value_the_build_saved_as_its_own_default_is_what_it_holds() {
-    // Qt emulators save a value equal to their default with `key\default=true`.
     let fps = key("UI", "fps");
     let at_60 = Saved::default().at_its_default(fps.clone(), Value::Integer(60));
     let at_30 = Saved::default().at_its_default(fps.clone(), Value::Integer(30));
@@ -428,7 +420,6 @@ fn a_value_the_build_saved_as_its_own_default_is_what_it_holds() {
             now: Some(Value::Integer(30))
         })
     );
-    // An unset key asks for the build's own default, which is what it saved.
     assert_eq!(
         judged(&entry(fps, Setting::Unset), None, "1.5", None, &at_30),
         Ok(Class::Kept)

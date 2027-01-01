@@ -1,5 +1,3 @@
-//! Loading an intent that names Dolphin, with the adapter registry as the catalog.
-
 use std::path::Path;
 
 use emukeep_core::adapters::AdapterRegistry;
@@ -83,7 +81,6 @@ fn a_native_entry_on_a_binding_a_layout_owns_is_refused_at_load() {
     assert!(refused.expect_err("refused")[0].contains("written by layout `gamecube`"));
     let wiimote = "[\"WiimoteNew.ini\".Wiimote1]\n\"Classic/Buttons/A\" = \"`Button S`\"\n";
     assert!(files(wii, wiimote).expect_err("refused")[0].contains("written by layout `wii`"));
-    // A layout of another system does not own them.
     assert!(files(gamecube, wiimote).is_ok());
 }
 
@@ -145,7 +142,6 @@ fn with_emukeep(emukeep: &str) -> Result<Intent, Vec<String>> {
     let dir = tempfile::tempdir().expect("temp dir");
     std::fs::create_dir_all(dir.path().join("emulators")).expect("create emulators/");
     std::fs::write(dir.path().join("emulators/dolphin.toml"), "").expect("dolphin.toml");
-    // Eden renders the switch layout set beside Dolphin's.
     std::fs::write(dir.path().join("emulators/eden.toml"), "").expect("eden.toml");
     std::fs::write(dir.path().join("emukeep.toml"), emukeep).expect("emukeep.toml");
     let registry = AdapterRegistry::new(Path::new("/path/to/home"));
@@ -162,6 +158,5 @@ fn a_wii_layout_reading_motion_from_a_dsu_server_is_refused_as_dolphin_cannot_na
         "{refused:?}"
     );
     assert!(with_emukeep("[layout.wii]\nmotion = \"pad\"\n").is_ok());
-    // The Switch's emulators both read one.
     assert!(with_emukeep("[layout.switch]\nmotion = \"dsu\"\n").is_ok());
 }

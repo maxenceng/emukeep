@@ -1,15 +1,3 @@
-//! A game's own `Config.json`, which Ryubing loads instead of the global one (`MainWindowViewModel`
-//! loads `games/<title id>/Config.json` whole when it is there): a key it lacks is not inherited,
-//! it reads as 0, false or null. So a game's file is a full copy, and the adapter keeps it one:
-//!
-//! - a new file starts as a copy of the global config with `use_input_global_config` on, which
-//!   makes the game take the global pads (`AppHost`), so the pad ids are in one file;
-//! - the intent's global entries are carried into the file of each game the intent has entries
-//!   for ([`inherited`]), unless the game sets the key or Ryubing reads it from the global file
-//!   only, with the game's own entries after them, which win;
-//! - another game's file is never written, and one that holds another value for a global entry is
-//!   warned about ([`other_files`]).
-
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -21,17 +9,13 @@ use crate::adapters::codec::{self, Format};
 use crate::adapters::{AdapterError, Mirrored, OpenFile};
 use crate::intent::{NativeEntry, NativeKey, Setting, Value};
 
-/// The key a new game's file turns on, so the game takes the pads of the global config.
 pub(super) fn use_global_input() -> NativeKey {
     NativeKey::new(CONFIG, None, "use_input_global_config")
 }
 
-/// A game's file that is not there yet, as a copy of the global config `global` (text) with the
-/// game's pads taken from it.
 pub(super) fn new_file(path: &Path, global: &str) -> Result<OpenFile, AdapterError> {
     let mut codec = codec::open(Format::Json, CONFIG, global)?;
     codec.set(&use_global_input(), &Value::Boolean(true))?;
-    // `original` is empty: the file is made when it is saved, and deleted if the run fails.
     Ok(OpenFile {
         path: path.to_owned(),
         original: String::new(),
@@ -39,9 +23,6 @@ pub(super) fn new_file(path: &Path, global: &str) -> Result<OpenFile, AdapterErr
     })
 }
 
-/// What a game's file takes from the global entries: each one that Ryubing reads from a game's
-/// file and that the game's own entries do not set, scoped to the game. A game the intent has no
-/// entries for, only content, takes none: its settings are left as they are.
 pub(super) fn inherited(global: &[NativeEntry], game: &str, own: &[&NativeEntry]) -> Mirrored {
     if own.is_empty() {
         return Mirrored {
@@ -66,9 +47,6 @@ pub(super) fn inherited(global: &[NativeEntry], game: &str, own: &[&NativeEntry]
     }
 }
 
-/// A warning for each game's `Config.json` the run does not write that holds another value for a
-/// global entry the game would take: the game keeps its own until the intent names it. Reading
-/// a file that cannot be read warns too, as nothing is known of it.
 pub(super) fn other_files(
     location: &Location,
     named: &[&str],
@@ -142,8 +120,6 @@ fn describe(value: &Value) -> String {
     }
 }
 
-/// The files `games` holds a game's `Config.json` of that the intent names no entry for, each
-/// with its game's id.
 pub(super) fn others(games: &Path, named: &[&str]) -> io::Result<Vec<(String, PathBuf)>> {
     let entries = match fs::read_dir(games) {
         Ok(entries) => entries,
@@ -157,7 +133,6 @@ pub(super) fn others(games: &Path, named: &[&str]) -> io::Result<Vec<(String, Pa
             continue;
         };
         let file = entry.path().join(CONFIG);
-        // A file that cannot be looked at is kept, so that reading it says why.
         let absent = fs::metadata(&file).is_err_and(|err| {
             matches!(
                 err.kind(),

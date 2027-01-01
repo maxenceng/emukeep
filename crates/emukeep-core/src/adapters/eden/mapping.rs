@@ -1,26 +1,12 @@
-//! A pad's SDL mapping string, read for the raw joystick index of each element: Eden binds the
-//! joystick and not the game controller, so the numbers are the pad's own.
-
 use crate::layout::Element;
 
-/// Where an element is on the joystick.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Raw {
     Button(u32),
-    /// A direction of hat `hat`.
-    Hat {
-        hat: u32,
-        direction: &'static str,
-    },
-    /// An axis; `positive` for the half pushed away from the centre.
-    Axis {
-        axis: u32,
-        positive: bool,
-    },
+    Hat { hat: u32, direction: &'static str },
+    Axis { axis: u32, positive: bool },
 }
 
-/// The mapping's name of an element that is one button or a hat direction; the axes are named in
-/// [`raw`].
 fn name(element: Element) -> Option<&'static str> {
     Some(match element {
         Element::South => "a",
@@ -54,7 +40,6 @@ fn name(element: Element) -> Option<&'static str> {
     })
 }
 
-/// The token a mapping gives `name`.
 fn token<'a>(mapping: &'a str, name: &str) -> Option<&'a str> {
     mapping
         .split(',')
@@ -62,8 +47,6 @@ fn token<'a>(mapping: &'a str, name: &str) -> Option<&'a str> {
         .find_map(|(key, value)| (key == name).then_some(value))
 }
 
-/// The joystick input `element` is on the pad `mapping` describes; `None` when the mapping does not
-/// bind it.
 pub(super) fn raw(mapping: &str, element: Element) -> Option<Raw> {
     let token = token(mapping, name(element)?)?;
     let token = token.trim_start_matches(['+', '-']).trim_end_matches('~');
@@ -95,7 +78,6 @@ pub(super) fn raw(mapping: &str, element: Element) -> Option<Raw> {
     Some(Raw::Axis { axis, positive })
 }
 
-/// The axes of the whole stick `element` is: x then y.
 pub(super) fn stick_axes(mapping: &str, element: Element) -> Option<(u32, u32)> {
     let (x, y) = match element {
         Element::LeftStick => ("leftx", "lefty"),

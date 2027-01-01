@@ -1,5 +1,3 @@
-//! Running a command on the host.
-
 use std::io;
 use std::process::Command;
 use std::time::Duration;
@@ -7,10 +5,8 @@ use std::time::Duration;
 use super::{Output, Runner};
 use crate::capped;
 
-/// How long a Flatpak may take to start, run emukeep and print the pads.
 const TIMEOUT: Duration = Duration::from_secs(60);
 
-/// Runs `program` as a child process, killed when it takes longer than a minute.
 #[derive(Debug, Clone)]
 pub struct SystemRunner {
     timeout: Duration,
@@ -21,7 +17,6 @@ impl SystemRunner {
         Self::with_timeout(TIMEOUT)
     }
 
-    /// A runner that kills the command after `timeout`.
     pub fn with_timeout(timeout: Duration) -> Self {
         Self { timeout }
     }

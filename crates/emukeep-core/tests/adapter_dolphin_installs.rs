@@ -1,6 +1,3 @@
-//! Where Dolphin's installs are and what each holds: the Flatpak (user and system), a native
-//! install and the user dir it resolves, from fixture homes and an injected environment.
-
 mod support;
 
 use emukeep_core::adapters::version::dolphin;
@@ -129,7 +126,6 @@ fn a_system_flatpak_has_the_same_user_dir_as_a_user_one_and_both_are_installs() 
     let user_root = home.path().join(".local/share/flatpak");
     let system_root = home.path().join("var/lib/flatpak");
     fs::create_dir_all(system_root.join("app")).expect("create the system root");
-    // The system installation is a copy of the user one, at an older version.
     fs::rename(user_root.join(APP), system_root.join(APP)).expect("move the app");
     let host = Host {
         flatpak_system: Some(system_root),
@@ -164,7 +160,6 @@ fn a_system_flatpak_has_the_same_user_dir_as_a_user_one_and_both_are_installs() 
     assert_eq!(both[0].files, both[1].files, "one user dir for both");
 }
 
-/// A machine whose `PATH` is the fixture home's `usr/bin`, where a native Dolphin is.
 fn native_host(home: &Home) -> Host {
     Host {
         path: vec![home.path().join("usr/bin")],

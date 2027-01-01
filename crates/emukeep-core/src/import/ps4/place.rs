@@ -1,8 +1,3 @@
-//! Placing what a tree holds, told by its `param.sfo`: a game (`gd`) into the first enabled
-//! install dir with a serial file and a game list entry, an update (`gp`) beside its game, DLC
-//! (`ac`) into the addon dir. Each is put whole or put back: what a step did is kept in a
-//! [`Journal`] and undone when a later step fails or the run is interrupted.
-
 use std::cmp::Ordering;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,16 +11,10 @@ use crate::import::place::{Moved, free_name, move_folder};
 use crate::import::sfo::Sfo;
 use crate::import::undo::Journal;
 
-/// An extracted folder, and where it came from.
 pub(super) struct Unit {
-    /// The folder holding `sce_sys/param.sfo`.
     pub folder: PathBuf,
-    /// What fails when the folder cannot be placed: the folder itself, or the package it was
-    /// extracted from.
     pub blamed: PathBuf,
-    /// The folder's name as a person reads it, which names DLC with no label in its content id.
     pub name: String,
-    /// The scratch folder the folder was extracted into; it goes when this does.
     pub _scratch: Option<tempfile::TempDir>,
 }
 
@@ -40,7 +29,6 @@ impl Unit {
     }
 }
 
-/// What a folder is, by its `CATEGORY`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Kind {
     Game,
@@ -48,7 +36,6 @@ pub(super) enum Kind {
     Dlc,
 }
 
-/// A folder whose `param.sfo` has been read and found placeable.
 pub(super) struct Described {
     pub unit: Unit,
     pub sfo: Sfo,
@@ -57,7 +44,6 @@ pub(super) struct Described {
 }
 
 impl Job<'_> {
-    /// Reads the folder's `param.sfo`: what it is, or why it cannot be placed.
     pub(super) fn describe(&self, unit: Unit) -> Result<Described, Found> {
         let file = unit.folder.join("sce_sys/param.sfo");
         let sfo = fs::read(&file)
@@ -101,7 +87,6 @@ impl Job<'_> {
         })
     }
 
-    /// Places what was described.
     pub(super) fn place(&self, one: &Described) -> Vec<Found> {
         match one.kind {
             Kind::Game => self.game(one),
@@ -110,14 +95,12 @@ impl Job<'_> {
         }
     }
 
-    /// The enabled install dirs, or the item's failure.
     fn install_dirs(&self, one: &Described) -> Result<Vec<PathBuf>, Found> {
         self.shadps4()
             .and_then(|shadps4| shadps4.install_dirs.clone())
             .map_err(|why| fail(&one.unit.blamed, why))
     }
 
-    /// Moves the folder to `destination`, noting it in `journal`.
     fn move_into(
         &self,
         one: &Described,
@@ -134,7 +117,6 @@ impl Job<'_> {
         }
     }
 
-    /// A failure after some steps were done: they are put back, and what could not be is said.
     fn undone(&self, one: &Described, journal: Journal, why: String) -> Vec<Found> {
         let mut reason = why;
         for problem in journal.undo() {
@@ -144,9 +126,7 @@ impl Job<'_> {
         vec![fail(&one.unit.blamed, reason)]
     }
 
-    /// The run was interrupted after some steps were done: they are put back.
     fn stopped(&self, journal: Journal) -> Vec<Found> {
-        // What cannot be put back is not reported: the run is over and the next one sees it.
         let _ = journal.undo();
         vec![Found::Interrupted]
     }
@@ -200,7 +180,6 @@ impl Job<'_> {
         }
     }
 
-    /// Gives the game its serial file and game list entry, unless a serial file holds its id.
     fn entry(
         &self,
         one: &Described,
@@ -275,8 +254,6 @@ impl Job<'_> {
                 dir.display()
             ))];
         };
-        // The new folder is brought beside the old first, so what can take long is done before
-        // the old one is touched; the two renames that follow are on one drive.
         let staged = dir.join(format!(".{update}.emukeep-new"));
         let _ = fs::remove_dir_all(&staged);
         if let Err(found) = self.move_into(one, &staged, &mut journal) {
@@ -309,8 +286,6 @@ impl Job<'_> {
         ]
     }
 
-    /// How the incoming update compares with the one at `installed`: both versions must be
-    /// readable, else the installed one is kept and the incoming one fails with the reason.
     fn against_installed(&self, one: &Described, installed: &Path) -> Result<Newer, String> {
         let file = installed.join("sce_sys/param.sfo");
         let theirs = Sfo::read(&file).map_err(|why| {
@@ -382,14 +357,11 @@ impl Job<'_> {
     }
 }
 
-/// Whether the incoming update is newer than the installed one, which had this version.
 enum Newer {
     Yes(String),
     No(String),
 }
 
-/// What names a DLC's folder: its `CONTENT_ID` from the 21st character on, else the folder's own
-/// name.
 fn label_of(sfo: &Sfo, folder_name: &str) -> String {
     sfo.content_id()
         .map(|id| id.chars().skip(20).collect::<String>())
@@ -397,7 +369,6 @@ fn label_of(sfo: &Sfo, folder_name: &str) -> String {
         .unwrap_or_else(|| folder_name.to_owned())
 }
 
-/// Whether `label` can be a folder's name.
 fn is_label(label: &str) -> bool {
     !label.is_empty() && label != "." && label != ".." && !label.contains('/')
 }

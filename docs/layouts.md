@@ -39,7 +39,7 @@ Elements are SDL3's positional names: `south`, `east`, `west`,
 Every system ships a default layout. An entry in `[layout.<system>]` changes one control; a family
 override beats it and a game override beats the family's. Where a maker's family
 (`playstation`) and a model's (`054c:09cc`) both match the pad, the model's wins. `nintendo = "positions"` (default) makes
-the emulated A the button on the right whatever is printed on the pad; `"labels"` makes it the
+the emulated A the button on the right whatever is printed on the pad (the GameCube and the Wii Remote have defaults of their own, made for a pad with a right stick and shoulder buttons, with A on `south`); `"labels"` makes it the
 button SDL labels A on the player's pad.
 
 ## The controls of each system
@@ -66,7 +66,7 @@ the system's default, then the layout, then the family, then the game.
 - `off`: no motion. Cemu, Ryubing and Azahar turn it off; Eden and Dolphin have their motion keys
   removed, so they read their own default, which no pad drives.
 
-Wii U and Switch layouts default to `pad`. Wii and 3DS layouts write no motion unless they name a
+Wii U and Switch layouts default to `pad`, as their games aim and steer with the gyro. Wii and 3DS layouts write no motion unless they name a
 source, so the emulator keeps what it has. `motion` is refused when the intent loads on any
 other system, and for a source an emulator of the system cannot read: Dolphin takes `pad` and
 `off`, not `dsu`, as it names a DSU device after what the server reports. With `pad` and a pad

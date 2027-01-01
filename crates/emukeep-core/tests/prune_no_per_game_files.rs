@@ -1,7 +1,3 @@
-//! `prune` skips the targets that have no per-game files, and says so: a generic file target, RPCS3
-//! and shadPS4 (whose per-game entries are patches, which hold no setting to prune), and the EmuDeck
-//! and ES-DE frontends.
-
 mod support;
 
 use emukeep_core::adapters::AdapterRegistry;

@@ -1,18 +1,3 @@
-//! The adapters context: what is known about each target's own files.
-//!
-//! An [`Adapter`] finds a target's installs, opens each logical file with its [`codec`], says
-//! whether the target runs and declines what it does not know. [`GenericFileAdapter`] handles
-//! any target the intent declares with `[paths]`; [`DolphinAdapter`] knows Dolphin's installs,
-//! files, per-game files and codes, and [`Pcsx2Adapter`] PCSX2's, with its patches and cheats, and [`DuckstationAdapter`]
-//! DuckStation's, with its `.cht` patches and cheats, and [`EdenAdapter`] Eden's, with its per-game files and mod folders, and [`AzaharAdapter`] Azahar's, with its per-game files, cheat files, mods and textures, and [`CemuAdapter`] Cemu's, with its game profiles and graphic packs, and [`RyubingAdapter`] Ryubing's, with its global and per-game `Config.json`, mods and cheats. The frontends have theirs: [`EmuDeckAdapter`]
-//! keeps the app's `settings.json` and the `settings.sh` its launchers read in step, and reads
-//! AutoMap; [`EsDeAdapter`] places content files into ES-DE's `custom_systems/`. [`Rpcs3Adapter`] and [`Shadps4Adapter`] write each one's patches (RPCS3's `patch_config.yml`, shadPS4's `isEnabled` and patch index) and the files an intent declares for them; [`Rpcs3`] and [`Shadps4`] are what `import` asks, where an install is, where games go and whether they run.
-//! What an AppImage holds is read through [`AppImageRuntime`]. The [`AdapterRegistry`] hands out the adapter
-//! of each target and is the intent loader's catalog; the [`Host`] it is built on is the machine
-//! the adapters read, injected so no test reads the real one. [`stage_entries`] edits a target's files in
-//! memory and [`OpenFile::save`] writes one; when to write is `apply`'s call. What is true of a version range lives in the [`version`] tables,
-//! compiled in as data.
-
 mod adapter;
 mod appimage;
 mod azahar;

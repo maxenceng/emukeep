@@ -1,7 +1,3 @@
-//! A probe, from the request to the report: choose the install to compare with, read the build,
-//! stage the intent in a scratch copy, run the build on it, and judge each entry against what it
-//! saved. Nothing here reaches the user's own files except to read them and to put them back.
-
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
@@ -23,29 +19,18 @@ use crate::adapters::{
 };
 use crate::intent::{Intent, NativeEntry, NativeKey, Value};
 
-/// What the probe is asked.
 pub struct Request<'a> {
-    /// The emulator, as the intent names it.
     pub target: &'a str,
-    /// The build to probe.
     pub candidate: &'a Candidate,
     pub timeout: Duration,
-    /// The user's home and environment.
     pub home: &'a Path,
     pub env: &'a dyn Fn(&str) -> Option<OsString>,
-    /// Where scratch folders are made, for a build that is not a Flatpak's: `~/.cache/emukeep/scratch`.
     pub scratch: &'a Path,
-    /// The oldest Flatpak a probe may run, as the machine says it: `Err` with why, when it is too
-    /// old or absent.
     pub flatpak: &'a dyn Fn() -> Result<(), String>,
-    /// Whether a runtime branch the candidate needs may be installed for real: `false` with
-    /// `--no-runtime-install`.
     pub install_runtimes: bool,
-    /// Flatpak, asked for the runtime a candidate may need.
     pub flathub: &'a dyn Flatpak,
 }
 
-/// Probes `request.candidate` against the intent's native entries for the target.
 pub fn check(
     intent: &Intent,
     adapter: &dyn Adapter,
@@ -117,8 +102,6 @@ pub fn check(
         return Report::inconclusive(target, "the build's version cannot be read").about(builds);
     };
     let entries: Vec<&NativeEntry> = intent.entries_of(target);
-    // Intact, not refused: with no entry to judge, the update loses nothing of the intent, and a
-    // timer reading 0 as go is right. Recorded in ADR 0001.
     if entries.is_empty() {
         return Report::judged(target, builds, Vec::new()).noting(
             "the intent has no native entries for this emulator: there is nothing an update could \
@@ -186,8 +169,6 @@ pub fn check(
     }
 }
 
-/// The install the build is compared with: the one in the Flatpak installation a Flathub
-/// candidate was pulled into, else one of the build's own kind, or the only one.
 fn choose(
     adapter: &dyn Adapter,
     build: &Build,
@@ -289,7 +270,6 @@ fn probe(
         None => request.scratch.to_owned(),
     };
     let dir = scratch_root.join(format!("{target}-{}", std::process::id()));
-    // A scratch left by an earlier probe of this pid is not handed to the build.
     match fs::remove_dir_all(&dir) {
         Ok(()) => {}
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
@@ -303,7 +283,6 @@ fn probe(
     let all_roots: Vec<PathBuf> = roots.iter().map(|(_, path)| path.clone()).collect();
     let layout = Layout::new(&dir, home, &all_roots);
 
-    // The user's files, as they are before anything runs.
     let mut guarded: Vec<PathBuf> = install.files.values().cloned().collect();
     guarded.extend(staged.files.iter().map(|file| file.open.path.clone()));
     guarded.extend(recipe.link.iter().map(|link| link.from.clone()));
@@ -315,8 +294,6 @@ fn probe(
     let left = fs::remove_dir_all(&dir)
         .err()
         .map(|err| format!("the scratch {} was left behind: {err}", dir.display()));
-    // The folder of scratches goes with its last one, so a probe leaves nothing in an app's folder;
-    // another probe's scratch still in it keeps it.
     let _ = fs::remove_dir(&scratch_root);
     let restored = snapshot.restore();
     let result = match (result, left) {
@@ -362,8 +339,6 @@ fn run_in(
         prove_redirect(&launch, layout, roots, ports)?;
     }
     let ran = execute(&launch, recipe, &prepared.watched, ports, request.timeout)?;
-    // A build that writes only when it migrates and wrote nothing found nothing to migrate: the
-    // config it was given stands, and each entry is judged against it.
     let nothing_to_migrate = !ran.wrote && recipe.writes == WriteMoment::MaybeAtStart;
     if !ran.wrote && !nothing_to_migrate {
         return Err("the build ran and closed but wrote no config in the scratch".to_owned());

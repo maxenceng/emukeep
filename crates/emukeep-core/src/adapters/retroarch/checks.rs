@@ -1,12 +1,3 @@
-//! What the run as a whole says about RetroArch's files: where an entry on a wider file has to
-//! be carried into a narrower one, and which files RetroArch will not read.
-//!
-//! RetroArch reads the narrowest options or remap file it finds and never merges it with the
-//! wider ones. So when the intent sets a key for a core and also names a game's or a folder's
-//! file of the same kind, the narrower file needs the key too, unless the intent sets it there:
-//! the file is the one RetroArch reads for that game, and without the key the core's value would
-//! not reach it.
-
 use std::path::Path;
 
 use super::game_scope;
@@ -22,8 +13,6 @@ fn named(file: &str) -> Option<Named> {
     }
 }
 
-/// The global entries of a core's options or remaps, carried into each folder's file of the same
-/// kind that the entries name, unless they set the key there.
 pub(super) fn core_wide_into_folders(entries: &[NativeEntry]) -> Mirrored {
     let mut carried: Vec<NativeEntry> = Vec::new();
     let folders: Vec<(&str, Named)> = distinct_files(entries)
@@ -68,8 +57,6 @@ fn distinct_files(entries: &[NativeEntry]) -> impl Iterator<Item = &str> {
     })
 }
 
-/// The global entries of a core's options or remaps that game `game` takes into its own file of
-/// that kind, which `own` names: the ones the game does not set itself.
 pub(super) fn core_wide_into_game(
     global: &[NativeEntry],
     game: &str,
@@ -101,10 +88,6 @@ pub(super) fn core_wide_into_game(
     }
 }
 
-/// Refuses an entry on a file RetroArch ignores by its configs as the run leaves them, whether or
-/// not the file already holds it. `config` is the config folder and `main` the text of
-/// `retroarch.cfg`. An entry of the same run that sets the switch right is in those texts, so it
-/// counts.
 pub(super) fn ignored_files(
     target: &str,
     config: &Path,
@@ -148,8 +131,6 @@ pub(super) fn ignored_files(
     Ok(())
 }
 
-/// The kind of a game's settings file, its core, and what to call it: its core's folder and its
-/// name.
 fn game_file(path: &Path) -> Option<(Kind, &str, String)> {
     let kind = Kind::of(path.extension()?.to_str()?)?;
     let core = path.parent()?.file_name()?.to_str()?;

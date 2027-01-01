@@ -1,8 +1,3 @@
-//! EmuDeck's AutoMap state, read from the EmuDeck adapter and handed to `doctor` as a value.
-//!
-//! The adapter reads no other target and `doctor` names no frontend's types, so this crate, which
-//! holds them both, is where the one becomes the other.
-
 use std::collections::BTreeMap;
 
 use emukeep_core::adapters::{AutoMap, EmuDeckAdapter};
@@ -10,7 +5,6 @@ use emukeep_core::doctor::{AutoMapFinding, AutoMapState};
 
 use crate::pads::{AutoMapState as PadsAutoMapState, AutoMapView};
 
-/// What reading AutoMap on this machine found.
 pub fn finding(emudeck: &EmuDeckAdapter) -> AutoMapFinding {
     match emudeck.automap() {
         Ok(None) => AutoMapFinding::NotInstalled,
@@ -19,8 +13,6 @@ pub fn finding(emudeck: &EmuDeckAdapter) -> AutoMapFinding {
     }
 }
 
-/// What reading AutoMap on this machine found, as `pads` reads it: whether each emulator's pad
-/// bindings are rewritten at each launch, and which setting turns that off.
 pub fn view(emudeck: &EmuDeckAdapter) -> AutoMapView {
     match emudeck.automap() {
         Ok(None) => AutoMapView::Known(BTreeMap::new()),
@@ -117,7 +109,6 @@ mod tests {
             seen,
             [
                 ("dolphin", false, false, Some("false")),
-                // Empty is off on a Deck, and the json would make it on.
                 ("cemu", false, true, Some("")),
                 ("ryubing", true, false, Some("true")),
             ]

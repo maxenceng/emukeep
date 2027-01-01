@@ -1,6 +1,3 @@
-//! What is in a system's folder: the files that may be discs, the sheets and the tracks they
-//! name, and the `Game.m3u/` folders already there.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
@@ -10,7 +7,6 @@ use super::set::{Disc, stem_of};
 use super::sheets;
 use crate::adapters::EsSystem;
 
-/// The names directly in a folder.
 #[derive(Debug, Default)]
 pub(super) struct Listing {
     pub files: BTreeSet<String>,
@@ -35,14 +31,10 @@ impl Listing {
     }
 }
 
-/// What a system's folder holds of discs.
 #[derive(Debug, Default)]
 pub(super) struct Found {
-    /// The files ES-DE lists for the system that may be discs, each with the tracks of its sheet.
     pub discs: Vec<Disc>,
-    /// A sheet that cannot be moved with its tracks, and why: its set is skipped with the reason.
     pub problems: BTreeMap<String, String>,
-    /// Archives with a disc tag, which are never merged.
     pub archives: Vec<String>,
 }
 
@@ -55,13 +47,11 @@ fn extension(file: &str) -> String {
         .unwrap_or_default()
 }
 
-/// Whether `file` is an archive, which is never merged.
 pub(super) fn is_archive(file: &str) -> bool {
     ARCHIVES.contains(&extension(file).as_str())
 }
 
 impl Found {
-    /// The discs among the files of `listing`, which is the folder `dir`.
     pub fn of(dir: &Path, listing: &Listing, system: &EsSystem) -> Self {
         let mut found = Self::default();
         let mut claimed: BTreeSet<String> = BTreeSet::new();
@@ -99,7 +89,6 @@ impl Found {
     }
 }
 
-/// The tracks `file`, a sheet in `dir`, names, all of which are files of `listing`.
 pub(super) fn sheet_tracks(
     dir: &Path,
     file: &str,
@@ -118,8 +107,6 @@ pub(super) fn sheet_tracks(
     Ok(tracks)
 }
 
-/// The playlist of the set folder `folder`: the file names it lists, in order. A missing or
-/// unreadable playlist is an error.
 pub(super) fn playlist(folder: &Path, name: &str) -> Result<Vec<String>, String> {
     let path = folder.join(format!("{name}.m3u"));
     let text =
@@ -132,8 +119,6 @@ pub(super) fn playlist(folder: &Path, name: &str) -> Result<Vec<String>, String>
         .collect())
 }
 
-/// The `Game.m3u/` folders of `listing`, the folder `dir`, with the discs their playlists list
-/// that are in them.
 pub(super) fn set_folders(dir: &Path, listing: &Listing) -> Vec<(String, Vec<Disc>)> {
     let mut found = Vec::new();
     for name in listing

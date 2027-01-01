@@ -1,5 +1,3 @@
-//! Shared by the codec integration tests: finding fixtures and choosing a codec for each.
-//! Each test binary uses a part of it.
 #![allow(dead_code)]
 
 use std::fs;
@@ -37,7 +35,6 @@ pub fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
 }
 
-/// Every file under `dir`, recursively, in a stable order.
 pub fn files_under(dir: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let mut pending = vec![dir.to_path_buf()];
@@ -55,7 +52,6 @@ pub fn files_under(dir: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// The codec fixtures: every file under `fixtures/codec` that is a config, not a note about one.
 pub fn codec_fixtures() -> Vec<(PathBuf, Format)> {
     let root = fixtures().join("codec");
     files_under(&root)
@@ -64,7 +60,6 @@ pub fn codec_fixtures() -> Vec<(PathBuf, Format)> {
         .collect()
 }
 
-/// The format a fixture is in, by its name; `None` for the `SOURCE` and `README` notes.
 fn format_of(path: &Path) -> Option<Format> {
     let name = path.file_name()?.to_str()?;
     if matches!(name, "SOURCE" | "README") {

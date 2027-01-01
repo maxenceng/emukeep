@@ -1,12 +1,8 @@
-//! `emukeep prune` run as a binary on a temp copy of a fixture home: a clean environment, never the
-//! real one.
-
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
 const GAME: &str = ".config/PCSX2/gamesettings/SLUS-21269_28703748.ini";
-/// `PCSX2.ini` of the fixture holds `upscale_multiplier = 4` and `EnablePatches = true`.
 const REDUNDANT: &str = "[EmuCore/GS]\nupscale_multiplier = 4\nOther = 1\n";
 
 fn copy_tree(from: &Path, to: &Path) {
@@ -26,7 +22,6 @@ fn copy_tree(from: &Path, to: &Path) {
     }
 }
 
-/// A PCSX2 home with one game file and an empty intent for the target.
 fn home(game: &str) -> tempfile::TempDir {
     let home = tempfile::tempdir().expect("temp dir");
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -105,7 +100,6 @@ fn apply_backs_the_file_up_prints_the_folder_and_removes_the_key() {
 #[test]
 fn a_file_whose_backup_fails_is_not_changed_and_the_exit_is_not_zero() {
     let home = home(REDUNDANT);
-    // The state folder is under a file, so nothing can be created in it.
     write(home.path(), "blocker", "x");
     let state = home.path().join("blocker/state");
 

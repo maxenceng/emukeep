@@ -1,13 +1,3 @@
-//! Dolphin's per-game files for `prune`.
-//!
-//! Dolphin reads a game's settings as layers (`ConfigManager.cpp`, `GameConfigLoader.cpp`): the
-//! base (`Dolphin.ini`, `GFX.ini`), then the `GameSettings` Dolphin ships (`G.ini`, `<ABC>.ini`,
-//! `<ID>.ini`, `<ID>r<n>.ini`), then the user's of the same names. A user's file holds a key
-//! above everything but a higher user file, so removing it reads the next one that holds it. The
-//! sections of a game's file name a base file by `INIToSectionMap`; `Controls` has none, and
-//! `[Controls] PadProfileN`, `GBAProfileN` and `WiimoteProfileN` name a profile Dolphin reads
-//! from `Config/Profiles/<kind>/<name>.ini` and reports as missing in a dialog when it is not.
-
 use std::path::Path;
 
 use super::{AdapterError, DolphinAdapter, Install, game, keys::GAME_FILE};
@@ -18,7 +8,6 @@ use crate::adapters::{
 };
 use crate::intent::{NativeKey, Value};
 
-/// The base file and section a game's section is read from (`INIToSectionMap`).
 const SECTIONS: [(&str, &str, &str); 9] = [
     ("Core", "Dolphin.ini", "Core"),
     ("DSP", "Dolphin.ini", "DSP"),
@@ -31,9 +20,6 @@ const SECTIONS: [(&str, &str, &str); 9] = [
     ("Video", "GFX.ini", "GameSpecific"),
 ];
 
-/// Keys of a game's file that Dolphin reads from somewhere else than the base file of the same
-/// name (`INIToLocationMap`): the console's own settings (SYSCONF), another name for a setting,
-/// the controller ports.
 const ELSEWHERE: [(&str, &str); 6] = [
     ("Core", "ProgressiveScan"),
     ("Core", "PAL60"),
@@ -43,7 +29,6 @@ const ELSEWHERE: [(&str, &str); 6] = [
     ("Wii", "Language"),
 ];
 
-/// The controller profiles a game's file names: the key's prefix, and the folder under `Profiles`.
 const PROFILES: [(&str, &str); 3] = [
     ("PadProfile", "GCPad"),
     ("GBAProfile", "GBA"),
@@ -70,8 +55,6 @@ impl DolphinAdapter {
             let Some(id) = path.file_stem().and_then(|stem| stem.to_str()) else {
                 continue;
             };
-            // The files of a prefix (`GAL.ini`) and of a revision are layers of the games under
-            // them, which are not judged: only a game's own file is.
             if game::check(id).is_err() {
                 continue;
             }
@@ -115,7 +98,6 @@ impl DolphinAdapter {
     }
 }
 
-/// `Dolphin.ini` and `GFX.ini`, each read when there.
 struct Base {
     files: Vec<(&'static str, Option<Box<dyn Codec>>)>,
 }
@@ -143,7 +125,6 @@ impl Base {
         Ok(codec.get(&NativeKey::new(file, Some(section), key))?)
     }
 
-    /// Whether the file is there to be read.
     fn has(&self, file: &str) -> bool {
         self.files
             .iter()
@@ -151,7 +132,6 @@ impl Base {
     }
 }
 
-/// The `GameSettings` Dolphin ships: every `.ini` of the folder, by file name.
 struct Shipped {
     files: Vec<(String, Box<dyn Codec>)>,
 }
@@ -167,7 +147,6 @@ impl Shipped {
                 path: path.clone(),
                 message: err.to_string(),
             })?;
-            // A shipped file that is not text names nothing a key could be read from.
             let text = String::from_utf8_lossy(&text).into_owned();
             files.push((name, codec::open(Format::Ini, GAME_FILE, &text)?));
         }
@@ -181,7 +160,6 @@ impl Shipped {
             .map(|(_, codec)| codec.as_ref())
     }
 
-    /// The files of the games of id `id` at other revisions (`<id>r<n>`).
     fn revisions<'a>(&'a self, id: &'a str) -> impl Iterator<Item = &'a dyn Codec> {
         self.files
             .iter()
@@ -194,9 +172,7 @@ impl Shipped {
     }
 }
 
-/// The user's own files under a game's, which Dolphin merges beneath it: `<G>.ini`, `<GAL>.ini`.
 struct UserLayers {
-    /// Highest first.
     files: Vec<Box<dyn Codec>>,
 }
 
@@ -237,8 +213,6 @@ fn judge(
             let Some(Value::String(name)) = file.get(&native)? else {
                 continue;
             };
-            // Without the config folder, whether the profile is there cannot be told, so the key
-            // is neither a missing reference nor judged as a setting.
             let Some(config) = config else {
                 continue;
             };
@@ -286,7 +260,6 @@ fn judge(
     })
 }
 
-/// What `key` of `section` reads as without the game's own file: the next layer that holds it.
 fn fallback(
     id: &str,
     (section, key): (&str, &str),
@@ -296,7 +269,6 @@ fn fallback(
     user: &UserLayers,
 ) -> Result<Fallback, AdapterError> {
     let here = NativeKey::new(GAME_FILE, Some(section), key);
-    // The user's files for more games than this one.
     for layer in &user.files {
         if let Some(value) = layer.get(&here)? {
             return Ok(Fallback::Reads(value));
@@ -307,7 +279,6 @@ fn fallback(
             "the GameSettings Dolphin ships cannot be read, and could set it".to_owned(),
         ));
     };
-    // A file for one revision of the game sits above the others', and which one runs is not known.
     let mut revisions = Vec::new();
     for layer in shipped.revisions(id) {
         if let Some(value) = layer.get(&here)? {

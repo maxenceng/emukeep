@@ -1,6 +1,3 @@
-//! The YAML codec for block-style files, the kind RPCS3 and ES-DE write. See [`tree`] for what
-//! is read and what is refused.
-
 mod read;
 mod render;
 mod tree;
@@ -21,25 +18,19 @@ pub(super) struct YamlFile {
     root: Node,
 }
 
-/// What an edit does to the text.
 enum Plan {
     Nothing,
     Replace(std::ops::Range<usize>, String),
     Insert(usize, Vec<String>),
 }
 
-/// Where a section path leads.
 enum Spot<'a> {
-    /// A mapping or list whose entries the key addresses.
     Block(&'a Block),
-    /// A place where a new mapping can be written: below a key that has no value, or in an
-    /// empty file. `rest` are the sections still to create.
     Hole {
         pos: usize,
         indent: usize,
         rest: &'a [String],
     },
-    /// The path stops at a mapping that lacks the next segment.
     Missing {
         block: &'a Block,
         rest: &'a [String],
@@ -64,7 +55,6 @@ impl YamlFile {
         CodecError::at(&self.file, line_of(&self.text, at), message)
     }
 
-    /// The entry of `block` called `name` (or the list item numbered so).
     fn entry<'a>(
         &self,
         block: &'a Block,
@@ -244,7 +234,6 @@ impl YamlFile {
         }
     }
 
-    /// The lines that add `key` (below the sections `rest`) after the last entry of `block`.
     fn append(&self, block: &Block, rest: &[String], key: &NativeKey, new: &str) -> Plan {
         let pos = block.entries.last().map_or(self.text.len(), |e| e.end);
         let separator = render::separator(&self.text, block);
@@ -254,7 +243,6 @@ impl YamlFile {
         )
     }
 
-    /// The lines of `rest` sections nested at `indent`, ending in `key: value`.
     fn chain(
         &self,
         indent: usize,

@@ -1,7 +1,3 @@
-//! Where RetroArch keeps the files it names after content, before and after a merge moves the
-//! content into `Game.m3u/`: the save and state folders `retroarch.cfg` names, with the sort and
-//! content-folder switches, and the overrides and remaps of the core.
-
 mod support;
 
 use std::fs;

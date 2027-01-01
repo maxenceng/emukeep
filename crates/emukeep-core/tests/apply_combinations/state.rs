@@ -1,7 +1,3 @@
-//! What a home holds: its files' bytes, and each file read as keys and values so that two states
-//! can be compared key by key. The readers are the test's own, not emukeep's codecs, so a codec
-//! that loses something cannot hide it.
-
 mod json;
 mod markup;
 
@@ -10,30 +6,20 @@ use std::fs;
 use std::path::Path;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
-/// Every file of a home by its path under it. Equal contents are one allocation (see [`shared`]),
-/// so most files are told equal without reading them.
 pub type Snapshot = BTreeMap<String, Arc<[u8]>>;
 
-/// A key of a file: the file's path under the home, and the key's path in it.
 pub type At = (String, String);
 
-/// Each key of one file with its values, in order. A file that exists has the key `""`.
 pub type Keys = BTreeMap<String, Vec<String>>;
 
-/// Each file's keys, shared by every state that holds the same contents.
 pub type Doc = BTreeMap<String, Arc<Keys>>;
 
-/// The values `diff` gives each key; `None` for a key that is gone.
 pub type Diff = BTreeMap<At, Option<Vec<String>>>;
 
-/// What stands for the home's own path in a file's bytes, so that two homes compare.
 const HOME: &str = "$HOME";
 
-/// The key of a file for how its lines end and whether it starts with a byte order mark, which a
-/// reader of keys does not see. A file with no line end has none.
 pub const ENDS: &str = "line ends";
 
-/// The one allocation for `bytes`: a run reads the same few files many thousands of times.
 pub fn shared(bytes: &[u8]) -> Arc<[u8]> {
     static SEEN: LazyLock<Mutex<HashSet<Arc<[u8]>>>> = LazyLock::new(Mutex::default);
     let mut seen = SEEN.lock().unwrap_or_else(PoisonError::into_inner);
@@ -45,14 +31,12 @@ pub fn shared(bytes: &[u8]) -> Arc<[u8]> {
     found
 }
 
-/// `bytes` with each `from` replaced by `to`, when it is text.
 fn replaced(bytes: &[u8], from: &str, to: &str) -> Option<Vec<u8>> {
     let text = std::str::from_utf8(bytes).ok()?;
     text.contains(from)
         .then(|| text.replace(from, to).into_bytes())
 }
 
-/// `last` is what the home held when last read, where most files still are.
 pub fn snapshot(home: &Path, last: &Snapshot) -> Snapshot {
     let path_of_home = home.to_str().expect("a home with a UTF-8 path");
     let mut found = Snapshot::new();
@@ -78,15 +62,12 @@ pub fn snapshot(home: &Path, last: &Snapshot) -> Snapshot {
     found
 }
 
-/// Makes the files of `home`, which hold `now`, hold `wanted`. A folder left empty goes too, so
-/// that an apply finds none of the folders the one before it made.
 pub fn restore(home: &Path, now: &Snapshot, wanted: &Snapshot) {
     let path_of_home = home.to_str().expect("a home with a UTF-8 path");
     for name in now.keys().filter(|name| !wanted.contains_key(*name)) {
         let path = home.join(name);
         fs::remove_file(&path).expect("remove a file of the home");
         for folder in path.ancestors().skip(1).take_while(|at| *at != home) {
-            // It fails on a folder that still holds something, which stays, as do those above it.
             if fs::remove_dir(folder).is_err() {
                 break;
             }
@@ -105,7 +86,6 @@ pub fn restore(home: &Path, now: &Snapshot, wanted: &Snapshot) {
     }
 }
 
-/// The names of the files that differ between two states.
 pub fn differing(before: &Snapshot, after: &Snapshot) -> BTreeSet<String> {
     before
         .keys()
@@ -122,7 +102,6 @@ pub fn read(state: &Snapshot) -> Doc {
         .collect()
 }
 
-/// The keys of a file called `name` that holds `bytes`, read once for each contents.
 fn parsed(name: &str, bytes: &Arc<[u8]>) -> Arc<Keys> {
     type Read = HashMap<(Format, Arc<[u8]>), Arc<Keys>>;
     static READ: LazyLock<Mutex<Read>> = LazyLock::new(Mutex::default);
@@ -189,8 +168,6 @@ impl Format {
     }
 }
 
-/// `section/key` for each `key = value` line; any other line that is not blank is kept under
-/// `section/#`, so that a lost comment shows.
 fn ini(text: &str) -> Vec<(String, String)> {
     let mut section = String::new();
     let mut found = Vec::new();
@@ -207,12 +184,10 @@ fn ini(text: &str) -> Vec<(String, String)> {
     found
 }
 
-/// The values of the key `at` in `doc`.
 pub fn value<'a>(doc: &'a Doc, at: &At) -> Option<&'a Vec<String>> {
     doc.get(&at.0)?.get(&at.1)
 }
 
-/// What changed from `before` to `after`.
 pub fn diff(before: &Doc, after: &Doc) -> Diff {
     let names: BTreeSet<&String> = before.keys().chain(after.keys()).collect();
     let mut found = Diff::new();

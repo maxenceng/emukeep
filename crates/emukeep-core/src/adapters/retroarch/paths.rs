@@ -1,5 +1,3 @@
-//! Where an install's files are on disk, and opening them: what a new one starts as.
-
 use std::path::PathBuf;
 
 use super::folders::Folders;
@@ -9,16 +7,13 @@ use crate::adapters::adapter::{AdapterError, Install, OpenFile, Run, Unsupported
 use crate::adapters::codec::{self, Format};
 use crate::adapters::locate;
 
-/// What an install's `retroarch.cfg` says of where things are.
 pub(super) struct Setup {
     pub location: installs::Location,
     pub folders: Folders,
-    /// Where the core info files are.
     pub info: Vec<PathBuf>,
 }
 
 impl RetroArchAdapter {
-    /// Where `install` is, with RetroArch's own folders.
     pub(super) fn location(&self, install: &Install) -> Option<installs::Location> {
         locate::find(
             installs::locations(&self.host),
@@ -27,8 +22,6 @@ impl RetroArchAdapter {
         )
     }
 
-    /// The folders `install`'s `retroarch.cfg` names. A `retroarch.cfg` that is not there is not
-    /// found: RetroArch makes it and its folders when it first runs, and nothing is made before.
     pub(super) fn setup(&self, install: &Install) -> Result<Setup, AdapterError> {
         let location = self.location(install).ok_or(Unsupported {
             what: "files of an install that is gone",
@@ -52,7 +45,6 @@ impl RetroArchAdapter {
         }
     }
 
-    /// Where the file `stem` of `named`'s core and kind is, once the core is known to be one.
     pub(super) fn path_of(
         &self,
         setup: &Setup,
@@ -82,10 +74,6 @@ impl RetroArchAdapter {
         Ok(folder.join(named.with_stem(stem)))
     }
 
-    /// Opens the file at `path`, which is made when it is saved. A new options or remaps file for
-    /// a narrower level starts as a copy of the core's own, which RetroArch would read in its
-    /// place (`seed`): RetroArch reads one such file and does not merge them, so one holding only
-    /// the intent's entries would drop the rest.
     pub(super) fn open_at(
         &self,
         label: &str,
@@ -115,7 +103,6 @@ impl RetroArchAdapter {
         })
     }
 
-    /// The core's own file of `named`'s kind, which a narrower new file is a copy of.
     pub(super) fn core_file(&self, setup: &Setup, named: &Named) -> Option<PathBuf> {
         if named.kind == Kind::Cfg {
             return None;
@@ -127,9 +114,6 @@ impl RetroArchAdapter {
         self.path_of(setup, &own, &own.core).ok()
     }
 
-    /// Refuses a run that names one file twice, as a game's and as its core's or a folder's: a game
-    /// called like its folder, or like its core, has the same file. Each would be edited without
-    /// the other's entries, and the last one saved would drop them.
     pub(super) fn one_name_per_file(
         &self,
         setup: &Setup,
@@ -160,7 +144,6 @@ impl RetroArchAdapter {
         Ok(())
     }
 
-    /// A game's file of `file`, by the game's native id.
     pub(super) fn game_path(
         &self,
         install: &Install,

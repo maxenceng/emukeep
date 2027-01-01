@@ -1,6 +1,3 @@
-//! `merge-discs` after each import run, through the same `import::merge_discs` call: it merges what
-//! is there to merge, and a refusal (ES-DE running) is logged and does not fail the import.
-
 mod support;
 
 use std::fs;

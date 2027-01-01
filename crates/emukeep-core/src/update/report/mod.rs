@@ -1,6 +1,3 @@
-//! What `check-update` says: the verdict, each entry's class, the keys the candidate added, and the
-//! exit code, as a person reads it and as `--json` writes it.
-
 use std::fmt::Write as _;
 
 use super::judge::Class;
@@ -10,46 +7,34 @@ use crate::json::{optional, string};
 #[cfg(test)]
 mod tests;
 
-/// The version of the `--json` layout. Raised when a field changes meaning or goes away.
 pub const SCHEMA_VERSION: u32 = 1;
 
-/// How a probe ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Verdict {
-    /// Every entry of the intent was kept.
     Intact,
-    /// An entry was renamed, dropped, reset or changed meaning.
     Affected,
-    /// The probe could not tell, and why.
     Inconclusive(String),
-    /// Nothing was probed, and why.
     Refused(String),
 }
 
-/// One entry of the intent and what became of it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Judged {
     pub entry: NativeEntry,
-    /// The game whose file the entry is in, by native id.
     pub game: Option<String>,
     pub class: Class,
 }
 
-/// A key the candidate added to a file, listed for information.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Added {
     pub file: String,
     pub key: NativeKey,
 }
 
-/// The two builds the probe compared, as the report says them.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Builds {
     pub installed: Option<String>,
     pub candidate: Option<String>,
-    /// Where the candidate is from and how it was checked.
     pub source: String,
-    /// The Flatpak commits, in full: the installed app's and the candidate's.
     pub installed_commit: Option<String>,
     pub candidate_commit: Option<String>,
 }
@@ -65,7 +50,6 @@ impl Builds {
         }
     }
 
-    /// The same builds, as the Flatpak commits they are.
     #[must_use]
     pub fn commits(mut self, installed: &str, candidate: &str) -> Self {
         self.installed_commit = Some(installed.to_owned());
@@ -74,12 +58,10 @@ impl Builds {
     }
 }
 
-/// The start of a commit, as `git` shortens one.
 fn short(commit: &str) -> &str {
     commit.get(..7).unwrap_or(commit)
 }
 
-/// What `check-update` found.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Report {
     pub target: String,
@@ -87,12 +69,10 @@ pub struct Report {
     pub verdict: Verdict,
     pub entries: Vec<Judged>,
     pub added: Vec<Added>,
-    /// What was found and the probe goes on despite, for a person to read.
     pub notes: Vec<String>,
 }
 
 impl Report {
-    /// The report of a probe that judged `entries`: intact when every one was kept.
     pub fn judged(target: &str, builds: Builds, entries: Vec<Judged>) -> Self {
         let verdict = if entries.iter().all(|judged| judged.class.holds()) {
             Verdict::Intact
@@ -109,12 +89,10 @@ impl Report {
         }
     }
 
-    /// A probe that could not tell.
     pub fn inconclusive(target: &str, why: impl Into<String>) -> Self {
         Self::ended(target, Verdict::Inconclusive(why.into()))
     }
 
-    /// A probe that was not made.
     pub fn refused(target: &str, why: impl Into<String>) -> Self {
         Self::ended(target, Verdict::Refused(why.into()))
     }
@@ -130,22 +108,18 @@ impl Report {
         }
     }
 
-    /// The same report, knowing the builds it was about.
     #[must_use]
     pub fn about(mut self, builds: Builds) -> Self {
         self.builds = builds;
         self
     }
 
-    /// The same report, with `note` to read.
     #[must_use]
     pub fn noting(mut self, note: impl Into<String>) -> Self {
         self.notes.push(note.into());
         self
     }
 
-    /// 0 when every entry was kept (none to judge included), 1 when any was not, 2 when the probe
-    /// could not tell, 3 when the request was refused and nothing was probed.
     pub fn exit_code(&self) -> u8 {
         match self.verdict {
             Verdict::Intact => 0,
@@ -155,7 +129,6 @@ impl Report {
         }
     }
 
-    /// The report as a person reads it.
     pub fn text(&self) -> String {
         let mut out = String::new();
         let _ = writeln!(out, "check-update {}: {}", self.target, self.headline());
@@ -222,7 +195,6 @@ impl Report {
         }
     }
 
-    /// The report as `--json` writes it.
     pub fn json(&self) -> String {
         let (verdict, reason) = match &self.verdict {
             Verdict::Intact => ("intact", None),
@@ -281,7 +253,6 @@ fn list(items: &[String]) -> String {
     }
 }
 
-/// `file › section › key`, with the file the caller names (a codec's keys carry none).
 fn key_text(file: &str, key: &NativeKey) -> String {
     NativeKey::new(file, key.section.as_deref(), &key.key).to_string()
 }

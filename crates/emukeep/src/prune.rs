@@ -1,7 +1,3 @@
-//! `emukeep prune`: the `apply` context judges each target's per-game files and this crate is where
-//! it meets the `update` context's store, which keeps what `--apply` changes: the `apply` context
-//! may not read the other, so it is handed a [`Backups`] port.
-
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -14,7 +10,6 @@ use emukeep_core::update::{Backup, PruneRun, Store, UNKNOWN};
 
 use crate::{gate, host, paths, registry};
 
-/// What `prune` was asked.
 pub struct Args<'a> {
     pub targets: &'a [String],
     pub apply: bool,
@@ -22,8 +17,6 @@ pub struct Args<'a> {
     pub json: bool,
 }
 
-/// `update`'s store, as `prune` keeps its backups in it: `backups/prune/<run>/<target>/`, a
-/// manifest with the paths and a numbered copy of each file.
 struct StoreBackups {
     store: Store,
     run: String,
@@ -51,7 +44,6 @@ impl Backups for StoreBackups {
     }
 }
 
-/// `prune`, once the intent loads: each target is gated on its own, as `apply`'s are.
 pub fn run(report: &Report, args: &Args<'_>) -> ExitCode {
     let adapters = registry();
     let host = host();

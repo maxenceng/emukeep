@@ -84,7 +84,6 @@ pub fn target() -> Target {
                 "text",
                 "a patch\n",
             ),
-            // The cheats a game's `enable` names are the ones that are on.
             expected(
                 &["enable"],
                 &format!("{mods}/cheats/enabled.txt"),
@@ -105,7 +104,6 @@ pub fn target() -> Target {
             )
             .with_pads(2),
             expected(&["game layout"], game, "/use_input_global_config", "false"),
-            // Nintendo positions, by SDL's labels: a game's `a = "south"` is the pad's A.
             expected(
                 &["game layout"],
                 game,
@@ -113,7 +111,6 @@ pub fn target() -> Target {
                 "\"A\"",
             ),
             expected(&["game native"], game, "/audio_volume", "0.25"),
-            // A game's own file takes the profile's values beside its own entries.
             expected(
                 &["display", "game native"],
                 game,
@@ -122,7 +119,6 @@ pub fn target() -> Target {
             ),
             expected(&["display", "game native"], game, "/docked_mode", "false"),
             expected(&["display", "game native"], game, "/res_scale", "2"),
-            // A game's own native entry wins over its layout.
             expected(&["game native"], game, "/use_input_global_config", "true"),
         ],
         refusals: vec![

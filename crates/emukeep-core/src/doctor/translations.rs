@@ -1,14 +1,8 @@
-//! Whether each entry that needs a translation (an enum name, a renamed key) has one at the
-//! version of each install. What needs one is the version tables' call, made by
-//! [`VersionTables::needs_version`]; this only reports its gaps.
-
 use super::{Check, Status};
 use crate::adapters::version::{Version, VersionTables};
 use crate::adapters::{Adapter, Install};
 use crate::intent::{Intent, NativeEntry, Setting, Value};
 
-/// The check for target `name`; `None` for a target with no version tables, whose entries are
-/// written as they are.
 pub(super) fn check(
     name: &str,
     adapter: &dyn Adapter,
@@ -34,7 +28,6 @@ pub(super) fn check(
     }
     let mut gaps: Vec<String> = Vec::new();
     let mut push = |gap: String| {
-        // Two installs at one version would otherwise name each gap twice.
         if !gaps.contains(&gap) {
             gaps.push(gap);
         }
@@ -71,12 +64,10 @@ pub(super) fn check(
     })
 }
 
-/// What `entry` lacks at `version`, if anything.
 fn gap(tables: &VersionTables, version: &Version, entry: &NativeEntry) -> Option<String> {
     tables.refusal(&entry.key, set(entry), version)
 }
 
-/// The value `entry` sets; `None` when it unsets its key.
 fn set(entry: &NativeEntry) -> Option<&Value> {
     match &entry.setting {
         Setting::Set(value) => Some(value),

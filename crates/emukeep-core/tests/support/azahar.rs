@@ -1,6 +1,3 @@
-//! Shared by the Azahar content tests: fixture homes, a `files/` dir and staging a game's content
-//! as `apply` would stage it.
-
 use std::path::{Path, PathBuf};
 
 use emukeep_core::adapters::{Adapter, AdapterError, AzaharAdapter, GameFiles, Host, Run};
@@ -27,8 +24,6 @@ pub fn cheats(home: &Home) -> PathBuf {
     data(home).join("cheats").join(format!("{GAME}.txt"))
 }
 
-/// Stages `contents` in order for `game` after its settings are set to `entries`, as `apply`
-/// does: placing before enabling.
 pub fn stage_with(
     adapter: &dyn Adapter,
     game: &str,

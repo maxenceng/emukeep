@@ -1,6 +1,3 @@
-//! Base games: told by a title id ending `000`, placed in ES-DE's `switch` folder, and already in
-//! the library when the title id (or, with none, the name and size) is there.
-
 mod support;
 
 use emukeep_core::import::pass::{Found, Importer};

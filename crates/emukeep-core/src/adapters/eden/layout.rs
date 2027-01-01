@@ -1,6 +1,3 @@
-//! Eden's controller layout: `player_N_*` of `qt-config.ini`, with the joystick numbers of the
-//! pad's own SDL mapping, and the input profile a game with a layout of its own selects.
-
 use super::mapping::{self, Raw};
 use super::unplug;
 use super::{CONFIG, EdenAdapter, GAME_FILE};
@@ -10,10 +7,8 @@ use crate::adapters::player_slot::{self, PlayerSlot};
 use crate::intent::Value;
 use crate::layout::{Hotkey, LayoutPlan, Motion, ResolvedLayout};
 
-/// The system Eden renders a layout of.
 pub(super) const SYSTEM: &str = "switch";
 
-/// The controls that are one button and the key each is.
 pub(super) const BUTTONS: [(&str, &str); 17] = [
     ("a", "button_a"),
     ("b", "button_b"),
@@ -34,10 +29,8 @@ pub(super) const BUTTONS: [(&str, &str); 17] = [
     ("right_stick_click", "button_rstick"),
 ];
 
-/// The shortcut that exits Eden, and the sequence of controller buttons that runs it.
 pub(super) const EXIT: &str = "Shortcuts\\Main%20Window\\Exit%20Eden\\Controller_KeySeq";
 
-/// Eden's name of the Switch button a control is, in a controller shortcut.
 fn shortcut_name(control: &str) -> Option<&'static str> {
     Some(match control {
         "a" => "A",
@@ -57,16 +50,13 @@ fn shortcut_name(control: &str) -> Option<&'static str> {
     })
 }
 
-/// The profile a game's layout is written as.
 fn profile_name(id: &str) -> String {
     format!("emukeep-{SYSTEM}-{id}")
 }
 
-/// What identifies the pad in a binding: `engine:sdl,port:<n>,guid:<guid>`.
 struct Device(String);
 
 impl Device {
-    /// From the id Eden writes for the pad, `guid:<guid>,port:<n>`.
     fn of(id: &str) -> Option<Self> {
         let guid = id.split(',').find_map(|part| part.strip_prefix("guid:"))?;
         let port = id.split(',').find_map(|part| part.strip_prefix("port:"))?;
@@ -99,19 +89,14 @@ impl Device {
         )
     }
 
-    /// The motion of the pad's own sensors.
     fn motion(&self) -> String {
         format!("{},motion:0", self.0)
     }
 }
 
-/// The motion of slot 0 of the DSU server at 127.0.0.1:26760, as EmuDeck writes it for `GyroDSU`
-/// (the guid is the server's address).
 const DSU_MOTION: &str =
     "engine:cemuhookudp,guid:0000000000000000000000007f000001,port:26760,pad:0,motion:0";
 
-/// The value both motion keys of a player get for `motion`: `None` to leave them as they are,
-/// `Some(None)` to remove them, which turns motion off as Eden then reads its keyboard default.
 fn motion_value(device: &Device, motion: Option<Motion>) -> Option<Option<String>> {
     match motion? {
         Motion::Pad => Some(Some(device.motion())),
@@ -121,7 +106,6 @@ fn motion_value(device: &Device, motion: Option<Motion>) -> Option<Option<String
 }
 
 impl EdenAdapter {
-    /// The `player_N_*` values of one player: key and value, not yet prefixed.
     fn bindings(
         &self,
         player: &PlayerSlot<'_>,
@@ -154,8 +138,6 @@ impl EdenAdapter {
         }
         found.push(("connected".to_owned(), Some("true".to_owned())));
         found.push(("vibration_enabled".to_owned(), Some("true".to_owned())));
-        // The Handheld controller when the plan says the player is handheld, else the Pro
-        // Controller.
         found.push((
             "type".to_owned(),
             Some(if player.handheld { "4" } else { "0" }.to_owned()),
@@ -163,7 +145,6 @@ impl EdenAdapter {
         found
     }
 
-    /// The device and mapping of the pad of `player`, or the reason the pad is refused.
     fn device_of(
         &self,
         install: &Install,
@@ -247,8 +228,6 @@ impl EdenAdapter {
         Ok(())
     }
 
-    /// Writes the controller shortcut that exits Eden: the combo as the Switch buttons the first
-    /// player's layout makes of its elements.
     fn quit_shortcut(
         &self,
         config: &mut OpenFile,
@@ -307,7 +286,6 @@ impl EdenAdapter {
             let Some((device, mapping)) = self.device_of(install, plan, player)? else {
                 continue;
             };
-            // One input profile file holds one player's pad.
             let path = if player.slot == 0 {
                 profile_path.clone()
             } else {
@@ -381,7 +359,6 @@ impl EdenAdapter {
 }
 
 impl EdenAdapter {
-    /// The settings file of game `id` among `files`.
     fn game_settings_of<'a>(
         &self,
         install: &Install,
@@ -393,7 +370,6 @@ impl EdenAdapter {
     }
 }
 
-/// The value as the Qt file holds it: `true`, `false` and numbers are not strings.
 fn scalar(text: &str) -> Value {
     match text {
         "true" => Value::Boolean(true),

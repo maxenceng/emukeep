@@ -1,9 +1,3 @@
-//! The ES-DE adapter: the frontend, which takes content files only.
-//!
-//! ES-DE reads its own systems and find rules from `custom_systems/` of its folder, `~/ES-DE`. The
-//! intent places files there from its `files/`; ES-DE has no setting emukeep edits, so it has no
-//! logical file, and a native entry for it is refused when the intent loads.
-
 use crate::adapters::version::ShippedTable;
 use std::path::{Path, PathBuf};
 
@@ -25,18 +19,12 @@ pub use gamelist::{GameEntry, Gamelist};
 pub use library::{Active, EsDeLibrary};
 pub use systems::{EsCommand, EsSystem};
 
-/// ES-DE's folder in the user's home.
 const FOLDER: &str = "ES-DE";
-/// Where ES-DE reads the systems and find rules of the user, under its folder.
 const CUSTOM_SYSTEMS: &str = "custom_systems";
-/// The file of systems a user adds or changes, as the user's home spells it, for messages that
-/// tell them where to add a command.
 pub const CUSTOM_SYSTEMS_FILE: &str = "~/ES-DE/custom_systems/es_systems.xml";
 
-/// What ES-DE is called in the process list: its executable, and its AppImage.
 const PROCESSES: [&str; 3] = ["es-de", "ES-DE", "ES-DE.AppImage"];
 
-/// The adapter of the target called `name` in the intent.
 #[derive(Debug, Clone)]
 pub struct EsDeAdapter {
     name: String,

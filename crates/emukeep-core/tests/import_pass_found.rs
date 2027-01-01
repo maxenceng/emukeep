@@ -1,6 +1,3 @@
-//! What the pass does with the answers an importer can give beyond importing: a warning, and a
-//! file in the library that an import made redundant.
-
 mod support;
 
 use std::fs;
@@ -9,7 +6,6 @@ use std::path::{Path, PathBuf};
 use emukeep_core::import::pass::{Found, Importer, Importers};
 use support::pass::Rig;
 
-/// Answers what it was given, whatever it is asked.
 struct Scripted(Vec<Found>);
 
 impl Importer for Scripted {

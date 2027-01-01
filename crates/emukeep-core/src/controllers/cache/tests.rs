@@ -144,7 +144,6 @@ fn a_cache_that_cannot_be_read_enumerates_again() {
         .expect("an entry")
         .expect("an entry")
         .path();
-    // A folder where the file was: it cannot be read as one.
     fs::remove_file(&file).expect("remove it");
     fs::create_dir(&file).expect("a folder in its place");
 
@@ -154,7 +153,6 @@ fn a_cache_that_cannot_be_read_enumerates_again() {
 #[test]
 fn a_cache_that_cannot_be_written_says_so_and_does_not_panic() {
     let dir = tempfile::tempdir().expect("temp dir");
-    // A file where the cache's folder should be.
     fs::write(dir.path().join("emukeep"), "in the way").expect("a file");
 
     assert!(cache(dir.path()).store(&key("x"), &pads()).is_err());

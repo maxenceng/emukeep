@@ -1,5 +1,3 @@
-//! The port through which an adapter learns what is running, and the system's own adapter of it.
-
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -9,23 +7,13 @@ use std::time::Duration;
 use super::adapter::RunState;
 use crate::capped;
 
-/// How long `flatpak ps` may take; it answers in well under a second.
 const LISTING_WAIT: Duration = Duration::from_secs(10);
 
-/// What is running right now. A seam, so no test depends on a real process.
 pub trait ProcessList {
-    /// The names every running process goes by: its command name and the name its first argument
-    /// gives. A process may be listed under more than one.
     fn process_names(&self) -> io::Result<Vec<String>>;
 
-    /// The app ids of the running Flatpak apps. Empty when Flatpak is not installed.
     fn flatpak_apps(&self) -> io::Result<Vec<String>>;
 
-    /// The executable each running process runs, which an AppImage is told by: its command name
-    /// is `AppRun` and its first argument is the AppImage, called whatever the user likes. A
-    /// process whose executable cannot be read (another user's) is left out. A list that cannot
-    /// say, as one written before executables were asked for, is an error, so a target told by
-    /// its executable is not reported idle on a guess.
     fn executables(&self) -> io::Result<Vec<PathBuf>> {
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
@@ -34,7 +22,6 @@ pub trait ProcessList {
     }
 }
 
-/// The processes of this machine: `/proc` for processes and `flatpak ps` for Flatpak apps.
 #[derive(Debug, Clone)]
 pub struct SystemProcesses {
     proc_root: PathBuf,
@@ -45,7 +32,6 @@ impl SystemProcesses {
         Self::at("/proc")
     }
 
-    /// Reads processes from `proc_root` laid out like `/proc`, for a fixture.
     pub fn at(proc_root: impl Into<PathBuf>) -> Self {
         Self {
             proc_root: proc_root.into(),
@@ -65,7 +51,6 @@ impl ProcessList for SystemProcesses {
         for entry in fs::read_dir(&self.proc_root)? {
             let path = entry?.path();
             if is_pid_dir(&path) {
-                // A process may exit between listing and reading: it is simply not running.
                 names.extend(names_of(&path));
             }
         }
@@ -77,7 +62,6 @@ impl ProcessList for SystemProcesses {
         for entry in fs::read_dir(&self.proc_root)? {
             let path = entry?.path();
             if is_pid_dir(&path) {
-                // Not readable for another user's process, and gone for one that exited.
                 executables.extend(fs::read_link(path.join("exe")).ok());
             }
         }
@@ -108,8 +92,6 @@ fn is_pid_dir(path: &Path) -> bool {
         .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
-/// The names of the process whose `/proc/<pid>` dir is `dir`: `comm`, and the file name of the
-/// first argument in `cmdline`.
 fn names_of(dir: &Path) -> Vec<String> {
     let mut names = Vec::new();
     if let Ok(comm) = fs::read_to_string(dir.join("comm")) {
@@ -124,7 +106,6 @@ fn names_of(dir: &Path) -> Vec<String> {
     names
 }
 
-/// The app ids `flatpak ps --columns=application` prints, one per line.
 fn parse_flatpak_ps(output: &str) -> Vec<String> {
     output
         .lines()
@@ -134,8 +115,6 @@ fn parse_flatpak_ps(output: &str) -> Vec<String> {
         .collect()
 }
 
-/// Whether a listed process name `listed` is the process called `declared`. Linux cuts a
-/// command name at 15 bytes, so a longer declared name matches its first 15 bytes too.
 fn names_process(listed: &str, declared: &str) -> bool {
     const COMM_LEN: usize = 15;
     listed == declared
@@ -143,8 +122,6 @@ fn names_process(listed: &str, declared: &str) -> bool {
             && declared.as_bytes().get(..COMM_LEN) == Some(listed.as_bytes()))
 }
 
-/// Whether a target runs, by the process name it goes by and the Flatpak app id it has. Not
-/// running is only said when every way given was listed and none found it.
 pub(super) fn run_state(
     processes: &dyn ProcessList,
     name: Option<&str>,
@@ -172,8 +149,6 @@ pub(super) fn run_state(
     }
 }
 
-/// Whether a process runs an executable whose file is called `file_name`, wherever it is: an
-/// AppImage runs `usr/bin/<name>` under its own mount.
 pub(super) fn runs_executable(processes: &dyn ProcessList, file_name: &str) -> RunState {
     match processes.executables() {
         Ok(executables)
@@ -188,7 +163,6 @@ pub(super) fn runs_executable(processes: &dyn ProcessList, file_name: &str) -> R
     }
 }
 
-/// The state that says more: running over not known over not running.
 pub(super) fn worse(a: RunState, b: RunState) -> RunState {
     let rank = |s| match s {
         RunState::Running => 2,

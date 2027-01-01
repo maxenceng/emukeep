@@ -1,7 +1,3 @@
-//! The Switch importer inside the import pass: what becomes of the source of a file that was
-//! imported, replaced an update, was already in the library or failed. Fixture homes and a fake
-//! `7z`.
-
 mod support;
 
 use emukeep_core::import::pass::{Importers, Report};
@@ -12,7 +8,6 @@ use support::switch::{SwitchHome, options};
 
 const UPDATE: &str = "Game [0100AAAA00000800]";
 
-/// A download holding `bytes`, last changed an hour ago.
 fn put(rig: &Rig, name: &str, bytes: &[u8]) {
     let path = rig.put("switch", name, "");
     std::fs::write(&path, bytes).expect("write");

@@ -1,24 +1,16 @@
-//! Swapping a program build: the new one is copied beside the install and renamed onto its path,
-//! so whatever starts the install sees the old build or the new one and never half of either.
-
 use std::fs;
 use std::io::ErrorKind;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
-/// The kept build's name in an emulator's rollback folder.
 const KEPT: &str = "build";
 
-/// Replaces the build at `installed` with `candidate`, keeping the build it replaces in `keep`
-/// (the emulator's rollback folder). The candidate stays where it is. Nothing is replaced when
-/// `installed` is a link: the link is the user's, and its target may be another install's.
 pub fn promote_program(installed: &Path, candidate: &Path, keep: &Path) -> Result<(), String> {
     refuse_link(installed)?;
     fs::create_dir_all(keep).map_err(|err| format!("{}: {err}", keep.display()))?;
     let kept = keep.join(KEPT);
     let part = keep.join(format!("{KEPT}.part"));
     let _ = fs::remove_file(&part);
-    // A link costs no room and holds the old bytes once the rename replaces the install's name.
     if fs::hard_link(installed, &part).is_err() {
         fs::copy(installed, &part).map_err(|err| {
             let _ = fs::remove_file(&part);
@@ -29,7 +21,6 @@ pub fn promote_program(installed: &Path, candidate: &Path, keep: &Path) -> Resul
     replace(installed, candidate)
 }
 
-/// Puts the build kept in `keep` back at `installed`. The kept build stays in the store.
 pub fn restore_program(installed: &Path, keep: &Path) -> Result<(), String> {
     let kept = keep.join(KEPT);
     if !kept.is_file() {
@@ -51,8 +42,6 @@ fn refuse_link(installed: &Path) -> Result<(), String> {
     }
 }
 
-/// Copies `from` to a temporary file in `installed`'s folder, then renames it onto `installed`:
-/// a rename within one folder is atomic, whichever filesystem `from` is on.
 fn replace(installed: &Path, from: &Path) -> Result<(), String> {
     let temp = temporary(installed)?;
     let done = fs::copy(from, &temp)
@@ -77,7 +66,6 @@ fn replace(installed: &Path, from: &Path) -> Result<(), String> {
     done
 }
 
-/// `.<name>.emukeep-new` beside `installed`, emptied of what a run that was killed left.
 fn temporary(installed: &Path) -> Result<PathBuf, String> {
     let name = installed
         .file_name()

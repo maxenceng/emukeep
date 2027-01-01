@@ -1,15 +1,10 @@
-//! Closing an emulator: a window close first, then SIGTERM to its process group four seconds
-//! later, then SIGKILL four seconds after that. A fake process on a fake clock.
-
 use std::time::Duration;
 
 use emukeep_core::launch::{Closed, Closing, GRACE, close};
 
-/// A process that exits `exits_after` into the run unless a signal it obeys arrives first.
 struct Fake {
     now: Duration,
     has_window: bool,
-    /// What ends it, and how long after the signal that does.
     obeys: Obeys,
     ends_at: Option<Duration>,
     sent: Vec<(&'static str, Duration)>,

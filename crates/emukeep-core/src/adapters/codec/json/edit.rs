@@ -1,18 +1,12 @@
-//! The text an edit splices in or cuts out, laid out like the members around it.
-
 use crate::adapters::codec::text::{eol_of, indent_of, line_next, line_start, only_blank_before};
 use std::ops::Range;
 
 use super::tree::{Container, Member};
 
-/// How the members of one container are written, copied for a new one.
 pub(super) struct Layout {
     pub(super) multiline: bool,
-    /// The indentation of a member (multi-line) or the text before it (single-line).
     pub(super) indent: String,
-    /// The text between a key and its value: `: ` or `:`.
     pub(super) separator: String,
-    /// The text after a comma, on a single line.
     pub(super) gap: String,
     pub(super) eol: &'static str,
     pub(super) unit: String,
@@ -80,7 +74,6 @@ impl Layout {
         }
     }
 
-    /// `"name": value` or just `value` for an array item.
     pub(super) fn member(&self, name: Option<&str>, value: &str) -> String {
         match name {
             Some(name) => format!("{}{}{value}", quote(name), self.separator),
@@ -88,7 +81,6 @@ impl Layout {
         }
     }
 
-    /// An object holding `path` nested, innermost key last, at member indentation `indent`.
     pub(super) fn nested(&self, path: &[String], leaf: (&str, &str), indent: &str) -> String {
         let Some((first, rest)) = path.split_first() else {
             return self.object_of(&self.member(Some(leaf.0), leaf.1), indent);
@@ -108,7 +100,6 @@ impl Layout {
     }
 }
 
-/// A JSON string literal.
 pub(super) fn quote(s: &str) -> String {
     let mut out = String::from('"');
     for c in s.chars() {
@@ -126,7 +117,6 @@ pub(super) fn quote(s: &str) -> String {
     out
 }
 
-/// The indentation step of the file: the first indented line's own indentation.
 fn indent_unit(text: &str) -> String {
     text.lines()
         .find(|l| l.starts_with([' ', '\t']) && !l.trim().is_empty())
@@ -143,7 +133,6 @@ fn document_separator(text: &str) -> Option<String> {
     Some(format!(":{}", &after[..spaces]))
 }
 
-/// Where a new member goes and what to write there, for a container that has members.
 pub(super) fn append(
     text: &str,
     container: &Container,
@@ -184,11 +173,9 @@ fn empty_container(
     } else {
         member.to_owned()
     };
-    // Whatever sits between the brackets of an empty container is replaced.
     (container.open + 1..container.close, body)
 }
 
-/// The byte range that removes member `ix` of `container` and nothing else of the file.
 pub(super) fn removal(text: &str, container: &Container, ix: usize) -> Range<usize> {
     let member = &container.members[ix];
     let end = member.value.end;

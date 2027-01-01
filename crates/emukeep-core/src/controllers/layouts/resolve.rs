@@ -1,7 +1,3 @@
-//! Giving each control of a system its element for one player: the shipped defaults, then the
-//! intent's layout, then the override of the pad's family (a maker's, then a model's), then the
-//! override of the game. The motion source resolves the same way, from the system's default.
-
 use std::collections::BTreeMap;
 
 use super::default_controls;
@@ -10,9 +6,6 @@ use crate::layout::{
     self, Element, FaceLabels, LayoutEntry, Nintendo, Override, ResolvedLayout, SystemPlan,
 };
 
-/// The layout `entry` gives a player on `pad`, as the one every game gets and one for each game
-/// the layout names. A player with no pad gets no family override. `None` for a system with no
-/// layout.
 pub fn resolve(entry: &LayoutEntry, pad: Option<&ConnectedPad>) -> Option<SystemPlan> {
     let system = layout::system(&entry.system)?;
     let mut controls: BTreeMap<String, Element> = default_controls(system.name)?
@@ -28,10 +21,7 @@ pub fn resolve(entry: &LayoutEntry, pad: Option<&ConnectedPad>) -> Option<System
         }
     }
     controls.extend(entry.controls.clone());
-    // `None` leaves the emulator's motion as it is: the system has none, or neither its default
-    // nor the layout names a source.
     let mut motion = entry.motion.or(layout::default_motion(system.name));
-    // A maker's family applies before a model's (`054c:09cc`), so the model's wins.
     let mut families: Vec<(&String, &Override)> = entry
         .families
         .iter()
@@ -63,13 +53,10 @@ pub fn resolve(entry: &LayoutEntry, pad: Option<&ConnectedPad>) -> Option<System
     })
 }
 
-/// Whether `pad` is in the family the intent calls `name`.
 fn in_family(name: &str, pad: &ConnectedPad) -> bool {
     Family::named(name).is_some_and(|family| family.holds(pad))
 }
 
-/// The letters on `pad`'s face buttons: what SDL printed, else what its type says. With no pad,
-/// those of an Xbox pad.
 fn face_labels(pad: Option<&ConnectedPad>) -> FaceLabels {
     let Some(pad) = pad else {
         return FaceLabels::XBOX;
@@ -188,7 +175,6 @@ mod tests {
 
         assert_eq!(control(&plan.global, "z"), Some(Element::Paddle1));
         assert_eq!(control(&plan.games["GALE01"], "z"), Some(Element::R2));
-        // What the game does not override is what the family and the layout give.
         assert_eq!(control(&plan.games["GALE01"], "a"), Some(Element::South));
     }
 
@@ -231,7 +217,6 @@ mod tests {
 
         assert_eq!(control(&on_xbox.global, "a"), Some(Element::South));
         assert_eq!(control(&on_xbox.global, "y"), Some(Element::North));
-        // The Pro Controller prints its A on the east button, so labels and positions agree.
         assert_eq!(control(&on_pro.global, "a"), Some(Element::East));
         assert_eq!(control(&nobody.global, "a"), Some(Element::South));
     }

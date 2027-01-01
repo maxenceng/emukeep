@@ -1,5 +1,3 @@
-//! The `[[sdl]]` rows: which SDL an emulator reads input through, and the hints it sets.
-
 use super::*;
 
 const SCHEME: VersionScheme = VersionScheme::Dotted;

@@ -1,6 +1,3 @@
-//! The Ryubing adapter runs the adapter contract on its tarball, AppImage, Flatpak and native
-//! fixture homes, and says how it is probed and when it runs.
-
 mod support;
 
 use emukeep_core::adapters::WriteMoment;
@@ -48,7 +45,6 @@ fn the_tarball_meets_the_contract() {
 #[test]
 fn an_appimage_meets_the_contract() {
     let mut case = case(".config/Ryujinx/Config.json");
-    // An AppImage's command name is not the binary's: it is told by what it runs.
     case.running = FakeProcesses {
         names: vec!["Ryujinx"],
         flatpak: vec![],
@@ -88,7 +84,6 @@ fn a_native_install_meets_the_contract() {
     });
 }
 
-/// The executables of the processes that run, and their names.
 struct Running {
     names: Vec<&'static str>,
     executables: Vec<&'static str>,

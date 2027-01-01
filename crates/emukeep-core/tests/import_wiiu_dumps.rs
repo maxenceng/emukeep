@@ -1,6 +1,3 @@
-//! NUS dumps (`title.tmd` and `.app` files): moved whole into Cemu's first game path, with the
-//! title id and version of the header of `title.tmd`, and the version rules of the MLC.
-
 mod support;
 
 use emukeep_core::import::pass::Found;

@@ -1,6 +1,3 @@
-//! Ryubing's words: what each key that takes a name accepts, with a version on both sides of
-//! every boundary the source has.
-
 use super::*;
 use crate::adapters::version::{Lookup, Version};
 use crate::intent::NativeKey;

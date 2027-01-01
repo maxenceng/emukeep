@@ -1,10 +1,3 @@
-//! The pad ids of Azahar's `qt-config.ini`.
-//!
-//! The `[Controls]` section keeps the 3DS's input profiles as `profiles\<N>\<input>`, N from 1,
-//! and `profile` is the index of the one in use, from 0: the profile `profile` + 1 is the active
-//! one, the console's only player, and the others are saved profiles. An input that is a pad's is
-//! a parameter pack of `engine:sdl`, a `guid` and a `port`.
-
 use crate::adapters::bindings::{
     Occurrence, controls, guid_from_hex, read_all, sdl_pad, stage, with_pad,
 };
@@ -33,7 +26,6 @@ pub(super) fn stage_fixes(
     })
 }
 
-/// The number of the profile an input of `profiles\<N>\<input>` belongs to.
 fn profile_of(key: &str) -> Option<usize> {
     let (number, _) = key.strip_prefix("profiles\\")?.split_once('\\')?;
     number.parse().ok()
@@ -41,7 +33,6 @@ fn profile_of(key: &str) -> Option<usize> {
 
 fn scan(bytes: &[u8]) -> Vec<Occurrence> {
     let entries = controls(bytes);
-    // `profile` counts from 0 and the profiles from 1.
     let active = entries
         .iter()
         .find(|entry| entry.key == "profile")

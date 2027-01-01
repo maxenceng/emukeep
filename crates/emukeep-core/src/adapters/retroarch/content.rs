@@ -1,13 +1,3 @@
-//! A game's cheats and shader preset: files RetroArch finds by the game's name.
-//!
-//! RetroArch loads `<cheat folder>/<Core>/<game>.cht` (`cheat_manager_get_game_specific_filename`)
-//! and applies it after the game loads only when `apply_cheats_after_load` is true. A shader
-//! preset is found as `<config folder>/<Core>/<game>.slangp` among the auto-presets
-//! (`video_shader_parse.c`), which need `video_shader_enable` and `auto_shaders_enable`. The
-//! core is the folder a file sits in under `files/`: `files/Flycast/Sonic.cht` is Flycast's. A
-//! file is only placed: nothing is enabled by name, and a warning says when RetroArch would not
-//! load what was placed.
-
 use std::fs;
 use std::path::Path;
 
@@ -119,13 +109,9 @@ impl Stage<'_> {
         Ok(())
     }
 
-    /// Says what RetroArch would not do with the file, judged by the game's own `.cfg` of this
-    /// run, then the core's, then `retroarch.cfg`'s: the first that sets the key decides. With
-    /// `auto_overrides_enable` off RetroArch loads no override, so only `retroarch.cfg` counts.
     fn warn(&self, files: &mut GameFiles, run: &Run<'_>, core: &str, kind: Kind, config: &Path) {
         let main = run.text(&self.setup.location.cfg);
         let configs = Configs::of(config, core, Some(self.game), main, |path| {
-            // The game's own files are not in the run until its content is staged.
             files
                 .settings
                 .iter()

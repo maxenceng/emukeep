@@ -3,7 +3,6 @@ use std::time::Duration;
 
 use super::*;
 
-/// A runtime that unpacks a table of members, where the real one would unpack the AppImage's own.
 #[derive(Debug)]
 struct Members(Vec<(&'static str, &'static str)>);
 
@@ -18,7 +17,6 @@ impl AppImageRuntime for Members {
     }
 }
 
-/// The patterns these tests use: a path, or a path whose last part is `*.xml`.
 fn matches(pattern: &str, path: &str) -> bool {
     match pattern.split_once('*') {
         Some((head, tail)) => path.starts_with(head) && path.ends_with(tail),
@@ -76,7 +74,6 @@ fn a_failing_runtime_leaves_no_scratch_folder_behind() {
     assert!(!scratch.exists());
 }
 
-/// A shell script standing for an AppImage: its runtime answers `--appimage-extract`.
 fn script(dir: &Path, body: &str) -> PathBuf {
     let path = dir.join("stand-in.AppImage");
     emukeep_testkit::write_executable(&path, format!("#!/bin/sh\n{body}\n"));
@@ -86,7 +83,6 @@ fn script(dir: &Path, body: &str) -> PathBuf {
 #[test]
 fn the_images_own_runtime_is_asked_to_extract_the_pattern_into_the_scratch_folder() {
     let dir = tempfile::tempdir().expect("temp dir");
-    // Extracts into the current folder, as the AppImage runtime does, and records what it was asked.
     let image = script(
         dir.path(),
         r#"[ "$1" = "--appimage-extract" ] || exit 2
@@ -172,7 +168,6 @@ fn an_app_is_told_by_its_name_in_any_case_and_listed_in_name_order() {
     assert!(named(&dir.path().join("missing"), "eden").is_empty());
 }
 
-/// Counts how often the image is really asked to unpack, over a table of members.
 #[derive(Debug)]
 struct Counting {
     members: Members,

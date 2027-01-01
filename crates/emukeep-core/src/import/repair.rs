@@ -1,9 +1,3 @@
-//! What an earlier tool left that `merge-discs` puts right, every run.
-//!
-//! `m3u_merge.py` named a merged game's media `Game.png` where ES-DE looks for `Game.m3u.png`, and
-//! merged systems whose ES-DE list has no `.m3u` (3do, neogeocd), where `Game.m3u/` is a plain
-//! folder and its playlist launches nothing.
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
@@ -16,14 +10,12 @@ use super::scan::{self, Listing};
 use super::set::stem_of;
 use super::steps::Step;
 
-/// One repair: its steps and the list as they leave it.
 pub(super) struct Repair {
     pub outcome: Outcome,
     pub steps: Vec<Step>,
     pub gamelist: Option<String>,
 }
 
-/// The `Game` of each `Game.m3u` folder of the listing.
 pub(super) fn set_folders(listing: &Listing) -> impl Iterator<Item = &str> {
     listing
         .dirs
@@ -32,9 +24,6 @@ pub(super) fn set_folders(listing: &Listing) -> impl Iterator<Item = &str> {
         .filter(|name| !name.is_empty())
 }
 
-/// The media named `Game.<ext>` beside a `Game.m3u/` folder, renamed `Game.m3u.<ext>`. A pair of
-/// both is reported and neither is touched. A game of the folder with the stem `Game` owns that
-/// media, and it is left.
 pub(super) fn media(place: &Place<'_>, listing: &Listing) -> Vec<Repair> {
     let mut repairs = Vec::new();
     for name in set_folders(listing) {
@@ -63,16 +52,11 @@ pub(super) fn media(place: &Place<'_>, listing: &Listing) -> Vec<Repair> {
     repairs
 }
 
-/// The `Game.m3u/` folder `name` of a system whose list has no `.m3u`, split: the discs back in the
-/// system's folder, the playlist deleted, the folder removed, and the game and media back to disc 1.
-/// `None` for a folder this tool did not make. Planned from the game list as `place` holds it now,
-/// so each split is planned after the one before it is done.
 pub(super) fn split(place: &Place<'_>, name: &str) -> Option<Repair> {
     let gamelist = place.gamelist.map(|(_, text)| text);
     let title = format!("{name}.m3u");
     let folder = place.folder.join(&title);
     let inside = Listing::of(&folder).ok()?;
-    // Not a folder this tool made when it has no playlist to go by.
     let listed = scan::playlist(&folder, name).ok()?;
     let skip = |why: String| {
         Some(Repair {
@@ -167,8 +151,6 @@ pub(super) fn split(place: &Place<'_>, name: &str) -> Option<Repair> {
     })
 }
 
-/// The media of the folder game back to disc 1's name: `Game.m3u.<ext>`, else the `Game.<ext>`
-/// the old tool left.
 fn media_back(media_dir: &Path, name: &str, first_stem: &str, outcome: &mut Outcome) -> Vec<Step> {
     let mut moved = media::rename(media_dir, &format!("{name}.m3u"), first_stem, &|_| false);
     let planned: BTreeSet<_> = moved

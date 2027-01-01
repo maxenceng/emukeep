@@ -1,5 +1,3 @@
-//! An image file: into ES-DE's `wiiu` folder, unless a file of its name and size is there.
-
 use std::fs;
 use std::path::Path;
 
@@ -41,8 +39,6 @@ impl Job<'_> {
     }
 }
 
-/// Whether `folder` holds a file called `name` of the size of `file`. A file that cannot be
-/// looked at is the reason, never taken for one that is not there.
 fn same_name_and_size(folder: &Path, file: &Path, name: &str) -> Result<bool, String> {
     let size = fs::metadata(file)
         .map_err(|err| format!("{} cannot be read: {err}", file.display()))?

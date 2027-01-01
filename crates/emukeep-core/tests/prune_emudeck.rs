@@ -1,6 +1,3 @@
-//! `prune` on EmuDeck's own Dolphin GameSettings and Profiles, copied unedited from its
-//! repository: 15 games name a Wiimote profile EmuDeck does not ship.
-
 mod support;
 
 use std::fs;
@@ -17,7 +14,6 @@ fn dry(fixture: &Fixture) -> Report {
     run(fixture, &registry(fixture), &["dolphin"], false, &backups)
 }
 
-/// Each reference listed, as `game: key = profile`, sorted.
 fn listed(report: &Report) -> Vec<String> {
     let mut found: Vec<String> = report.targets[0]
         .files
@@ -56,7 +52,6 @@ fn the_fifteen_wiimote_profiles_emudeck_does_not_ship_are_listed() {
         found.iter().all(|f| f.contains("WiimoteProfile1")),
         "{found:#?}"
     );
-    // The shipped files hold no other redundant key, and each code of them stays.
     let redundant: usize = report.targets[0]
         .files
         .iter()
@@ -107,9 +102,7 @@ fn apply_removes_the_references_and_deletes_a_file_left_with_nothing() {
 
     assert!(report.succeeded(), "{report:?}");
     let dir = fixture.home.path().join(GAMES);
-    // EmuDeck's Galaxy file holds only the reference.
     assert!(!dir.join("RMGE01.ini").exists());
-    // Smash's file holds codes, which stay as they were.
     let melee = fs::read_to_string(dir.join("GALE01.ini")).expect("the file");
     assert!(melee.contains("$Unlock All Characters and Stages"));
 }

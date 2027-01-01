@@ -1,7 +1,3 @@
-//! A probe of a Flatpak build: it is run with `flatpak run --app-path`, its scratch is inside the
-//! app's own folder, the redirect is proved in the sandbox before the emulator is started, and the
-//! user's files are as they were.
-
 mod support;
 
 use std::fs;
@@ -117,8 +113,6 @@ fn a_flatpak_build_is_run_by_its_app_folder_with_the_scratch_inside_the_apps_own
         args.contains("--nofilesystem=host") && args.contains("--nofilesystem=home"),
         "{args}"
     );
-    // Flatpak sets the XDG folders after `--env`, so they go to `env` inside the sandbox, which
-    // then runs the app's own command.
     assert!(args.contains("--command=env"), "{args}");
     assert!(!args.contains("--env=XDG_"), "{args}");
     assert_eq!(probe::flatpak_command(&launch).as_deref(), Some("azahar"));

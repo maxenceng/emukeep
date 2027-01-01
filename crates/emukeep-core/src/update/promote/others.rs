@@ -1,28 +1,18 @@
-//! The installed Flatpak apps `update` leaves to something else: every app of the user and the
-//! system installation but those of an emulator the intent names and emukeep can probe. Of such an
-//! emulator, the copy [`followed`] promotes is emukeep's, and any other copy is withheld with the
-//! reason, as nothing else may put an unprobed build of it in place. Whether the last run
-//! promoted one does not count, or a build it held back would be updated from outside.
-
 use super::followed::{Refusal, followed, refused_as_installed};
 use super::steps::{Followed, Promotable};
 use crate::adapters::{Adapter, Installation};
 use crate::intent::Intent;
 use crate::update::flatpak::Flatpak;
 
-/// The installations looked in, in the order their apps are listed.
 const INSTALLATIONS: [Installation; 2] = [Installation::User, Installation::System];
 
-/// One ref of one installation. The same app may be in both, or on two branches.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstalledApp {
     pub installation: Installation,
-    /// `app/<id>/<arch>/<branch>`.
     pub app_ref: String,
 }
 
 impl InstalledApp {
-    /// The installation and the ref, as `flatpak update --user` or `--system` takes them.
     pub fn line(&self) -> String {
         format!("{} {}", self.installation.name(), self.app_ref)
     }
@@ -32,27 +22,19 @@ impl InstalledApp {
     }
 }
 
-/// What of the installed apps is not for something else to update, as the intent and the installs
-/// say.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HandledFlatpaks {
-    /// The refs emukeep promotes.
     promoted: Vec<InstalledApp>,
-    /// The apps of the named emulators emukeep can probe.
     guarded: Vec<Guarded>,
 }
 
-/// An app no ref of which is listed, but those emukeep never promotes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Guarded {
     id: &'static str,
-    /// Why a ref emukeep does not promote is withheld.
     why: String,
-    /// Refs installed in a way `update` always refuses, so nothing is lost by listing them.
     never_promoted: Vec<InstalledApp>,
 }
 
-/// Reads, for every target of the intent, what [`followed`] says of it.
 pub fn handled_flatpaks(
     intent: &Intent,
     adapter: &dyn Fn(&str) -> Option<Box<dyn Adapter>>,
@@ -96,7 +78,6 @@ pub fn handled_flatpaks(
     handled
 }
 
-/// The installed refs of `name` that `update` always refuses.
 fn never_promoted(name: &str, adapter: &dyn Adapter) -> Vec<InstalledApp> {
     adapter
         .installs()
@@ -115,23 +96,18 @@ fn never_promoted(name: &str, adapter: &dyn Adapter) -> Vec<InstalledApp> {
         .collect()
 }
 
-/// An installed app nothing else may update, although emukeep does not promote it or cannot tell.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Withheld {
     pub app: InstalledApp,
     pub why: String,
 }
 
-/// The installed apps emukeep does not promote.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct OtherFlatpaks {
-    /// Those something else may update.
     pub listed: Vec<InstalledApp>,
     pub withheld: Vec<Withheld>,
 }
 
-/// The installed apps emukeep does not promote, as `handled` says. None without Flatpak; an error, and no app, when
-/// an installation cannot be listed.
 pub fn other_flatpaks(
     flatpak: &dyn Flatpak,
     handled: &HandledFlatpaks,

@@ -1,5 +1,3 @@
-//! Reading an install's bindings and judging each against the pads connected now.
-
 use emukeep_core::adapters::{Adapter, Bindings, Host, Install, PadFacts, StoredBinding, StoredId};
 use emukeep_core::controllers::{
     ConnectedPad, Hardware, Named, Resolver, Roster, SdlGuid, Stored, Used, Verdict, judge,
@@ -8,7 +6,6 @@ use emukeep_core::controllers::{
 use super::model::{Change, InstallReport, Line, Listing, Target};
 use crate::sdl;
 
-/// `Flatpak 1.4.0`: the kind of install and, when it is known, its version.
 pub(super) fn label(adapter: &dyn Adapter, install: &Install) -> String {
     let kind = format!("{:?}", install.kind);
     match (&install.version, adapter.version_scheme()) {
@@ -17,7 +14,6 @@ pub(super) fn label(adapter: &dyn Adapter, install: &Install) -> String {
     }
 }
 
-/// The report of one install, or `None` when its adapter lists no bindings.
 pub(super) fn install(
     adapter: &dyn Adapter,
     install: &Install,
@@ -38,7 +34,6 @@ pub(super) fn install(
     let source = match adapter.sdl_source(install) {
         Ok(Some(source)) => source,
         other => {
-            // An install that reads input through no SDL has no list of pads to judge against.
             report.not_listed = Some(other.err().map_or_else(
                 || {
                     "it reads input through no SDL, so no pads are listed to check its bindings against"
@@ -127,8 +122,6 @@ fn stored(binding: &StoredBinding) -> Stored {
     }
 }
 
-/// What a drifted binding is rewritten to, or a stale one pointed at: the pads and the id the
-/// install writes for them.
 fn target_of(
     verdict: &Verdict,
     facts: &[PadFacts],
@@ -147,7 +140,6 @@ fn target_of(
     })
 }
 
-/// Which libSDL3 listed the pads, and where it ran.
 fn describe(used: &Used) -> String {
     match used {
         Used::Own(path) => format!("the install's own libSDL3, {}", path.display()),

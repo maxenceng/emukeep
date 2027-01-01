@@ -1,7 +1,3 @@
-//! `check-update`: the arguments, the checks `doctor` runs for it, the candidate when `--candidate`
-//! asks for one, and the probe, with the exit code its report gives: 0 every entry kept, 1 an entry
-//! did not survive, 2 the probe could not tell, 3 nothing was probed.
-
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -17,23 +13,18 @@ use emukeep_core::update::{
     SystemClock, SystemFlatpak, SystemHttp, SystemLauncher, SystemWatcher,
 };
 
-/// How long a probe runs before it is killed, when `--timeout` does not say.
 pub const DEFAULT_TIMEOUT: u64 = 120;
 
-/// What `check-update` was asked.
 pub struct Args<'a> {
     pub emulator: &'a str,
     pub build: Option<&'a Path>,
     pub candidate: bool,
-    /// Whether a runtime branch the candidate needs may be installed for real.
     pub install_runtimes: bool,
     pub json: bool,
     pub timeout: Duration,
 }
 
-/// What the machine has of the tools a probe needs, asked for real.
 pub struct SystemTools {
-    /// Whether the tools are really asked: a command that does not probe reads none of them.
     pub asked: bool,
 }
 
@@ -48,7 +39,6 @@ impl UpdateTools for SystemTools {
     }
 
     fn first_run_gamescope(&self) -> Result<(), String> {
-        // `apply` and `launch` probe nothing, so this is asked whatever `asked` says.
         update::gamescope_headless()
     }
 
@@ -126,7 +116,6 @@ pub fn token() -> Option<String> {
         .filter(|token| !token.is_empty())
 }
 
-/// `$XDG_CACHE_HOME/emukeep`, else `~/.cache/emukeep`.
 pub fn cache_root() -> PathBuf {
     let base = std::env::var_os("XDG_CACHE_HOME")
         .map(PathBuf::from)
@@ -137,7 +126,6 @@ pub fn cache_root() -> PathBuf {
     base.join("emukeep")
 }
 
-/// Runs `check-update` once the intent has loaded, and prints the report.
 pub fn run(
     report: &doctor::Report,
     registry: &AdapterRegistry,
@@ -147,8 +135,6 @@ pub fn run(
     print(&probe(report, registry, home, args), args.json)
 }
 
-/// Refuses arguments clap could not read (`after` is what followed `check-update`), with exit 3
-/// and `why`, as JSON when `--json` was among them.
 pub fn refuse_arguments(after: &[String], why: &str) -> ExitCode {
     let name = after
         .first()
@@ -165,7 +151,6 @@ pub fn refuse_arguments(after: &[String], why: &str) -> ExitCode {
 
 fn print(outcome: &Report, json: bool) -> ExitCode {
     let out = if json { outcome.json() } else { outcome.text() };
-    // A closed stdout still exits with the report's code.
     let _ = std::io::stdout().write_all(out.as_bytes());
     ExitCode::from(outcome.exit_code())
 }
@@ -218,8 +203,6 @@ fn probe(
     let Some(adapter) = registry.adapter(name, target) else {
         return refuse(format!("emukeep has no adapter for {name}"));
     };
-    // Caught before anything is fetched: a pull or a checkout stopped by Ctrl-C or SIGTERM still
-    // ends cleanly.
     let interrupt = match Interrupt::catch() {
         Ok(interrupt) => interrupt,
         Err(why) => return Report::inconclusive(name, why),
@@ -246,11 +229,9 @@ fn probe(
             interrupted: &interrupted,
         },
     );
-    // The checkout of a Flathub commit goes whatever the result.
     obtained.finish(report)
 }
 
-/// What a probe of one candidate is given.
 pub struct Probe<'a> {
     pub name: &'a str,
     pub home: &'a Path,
@@ -261,7 +242,6 @@ pub struct Probe<'a> {
     pub interrupted: &'a dyn Fn() -> bool,
 }
 
-/// `check-update` on a candidate that is on disk, on this machine's processes and inotify.
 pub fn probe_build(intent: &Intent, adapter: &dyn Adapter, probe: &Probe<'_>) -> Report {
     let env = |name: &str| std::env::var_os(name);
     let scratch = cache_root().join("scratch");
@@ -298,9 +278,6 @@ pub fn probe_build(intent: &Intent, adapter: &dyn Adapter, probe: &Probe<'_>) ->
     )
 }
 
-/// The candidate of the install `launch` starts, into the cache: a Flathub commit for a Flatpak,
-/// the release of the emulator's channel for a program. The report to give instead when there is
-/// none.
 pub fn followed_candidate(
     intent: &Intent,
     adapter: &dyn Adapter,

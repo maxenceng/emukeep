@@ -1,5 +1,3 @@
-//! The scratch copy a probe runs on.
-
 mod guard;
 mod layout;
 mod prepare;

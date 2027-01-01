@@ -1,5 +1,3 @@
-//! The import context: `merge-discs` today, `import` later.
-
 mod entries;
 pub mod library;
 mod media;
@@ -38,30 +36,18 @@ use std::path::Path;
 use crate::adapters::{AdapterError, AdapterRegistry, ProcessList, running_refusal};
 use crate::intent::Intent;
 
-/// What a run reads of the machine.
 pub struct Machine<'a> {
     pub registry: &'a AdapterRegistry,
-    /// What runs, so ES-DE and the emulators of the sets are not touched while they do.
     pub processes: &'a dyn ProcessList,
-    /// Asked before each set: a run that is interrupted puts the set it is in back and goes no
-    /// further.
     pub interrupted: &'a dyn Fn() -> bool,
 }
 
-/// What `merge-discs` was asked.
 pub struct Request<'a> {
-    /// List what would change and write nothing.
     pub dry_run: bool,
-    /// Go on when the running processes cannot be listed, so whether ES-DE or an emulator runs is
-    /// not known. What is known to run is refused all the same.
     pub force: bool,
-    /// Where the copies of RetroArch's saves are kept before they are renamed.
     pub backups: &'a Path,
 }
 
-/// Merges the discs of every ES-DE system whose list and emulator read `.m3u`, and puts right what
-/// an earlier tool left. Writes nothing on a dry run. The same call is what `import` makes after
-/// each pass.
 pub fn merge_discs(intent: &Intent, machine: &Machine<'_>, request: &Request<'_>) -> Report {
     let esde = machine.registry.esde();
     if let Some(why) = running_refusal(
@@ -112,16 +98,13 @@ pub fn merge_discs(intent: &Intent, machine: &Machine<'_>, request: &Request<'_>
     report
 }
 
-/// How `merge-discs` sees one ES-DE system: its active emulator and whether its sets merge.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Survey {
     pub system: String,
-    /// The label of the emulator ES-DE starts the system's games with.
     pub emulator: Option<String>,
     pub verdict: Result<Verdict, String>,
 }
 
-/// Every ES-DE system whose ROM folder exists, with its active emulator and verdict.
 pub fn survey(library: &crate::adapters::EsDeLibrary) -> Vec<Survey> {
     library
         .systems

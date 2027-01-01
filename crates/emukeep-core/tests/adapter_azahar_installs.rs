@@ -1,7 +1,3 @@
-//! Where Azahar's installs are and what each holds: an AppImage in `~/Applications`, the Flatpak
-//! (user and system) and a native install, from fixture homes, an injected environment and a
-//! stand-in for the AppImage's own runtime.
-
 mod support;
 
 use std::fs;
@@ -39,7 +35,6 @@ fn config_of(adapter: &AzaharAdapter) -> PathBuf {
         .to_owned()
 }
 
-/// Where the adapter would put the cheat file of the game, which is in the data folder.
 fn data_of(adapter: &AzaharAdapter) -> PathBuf {
     use emukeep_core::adapters::{GameFiles, Run};
     use emukeep_core::intent::Content;
@@ -122,7 +117,6 @@ fn an_appimage_is_told_by_its_name_in_any_case_and_nothing_else_in_applications_
     fs::create_dir(apps.join("azahar-dir.AppImage")).expect("a folder is not an AppImage");
     let (adapter, _) = appimage_adapter(&home, StandIn::new().azahar_release("2127.1.1"));
 
-    // Three added and the fixture's own `azahar.AppImage`.
     assert_eq!(adapter.installs().len(), 4);
 }
 

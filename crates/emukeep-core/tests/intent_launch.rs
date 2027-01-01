@@ -1,11 +1,7 @@
-//! The `[launch]` tables of an emulator and of its games, and a generic target's start command:
-//! fixture dirs and a fake catalog only.
-
 use emukeep_core::intent::{
     AdapterKind, Intent, NativeKey, Problem, SemanticEntry, TargetCatalog, load,
 };
 
-/// Knows dolphin and eden as emulators, with their game ids: six characters and sixteen hex digits.
 struct FakeCatalog;
 
 impl TargetCatalog for FakeCatalog {

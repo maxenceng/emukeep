@@ -1,6 +1,3 @@
-//! `apply` on a machine where an emulator is installed and was never run: it is started once
-//! before the intent is written. The emulator is a fake behind the first-run port.
-
 mod support;
 
 use std::fs;
@@ -12,8 +9,6 @@ use emukeep_core::intent::{Target, TargetKind};
 use support::apply::Flags;
 use support::first_run::{Emulator, Fake, apply, never_run, registry};
 
-/// Each emulator: its never-run home, an intent entry, its main config under the home and what the
-/// config must hold once the intent is written.
 const EMULATORS: [(&str, &str, &str, &str, &str); 8] = [
     (
         "cemu",
@@ -363,7 +358,6 @@ fn a_stop_is_caught_from_before_the_seeds_until_after_what_the_run_made_is_remov
 
     apply(&fixture, &fake, Flags::default(), &[]);
 
-    // Whether the config was there as the guard began, and as it ended.
     assert_eq!(*fake.around.borrow(), [false, false]);
     assert!(fake.started.borrow()[0].guarded);
 }

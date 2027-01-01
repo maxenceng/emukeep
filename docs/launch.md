@@ -154,6 +154,13 @@ system a command that goes through it. They are intent content files: copy the f
 intent dir (or merge its `emukeep.toml`) and `emukeep apply esde` places them in
 `~/ES-DE/custom_systems/`.
 
+`es_find_rules.xml` looks for `emukeep` on `PATH`, then at `~/.local/bin/emukeep`, `~/bin/emukeep` and
+`~/Applications/emukeep`, in that order: add your folder if you installed it elsewhere.
+`es_systems.xml` names that rule as `%EMULATOR_EMUKEEP%`. ES-DE takes a system defined there whole, in
+place of the one it ships, so each system lists everything its own definition does: change the extensions,
+the paths and the commands to match the ES-DE you run, and add the systems you use. `emukeep import`
+reads `es_systems.xml` and never edits it.
+
 The example's `wiiu` system starts an image (`.wua`, `.wud`, `.wux`, `.wuhb`) or an unpacked
 `.rpx` with `-g`, its default. It also lists `.wiiu`, the `.wiiu` entries `emukeep import` writes
 for Wii U base games, which its second command, `Cemu title id (emukeep)`, starts with `cemu -t`

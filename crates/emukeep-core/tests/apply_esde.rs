@@ -1,6 +1,3 @@
-//! `apply` on the ES-DE target: files placed into `custom_systems/`, a symlink there replaced by
-//! the file, and ES-DE running refusing the target.
-
 mod support;
 
 use std::fs;
@@ -16,7 +13,6 @@ use support::homes::Home;
 
 const SYSTEMS: &str = "<systemList/>\n";
 
-/// The ES-DE fixture home that places `es_systems.xml` and `es_find_rules.xml`.
 fn esde() -> Fixture {
     let fixture = Fixture {
         home: Home::from_fixture("esde"),
@@ -44,7 +40,6 @@ fn custom(fixture: &Fixture, name: &str) -> PathBuf {
     fixture.home.path().join("ES-DE/custom_systems").join(name)
 }
 
-/// A symlink at `destination` to a file holding `text`, as the author's old install leaves them.
 fn link_to(fixture: &Fixture, destination: &Path, text: &str) -> PathBuf {
     let target = fixture
         .home
@@ -206,7 +201,6 @@ fn a_placement_that_fails_after_a_link_was_replaced_puts_the_link_back() {
         &custom(&fixture, "es_systems.xml"),
         "an older file",
     );
-    // The second file cannot be placed: a file is where its folder would be made.
     fixture.intent_file(
         "emukeep.toml",
         "[frontend.esde]\nplace = [\"es_systems.xml\", \"sub/es_find_rules.xml\"]\n",

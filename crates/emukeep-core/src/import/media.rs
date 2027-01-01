@@ -1,24 +1,14 @@
-//! ES-DE's media: one folder per type under a system's media folder (`covers`, `videos`...), each
-//! holding files named after the game with the type's own extension.
-//!
-//! A game that is a folder shown as a file (`Game.m3u/`) has its media named with the extension
-//! kept: `Game.m3u.png`.
-
 use std::fs;
 use std::path::Path;
 
 use super::steps::Step;
 
-/// The renames that give `from` the media of `to`, and what they leave.
 #[derive(Debug, Default)]
 pub(super) struct Renames {
     pub steps: Vec<Step>,
-    /// A rename not made because its new name is taken: the pair is left as it is.
     pub conflicts: Vec<String>,
 }
 
-/// Renames every file `<from>.<ext>` of each media type folder in `media` to `<to>.<ext>`, unless
-/// `skip` holds for the part after `from` (what is left of the name, which starts with the dot).
 pub(super) fn rename(media: &Path, from: &str, to: &str, skip: &dyn Fn(&str) -> bool) -> Renames {
     let mut renames = Renames::default();
     let Ok(types) = fs::read_dir(media) else {

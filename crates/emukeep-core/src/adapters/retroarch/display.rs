@@ -1,23 +1,3 @@
-//! What a display profile writes in RetroArch: `aspect_ratio_index` of `retroarch.cfg` (`core`
-//! keeps what the core reports, `full` fills the output), and the resolution option of the
-//! cores whose options give a size, in the core's own options file.
-//!
-//! Three cores are translated. Each offers a list of sizes and no free number, so the target is
-//! met by the smallest offered size that reaches it, and by the largest when none does, with a
-//! warning:
-//!
-//! - Beetle PSX HW: `beetle_psx_hw_internal_resolution`, `1x(native)`, `2x`, `4x`, `8x`, `16x`,
-//!   counted from the PlayStation's 240 lines.
-//! - Mupen64Plus-Next: `mupen64plus-43screensize` and `mupen64plus-169screensize`, a `WxH` each,
-//!   the 16:9 list's sizes of other ratios (ultrawide) left out.
-//! - Flycast: `reicast_internal_resolution`, or `flycast_internal_resolution` as the core names
-//!   it from the release that renamed its options (what an options file already holds says
-//!   which), a `WxH` of 4:3 from 320x240.
-//!
-//! Any other core that has an options file is named in a warning: its option is not translated.
-//! The lists are as the cores' `libretro_core_options.h` give them (see `keys.rs` for the
-//! commits).
-
 use std::fs;
 
 use super::RetroArchAdapter;
@@ -28,14 +8,12 @@ use crate::adapters::{Adapter, AdapterError, Install};
 use crate::display::Matched;
 use crate::intent::{NativeKey, Value};
 
-/// The PlayStation's video height, which Beetle's multiplier counts from.
 const PSX_HEIGHT: u32 = 240;
 
 const BEETLE: &str = "Beetle PSX HW";
 const MUPEN: &str = "Mupen64Plus-Next";
 const FLYCAST: &str = "Flycast";
 
-/// Beetle's offered multipliers.
 const BEETLE_SCALES: [u32; 5] = [1, 2, 4, 8, 16];
 
 const MUPEN_4_3: [&str; 13] = [
@@ -54,7 +32,6 @@ const MUPEN_4_3: [&str; 13] = [
     "3840x2880",
 ];
 
-/// The 16:9 sizes of the core's "wide" list; its ultrawide ones are not a ratio this writes.
 const MUPEN_16_9: [&str; 7] = [
     "640x360",
     "960x540",
@@ -95,13 +72,10 @@ const FLYCAST_SIZES: [&str; 27] = [
     "12800x9600",
 ];
 
-/// The height of an offered `WxH`.
 fn tall(size: &str) -> Option<u32> {
     size.split_once('x')?.1.parse().ok()
 }
 
-/// The smallest of `sizes` (ascending) at least `wanted` tall, else the largest; whether it
-/// reaches.
 fn reaching<'a>(sizes: &[&'a str], wanted: u32) -> (&'a str, bool) {
     sizes
         .iter()
@@ -109,7 +83,6 @@ fn reaching<'a>(sizes: &[&'a str], wanted: u32) -> (&'a str, bool) {
         .map_or((sizes[sizes.len() - 1], false), |size| (size, true))
 }
 
-/// Beetle's smallest multiplier at least `wanted`, else its largest; whether it reaches.
 fn beetle(wanted: u32) -> (String, bool) {
     let scale = BEETLE_SCALES
         .iter()
@@ -227,9 +200,6 @@ impl RetroArchAdapter {
         Ok(())
     }
 
-    /// The prefix of Flycast's option names: `flycast` when its options file already holds one
-    /// named so, else the `reicast` of the releases before the rename, with a warning when the
-    /// file holds neither and so does not say which.
     fn flycast_prefix(
         &self,
         install: &Install,
@@ -250,7 +220,6 @@ impl RetroArchAdapter {
     }
 }
 
-/// The cores under `config` that have an options file and are none of the translated ones.
 fn other_cores(config: &std::path::Path) -> Result<Vec<String>, String> {
     let entries = match fs::read_dir(config) {
         Ok(entries) => entries,

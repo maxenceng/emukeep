@@ -1,7 +1,3 @@
-//! A candidate of a Flatpak install is a Flathub commit of its installed ref: pulled without
-//! deploying, checked out whole into the cache, and deleted when the probe is done. The Flatpak
-//! port is a fake, and nothing here reaches Flathub.
-
 mod support;
 
 use std::cell::Cell;
@@ -24,7 +20,6 @@ const TIP: &str = "27b6cccf96636d01c07580c429945f80b7c74773cd4f724bec75158749ef4
 const OLDER: &str = "3aa5af06d81c26e5733bbbc9c37007f6c6284643a1c380add6eb1da19ec8fefa";
 const INTENT: &str = "[\"GFX.ini\".Settings]\nShowFPS = true\n";
 
-/// A network that fails the test when it is asked: a Flathub candidate is not fetched over HTTP.
 struct NoHttp;
 
 impl Http for NoHttp {
@@ -45,16 +40,13 @@ struct Setup {
     _intent_dir: tempfile::TempDir,
 }
 
-/// What a test varies about the installed app and the intent.
 struct World {
     emulator: &'static str,
     fixture: &'static str,
     app: &'static str,
     toml: &'static str,
-    /// The text of `emukeep.toml`.
     shared: String,
     branch: &'static str,
-    /// Whether the app is in the system installation.
     system: bool,
 }
 
@@ -254,8 +246,6 @@ fn the_tip_that_is_the_installed_commit_is_refused_and_nothing_is_pulled_checked
     assert!(nothing_left(setup.cache.path()));
 }
 
-/// Writes the deployment's `deploy` file as Flatpak does: a GVariant whose first member is the
-/// origin, followed by the rest of it.
 fn installed_from(setup: &Setup, origin: &str) {
     let deploy = setup
         .home
@@ -360,7 +350,6 @@ fn a_pin_that_is_no_commit_id_or_that_flathub_does_not_have_is_refused_before_an
     let unknown = refused(obtain(&pinned(OLDER).setup(), "dolphin", &flatpak, &|| {
         false
     }));
-    // OSTree reads lowercase digits only, so an uppercase pin would fail as a lookup.
     let upper = OLDER.to_uppercase();
     let uppercase = refused(obtain(
         &pinned(&upper).setup(),
@@ -595,7 +584,6 @@ fn a_program_install_keeps_its_github_release() {
         toml: "[\"settings.xml\".content]\ncheck_update = false\n",
         ..World::dolphin()
     };
-    // No deployment is made: the fixture has no Flatpak.
     let home = Home::from_fixture(setup.fixture);
     let dir = tempfile::tempdir().expect("temp dir");
     fs::create_dir_all(dir.path().join("emulators")).expect("mkdir");
@@ -646,7 +634,6 @@ fn a_program_install_keeps_its_github_release() {
     assert!(flatpak.calls.borrow().is_empty());
 }
 
-/// A checkout that is a Flatpak app folder of Dolphin at `version`.
 fn app_folder(version: &'static str) -> Box<dyn Fn(&Path)> {
     Box::new(move |to| {
         let metainfo = to.join("files/share/metainfo");
@@ -664,7 +651,6 @@ fn app_folder(version: &'static str) -> Box<dyn Fn(&Path)> {
     })
 }
 
-/// Probes what was obtained, then ends it as the command does.
 fn probe_obtained(
     setup: &Setup,
     obtained: Obtained,
@@ -758,7 +744,6 @@ fn a_probe_stopped_by_ctrl_c_or_sigterm_kills_the_build_and_deletes_the_checkout
     let machine = Machine::new(|_| {});
     let signalled = Cell::new(false);
 
-    // The signal comes once the build is up.
     let interrupted = || {
         let started = !machine.launches.borrow().is_empty();
         signalled.set(signalled.get() || started);

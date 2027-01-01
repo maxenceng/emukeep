@@ -86,8 +86,6 @@ fn a_flatpak_is_given_no_wayland_socket_and_no_app_path() {
     assert_eq!(launch.flatpak_app.as_deref(), Some("org.demo.Demo"));
 }
 
-/// Time as a number, a build that never ends on its own, and files written at set times or when it
-/// closes.
 #[derive(Default)]
 struct World {
     now: Cell<Duration>,
@@ -185,7 +183,6 @@ fn run(world: &Rc<World>, written: &[PathBuf]) -> Result<(), String> {
     run_as(&recipe, world, written)
 }
 
-/// Runs the recipe the generic file adapter gives a target that declares a `first_run`.
 fn run_generic(world: &Rc<World>, written: &[PathBuf]) -> Result<(), String> {
     let home = tempfile::tempdir().expect("temp dir");
     let intent = home.path().join("intent");
@@ -327,7 +324,6 @@ fn a_stop_the_command_caught_counts_only_once_it_reaches_a_first_run() {
     assert!(runner.interrupted(), "it stays stopped");
 }
 
-/// A Flatpak listing that names the app for its first `stale` readings.
 struct Listing {
     stale: usize,
     read: Cell<usize>,

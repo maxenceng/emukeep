@@ -1,5 +1,3 @@
-//! Indexing the lines of a shell file: blank lines, comments, and `NAME=value` assignments.
-
 use super::super::error::CodecError;
 use super::super::text::{bom_len, line_next, line_of, trim_cr};
 use super::value::{Quote, expands};
@@ -7,7 +5,6 @@ use super::value::{Quote, expands};
 #[derive(Debug)]
 pub(super) struct Line {
     pub start: usize,
-    /// Where the next line begins.
     pub next: usize,
     pub kind: Kind,
 }
@@ -22,11 +19,9 @@ pub(super) enum Kind {
 #[derive(Debug)]
 pub(super) struct Assign {
     pub name: String,
-    /// The word after the `=`, quotes included.
     pub val_start: usize,
     pub val_end: usize,
     pub quote: Quote,
-    /// Whether the shell expands the word, so that what it holds is not what is written.
     pub expands: bool,
 }
 
@@ -58,7 +53,6 @@ pub(super) fn scan(file: &str, text: &str) -> Result<Vec<Line>, CodecError> {
     Ok(lines)
 }
 
-/// The assignment at `lead..end` of `text`.
 fn assignment(
     file: &str,
     number: usize,
@@ -118,8 +112,6 @@ fn assignment(
     })
 }
 
-/// The length of the quoted word at the start of `word`, up to and with its closing quote;
-/// `escapes` is whether a backslash escapes the next character, as in double quotes.
 fn quoted(word: &str, quote: char, escapes: bool) -> Option<usize> {
     let mut chars = word.char_indices().skip(1);
     while let Some((i, c)) = chars.next() {
@@ -133,9 +125,6 @@ fn quoted(word: &str, quote: char, escapes: bool) -> Option<usize> {
     None
 }
 
-/// The length of the bare word at the start of `word`: up to the first blank, a backslash
-/// keeping the character after it in the word. `None` for a word that ends in a backslash, which
-/// joins the next line to it.
 fn bare(word: &str) -> Option<usize> {
     let mut chars = word.char_indices();
     while let Some((i, c)) = chars.next() {

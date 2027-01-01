@@ -1,6 +1,3 @@
-//! The pad ids Dolphin's pad configs and saved profiles hold, read and rewritten, from the
-//! fixture home of a Flatpak whose files Dolphin wrote.
-
 mod support;
 
 use std::fs;
@@ -118,7 +115,6 @@ fn fixing_a_drifted_device_rewrites_that_line_and_keeps_every_other_byte() {
     let (home, adapter, install) = setup();
     let gc = config(&home).join("GCPadNew.ini");
     let original = fs::read(&gc).expect("read");
-    // The Deck's pad is connected after a DualShock 4 now: index 1 is index 0 of its name.
     let pads = [
         pad(DS4, "PS4 Controller"),
         pad(DECK, "Steam Deck Controller"),

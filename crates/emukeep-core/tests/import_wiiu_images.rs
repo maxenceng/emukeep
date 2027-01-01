@@ -1,6 +1,3 @@
-//! Wii U image files (`.wua`, `.wud`, `.wux`, `.wuhb`): into ES-DE's `wiiu` folder, with the
-//! name and size that say a copy is the same one.
-
 mod support;
 
 use emukeep_core::import::pass::Found;

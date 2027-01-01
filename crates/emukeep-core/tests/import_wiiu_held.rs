@@ -1,7 +1,3 @@
-//! A Cemu that runs holds Wii U items in the watch folder, whole: a title it has open must not be
-//! replaced under it. So does ES-DE, which writes its game lists over a new entry when it quits. A machine with no Cemu holds nothing: an image still imports, and a folder
-//! fails with the reason.
-
 mod support;
 
 use emukeep_core::import::pass::Importer;

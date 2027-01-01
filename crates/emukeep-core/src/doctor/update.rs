@@ -1,11 +1,3 @@
-//! The checks of `check-update` and `update`: gamescope's headless backend for a target whose
-//! build needs a window, a Flatpak new enough to run an app folder and `ostree` to check a commit
-//! out for a target installed as one, the room a runtime the newest commit needs takes, GitHub's
-//! API and its rate limit for `--candidate`, and the room a candidate takes.
-//!
-//! What the machine has is asked of an [`UpdateTools`], and only when the intent names an emulator
-//! a probe can use it for.
-
 use super::{Check, Machine, Status};
 use std::path::Path;
 
@@ -13,61 +5,36 @@ use crate::adapters::{Deployment, Install, InstallKind, Installation, StartMode}
 use crate::intent::{Intent, TargetKind};
 use crate::update::{Budget, PolkitAnswer};
 
-/// The oldest Flatpak that runs an app folder with `--app-path` and `--nofilesystem`.
 pub const FLATPAK_MINIMUM: [u64; 3] = [1, 14, 10];
-/// Fewer requests than this left of GitHub's rate limit is a warning.
 const LOW_BUDGET: u64 = 10;
-/// A runtime takes about this many times its download once installed.
 const RUNTIME_ROOM: u64 = 3;
-/// Less free room than this where candidates are kept is a warning: a build is about 150 MB.
 const LOW_SPACE: u64 = 1_000_000_000;
 
-/// What the machine says about the tools a probe needs. Asked when the checks run, so a command
-/// that is not about `check-update` reaches no network.
 pub trait UpdateTools {
-    /// Whether gamescope is installed and has a headless backend; the reason when not.
     fn gamescope(&self) -> Result<(), String>;
-    /// [`gamescope`](Self::gamescope) as a first run asks for it, which `apply` and `launch` do
-    /// though they probe nothing.
     fn first_run_gamescope(&self) -> Result<(), String> {
         self.gamescope()
     }
-    /// The version of Flatpak, as numbers; the reason when there is none.
     fn flatpak(&self) -> Result<Vec<u64>, String>;
-    /// What is left of GitHub's rate limit; the reason when GitHub cannot be reached.
     fn github(&self) -> Result<Budget, String>;
-    /// The bytes free where candidates are kept; the reason when that cannot be told.
     fn free_space(&self) -> Result<u64, String>;
-    /// Whether `ostree` is on `PATH`; the reason when it is not.
     fn ostree(&self) -> Result<(), String>;
-    /// The runtime the tip of `app_ref` (`app/<id>/<arch>/<branch>`) needs when no installation has
-    /// it, with its download size; `None` when it runs on one that is installed. The reason when
-    /// Flathub cannot say.
     fn tip_runtime(
         &self,
         installation: Installation,
         app_ref: &str,
     ) -> Result<Option<RuntimeNeed>, String>;
-    /// The bytes free where `path` is; the reason when that cannot be told.
     fn free_space_at(&self, path: &Path) -> Result<u64, String>;
-    /// What polkit answers for an update of a system Flatpak from this process, in this context
-    /// (an active local session, SSH, an inactive session, a systemd user service).
     fn polkit(&self) -> Result<PolkitAnswer, String>;
-    /// Whether `notify-send` is installed; the reason when it is not.
     fn notify_send(&self) -> Result<(), String>;
 }
 
-/// A runtime that is not installed, and what installing it takes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimeNeed {
-    /// `org.kde.Platform/x86_64/6.11`.
     pub runtime: String,
-    /// The bytes to download.
     pub download: u64,
 }
 
-/// What [`UpdateTools::tip_runtime`] answers, asked of `flatpak`: the runtime the tip of
-/// `app_ref` on Flathub names, when no installation has it, with its download size.
 pub fn tip_runtime(
     flatpak: &dyn crate::update::Flatpak,
     installation: Installation,
@@ -88,7 +55,6 @@ pub fn tip_runtime(
     Ok(Some(RuntimeNeed { runtime, download }))
 }
 
-/// The checks of every emulator the intent names, and of the machine; `None` when it names none.
 pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check>> {
     let mut checks = Vec::new();
     let mut any = false;
@@ -109,7 +75,6 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check
         let channel = intent.update_channel(name);
         let followed = adapter.launched();
         let flatpak_followed = followed.as_ref().and_then(Install::deployment);
-        // A Flatpak follows the branch it is installed on; any other release line is a program's.
         let wrong_channel = match flatpak_followed {
             Some(deployment) => branch_mismatch(name, &channel, deployment),
             None => crate::update::unknown_channel(name, &channel.name).map(|why| {
@@ -209,8 +174,6 @@ fn flatpak_check(name: &str, found: &Result<Vec<u64>, String>) -> Check {
     }
 }
 
-/// Why the channel is not the branch the app is installed on, and the fix, when it is not: only a
-/// channel the intent names can be wrong.
 fn branch_mismatch(
     name: &str,
     channel: &crate::intent::UpdateChannel,
@@ -244,8 +207,6 @@ fn ostree_check(name: &str, found: &Result<(), String>) -> Check {
     }
 }
 
-/// What the newest commit's runtime takes, when no installation has it: nothing to say when it
-/// does. Installing it is what a probe does unless `--no-runtime-install` is given.
 fn runtime_check(name: &str, install: &Install, machine: &Machine<'_>) -> Option<Check> {
     let (deployment, app_ref) = (install.deployment()?, install.app_ref()?);
     let check = format!("runtime space for {name}");
@@ -303,7 +264,6 @@ fn runtime_check(name: &str, install: &Install, machine: &Machine<'_>) -> Option
     )
 }
 
-/// `org.kde.Platform//6.11` for `org.kde.Platform/x86_64/6.11`.
 fn runtime_label(runtime: &str) -> String {
     let parts: Vec<&str> = runtime.split('/').collect();
     match parts.as_slice() {
@@ -356,9 +316,6 @@ fn space_check(found: &Result<u64, String>) -> Check {
     }
 }
 
-/// Whether `update` may deploy a commit of the system-installation Flatpaks `names` from here
-/// without a prompt: polkit allows it in an active local session and for that user's processes
-/// while the session is active (a systemd user timer included), and asks for a password otherwise.
 fn polkit_check(names: &[&str], found: &Result<PolkitAnswer, String>) -> Check {
     let check = "polkit for system Flatpak updates";
     let which = names.join(", ");

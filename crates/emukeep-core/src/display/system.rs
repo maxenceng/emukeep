@@ -1,6 +1,3 @@
-//! This machine's X server and Hyprland, read in-process: RandR through x11rb and Hyprland's
-//! socket. No tool such as `xrandr` or `hyprctl` is run, so none has to be installed.
-
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
@@ -13,13 +10,10 @@ use x11rb::rust_connection::RustConnection;
 
 use super::{Hyprland, Size, X11, XOutput, XOutputs};
 
-/// The root atom gamescope sets: 1 while it shows on an external display.
 const EXTERNAL_ATOM: &[u8] = b"GAMESCOPE_DISPLAY_IS_EXTERNAL";
 
-/// How long a socket or a connection may take to answer.
 const PATIENCE: Duration = Duration::from_secs(2);
 
-/// The X server of `$DISPLAY`, over x11rb.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct SystemX11;
 
@@ -33,8 +27,6 @@ fn connect(display: &str) -> Result<(RustConnection, u32), String> {
 impl X11 for SystemX11 {
     fn screen_size(&self, display: &str) -> Result<Size, String> {
         let (connection, root) = connect(display)?;
-        // RandR resizes the root window when the screen changes size, so the root's geometry is
-        // the RandR screen size (what `xrandr` prints as `current W x H`).
         let geometry = connection
             .get_geometry(root)
             .map_err(|err| err.to_string())?
@@ -102,7 +94,6 @@ impl X11 for SystemX11 {
                     .map_err(|err| failed(&err))?
                     .reply()
                     .map_err(|err| failed(&err))?;
-                // A CRTC's size is the one on the screen, after any rotation.
                 (crtc.width > 0 && crtc.height > 0).then(|| Size {
                     width: u32::from(crtc.width),
                     height: u32::from(crtc.height),
@@ -121,13 +112,10 @@ impl X11 for SystemX11 {
     }
 }
 
-/// Hyprland, through the socket of its instance.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct SystemHyprland;
 
 impl SystemHyprland {
-    /// The sockets an instance may listen on: under `$XDG_RUNTIME_DIR` since Hyprland 0.40, under
-    /// `/tmp` before.
     fn sockets(signature: &str, runtime_dir: Option<&Path>) -> Vec<PathBuf> {
         runtime_dir
             .into_iter()
@@ -173,17 +161,6 @@ impl Hyprland for SystemHyprland {
     }
 }
 
-/// The focused monitor of Hyprland's plain `monitors` answer, which lists each monitor as
-///
-/// ```text
-/// Monitor DP-1 (ID 0):
-///         3440x1440@144.00000 at 0x0
-///         ...
-///         transform: 0
-///         focused: yes
-/// ```
-///
-/// The size is the mode's, turned round when the monitor is rotated a quarter turn.
 fn focused(answer: &str) -> Result<(String, Size), String> {
     let mut blocks: Vec<(&str, Vec<&str>)> = Vec::new();
     for line in answer.lines() {
@@ -212,7 +189,6 @@ fn focused(answer: &str) -> Result<(String, Size), String> {
         .iter()
         .find_map(|line| line.strip_prefix("transform: "))
         .and_then(|transform| transform.parse::<u8>().ok())
-        // 1, 3, 5 and 7 are the quarter turns (the odd ones, flipped or not).
         .is_some_and(|transform| transform % 2 == 1);
     let (width, height) = if turned { (mode.1, mode.0) } else { mode };
     Ok((name.to_owned(), Size { width, height }))

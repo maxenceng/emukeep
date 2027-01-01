@@ -1,11 +1,7 @@
-//! How `QSettings` writes values in INI files: quoting, backslash escapes and `@Variant(...)`.
-
 use crate::intent::Value;
 
 use super::scalar;
 
-/// The text a raw Qt value stands for: unquoted, unescaped, and a `@Variant` number as that
-/// number. A variant that is not a number is returned as it was written.
 pub(super) fn decode(raw: &str) -> String {
     if let Some(inner) = raw
         .strip_prefix("@Variant(")
@@ -19,13 +15,10 @@ pub(super) fn decode(raw: &str) -> String {
     }
 }
 
-/// Whether the raw value is written in quotes.
 pub(super) fn is_quoted(raw: &str) -> bool {
     raw.len() >= 2 && raw.starts_with('"') && raw.ends_with('"')
 }
 
-/// A value as Qt reads it back as the same thing: a bare token, or quoted when a string needs it
-/// (or `quoted` keeps the quotes the file already had).
 pub(super) fn encode(value: &Value, quoted: bool) -> String {
     let text = scalar::render(value);
     let needs = match value {
@@ -55,7 +48,6 @@ pub(super) fn encode(value: &Value, quoted: bool) -> String {
     out
 }
 
-/// Undoes Qt's backslash escapes: `\0` is a NUL byte, `\xHH` a byte, `\\` a backslash.
 fn unescape_bytes(text: &str) -> Vec<u8> {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -92,7 +84,6 @@ fn unescape_bytes(text: &str) -> Vec<u8> {
     out
 }
 
-/// The number a serialised `QVariant` holds: a 4-byte type id, then the value big-endian.
 fn variant_number(bytes: &[u8]) -> Option<String> {
     let (id, payload) = bytes.split_first_chunk::<4>()?;
     let id = u32::from_be_bytes(*id);

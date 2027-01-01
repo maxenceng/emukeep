@@ -1,8 +1,3 @@
-//! `pads` on fixture homes of Cemu and Dolphin, with the pads a fake listing gives.
-//!
-//! The homes and the controller files are the real ones the adapters' tests ship; nothing here
-//! reads or writes a real user config.
-
 mod fix;
 mod listing;
 
@@ -73,7 +68,6 @@ pub(super) fn xbox() -> ConnectedPad {
     )
 }
 
-/// Lists the pads it is given through any library.
 pub(super) struct Listing(pub(super) Vec<ConnectedPad>);
 
 impl PadEnumerator for Listing {
@@ -82,7 +76,6 @@ impl PadEnumerator for Listing {
     }
 }
 
-/// A process list: the names that run, or one that cannot be read.
 pub(super) struct Processes(pub(super) Option<Vec<&'static str>>);
 
 impl ProcessList for Processes {
@@ -102,7 +95,6 @@ impl ProcessList for Processes {
     }
 }
 
-/// A copy of a fixture home, with Cemu's own `controller0.xml` of a DualShock 4 over Bluetooth.
 pub(super) struct Machine1 {
     pub(super) home: tempfile::TempDir,
 }
@@ -130,8 +122,6 @@ impl Machine1 {
         self.profiles().join("controller0.xml")
     }
 
-    /// `pads` with `listed` connected and the processes `processes` running, for an intent of
-    /// Cemu alone whose checks all pass.
     pub(super) fn pads(
         &self,
         listed: Vec<ConnectedPad>,
@@ -149,8 +139,6 @@ impl Machine1 {
         )
     }
 
-    /// `pads` for an intent of the emulator files `emulators` (name and text), with the doctor's
-    /// checks of each target as `gate` says.
     pub(super) fn pads_in(
         &self,
         emulators: &[(&str, &str)],

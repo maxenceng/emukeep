@@ -1,24 +1,15 @@
-//! Reading a file out of an ISO 9660 disc image without extracting it: the primary volume
-//! descriptor at sector 16 names the root folder, and each folder is a list of records. A PS3
-//! disc image keeps its file system in the part that is never encrypted, so the folders of an
-//! encrypted image read as well as a decrypted one's; the bytes of a file in an encrypted part do
-//! not.
-
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
 const SECTOR: u64 = 2048;
 
-/// An open disc image.
 pub(super) struct Iso {
     file: File,
-    /// The root folder's sector and size.
     root: (u64, u64),
 }
 
 impl Iso {
-    /// Opens the image at `path`; why it is no ISO 9660 image.
     pub(super) fn open(path: &Path) -> Result<Self, String> {
         let file = File::open(path).map_err(|err| format!("it cannot be read: {err}"))?;
         let mut image = Self { file, root: (0, 0) };
@@ -33,9 +24,6 @@ impl Iso {
         Ok(image)
     }
 
-    /// The first `limit` bytes (or fewer, when the file is shorter) of the file at `inside`
-    /// (`PS3_GAME/USRDIR/EBOOT.BIN`), whose names are matched without case and without a `;1`.
-    /// `None` when the image holds no such file.
     pub(super) fn read(&mut self, inside: &str, limit: usize) -> Result<Option<Vec<u8>>, String> {
         let mut folder = self.root;
         let parts: Vec<&str> = inside.split('/').filter(|part| !part.is_empty()).collect();
@@ -56,7 +44,6 @@ impl Iso {
         Ok(None)
     }
 
-    /// The record named `name` in the folder at `folder`.
     fn find(&mut self, folder: (u64, u64), name: &str) -> Result<Option<Record>, String> {
         let size = usize::try_from(folder.1).map_err(|_| "a folder is too large".to_owned())?;
         let list = self.bytes_at(folder.0 * SECTOR, size)?;
@@ -64,7 +51,6 @@ impl Iso {
         while at < list.len() {
             let length = usize::from(list[at]);
             if length == 0 {
-                // Records do not cross a sector: the rest of this one is padding.
                 at = (at / SECTOR as usize + 1) * SECTOR as usize;
                 continue;
             }
@@ -80,7 +66,6 @@ impl Iso {
         Ok(None)
     }
 
-    /// `length` bytes from `offset`, which must all be in the image.
     fn bytes_at(&mut self, offset: u64, length: usize) -> Result<Vec<u8>, String> {
         let past =
             || "a record of the image points past its end (an unfinished download?)".to_owned();
@@ -99,7 +84,6 @@ impl Iso {
     }
 }
 
-/// One directory record: where its file or folder is, how large, and its name without `;1`.
 struct Record {
     sector: u64,
     size: u64,

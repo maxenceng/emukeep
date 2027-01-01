@@ -1,8 +1,3 @@
-//! `apply` on the RPCS3 patches fixture home (an excerpt of the patch file RPCS3 downloads): a
-//! patch turned on for a game is written to `patch_config.yml` under every hash and version the
-//! patch files list it for, the files RPCS3 reads are left byte for byte, and what the intent
-//! names is the whole of what is on.
-
 mod support;
 
 use std::fs;
@@ -55,7 +50,6 @@ fn a_patch_is_enabled_under_every_hash_and_version_that_lists_it_and_the_patch_f
 #[test]
 fn a_config_rpcs3_saved_with_no_patch_on_is_replaced_by_the_patches_enabled() {
     let fixture = rpcs3("[game.BLES00335]\nenable = [\"60 FPS\"]\n");
-    // yaml-cpp writes an empty map as `{}`, which is what RPCS3 saves once every patch is off.
     fs::write(fixture.home.path().join(CHOICE), "{}\n").expect("write");
 
     let report = apply(&fixture);
@@ -93,7 +87,6 @@ PPU-ba9dbb848fd6307475aa956beaef09281199f459:\n  60 FPS:\n    Fallout 3:\n      
 
     assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
     let choice = fixture.home.read(CHOICE);
-    // The patch that was on goes off and keeps its values; the other game's stays on.
     assert!(
         choice.contains("Other:\n    \"Jak and Daxter: The Precursor Legacy\":\n      NPUA80706:\n        01.00:\n          Enabled: false\n          Configurable Values:\n            Scale:\n              Value: 2\n"),
         "{choice}"

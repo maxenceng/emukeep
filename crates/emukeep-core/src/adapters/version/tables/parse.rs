@@ -1,5 +1,3 @@
-//! Reading a table file into [`VersionTables`].
-
 use std::collections::BTreeMap;
 
 use toml::Spanned;
@@ -33,7 +31,6 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
         compressed: Vec::new(),
         abilities: Vec::new(),
     };
-    // Each kind of table with the line its entries start on, to name them in an overlap.
     let mut enums = Vec::new();
     let mut scales = Vec::new();
     let mut words = Vec::new();
@@ -149,7 +146,6 @@ pub(super) fn parse(scheme: VersionScheme, text: &str) -> Result<VersionTables, 
     Ok(tables)
 }
 
-/// Two ranges about the same subject may not hold the same version.
 fn check_overlaps(ranges: &[(String, VersionRange, usize)]) -> Result<(), TableError> {
     for (i, (subject, range, line)) in ranges.iter().enumerate() {
         for (other_subject, other, other_line) in &ranges[..i] {
@@ -166,13 +162,11 @@ fn check_overlaps(ranges: &[(String, VersionRange, usize)]) -> Result<(), TableE
     Ok(())
 }
 
-/// One `[[...]]` entry: its fields, and the line it starts on.
 struct Entry<'a> {
     fields: &'a DeTable<'a>,
     line: usize,
 }
 
-/// The fields every kind of entry may have, read once; a kind checks the ones it needs.
 #[derive(Default)]
 struct Fields {
     file: Option<String>,
@@ -232,7 +226,6 @@ impl Reader<'_> {
             .collect()
     }
 
-    /// Reads the fields of one entry of `kind`, refusing any that is not in `allowed`.
     fn fields(
         &self,
         kind: &str,
@@ -460,7 +453,6 @@ impl Reader<'_> {
         }
     }
 
-    /// A list of `NAME=VALUE` strings.
     fn hints(&self, value: &Spanned<DeValue<'_>>) -> Result<Vec<(String, String)>, TableError> {
         let DeValue::Array(items) = value.get_ref() else {
             return Err(self.error(value.span().start, "`hints` must be a list of strings"));

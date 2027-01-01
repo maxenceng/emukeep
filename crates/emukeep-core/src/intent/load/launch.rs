@@ -1,5 +1,3 @@
-//! Reading the `[launch]` table of an emulator and of its games, and a generic target's `start`.
-
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
@@ -11,7 +9,6 @@ use super::super::problem::Place;
 use super::{Loader, Source};
 
 impl Loader<'_> {
-    /// The `[launch]` table of `target`, which sets what every launch of it adds.
     pub(super) fn launch_table(
         &mut self,
         source: &Source,
@@ -25,7 +22,6 @@ impl Loader<'_> {
         }
     }
 
-    /// The `[game.<id>.launch]` table of one game.
     pub(super) fn game_launch_table(
         &mut self,
         source: &Source,
@@ -44,7 +40,6 @@ impl Loader<'_> {
         });
     }
 
-    /// A launch table, and the ROM glob a game's carries.
     fn launch(
         &mut self,
         source: &Source,
@@ -78,7 +73,6 @@ impl Loader<'_> {
         Some((launch, rom))
     }
 
-    /// A table of variable names to values.
     fn variables(
         &mut self,
         source: &Source,
@@ -105,7 +99,6 @@ impl Loader<'_> {
         out
     }
 
-    /// A list of strings.
     pub(super) fn strings(
         &mut self,
         source: &Source,
@@ -155,7 +148,6 @@ impl Loader<'_> {
         }
     }
 
-    /// `start` of a generic target: the program and its arguments.
     pub(super) fn start_command(
         &mut self,
         source: &Source,
@@ -177,8 +169,6 @@ impl Loader<'_> {
         }
     }
 
-    /// One game must not be written twice, nor two games told by one ROM glob: whichever the
-    /// launch found, the other would never be the one chosen.
     pub(super) fn check_launch_games(&mut self) {
         let mut found: Vec<(Place, String, Place)> = Vec::new();
         for (index, game) in self.game_launches.iter().enumerate() {

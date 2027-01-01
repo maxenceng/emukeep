@@ -1,5 +1,3 @@
-//! The EmuDeck adapter runs the adapter contract on both of its files.
-
 mod support;
 
 use emukeep_core::adapters::{Adapter, EmuDeckAdapter, Host};

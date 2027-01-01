@@ -1,8 +1,3 @@
-//! Config backups: the files `apply` may write for an emulator, copied before its promotion with
-//! the version it had then. Each run has its folder, `backups/<run>/<emulator>`; only the newest
-//! runs are kept, and the backup of a promotion is also copied into the rollback store, where it
-//! stays until the next promotion of that emulator.
-
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -14,11 +9,8 @@ use crate::adapters::restore::absent;
 const MANIFEST: &str = "manifest.toml";
 const FILES: &str = "files";
 
-/// The folder of `backups/` that holds what `prune` backed up, `backups/prune/<run>`: it is no
-/// run of `update`, so keeping the newest runs never counts or deletes it.
 const PRUNE_BACKUPS: &str = "prune";
 
-/// A run of `prune` in the store: the name [`Backup::take`] is given, and the folder it fills.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PruneRun {
     pub run: String,
@@ -26,8 +18,6 @@ pub struct PruneRun {
 }
 
 impl Store {
-    /// A new run of `prune` at `now` (seconds since the epoch), in a folder no earlier run has:
-    /// two runs in one second do not share one.
     pub fn prune_run(&self, now: u64) -> PruneRun {
         let base = super::run::run_name(now);
         let parent = self.backups().join(PRUNE_BACKUPS);
@@ -48,7 +38,6 @@ impl Store {
     }
 }
 
-/// One emulator's files, as one run found them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Backup {
     dir: PathBuf,
@@ -57,20 +46,15 @@ pub struct Backup {
     files: Vec<Saved>,
 }
 
-/// A file or a folder, and whether it was there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Saved {
     path: PathBuf,
     present: bool,
-    /// A folder placed whole, which is put back whole.
     folder: bool,
-    /// Where `path` pointed when it was a symlink.
     link: Option<PathBuf>,
 }
 
 impl Backup {
-    /// Copies `files` and `folders` of `emulator`, which has `version`, into the folder of `run`.
-    /// One that is not there is recorded as absent, and restoring removes it.
     pub fn take(
         store: &Store,
         run: &str,
@@ -80,7 +64,6 @@ impl Backup {
         folders: &[PathBuf],
     ) -> Result<Self, String> {
         let dir = store.backups().join(run).join(emulator);
-        // A folder a killed run left is not mixed into this one.
         remove_tree(&dir)?;
         let copies = dir.join(FILES);
         fs::create_dir_all(&copies).map_err(|err| format!("{}: {err}", copies.display()))?;
@@ -128,7 +111,6 @@ impl Backup {
         Ok(backup)
     }
 
-    /// The backup in `dir`.
     pub fn at(dir: &Path) -> Result<Self, String> {
         let manifest = dir.join(MANIFEST);
         let text = fs::read_to_string(&manifest)
@@ -167,7 +149,6 @@ impl Backup {
         })
     }
 
-    /// The version the emulator had when the backup was taken.
     pub fn version(&self) -> &str {
         &self.version
     }
@@ -176,8 +157,6 @@ impl Backup {
         &self.emulator
     }
 
-    /// Puts every file back as it was, and removes each one that was not there. Every file is
-    /// tried; the reasons of those that could not be put back are joined.
     pub fn restore(&self) -> Result<(), String> {
         let mut problems = Vec::new();
         for (at, saved) in self.files.iter().enumerate() {
@@ -201,7 +180,6 @@ impl Backup {
         }
     }
 
-    /// A copy of this backup at `<folder>/config`, replacing the one there.
     pub fn keep_in(&self, folder: &Path) -> Result<Self, String> {
         let to = folder.join("config");
         let part = folder.join("config.part");
@@ -212,7 +190,6 @@ impl Backup {
         Self::at(&to)
     }
 
-    /// Deletes every run's backups but the newest `keep`.
     pub fn prune(store: &Store, keep: usize) -> Result<(), String> {
         let mut runs = runs(store)?;
         let old = runs.len().saturating_sub(keep);
@@ -222,10 +199,7 @@ impl Backup {
         Ok(())
     }
 
-    /// The newest backup of `emulator` taken while it had `version`: among the runs kept, then the
-    /// one in its rollback store.
     pub fn from_version(store: &Store, emulator: &str, version: &str) -> Option<Self> {
-        // A backup taken while the version could not be read is from no known version.
         if version == super::installed::UNKNOWN {
             return None;
         }
@@ -284,7 +258,6 @@ impl Backup {
     }
 }
 
-/// Each run's folder, oldest first: run names are UTC times, which sort as they happened.
 fn runs(store: &Store) -> Result<Vec<PathBuf>, String> {
     let backups = store.backups();
     let entries = match fs::read_dir(&backups) {
@@ -301,8 +274,6 @@ fn runs(store: &Store) -> Result<Vec<PathBuf>, String> {
     Ok(runs)
 }
 
-/// Puts one file back as `saved` found it. A link a placement replaced is made again, and the file
-/// it points at was never written; a link `apply` wrote through gets its bytes back through it.
 fn put_file_back(saved: &Saved, copy: &Path) -> Result<(), String> {
     let is_link = fs::symlink_metadata(&saved.path).is_ok_and(|meta| meta.file_type().is_symlink());
     match (&saved.link, saved.present) {
@@ -311,7 +282,6 @@ fn put_file_back(saved: &Saved, copy: &Path) -> Result<(), String> {
             std::os::unix::fs::symlink(target, &saved.path).map_err(|err| err.to_string())
         }
         (_, true) => put_back(copy, &saved.path),
-        // A dangling link that is still there is as it was.
         (Some(_), false) => Ok(()),
         (None, false) => remove_file(&saved.path),
     }
@@ -325,8 +295,6 @@ fn remove_file(path: &Path) -> Result<(), String> {
     }
 }
 
-/// Puts a folder back whole from `copy`, or removes it when there was none: the copy is made
-/// beside it and renamed into place, so the folder is the old one or the restored one.
 fn put_folder_back(copy: Option<&Path>, path: &Path) -> Result<(), String> {
     let Some(copy) = copy else {
         return remove_tree(path);
@@ -355,8 +323,6 @@ fn put_folder_back(copy: Option<&Path>, path: &Path) -> Result<(), String> {
     remove_tree(&aside)
 }
 
-/// Writes the bytes of `copy` to `path` through a temporary file beside it. A config the user
-/// linked elsewhere keeps its link: the bytes go to the file it points at, as `apply` writes them.
 fn put_back(copy: &Path, path: &Path) -> Result<(), String> {
     let is_link = fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink());
     let resolved = if is_link {

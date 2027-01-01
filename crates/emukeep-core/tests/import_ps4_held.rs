@@ -1,6 +1,3 @@
-//! A machine that cannot take PS4 items yet leaves them in the watch folder, whole, and says why:
-//! no item is at fault, so none fails. The next run imports them once the machine changes.
-
 mod support;
 
 use emukeep_core::import::pass::{Importer, Importers, text};

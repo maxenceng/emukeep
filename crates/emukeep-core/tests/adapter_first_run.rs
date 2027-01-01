@@ -1,6 +1,3 @@
-//! How each adapter says `apply` starts a target that has no config yet, and that `check-update`'s
-//! probe recipes are left as they were.
-
 mod support;
 
 use emukeep_core::adapters::{
@@ -9,7 +6,6 @@ use emukeep_core::adapters::{
 use emukeep_core::intent::{Target, TargetKind, Value};
 use support::homes::Home;
 
-/// Each emulator with its fixture home and the logical file it keeps its settings in.
 const EMULATORS: [(&str, &str, &str); 8] = [
     ("cemu", "cemu-native", "settings.xml"),
     ("dolphin", "dolphin-native", "Dolphin.ini"),
@@ -169,7 +165,6 @@ fn a_generic_target_is_first_run_as_its_first_run_table_says() {
     assert_eq!(recipe.writes, WriteMoment::MaybeAtStart);
     assert!(recipe.seed.is_empty());
     assert_eq!(adapter.main_config(), None);
-    // A `~` expands where it leads a word, as in `[paths]`.
     assert_eq!(
         adapter.first_run_command(&install),
         Some(StartCommand::Program {

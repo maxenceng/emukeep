@@ -1,7 +1,3 @@
-//! A full probe of the emulators that open a window (Cemu, Dolphin, PCSX2, DuckStation), on their
-//! fixture homes with a fake build: it is started in the nested display, given the staged config
-//! in a scratch, closed as its recipe says, and the user's files are byte-identical afterwards.
-
 mod support;
 
 use std::cell::RefCell;
@@ -18,13 +14,10 @@ struct Case {
     toml: &'static str,
     binary: &'static str,
     tag: &'static str,
-    /// The config the entry is staged in, under the user's home.
     config: &'static str,
-    /// How the recipe closes the build.
     closes: &'static [&'static str],
 }
 
-/// Probes the case with a build that saves what it was given, and returns what it was given.
 fn probe(case: &Case) -> (Rig, emukeep_core::update::Report, Rc<Machine>, String) {
     let rig = rig(case.fixture, case.emulator, case.toml, case.binary);
     let given = Rc::new(RefCell::new(String::new()));

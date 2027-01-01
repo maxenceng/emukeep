@@ -1,5 +1,3 @@
-//! What `doctor` says of a target that is installed and was never run, which `apply` starts once.
-
 mod support;
 
 use emukeep_core::apply::Admission;

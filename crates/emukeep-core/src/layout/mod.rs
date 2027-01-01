@@ -1,10 +1,3 @@
-//! The words a layout is written in, shared by the intent that reads them, the controllers that
-//! resolve them and the adapters that render them. No context owns them: none of them reads
-//! another's types, and all read these.
-//!
-//! A [`System`] has [`Control`]s, a control is given an [`Element`] of the pad, and a
-//! [`HotkeySet`] gives each [`Hotkey`] a combo of elements.
-
 mod element;
 mod entry;
 mod hotkey;
@@ -22,11 +15,8 @@ pub use systems::{
     motion_systems, system, system_names,
 };
 
-/// The families of pads the intent names, besides a pad by its vendor and product
-/// (`054c:09cc`).
 pub const FAMILIES: [&str; 4] = ["playstation", "xbox", "nintendo", "steam"];
 
-/// Why `name` is not a family of pads the intent can name, when it is not.
 pub fn family_problem(name: &str) -> Option<String> {
     if FAMILIES.contains(&name) {
         return None;

@@ -1,6 +1,3 @@
-//! The generic file adapter beyond the contract: its install, what it declines, the running
-//! check without a declared process, placing content, and an apply that is all or nothing.
-
 mod support;
 
 use std::collections::BTreeMap;
@@ -18,7 +15,6 @@ use support::homes::{Home, adapter_for, apply, set};
 const RPCS3: &str =
     "[paths]\n\"config.yml\" = { path = \"~/.config/rpcs3/config.yml\", format = \"yaml\" }\n";
 
-/// PPSSPP stays a generic target: its settings file is declared, and nothing else is known of it.
 const PPSSPP: &str = "[paths]\n\"ppsspp.ini\" = { path = \"~/.config/ppsspp/PSP/SYSTEM/ppsspp.ini\", format = \"ini\" }\n";
 
 #[test]
@@ -173,7 +169,6 @@ fn a_process_declared_with_neither_name_nor_app_id_is_not_a_not_running() {
     assert_eq!(adapter.is_running(&nothing), RunState::Undeclared);
 }
 
-/// A process list that cannot be read.
 struct Unlistable;
 
 impl ProcessList for Unlistable {
@@ -193,7 +188,6 @@ fn a_process_list_that_cannot_be_read_is_not_a_not_running() {
     let adapter = adapter_for("rpcs3", &both, home.path());
 
     assert_eq!(adapter.is_running(&Unlistable), RunState::CannotList);
-    // What could be listed and found still counts: it is running whatever the other list says.
     let found = FakeProcesses {
         names: vec!["rpcs3"],
         flatpak: vec![],
@@ -422,7 +416,6 @@ fn the_destination_of_a_content_file_is_known_without_placing_it() {
 
     assert_eq!(destination, home.path().join("patches/sub/p.yml"));
     assert!(!home.path().join("patches").exists(), "nothing was placed");
-    // The refusals are the ones placing makes, so a dry run refuses what a run would.
     for refused in ["missing.yml", "../p.yml"] {
         assert!(
             matches!(

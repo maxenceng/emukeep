@@ -1,33 +1,17 @@
-//! The id each emulator writes for a connected pad.
-//!
-//! Where the form changes with the version of the install, the adapter chooses it from the
-//! [`IdForm`](crate::adapters::version::IdForm)s of its version tables ([`IdRules`](crate::adapters::IdRules)).
-
 use super::PadFacts;
 use super::ids::{hex, zero_crc};
 
-/// How an install writes a controller's id.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ControllerIdForm {
-    /// Cemu: `<index>_<GUID>`, the whole GUID SDL writes.
     CemuUuid,
-    /// Dolphin: `SDL/<index>/<name>`, the index among the pads of that name.
     DolphinDevice,
-    /// Eden: `guid:<GUID with the CRC zeroed>,port:<index>`.
     EdenParam,
-    /// Azahar: `guid:<GUID>,port:<index>`, the whole GUID SDL2 writes.
     AzaharParam,
-    /// Ryubing on SDL3 (from 1.4): `<index>-<GUID, CRC zeroed, in .NET's layout>`.
     RyubingSdl3,
-    /// Ryubing on SDL2 (1.3.x): the same, with the third group's bytes the other way round, which
-    /// differs only for a GUID that holds a name and no vendor.
     RyubingSdl2,
 }
 
-/// The id `form` writes for the connected pads at `members` of `pads`, which lists every
-/// connected pad in the order SDL listed them. `None` for a form that binds one pad, given none
-/// or several, a member that is not a pad, or a pair that is not a left and a right Joy-Con.
 pub fn written(form: ControllerIdForm, pads: &[PadFacts], members: &[usize]) -> Option<String> {
     match (form, members) {
         (ControllerIdForm::RyubingSdl3 | ControllerIdForm::RyubingSdl2, [left, right]) => {
@@ -89,8 +73,6 @@ fn one(form: ControllerIdForm, pads: &[PadFacts], member: usize) -> Option<Strin
     })
 }
 
-/// Ryubing's id of one connected pad: the index is the number of pads before it whose GUID,
-/// once its CRC is zeroed, is the same.
 fn ryubing(form: ControllerIdForm, pads: &[PadFacts], member: usize) -> Option<String> {
     let pad = pads.get(member)?;
     let guid = zero_crc(pad.guid);
@@ -99,7 +81,6 @@ fn ryubing(form: ControllerIdForm, pads: &[PadFacts], member: usize) -> Option<S
         .filter(|other| zero_crc(other.guid) == guid)
         .count();
     let s = hex(&guid);
-    // `b2b3 b1b0 - b5b4 - b6b7 - b8b9 - b10..b15`, `b6b7` as `b7b6` on SDL2.
     let third = if form == ControllerIdForm::RyubingSdl2 {
         format!("{}{}", &s[14..16], &s[12..14])
     } else {

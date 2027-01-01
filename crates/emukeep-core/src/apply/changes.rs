@@ -1,12 +1,7 @@
-//! What a staged target would change, as `--dry-run` lists it and the report keeps it.
-
 use super::Change;
 use super::stage::Staged;
 use crate::adapters::Adapter;
 
-/// The changes of every install: for each settings file saved, the keys whose values differ from
-/// what the file holds now, then the content placed or enabled. The reason, when a file cannot
-/// be opened again to compare with.
 pub(super) fn of(adapter: &dyn Adapter, staged: &Staged) -> Result<Vec<Change>, String> {
     let mut changes = Vec::new();
     for install in &staged.installs {
@@ -28,7 +23,6 @@ pub(super) fn of(adapter: &dyn Adapter, staged: &Staged) -> Result<Vec<Change>, 
                 path: expected.path.clone(),
                 keys,
             };
-            // Installs that share a file each stage what one write does.
             if matches!(&change, Change::Keys { keys, .. } if !keys.is_empty())
                 && !changes.contains(&change)
             {
@@ -41,7 +35,6 @@ pub(super) fn of(adapter: &dyn Adapter, staged: &Staged) -> Result<Vec<Change>, 
                 changes.push(change);
             }
         }
-        // Installs that share a folder or a file each stage what one write does.
         for change in &install.content {
             if !changes.contains(change) {
                 changes.push(change.clone());

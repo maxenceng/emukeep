@@ -1,6 +1,3 @@
-//! What `merge-discs` puts right of `m3u_merge.py`'s leftovers on every run: media named
-//! `Game.png` beside a `Game.m3u/` folder, and merges on systems whose ES-DE list has no `.m3u`.
-
 mod support;
 
 use emukeep_core::import::Kind;
@@ -8,7 +5,6 @@ use support::esde::{Rig, gamelist};
 
 const DUCKSTATION: Option<&str> = Some("DuckStation (Standalone)");
 
-/// A psx folder `Game (USA).m3u/` as `m3u_merge.py` left it, with media named `Game (USA).<ext>`.
 fn merged_by_the_old_tool() -> Rig {
     let rig = Rig::new();
     for disc in 1..=2 {
@@ -123,8 +119,6 @@ fn the_repair_runs_on_a_skipped_system_too() {
     assert!(rig.exists("media/ps2/covers/Game (USA).m3u.png"));
 }
 
-/// A 3do folder `Game (USA).m3u/` of two discs, the game list pointing at it, its media named
-/// both ways the old tool might have.
 fn merged_3do() -> Rig {
     let rig = Rig::new();
     for disc in 1..=2 {

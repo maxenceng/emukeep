@@ -1,5 +1,3 @@
-//! Per-game files: Dolphin's user `GameSettings/<ID>.ini`, named by the 6-character Game ID.
-
 mod support;
 
 use std::fs;

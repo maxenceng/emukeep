@@ -5,7 +5,6 @@ use super::{Kind, Refusal, Tag, Target, dualshock, expected, gone, line, listed,
 const EMU: &str = "emulators/dolphin.toml";
 const MAIN: &str = "emukeep.toml";
 
-/// An empty `Hotkeys.ini`, so a native entry has a file to go to before any hotkey is written.
 fn setup(home: &Path) {
     put(home, ".config/dolphin-emu/Hotkeys.ini", "[Hotkeys]\n");
 }
@@ -106,7 +105,6 @@ pub fn target() -> Target {
             expected(&["layout"], pads, "GCPad2/Device", "SDL/1/PS4 Controller").with_pads(2),
             expected(&["layout"], main, "Core/SIDevice1", "0").with_pads(1),
             expected(&["layout"], main, "Core/SIDevice1", "6").with_pads(2),
-            // The native entry wins on a plug key, whatever pads are connected.
             expected(&["global native"], main, "Core/SIDevice1", "12"),
             expected(
                 &["hotkeys"],
@@ -122,7 +120,6 @@ pub fn target() -> Target {
             ),
             expected(&["game layout"], profile, "Profile/Buttons/A", "`Button E`"),
             expected(&["game native"], game, "Video_Settings/MSAA", "2"),
-            // A game's own native entry wins over its layout.
             expected(
                 &["game native"],
                 game,
@@ -164,7 +161,6 @@ pub fn target() -> Target {
                 )],
             ),
         ],
-        // A GameCube adapter in a port stays, whatever pads are connected.
         kept: vec![(".config/dolphin-emu/Dolphin.ini", "Core/SIDevice1", "12")],
         pad: dualshock,
         docked: false,

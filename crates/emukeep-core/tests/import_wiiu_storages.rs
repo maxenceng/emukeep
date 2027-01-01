@@ -1,7 +1,3 @@
-//! A Wii U title judged against every storage Cemu reads, the MLC and each game path, since Cemu
-//! uses the highest version it finds in any of them: one that is not newer than a copy elsewhere is
-//! already in the library, and a newer one goes where it belongs and leaves the other alone.
-
 mod support;
 
 use emukeep_core::import::pass::Found;
@@ -87,7 +83,6 @@ fn a_newer_folder_goes_into_the_mlc_and_leaves_an_older_dump_in_its_game_path() 
 
 #[test]
 fn a_newer_dump_never_replaces_a_decrypted_title_of_an_mlc_inside_its_game_path() {
-    // EmuDeck's shape: the MLC is `roms/wiiu/mlc01`, and `roms/wiiu` is a game path.
     let home = WiiuHome::new();
     home.cemu_settings(Some("roms/wiiu/mlc01"), &["roms/wiiu"]);
     let title = "roms/wiiu/mlc01/usr/title/0005000e/10101c00";

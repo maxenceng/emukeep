@@ -1,7 +1,3 @@
-//! Where DuckStation's version comes from: the text of the binary inside an AppImage, taken out
-//! with the AppImage's own runtime and never by starting it; the metainfo of a Flatpak; and for
-//! a native install its metainfo, else the text of its binary.
-
 mod support;
 
 use std::fs;
@@ -18,7 +14,6 @@ fn build(text: &str) -> Option<Version> {
     VersionScheme::CommitsSinceTag.parse(text)
 }
 
-/// A binary that holds `strings`, each between NULs, as a compiler lays out string literals.
 fn binary(strings: &[&str]) -> Vec<u8> {
     let mut bytes = b"\x7fELF\0".to_vec();
     for text in strings {
@@ -101,7 +96,6 @@ fn an_image_without_the_binary_or_that_cannot_be_run_has_a_version_unknown_and_i
     }
 }
 
-/// A runtime that unpacks like a stand-in and remembers the folder it was given.
 #[derive(Debug)]
 struct Remembering {
     inner: StandIn,

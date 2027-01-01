@@ -1,5 +1,3 @@
-//! The generic file adapter runs the adapter contract on RPCS3, PPSSPP, PrimeHack and shadPS4.
-
 mod support;
 
 use emukeep_core::intent::{NativeKey, Value};

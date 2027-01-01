@@ -1,14 +1,3 @@
-//! The RetroArch adapter: the frontend's own `retroarch.cfg`, and what it keeps per core, per
-//! content folder and per game in files named after the core.
-//!
-//! A core is a logical file of its own: `<Core>.cfg` overrides `retroarch.cfg` for the core,
-//! `<Core>.opt` holds the core's options and `<Core>.rmp` its input remaps, and a content folder
-//! has `<Core>/<folder>.<ext>`. Under a game, `<Core>.<ext>` is the game's own file. RetroArch
-//! reads one options file and one remap file, the narrowest it finds, and never merges them, so
-//! the adapter keeps a new narrower file as a copy of the wider one and carries the intent's
-//! wider entries into the narrower files the intent names ([`Adapter::mirror`] for folders,
-//! [`Adapter::inherited`] for games).
-
 use crate::adapters::version::{ShippedTable, TableError};
 use crate::layout::Motion;
 use std::path::{Path, PathBuf};
@@ -56,23 +45,18 @@ pub use saves::{ContentFolder, ContentKind};
 use names::{CONFIG, Logical};
 use paths::Setup;
 
-/// The systems whose layouts the adapter renders.
 pub(super) const LAYOUT_SYSTEMS: &[&str] = &[layout::SYSTEM];
 
-/// The motion sources the layout writes: none, as the systems it renders have no motion.
 pub(super) const MOTION_SOURCES: &[Motion] = &[];
 
-/// The native keys a semantic entry of RetroArch writes.
 pub(super) fn owned_keys(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     keys::owned(entry)
 }
 
-/// Why `id` is not a RetroArch native id, when it is not.
 pub(super) fn check_game_id(id: &str) -> Result<(), String> {
     game::check(id)
 }
 
-/// The adapter of the target called `name` in the intent.
 #[derive(Debug, Clone)]
 pub struct RetroArchAdapter {
     name: String,
@@ -81,12 +65,10 @@ pub struct RetroArchAdapter {
 }
 
 impl RetroArchAdapter {
-    /// An adapter that reads an AppImage with the AppImage's own runtime.
     pub fn new(name: &str, host: Host) -> Self {
         Self::with_runtime(name, host, Arc::new(RunsImage))
     }
 
-    /// An adapter that reads an AppImage with `runtime`.
     pub fn with_runtime(name: &str, host: Host, runtime: Arc<dyn AppImageRuntime>) -> Self {
         Self {
             name: name.to_owned(),
@@ -97,8 +79,6 @@ impl RetroArchAdapter {
 }
 
 impl RetroArchAdapter {
-    /// The joypad driver `install`'s `retroarch.cfg` names; `None` when it names none or the file
-    /// is not there yet.
     fn joypad_driver(&self, install: &Install) -> Result<Option<String>, AdapterError> {
         let Some(path) = install.files.get(CONFIG) else {
             return Ok(None);
@@ -135,9 +115,6 @@ impl Adapter for RetroArchAdapter {
             .collect()
     }
 
-    /// The SDL of the joypad driver `retroarch.cfg` names: `sdl2` or `sdl3`, else none. A config
-    /// that cannot be read is taken to name `sdl2`, EmuDeck's, so `doctor` still checks it rather
-    /// than going quiet; one that is not there yet is RetroArch's default, `udev`.
     fn sdl_source(&self, install: &Install) -> Result<Option<SdlSource>, TableError> {
         let major = match self.joypad_driver(install) {
             Ok(Some(driver)) if driver == "sdl3" => 3,
@@ -304,8 +281,6 @@ impl Adapter for RetroArchAdapter {
     }
 
     fn is_running(&self, processes: &dyn ProcessList) -> RunState {
-        // A native install goes by its binary's name, the Flatpak by its app id, and an
-        // AppImage, whose command name is not the binary's, by the executable inside its mount.
         [
             run_state(processes, Some(installs::BINARY), None),
             run_state(processes, None, Some(installs::FLATPAK_ID)),
@@ -324,8 +299,6 @@ impl Adapter for RetroArchAdapter {
     }
 
     fn first_run_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
-        // In a nested display RetroArch needs no null drivers, which would otherwise stay in the
-        // user's `retroarch.cfg`; it saves the file when it quits, as it does by default.
         Ok(ProbeRecipe::new(
             StartMode::NestedDisplay,
             CloseMethod::Sigterm,
@@ -334,13 +307,6 @@ impl Adapter for RetroArchAdapter {
     }
 
     fn probe_recipe(&self, install: &Install) -> Result<ProbeRecipe, Unsupported> {
-        // Started with no content, RetroArch opens its menu and saves `retroarch.cfg` when it
-        // quits (`config_save_on_exit`), which is all a probe asks of it. With the null video and
-        // audio drivers it needs no display and makes no sound, and SIGTERM quits it as the
-        // menu's Quit does, saving first. It writes no per-core file without content. A build with
-        // the Qt desktop menu aborts without a display unless that menu is off. A copied config
-        // names the user's own folders by absolute path, and RetroArch writes its history lists
-        // and its log file there, so both are off.
         self.location(install).ok_or(Unsupported {
             what: "probing an install that is gone",
         })?;
@@ -399,7 +365,6 @@ impl Adapter for RetroArchAdapter {
     }
 
     fn content_destination(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {
-        // A cheat file and a shader preset are named after their game: there is none without one.
         Err(Unsupported {
             what: "content without a game",
         }
@@ -407,7 +372,6 @@ impl Adapter for RetroArchAdapter {
     }
 }
 
-/// The scope `Scope::Game` of `game`, for an entry carried into a game's file.
 pub(super) fn game_scope(game: &str) -> Scope {
     Scope::Game {
         id: game.to_owned(),

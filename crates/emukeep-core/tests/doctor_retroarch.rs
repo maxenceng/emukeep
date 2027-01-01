@@ -1,6 +1,3 @@
-//! `doctor` on RetroArch's fixture homes: its installs with their versions, the files its entries
-//! need, and what its entries need at each install's version.
-
 mod support;
 
 use std::sync::Arc;

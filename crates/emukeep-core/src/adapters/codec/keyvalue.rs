@@ -1,9 +1,3 @@
-//! The line-based formats: Qt-INI, plain INI and RetroArch cfg.
-//!
-//! One scanner indexes every line with its byte span; the dialects differ only in how a value is
-//! written (quotes, escapes, `@Variant`), whether sections exist, and whether Qt's
-//! `key\default` companion line is kept in step.
-
 use std::ops::Range;
 
 use crate::intent::{NativeKey, Value};
@@ -16,8 +10,6 @@ use super::{Codec, qt, scalar};
 pub(super) enum Dialect {
     Ini,
     Qt,
-    /// Qt-INI as Eden writes a game's own file: each setting is `key\use_global`, `key\default`
-    /// and the key, and the game follows the global value unless `use_global` is `false`.
     QtGame,
     RetroArch,
 }
@@ -30,7 +22,6 @@ impl Dialect {
         }
     }
 
-    /// The separator a file with no entries to copy from gets, around the `=`.
     fn default_separator(self) -> (&'static str, &'static str) {
         match self {
             Self::Ini | Self::RetroArch => (" ", " "),
@@ -38,7 +29,6 @@ impl Dialect {
         }
     }
 
-    /// The text a raw value stands for.
     fn decode(self, raw: &str) -> String {
         match self {
             Self::Ini => raw.to_owned(),
@@ -51,9 +41,6 @@ impl Dialect {
         }
     }
 
-    /// A value as written; `quoted` is whether the entry it replaces, or sits beside, is quoted,
-    /// and `like` a boolean written beside it, whose capitals (`True`, as Dolphin writes) are
-    /// copied.
     fn encode(self, value: &Value, quoted: bool, like: Option<&str>) -> String {
         match self {
             Self::Ini => match (value, like) {
@@ -68,7 +55,6 @@ impl Dialect {
         }
     }
 
-    /// Whether the file already holds the value; Dolphin's `True` is the boolean `true`.
     fn holds(self, value: &Value, decoded: &str) -> bool {
         match (self, value) {
             (Self::Ini, Value::Boolean(b)) => {
@@ -86,7 +72,6 @@ impl Dialect {
         }
     }
 
-    /// What an entry beside which a new one is written looks like, when the file has none.
     fn quotes_by_default(self) -> bool {
         self == Self::RetroArch
     }
@@ -95,7 +80,6 @@ impl Dialect {
 #[derive(Debug)]
 struct Line {
     start: usize,
-    /// Where the next line begins.
     next: usize,
     kind: Kind,
 }
@@ -106,7 +90,6 @@ enum Kind {
     Comment,
     Section(String),
     Entry(Entry),
-    /// A line an INI file holds that is not an entry, such as a Dolphin Gecko code.
     Other,
 }
 
@@ -168,7 +151,6 @@ impl KeyValueFile {
         Ok(())
     }
 
-    /// The line of the entry, refusing a key that appears twice in its section.
     fn find(&self, section: Option<&str>, key: &str) -> Result<Option<usize>, CodecError> {
         let mut found: Option<usize> = None;
         for (ix, line) in self.lines.iter().enumerate() {
@@ -193,8 +175,6 @@ impl KeyValueFile {
         Ok(found)
     }
 
-    /// Every line of `key` in `section`, in the file's order: a key repeated to bind it more than
-    /// once is on several.
     fn lines_of(&self, section: Option<&str>, key: &str) -> Vec<usize> {
         self.lines
             .iter()
@@ -210,7 +190,6 @@ impl KeyValueFile {
         &self.text[entry.val_start..entry.val_end]
     }
 
-    /// Writes `bodies` as whole lines at `pos`, a line boundary.
     fn insert_lines(&mut self, pos: usize, bodies: &[String]) -> Result<(), CodecError> {
         let eol = eol_of(&self.text);
         let joined = bodies.join(eol);
@@ -225,7 +204,6 @@ impl KeyValueFile {
         self.rescan()
     }
 
-    /// How the entries beside a new one in `section` are written, to copy.
     fn style(&self, section: Option<&str>) -> Style {
         let beside = self
             .lines
@@ -271,7 +249,6 @@ impl KeyValueFile {
         }
     }
 
-    /// Whether the entries of `section` write `key\default` before the key. Qt files differ.
     fn default_comes_first(&self, section: Option<&str>) -> bool {
         for (ix, line) in self.lines.iter().enumerate() {
             let Kind::Entry(e) = &line.kind else { continue };
@@ -311,8 +288,6 @@ impl KeyValueFile {
         }
     }
 
-    /// Where new entries of `section` go: after its last entry, or after its header when it
-    /// has none. `None` when the section is not in the file.
     fn insertion_point(&self, section: Option<&str>) -> Option<usize> {
         let last_entry = self
             .lines
@@ -387,8 +362,6 @@ impl KeyValueFile {
         self.rescan()
     }
 
-    /// Qt: whether `key\default` is `true`, so Qt ignores the value written and the emulator uses
-    /// its own default. A `key\default` entry is itself never ignored.
     fn ignores_value(&self, section: Option<&str>, key: &str) -> Result<bool, CodecError> {
         if self.dialect != Dialect::Qt || key.ends_with("\\default") {
             return Ok(false);
@@ -403,7 +376,6 @@ impl KeyValueFile {
         }))
     }
 
-    /// Qt: makes sure `key\default=false` sits beside the key, so the value is not ignored.
     fn pin(&mut self, section: Option<&str>, key: &str) -> Result<(), CodecError> {
         let default_key = format!("{key}\\default");
         match self.find(section, &default_key)? {
@@ -437,7 +409,6 @@ impl KeyValueFile {
     }
 }
 
-/// `true` or `false` capitalised like `like`.
 fn bool_like(value: bool, like: &str) -> String {
     let word = if value { "true" } else { "false" };
     if !(like.eq_ignore_ascii_case("true") || like.eq_ignore_ascii_case("false")) {
@@ -455,9 +426,7 @@ fn bool_like(value: bool, like: &str) -> String {
     }
 }
 
-/// How a new entry is laid out, copied from the entries beside it.
 struct Style {
-    /// A boolean written beside it, to copy the capitals of.
     boolean: Option<String>,
     indent: String,
     before: String,
@@ -471,13 +440,10 @@ impl Style {
     }
 }
 
-/// A line's offset past the byte order mark when it is the first one.
 fn bom_at(text: &str, line_start: usize) -> usize {
     if line_start == 0 { bom_len(text) } else { 0 }
 }
 
-/// The name in `line`, a section header; `None` when its `]` is missing. A plain INI header may
-/// have a comment after it.
 fn header_name(dialect: Dialect, line: &str) -> Option<&str> {
     let inner = line.trim_end().strip_prefix('[')?;
     if dialect == Dialect::Ini
@@ -636,7 +602,6 @@ impl Codec for KeyValueFile {
             let start = self.lines[line].start;
             let range = start + bom_at(&self.text, start)..self.lines[line].next;
             splice(&mut self.text, range, "");
-            // Later lines moved; the indexes are only valid for lines before this one.
             self.lines.truncate(line);
         }
         self.rescan()
@@ -713,8 +678,6 @@ impl Codec for KeyValueFile {
     }
 
     fn holds_settings(&self) -> bool {
-        // A game's Qt file keeps `key\use_global=true` for every setting that follows the global
-        // one: those hold nothing, whatever value is left beside them.
         let follows_global = |key: &str| {
             self.dialect == Dialect::QtGame
                 && self.entries().any(|other| {
@@ -737,7 +700,6 @@ impl Codec for KeyValueFile {
     }
 
     fn keys(&self) -> Vec<NativeKey> {
-        // Qt's `key\default` and a game's `key\use_global` only qualify the key beside them.
         let companion = |key: &str| key.ends_with("\\default") || key.ends_with("\\use_global");
         (0..self.lines.len())
             .filter_map(|ix| self.entry(ix))

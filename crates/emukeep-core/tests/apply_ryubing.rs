@@ -1,6 +1,3 @@
-//! `apply` on Ryubing's native fixture home: what `Config.json` takes at the install's version, the
-//! types of its keys, the words of its enums and the settings stored as numbers.
-
 mod support;
 
 use emukeep_core::apply::Status;
@@ -21,7 +18,6 @@ fn apply(fixture: &Fixture) -> emukeep_core::apply::Report {
     run(fixture, &registry(fixture), &[], Flags::default())
 }
 
-/// Applies `toml` and returns the reason it was refused, after checking nothing was written.
 fn refusal(toml: &str) -> String {
     let fixture = ryubing(toml);
     let before = snapshot(fixture.home.path());
@@ -143,7 +139,6 @@ fn a_word_the_version_before_has_and_this_one_does_not_is_refused_at_the_older_o
             .is_some_and(|r| r.contains("Dummy, OpenAl, SoundIo, SDL2"))
     );
     assert_eq!(snapshot(fixture.home.path()), before);
-    // The same entry is fine on 1.4.0.
     build(&fixture.home, "1.4.0+a2b8127");
     assert_ne!(apply(&fixture).targets[0].status, Status::Refused);
 }
@@ -185,7 +180,6 @@ fn the_newest_canary_read_takes_listed_words_and_the_render_target_and_refuses_a
 
     let outcome = &report.targets[0];
     assert_eq!(outcome.status, Status::Written, "{report:?}");
-    // The warnings left are that the games' own files hold other values.
     assert!(
         !outcome
             .warnings

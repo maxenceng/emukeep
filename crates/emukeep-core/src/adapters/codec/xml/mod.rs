@@ -1,19 +1,3 @@
-//! The XML codec. Elements and attributes are indexed with their byte spans; an edit splices
-//! one span, so declarations, comments, whitespace and entity spellings elsewhere survive.
-//!
-//! The section is the path of element names from the top of the document (`GraphicPack/Entry`);
-//! a number after a name picks one of several same-named siblings (`Entry/1`). A key names:
-//!
-//! - a child element, whose text is the value (`<logflag>0</logflag>`);
-//! - a child element by its `name` attribute, whose `value` attribute is the value, as ES-DE
-//!   writes `<bool name="Key" value="true"/>`;
-//! - an attribute of the section's own element, written `@attribute`.
-//!
-//! The top level, `None`, is the document itself, where ES-DE keeps its settings.
-//!
-//! A number one past the last same-named sibling (`Entry/2` when there are two) names the one a
-//! `set` adds after them, so a list grows without a key for its length.
-
 mod elements;
 mod tree;
 
@@ -27,15 +11,12 @@ use super::text::{eol_of, indent_of, line_next, line_of, line_start, only_blank_
 use super::{Codec, scalar};
 use tree::{Attr, Element};
 
-/// An XML file in memory: a [`Codec`] for the entries a key names, and the counts and texts that
-/// keys cannot say.
 pub struct XmlDocument {
     file: String,
     text: String,
     roots: Vec<Element>,
 }
 
-/// Where a section path leads: the document, or one element, and the elements inside it.
 #[derive(Clone, Copy)]
 struct Scope<'a> {
     element: Option<&'a Element>,
@@ -44,20 +25,17 @@ struct Scope<'a> {
 
 enum Located<'a> {
     Found(Scope<'a>),
-    /// The path stops where the next element does not exist.
     Missing {
         scope: Scope<'a>,
         rest: &'a [String],
     },
 }
 
-/// What a key addresses.
 enum Slot<'a> {
     Attr(&'a Attr),
     Elem(&'a Element),
 }
 
-/// Where an element keeps its value.
 enum Holder<'a> {
     Attr(&'a Attr),
     Text(&'a Element),
@@ -177,7 +155,6 @@ impl XmlDocument {
         }
     }
 
-    /// The text content of an element that has no child elements.
     fn content(&self, element: &Element) -> Result<String, CodecError> {
         let raw = &self.text[element.open_end..element.close_start];
         if raw.contains('<') {
@@ -216,7 +193,6 @@ impl XmlDocument {
                 let siblings = scope.kids.iter().filter(|e| e.name == rest[0]).count();
                 let names = element_names(rest, siblings).map_err(refuse)?;
                 let nested = match key.key.strip_prefix('@') {
-                    // The attribute belongs to the innermost element made.
                     Some(attr) => {
                         let (own, outer) = names.split_last().ok_or_else(|| {
                             refuse(format!("`{}` has no element to hold it", key.key))
@@ -307,8 +283,6 @@ impl XmlDocument {
         self.insert_child(scope, &leaf, &unit)
     }
 
-    /// The element that holds `key`: `<key>value</key>`, or ES-DE's `<type name= value=/>`
-    /// when the elements beside it are written that way.
     fn leaf(
         &self,
         scope: Scope<'_>,
@@ -339,7 +313,6 @@ impl XmlDocument {
         Ok(format!("<{key}>{}</{key}>", escape(token, None)))
     }
 
-    /// The indentation of the scope's own line and of the lines of its children.
     fn indents(&self, scope: Scope<'_>, unit: &str) -> (String, String) {
         let base = scope.element.map_or("", |e| indent_of(&self.text, e.start));
         let child = match scope.kids.last() {
@@ -351,7 +324,6 @@ impl XmlDocument {
         (base.to_owned(), child)
     }
 
-    /// Where `child` (a whole element, possibly spanning lines) goes in `scope`.
     fn insert_child(&self, scope: Scope<'_>, child: &str, unit: &str) -> Result<Plan, CodecError> {
         let eol = eol_of(&self.text);
         let (base, indent) = self.indents(scope, unit);
@@ -413,7 +385,6 @@ fn valid_name(name: &str) -> bool {
         && chars.all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '.' | ':'))
 }
 
-/// `value` as XML text, or as an attribute value quoted with `quote`.
 fn escape(value: &str, quote: Option<char>) -> String {
     let mut out = String::with_capacity(value.len());
     for c in value.chars() {
@@ -429,10 +400,6 @@ fn escape(value: &str, quote: Option<char>) -> String {
     out
 }
 
-/// The names of the elements a missing path makes, without the numbers that pick one of several
-/// same-named siblings. A number is refused unless it follows a name and is the next one free:
-/// `siblings` for the first name, which has that many already, and 0 inside an element being made.
-/// Dropping another number would write to an element the path does not name.
 fn element_names(rest: &[String], siblings: usize) -> Result<Vec<String>, String> {
     let mut names = Vec::new();
     let mut segments = rest.iter().peekable();
@@ -452,7 +419,6 @@ fn element_names(rest: &[String], siblings: usize) -> Result<Vec<String>, String
     Ok(names)
 }
 
-/// An element `name` with one attribute and nothing in it.
 fn attribute_element(name: &str, attr: &str, token: &str) -> Result<String, String> {
     for part in [name, attr] {
         if !valid_name(part) {
@@ -462,7 +428,6 @@ fn attribute_element(name: &str, attr: &str, token: &str) -> Result<String, Stri
     Ok(format!("<{name} {attr}=\"{}\"/>", escape(token, Some('"'))))
 }
 
-/// `leaf` wrapped in the elements of `rest`, each on lines of its own, from `indent`.
 fn nest(
     rest: &[String],
     leaf: &str,
@@ -481,7 +446,6 @@ fn nest(
     Ok(format!("<{name}>{eol}{deeper}{body}{eol}{indent}</{name}>"))
 }
 
-/// One level of indentation in this file, from the first element nested on its own line.
 fn indent_unit(text: &str, roots: &[Element]) -> String {
     fn find(text: &str, parent: &Element) -> Option<String> {
         for child in &parent.children {
@@ -504,7 +468,6 @@ fn indent_unit(text: &str, roots: &[Element]) -> String {
 }
 
 impl XmlDocument {
-    /// How many elements called `name` the section holds; none when the section is not there.
     pub fn count(&self, section: Option<&str>, name: &str) -> Result<usize, CodecError> {
         let segments = path::segments(section);
         Ok(match self.locate(&segments)? {
@@ -513,8 +476,6 @@ impl XmlDocument {
         })
     }
 
-    /// The text of each element called `name` the section holds, in order: a list written as
-    /// repeated elements (`<Entry>/mnt/a</Entry>`). An element that holds elements is no text.
     pub fn texts(&self, section: Option<&str>, name: &str) -> Result<Vec<String>, CodecError> {
         let segments = path::segments(section);
         let Located::Found(scope) = self.locate(&segments)? else {
@@ -533,8 +494,6 @@ impl XmlDocument {
             .collect()
     }
 
-    /// The text of an entry as the file has it, where [`Codec::get`] reads a number or a boolean
-    /// out of it.
     pub fn text(&self, key: &NativeKey) -> Result<Option<String>, CodecError> {
         let segments = path::segments(key.section.as_deref());
         let Located::Found(scope) = self.locate(&segments)? else {
@@ -556,14 +515,11 @@ impl XmlDocument {
     }
 }
 
-/// The keys of the leaf elements below `elements`, and of the attributes of each element: an
-/// element whose name another sibling shares is reached by its position, as a section path is.
 fn leaf_keys(elements: &[Element], path: &mut Vec<String>, found: &mut Vec<NativeKey>) {
     let section = |path: &Vec<String>| (!path.is_empty()).then(|| path.join("/"));
     for element in elements {
         let same = elements.iter().filter(|e| e.name == element.name).count();
         if element.children.is_empty() {
-            // The one that holds a plain value; a repeated one is not addressable by name alone.
             if same == 1 {
                 found.push(NativeKey::new("", section(path).as_deref(), &element.name));
             }

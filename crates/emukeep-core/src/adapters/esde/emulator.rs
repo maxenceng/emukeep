@@ -1,29 +1,14 @@
-//! The emulator an ES-DE command starts, and whether it reads `.m3u` playlists.
-//!
-//! The command is ES-DE's own (`%EMULATOR_DUCKSTATION% %ROM%`, `%EMULATOR_RETROARCH% -L
-//! %CORE_RETROARCH%/mednafen_psx_libretro.so %ROM%`) or emukeep's (`emukeep launch dolphin ...`,
-//! which names its target). What reads `.m3u` is compiled in from research on each emulator's own
-//! source: an emulator or core that table does not name is not known to read it, and a system on
-//! it is skipped, never guessed.
-
-/// The emulator a command starts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Emulator {
     Dolphin,
     DuckStation,
     Pcsx2,
     Flycast,
-    /// RetroArch with the core named by its `-L` file, without `.so`: `mednafen_psx_libretro`.
-    RetroArch {
-        core: Option<String>,
-    },
-    /// Any other emulator, by the name the command gives it (`MAME`, `yabasanshiro`).
+    RetroArch { core: Option<String> },
     Other(String),
-    /// A command that starts no emulator emukeep can name (a script).
     Unknown,
 }
 
-/// The cores that read `.m3u`, by the file ES-DE names them with, and the ones that do not.
 const CORES: [(&str, bool); 14] = [
     ("mednafen_psx_libretro", true),
     ("mednafen_psx_hw_libretro", true),
@@ -42,7 +27,6 @@ const CORES: [(&str, bool); 14] = [
 ];
 
 impl Emulator {
-    /// The emulator `command` starts, as ES-DE or emukeep spells it.
     pub fn of(command: &str) -> Self {
         let words: Vec<&str> = command.split_whitespace().collect();
         if let Some(target) = launched_target(&words) {
@@ -68,7 +52,6 @@ impl Emulator {
         }
     }
 
-    /// Whether the emulator reads `.m3u` playlists, when the compiled-in table says.
     pub fn reads_m3u(&self) -> Option<bool> {
         match self {
             Self::Dolphin | Self::DuckStation => Some(true),
@@ -81,8 +64,6 @@ impl Emulator {
         }
     }
 
-    /// The target of the intent that is this emulator, when emukeep has an adapter for it: the
-    /// adapter registry says which names it knows.
     pub fn target(&self) -> Option<&str> {
         let name = match self {
             Self::Dolphin => "dolphin",
@@ -96,7 +77,6 @@ impl Emulator {
         crate::adapters::registry::is_emulator(name).then_some(name)
     }
 
-    /// The RetroArch core, when this is RetroArch with one named.
     pub fn core(&self) -> Option<&str> {
         match self {
             Self::RetroArch { core } => core.as_deref(),
@@ -105,7 +85,6 @@ impl Emulator {
     }
 }
 
-/// The target of `emukeep launch <target>`, the program being emukeep wherever it lives.
 fn launched_target(words: &[&str]) -> Option<String> {
     let at = words.windows(2).position(|pair| {
         pair[1] == "launch"
@@ -119,7 +98,6 @@ fn launched_target(words: &[&str]) -> Option<String> {
         .map(|word| word.to_lowercase())
 }
 
-/// The core a command loads: the file name of what follows `-L` (or `--libretro`), without `.so`.
 fn core_of(words: &[&str]) -> Option<String> {
     let at = words
         .iter()

@@ -1,13 +1,9 @@
-//! What a Switch file's name says: its title id and its version.
-
 use crate::adapters::SwitchTitleId;
 
-/// The first title id in `name`, bracketed or not: what launch reads from the same name.
 pub fn title_id_in(name: &str) -> Option<SwitchTitleId> {
     SwitchTitleId::all_in(name).next()
 }
 
-/// The number in the first `[vNNN]` of `name`.
 pub fn version_in(name: &str) -> Option<u64> {
     brackets(name).find_map(|inside| {
         let digits = inside.strip_prefix('v')?;
@@ -17,7 +13,6 @@ pub fn version_in(name: &str) -> Option<u64> {
     })
 }
 
-/// What is inside each `[...]` of `name`.
 fn brackets(name: &str) -> impl Iterator<Item = &str> {
     name.split('[')
         .skip(1)

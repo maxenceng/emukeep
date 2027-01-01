@@ -1,5 +1,3 @@
-//! A JSON document as `path/to/key` and the literal it holds.
-
 pub(super) fn keys(text: &str) -> Vec<(String, String)> {
     let mut found = Vec::new();
     let mut rest = text.trim_start_matches('\u{feff}');
@@ -54,7 +52,6 @@ fn value(rest: &mut &str, path: &str, found: &mut Vec<(String, String)>) {
     }
 }
 
-/// The string `rest` starts with, as written between its quotes.
 fn string(rest: &mut &str) -> String {
     let body = &rest[1..];
     let mut escaped = false;

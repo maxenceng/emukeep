@@ -1,6 +1,3 @@
-//! A fixture home with watch folders in it, and an import pass run on it with a fake importer, a
-//! fake clock and a fake notifier. Nothing here reads or writes a real home, Trash or systemd.
-
 use std::cell::{Cell, RefCell};
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
@@ -14,20 +11,16 @@ use emukeep_core::import::trash::Trash;
 use emukeep_core::intent::{self, AdapterKind, Intent, NativeKey, SemanticEntry, TargetCatalog};
 use emukeep_core::notify::{Notify, Urgency};
 
-/// 2026-12-24T10:00:00 UTC: the moment every run starts at.
 pub const START: u64 = 1_798_106_400;
 
 pub fn start() -> SystemTime {
     SystemTime::UNIX_EPOCH + Duration::from_secs(START)
 }
 
-/// A clock that only moves when it is slept on. A run that sleeps past `limit` is a run that did
-/// not stop, and panics instead of hanging the suite.
 pub struct FakeClock {
     elapsed: Cell<Duration>,
     sleeps: Cell<u32>,
     limit: u32,
-    /// Called on every sleep with the time it ends at: what a download still being written does.
     on_sleep: RefCell<Box<dyn Fn(SystemTime)>>,
 }
 
@@ -70,7 +63,6 @@ impl Clock for FakeClock {
     }
 }
 
-/// What a notification said.
 #[derive(Default)]
 pub struct Notes(pub RefCell<Vec<(Urgency, String, String)>>);
 
@@ -82,7 +74,6 @@ impl Notify for Notes {
     }
 }
 
-/// Sets the time a file or folder was last changed.
 pub fn changed_at(path: &Path, at: SystemTime) {
     File::open(path)
         .expect("open")
@@ -90,9 +81,6 @@ pub fn changed_at(path: &Path, at: SystemTime) {
         .expect("set the time");
 }
 
-/// An importer that reads what an item is called: `.ok` is imported, `.dup` already in the
-/// library, `.bad` recognised and failed, `.stop` interrupted, anything else not recognised. It
-/// notes what it was asked, and when (by the clock's reading).
 pub struct Fake {
     pub seen: Rc<RefCell<Vec<(String, String, Duration)>>>,
     clock: Rc<FakeClock>,
@@ -112,8 +100,6 @@ impl Importer for Fake {
     }
 }
 
-/// What the fake finds in `tree`: by the extension of the file, or of each file in a folder. What
-/// it imports from inside a folder it takes away, as an importer that moves files does.
 pub fn found_in(tree: &Path) -> Vec<Found> {
     if tree.is_dir() {
         let mut inner: Vec<PathBuf> = fs::read_dir(tree)
@@ -160,10 +146,6 @@ fn found_one(file: &Path) -> Vec<Found> {
     }
 }
 
-/// A `7z` that stands in for the real one. Its archives are text: each line names a file to make
-/// in the folder it is asked to extract into, and a line `TRUNCATED` is the archive that ends
-/// early, as 7-Zip 26.06 reports it (exit 2). Every call is noted in `calls`. Commands inside
-/// are called by absolute path, as a fixture PATH hides the rest.
 pub struct Fake7z {
     pub program: PathBuf,
     pub calls: PathBuf,
@@ -240,7 +222,6 @@ impl Rig {
         self.path(&format!("Downloads/{system}"))
     }
 
-    /// A file in the system's watch folder, last changed `age` ago (an hour: long settled).
     pub fn put_aged(&self, system: &str, name: &str, text: &str, age: Duration) -> PathBuf {
         let path = self.watch(system).join(name);
         fs::create_dir_all(path.parent().expect("a parent")).expect("watch folder");
@@ -253,7 +234,6 @@ impl Rig {
         self.put_aged(system, name, text, Duration::from_secs(3600))
     }
 
-    /// The names in a folder of the home, sorted; empty when it is not there.
     pub fn names(&self, relative: &str) -> Vec<String> {
         let mut found: Vec<String> = fs::read_dir(self.path(relative))
             .map(|entries| {
@@ -301,7 +281,6 @@ impl Rig {
     }
 }
 
-/// One run, set up and then started.
 pub struct Go<'a> {
     rig: &'a Rig,
     pub clock: Rc<FakeClock>,
@@ -316,7 +295,6 @@ pub struct Go<'a> {
 }
 
 impl Go<'_> {
-    /// The fake importer for these systems.
     #[must_use]
     pub fn importing(mut self, systems: &[&str]) -> Self {
         let mut importers = Importers::none();
@@ -369,7 +347,6 @@ impl Go<'_> {
         self
     }
 
-    /// Import these paths now, in the watch folder they are in or in `system`.
     #[must_use]
     pub fn paths(mut self, paths: &[&Path], system: Option<&str>) -> Self {
         self.selection = Some((

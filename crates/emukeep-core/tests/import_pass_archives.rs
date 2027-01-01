@@ -1,7 +1,3 @@
-//! Archives in a watch folder, with a fake `7z`: which volumes are extracted and when, what becomes
-//! of an archive that extracts, one that does not and one with nothing usable in it, and the
-//! scratch folder every extraction is done in.
-
 mod support;
 
 use std::fs;
@@ -154,7 +150,6 @@ fn a_part_still_downloading_keeps_the_whole_archive_untouched() {
     let go = rig.go().importing(&["switch"]).extractor(&seven.program);
     go.run();
 
-    // Part 3 has its download control file beside it: it is not settled, so the set waits.
     assert!(!seven.calls.exists(), "7z was not run");
     assert_eq!(rig.names("Downloads/switch").len(), 5);
 }

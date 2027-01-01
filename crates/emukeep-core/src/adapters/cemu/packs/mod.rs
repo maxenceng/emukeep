@@ -1,14 +1,3 @@
-//! Cemu's graphic packs: placing a pack's folder under `graphicPacks/` and turning it on in
-//! `settings.xml`, with the presets the intent chooses.
-//!
-//! Cemu reads a pack from any folder under `graphicPacks/` that holds a `rules.txt`, and the
-//! ones it downloads are in `graphicPacks/downloadedGraphicPacks/`. A pack is global, whatever
-//! titles its `rules.txt` names. A folder placed from `files/` goes to `graphicPacks/<its
-//! name>`, never into `downloadedGraphicPacks/`, which Cemu's downloader owns and replaces.
-//! Enabling names a pack by the path under either folder, and is refused when no pack of that
-//! name is on disk or placed by the same run, or when the name is in both folders and so could
-//! mean either.
-
 mod settings;
 
 use std::fs;
@@ -25,15 +14,11 @@ use crate::adapters::{AdapterError, GlobalFiles, OpenFile, PlacedFolder};
 use crate::display::Matched;
 use crate::intent::{Aspect, Content, Enabling};
 
-/// The folder Cemu's own downloader fills.
 pub(super) const DOWNLOADED: &str = "downloadedGraphicPacks";
 
-/// What staging graphic packs needs of the install.
 pub(super) struct Packs<'a> {
     pub target: &'a str,
-    /// The data folder, which holds `graphicPacks/`.
     pub data_folder: &'a Path,
-    /// The `settings.xml` of the install, by its logical name and path.
     pub config: (&'a str, &'a Path),
 }
 
@@ -52,7 +37,6 @@ fn io_error(path: &Path, err: &io::Error) -> AdapterError {
     }
 }
 
-/// `relative` as a name of a pack: plain components inside a folder, none of them `.` or `..`.
 fn plain(relative: &Path) -> Option<PathBuf> {
     let parts: Vec<_> = relative
         .components()
@@ -65,7 +49,6 @@ fn plain(relative: &Path) -> Option<PathBuf> {
     .then(|| parts.into_iter().collect())
 }
 
-/// Whether a `rules.txt` is in `folder` or any folder under it.
 fn holds_rules(folder: &Path) -> io::Result<bool> {
     if folder.join("rules.txt").is_file() {
         return Ok(true);
@@ -92,8 +75,6 @@ pub(super) fn stage(
     }
 }
 
-/// Where a placed pack is staged: beside `graphicPacks/`, outside what Cemu scans for packs. When
-/// that folder is a link, beside what it leads to, which may be on another filesystem.
 fn scratch(data_folder: &Path) -> PathBuf {
     fs::canonicalize(data_folder.join("graphicPacks"))
         .ok()
@@ -101,8 +82,6 @@ fn scratch(data_folder: &Path) -> PathBuf {
         .unwrap_or_else(|| data_folder.to_path_buf())
 }
 
-/// Stages the folder `relative` of `files/` as the pack of that name. A folder that holds the
-/// same files already is left alone.
 fn place(
     packs: &Packs<'_>,
     files: &mut GlobalFiles,
@@ -156,7 +135,6 @@ fn place(
     }
 }
 
-/// The text of the `rules.txt` at `path`; `None` when it is not there.
 fn read_rules(path: &Path) -> Result<Option<String>, AdapterError> {
     match fs::read_to_string(path) {
         Ok(text) => Ok(Some(text)),
@@ -165,8 +143,6 @@ fn read_rules(path: &Path) -> Result<Option<String>, AdapterError> {
     }
 }
 
-/// The `rules.txt` of the pack `name` under `folder` (`graphicPacks` or its downloaded one),
-/// as the run leaves it: from a folder it places there, else from the disk.
 fn rules_in(
     files: &GlobalFiles,
     folder: &Path,
@@ -185,9 +161,6 @@ fn rules_in(
     }
 }
 
-/// The pack `name` names: the path of its `rules.txt` under the data folder, and its text, as the
-/// run leaves it. The name is refused when no pack of it is on disk or placed by the run, or when
-/// it is in both folders and so could mean either.
 fn locate(
     packs: &Packs<'_>,
     files: &GlobalFiles,
@@ -225,7 +198,6 @@ fn locate(
     }
 }
 
-/// Turns the pack named by `enabling` on, with its presets chosen.
 fn enable(
     packs: &Packs<'_>,
     files: &mut GlobalFiles,
@@ -234,7 +206,6 @@ fn enable(
 ) -> Result<(), AdapterError> {
     let name = &enabling.name;
     let (relative, text) = locate(packs, files, name)?;
-    // The pack is told by the file it resolves to: one pack can be named in several ways.
     for (category, preset) in &enabling.presets {
         let chosen = files
             .enabled
@@ -294,9 +265,6 @@ fn enable(
     Ok(())
 }
 
-/// The presets that give the pack `enabling` names the size and the ratio the matched display
-/// profile asks for. A pack with no resolution presets has none chosen, and one with none for the
-/// size is named in a warning.
 pub(super) fn display_presets(
     packs: &Packs<'_>,
     files: &GlobalFiles,
@@ -326,7 +294,6 @@ pub(super) fn display_presets(
             return Ok(chosen);
         }
     };
-    // The display's own ratio when the profile asks for it and one was detected; else the Wii U's.
     let (wide, high) = match (matched.aspect, matched.output()) {
         (Some(Aspect::Display), Some(output)) => {
             let divisor = gcd(output.width, output.height).max(1);
@@ -357,7 +324,6 @@ fn gcd(a: u32, b: u32) -> u32 {
     if b == 0 { a } else { gcd(b, a % b) }
 }
 
-/// The `settings.xml` of `path` opened when the run has not staged it.
 pub(super) fn open_config(
     target: &str,
     logical: &str,

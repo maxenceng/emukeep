@@ -1,6 +1,3 @@
-//! `import --install-watch`: the systemd user units that start an import when a watch folder
-//! changes, with a timer as the fallback.
-
 use std::fs;
 use std::path::Path;
 
@@ -9,12 +6,8 @@ use crate::systemd::{Answer, enable_now, exec_start, is_enabled, path_text, writ
 const PATH: &str = "emukeep-import.path";
 const SERVICE: &str = "emukeep-import.service";
 const TIMER: &str = "emukeep-import.timer";
-/// The units of the emuscripts setup this one replaces. They are the user's: never touched.
 const EMUSCRIPTS: [&str; 2] = ["emu-import.path", "emu-import.timer"];
 
-/// Writes the `.path`, `.service` and `.timer` units into `units` (`~/.config/systemd/user`), makes
-/// the watch `folders`, and enables the path and the timer through `systemctl`. Refused, with
-/// nothing written, while emuscripts' own units are enabled: two importers would race.
 pub fn install_watch(
     units: &Path,
     exe: &Path,

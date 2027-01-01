@@ -1,7 +1,3 @@
-//! `doctor` on EmuDeck's AutoMap, which the command that runs it reads and hands in: what each
-//! state is reported as, that the check never stops `apply`, and that a machine without EmuDeck
-//! is told it does not apply.
-
 mod support;
 
 use emukeep_core::apply::Admission;
@@ -20,7 +16,6 @@ fn state(emulator: &str, launcher: Option<&str>, app: &str, on: bool, after: boo
     }
 }
 
-/// The three emulators, all off in both files.
 fn all_off() -> Vec<AutoMapState> {
     ["dolphin", "cemu", "ryubing"]
         .map(|emulator| state(emulator, Some("false"), "false", false, false))
@@ -162,7 +157,6 @@ fn the_check_is_report_only_and_never_stops_apply() {
         ));
         assert_eq!(report.usage(Feature::Apply), &Usage::NotUsed);
     }
-    // And a target's admission, which only the checks of apply decide, has no word of it.
     let report = fixture().examine_automap(AutoMapFinding::Read(all_off()));
     assert_eq!(
         report.admission("dolphin"),

@@ -1,19 +1,11 @@
-//! Switch title ids, as both a launch and an import read them from a file's name: sixteen hex
-//! digits starting `01`, whose last three tell a base game from an update or DLC.
-
-/// What a Switch file adds to a game, told by the last three hex digits of its title id.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SwitchContentType {
-    /// `000`: the game itself.
     Base,
-    /// `800`: an update of a base game.
     Update,
-    /// Any other suffix: downloadable content.
     Dlc,
 }
 
 impl SwitchContentType {
-    /// What it is called in a log: `base game`, `update`, `DLC`.
     pub fn word(self) -> &'static str {
         match self {
             Self::Base => "base game",
@@ -23,19 +15,15 @@ impl SwitchContentType {
     }
 }
 
-/// A Switch title id: 16 hex digits starting `01`, kept in upper case.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SwitchTitleId(String);
 
 impl SwitchTitleId {
-    /// `text` as a title id, when it is 16 hex digits and starts with `01`.
     pub fn parse(text: &str) -> Option<Self> {
         (text.len() == 16 && text.starts_with("01") && text.bytes().all(|b| b.is_ascii_hexdigit()))
             .then(|| Self(text.to_ascii_uppercase()))
     }
 
-    /// Every title id in `text`, in order: each run of exactly 16 hex digits, starting `01`,
-    /// whatever surrounds it (`[0100…000]`, ` 0100…000 `, `_0100…000.`).
     pub fn all_in(text: &str) -> impl Iterator<Item = Self> + '_ {
         text.split(|ch: char| !ch.is_ascii_hexdigit())
             .filter_map(Self::parse)
@@ -45,7 +33,6 @@ impl SwitchTitleId {
         &self.0
     }
 
-    /// What the last three digits say the file is.
     pub fn content_type(&self) -> SwitchContentType {
         match &self.0[13..] {
             "000" => SwitchContentType::Base,
@@ -54,8 +41,6 @@ impl SwitchTitleId {
         }
     }
 
-    /// The id of the game this one belongs to: itself for a base game, the base id for an
-    /// update, none for DLC, whose id names no game.
     pub fn base(&self) -> Option<Self> {
         match self.content_type() {
             SwitchContentType::Base => Some(self.clone()),

@@ -1,6 +1,3 @@
-//! A fixture home for Switch imports: ES-DE with its ROM folder, and Eden as a native install with
-//! an external content folder and keys. Nothing here reads or writes a real home.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -8,7 +5,6 @@ use emukeep_core::adapters::{AdapterRegistry, Host};
 
 pub struct SwitchHome {
     root: PathBuf,
-    /// Holds `root` when this home made it.
     _dir: Option<tempfile::TempDir>,
 }
 
@@ -16,14 +12,11 @@ const METAINFO: &str = "usr/share/metainfo/dev.eden_emu.eden.metainfo.xml";
 const CONFIG: &str = ".config/eden/qt-config.ini";
 
 impl SwitchHome {
-    /// ES-DE with `roms/switch`, and Eden 0.2.1 (native) with `eden-content` as its one external
-    /// content folder and a `prod.keys`.
     pub fn new() -> Self {
         let dir = tempfile::tempdir().expect("temp dir");
         Self::build(dir.path().to_owned(), Some(dir))
     }
 
-    /// The same, in the home of an import pass rig.
     pub fn in_home(home: &Path) -> Self {
         Self::build(home.to_owned(), None)
     }
@@ -60,7 +53,6 @@ impl SwitchHome {
         fs::write(path, text).expect("write a file");
     }
 
-    /// Sets the release Eden's metainfo lists: `v0.2.1`, `v0.2.2-rc0`.
     pub fn eden_version(&self, release: &str) {
         self.write(
             METAINFO,
@@ -70,7 +62,6 @@ impl SwitchHome {
         );
     }
 
-    /// Eden's external content folders, in order; none lists none.
     pub fn content_folders(&self, folders: &[&Path]) {
         let mut text = String::from("[UI]\nPaths\\gamedirs\\size=0\n");
         for (at, folder) in folders.iter().enumerate() {
@@ -87,13 +78,11 @@ impl SwitchHome {
         self.write(CONFIG, &text);
     }
 
-    /// Eden is gone: no binary, so no install.
     pub fn without_eden(&self) {
         fs::remove_file(self.path("usr/bin/eden")).expect("remove eden");
         fs::remove_dir_all(self.path(".config/eden")).expect("remove its config");
     }
 
-    /// ES-DE's `switch` system lists the compressed extensions too.
     pub fn esde_lists_compressed(&self) {
         self.write(
             "ES-DE/custom_systems/es_systems.xml",
@@ -115,7 +104,6 @@ use emukeep_core::import::pass::{Found, Importer};
 use emukeep_core::import::switch::{Options, SwitchImporter};
 
 impl SwitchHome {
-    /// A file in the switch watch folder.
     pub fn download(&self, name: &str, bytes: &[u8]) -> PathBuf {
         let path = self.path(&format!("Downloads/switch/{name}"));
         fs::create_dir_all(path.parent().expect("a parent")).expect("create dirs");
@@ -123,17 +111,14 @@ impl SwitchHome {
         path
     }
 
-    /// The importer with `options`.
     pub fn importer(&self, options: Options) -> SwitchImporter {
         SwitchImporter::new(self.registry(), options)
     }
 
-    /// Imports `path` as the pass would: the file, with its cleaned name.
     pub fn import(&self, options: Options, path: &Path) -> Vec<Found> {
         self.importer(options).import(path, "title", &|| false)
     }
 
-    /// The names in a folder of the home, sorted; empty when it is not there.
     pub fn names(&self, relative: &str) -> Vec<String> {
         let mut found: Vec<String> = fs::read_dir(self.path(relative))
             .map(|entries| {
@@ -153,7 +138,6 @@ impl SwitchHome {
     }
 }
 
-/// Options with no `nsz`.
 pub fn options() -> Options {
     Options {
         keep_old_updates: false,
@@ -161,21 +145,15 @@ pub fn options() -> Options {
     }
 }
 
-/// A stand-in `nsz`. It notes its arguments in `calls`, and then does what `behaviour` says:
-/// `Makes` writes `<stem>.<extension>` holding `produced` in the folder it is given with `-o`.
 pub struct FakeNsz {
     pub program: PathBuf,
     pub calls: PathBuf,
 }
 
 pub enum Behaviour<'a> {
-    /// Writes the file of that extension, holding these bytes.
     Makes(&'a str, &'a [u8]),
-    /// Says this on its error output and exits with 1.
     Fails(&'a str),
-    /// Exits 0 having written nothing.
     Nothing,
-    /// Waits for a long time.
     Hangs,
 }
 
@@ -206,7 +184,6 @@ pub fn fake_nsz(dir: &Path, behaviour: &Behaviour<'_>) -> FakeNsz {
 }
 
 impl FakeNsz {
-    /// The argument lines of every call.
     pub fn calls(&self) -> Vec<String> {
         fs::read_to_string(&self.calls)
             .map(|text| text.lines().map(str::to_owned).collect())

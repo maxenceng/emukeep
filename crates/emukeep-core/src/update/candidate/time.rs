@@ -1,10 +1,6 @@
-//! A moment in UTC, as a person reads it, from the seconds a rate limit's header gives.
-
-/// `seconds` since the Unix epoch as `YYYY-MM-DD HH:MM:SS UTC`.
 pub fn utc(seconds: u64) -> String {
     let days = i64::try_from(seconds / 86_400).unwrap_or(0);
     let rest = seconds % 86_400;
-    // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let day_of_era = z.rem_euclid(146_097);

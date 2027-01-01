@@ -1,5 +1,3 @@
-//! `apply` of layouts and hotkeys on RetroArch's fixture home, with a DualShock 4 connected.
-
 mod support;
 
 use emukeep_core::apply::Status;
@@ -16,8 +14,6 @@ fn pads() -> Pads {
     }
 }
 
-/// The fixture machine with the SDL2 joypad driver, as EmuDeck sets it, and the keyboard
-/// bindings RetroArch starts with.
 fn retroarch(intent: &str) -> Fixture {
     let fixture = machine("retroarch-native", "retroarch", "");
     fixture.intent_file("emukeep.toml", intent);
@@ -40,7 +36,6 @@ fn the_retropad_is_bound_by_sdl2_button_number_and_the_players_keyboard_key_is_c
     assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
     let text = fixture.home.read(CONFIG);
     for line in [
-        // Nintendo positions: the RetroPad's A is the button on the right.
         "input_player1_a_btn = \"1\"",
         "input_player1_b_btn = \"0\"",
         "input_player1_x_btn = \"3\"",
@@ -91,13 +86,11 @@ fn the_hotkeys_are_the_enable_button_and_one_input_each() {
         "input_save_state_btn = \"10\"",
         "input_load_state_btn = \"9\"",
         "input_toggle_fast_forward_axis = \"+5\"",
-        // Options + R1 is not the enable button and one input: EmuDeck's RetroArch has the d-pad.
         "input_state_slot_increase_btn = \"14\"",
         "input_state_slot_decrease_btn = \"13\"",
     ] {
         assert!(text.contains(line), "{line} is not in\n{text}");
     }
-    // A keyboard hotkey is not a player's binding.
     assert!(text.contains("input_exit_emulator = \"escape\""), "{text}");
 }
 

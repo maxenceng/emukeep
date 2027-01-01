@@ -1,7 +1,3 @@
-//! What Eden and Ryubing write for a display profile: the multiplier from the Switch's base
-//! height, which follows the docked flag (1080 docked, 720 handheld), the aspect, and the docked
-//! flag itself.
-
 mod support;
 
 use std::fs;
@@ -16,7 +12,6 @@ use support::ryubing::{build, plain};
 
 const QT: &str = "qt-config.ini";
 
-/// Eden 0.2.1's fixture home, or the version given.
 fn eden(wanted: &Wanted, version: Option<&str>) -> ProfileEntries {
     let home = Home::from_fixture("eden-native");
     if let Some(version) = version {
@@ -76,7 +71,6 @@ fn handheld_counts_from_720_lines_and_the_boundary_is_exact() {
             .expect("a resolution")
     };
 
-    // 2 x 720 reaches 1440 exactly; one line more takes 3x.
     assert_eq!(
         handheld(1440),
         text(QT, "Renderer", "resolution_setup", "2x")
@@ -95,7 +89,6 @@ fn docked_unset_is_on_unless_the_device_is_the_deck_in_handheld_mode() {
     assert_eq!(flag(&deck(Device::Desktop)), docked_flag(1));
     assert_eq!(flag(&deck(Device::DeckDocked)), docked_flag(1));
     assert_eq!(flag(&deck(Device::DeckHandheld)), docked_flag(0));
-    // What the profile says wins over the device.
     assert_eq!(
         flag(&deck(Device::DeckHandheld).docked(true)),
         docked_flag(1)
@@ -127,7 +120,6 @@ fn an_unknown_device_leaves_the_docked_flag_alone_warns_and_counts_from_1080() {
         text(QT, "Renderer", "resolution_setup", "2x"),
         "2160 from 1080 lines is 2x, from 720 it would be 3x"
     );
-    // A profile that says still writes it.
     assert_eq!(
         written(&eden(&unknown.docked(false), None)).pop(),
         Some(docked_flag(0))
@@ -152,7 +144,6 @@ fn a_version_past_the_enums_checked_has_no_resolution_written_and_says_so() {
         Some("0.2.2-rc0"),
     );
 
-    // The flag is a number, so it still is.
     assert_eq!(written(&found), [docked_flag(1)]);
     assert!(found.warnings[0].contains("eden") && found.warnings[0].contains("0.2.2-rc0"));
 }

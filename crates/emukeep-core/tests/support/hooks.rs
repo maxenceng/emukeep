@@ -1,6 +1,3 @@
-//! Adapters with a hook on every file they open: how a test makes a file that cannot be saved,
-//! or a codec that forgets what was saved. Nothing here reads a real user config.
-
 use std::path::{Path, PathBuf};
 
 use emukeep_core::adapters::Adapter;
@@ -17,11 +14,8 @@ use emukeep_core::intent::{
 };
 use emukeep_core::layout::LayoutPlan;
 
-/// What a hooked adapter does to a file it has opened, given its logical name.
 pub type OnOpen = std::rc::Rc<dyn Fn(&str, OpenFile) -> OpenFile>;
 
-/// The registry's adapters, each with `on_open` applied to every file it opens: how a test makes
-/// a file that cannot be saved, or a codec that forgets what was saved.
 pub struct Hooking {
     pub registry: AdapterRegistry,
     pub on_open: OnOpen,
@@ -82,7 +76,6 @@ struct Hooked {
     on_open: OnOpen,
 }
 
-/// A codec whose text is not the same twice, so what is saved is never what reads back.
 pub struct Drifting {
     pub inner: Box<dyn Codec>,
     pub reads: std::cell::Cell<usize>,
@@ -115,7 +108,6 @@ impl Codec for Drifting {
 
     fn render(&self) -> &str {
         self.reads.set(self.reads.get() + 1);
-        // Kept for the rest of the test run, which is short: a `&str` has to outlive `&self`.
         Box::leak(format!("{}<!-- {} -->", self.inner.render(), self.reads.get()).into_boxed_str())
     }
 }
@@ -267,7 +259,6 @@ impl Adapter for Hooked {
     }
 }
 
-/// A file whose path cannot be written: a path under a file, which has no folder to be made in.
 pub fn unsavable(open: OpenFile, under: &Path) -> OpenFile {
     OpenFile {
         path: under.join("not-a-folder/file"),
@@ -275,7 +266,6 @@ pub fn unsavable(open: OpenFile, under: &Path) -> OpenFile {
     }
 }
 
-/// A codec that reads `key` as absent, as a target does that drops what it does not accept.
 pub struct Forgetting {
     pub inner: Box<dyn Codec>,
     pub key: NativeKey,

@@ -1,25 +1,13 @@
-//! Detecting the device, the active output and the GPU class.
-//!
-//! Under gamescope (`GAMESCOPE_WAYLAND_DISPLAY` is set, which is looked at before
-//! `HYPRLAND_INSTANCE_SIGNATURE`, as that leaks into a gamescope nested in Hyprland) the size is
-//! the RandR screen size of the emulator's `$DISPLAY`, and a Deck's handheld or docked state is
-//! the root atom `GAMESCOPE_DISPLAY_IS_EXTERNAL`. Outside gamescope the output is the focused
-//! monitor of Hyprland, else the X11 primary output's current mode, else the first connected
-//! output, with a reason saying no primary was set.
-
 use std::ffi::OsString;
 use std::path::PathBuf;
 
 use super::{Detection, Output, Reading, Sources, XOutputs, gpu};
 use crate::intent::Device;
 
-/// The variable gamescope sets for the clients it runs.
 const GAMESCOPE: &str = "GAMESCOPE_WAYLAND_DISPLAY";
 
-/// The variable Hyprland sets for the clients it runs, and the socket it names.
 const HYPRLAND: &str = "HYPRLAND_INSTANCE_SIGNATURE";
 
-/// What the machine is: its device, the active output and the GPU class.
 pub fn detect(sources: &Sources<'_>) -> Detection {
     let set =
         |name: &str| -> Option<OsString> { (sources.env)(name).filter(|value| !value.is_empty()) };
@@ -74,7 +62,6 @@ pub fn detect(sources: &Sources<'_>) -> Detection {
     }
 }
 
-/// The RandR screen size of `display`, under gamescope.
 fn screen(sources: &Sources<'_>, display: &str) -> Reading<Output> {
     match sources.x11.screen_size(display) {
         Ok(size) => sized(
@@ -88,7 +75,6 @@ fn screen(sources: &Sources<'_>, display: &str) -> Reading<Output> {
     }
 }
 
-/// An output of `width` by `height` read from `source`; a side of zero is no size at all.
 fn sized(width: u32, height: u32, source: String) -> Reading<Output> {
     if width == 0 || height == 0 {
         return Reading::Unknown(format!("{source} reports a size of {width}x{height}"));
@@ -100,7 +86,6 @@ fn sized(width: u32, height: u32, source: String) -> Reading<Output> {
     })
 }
 
-/// A Deck is handheld or docked by the root atom; another machine under gamescope is a desktop.
 fn gamescope_device(sources: &Sources<'_>, display: &str, deck: bool) -> Reading<Device> {
     if !deck {
         return Reading::Known(Device::Desktop);
@@ -117,7 +102,6 @@ fn gamescope_device(sources: &Sources<'_>, display: &str, deck: bool) -> Reading
     }
 }
 
-/// The output outside gamescope: Hyprland's focused monitor, else the X server's primary output.
 fn desktop_output(
     sources: &Sources<'_>,
     hyprland: Option<&str>,
@@ -145,7 +129,6 @@ fn desktop_output(
         match sources.x11.outputs(display) {
             Ok(outputs) => match x_output(&outputs, display) {
                 Ok(mut output) => {
-                    // What failed before the X server answered is said with what it answered.
                     for failed in &why {
                         output.source = format!("{} ({failed})", output.source);
                     }
@@ -164,7 +147,6 @@ fn desktop_output(
     Reading::Unknown(why.join("; "))
 }
 
-/// The primary output's current mode, else the first connected output with one.
 fn x_output(outputs: &XOutputs, display: &str) -> Result<Output, String> {
     let primary = outputs
         .primary
@@ -270,7 +252,6 @@ mod tests {
         detect_as(false, sys, env, x11, hyprland)
     }
 
-    /// Detection on a Steam Deck.
     fn detect_on_deck(
         sys: &Path,
         env: &[(&str, &str)],
@@ -376,7 +357,6 @@ mod tests {
             let found = detect_on_deck(sys.path(), &env, x11, &no_hyprland());
             let reason = found.device.reason().expect("the device is unknown");
             assert!(reason.contains("GAMESCOPE_DISPLAY_IS_EXTERNAL"), "{reason}");
-            // The size is still the screen's.
             assert!(found.output.value().is_some());
         }
     }

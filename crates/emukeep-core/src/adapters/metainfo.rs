@@ -1,21 +1,13 @@
-//! Reading the version of an install from the AppStream metainfo file it ships, which names each
-//! release, without starting the emulator.
-
 use std::ffi::OsStr;
 use std::fs;
 use std::path::Path;
 
 use super::version::{Version, VersionScheme};
 
-/// The newest release the metainfo file at `path` lists, read with `scheme`; `None` when the file
-/// is not there or lists none the scheme reads.
 pub(super) fn read(path: &Path, scheme: VersionScheme) -> Option<Version> {
     newest(&fs::read_to_string(path).ok()?, scheme)
 }
 
-/// The newest release the metainfo of the app `app_id` in `dir` lists. A metainfo file is named
-/// after its app's id, and a native install shares the folder with every other app's, so only
-/// `<app_id>.metainfo.xml` and `<app_id>.appdata.xml` are read.
 pub(super) fn newest_for_app(dir: &Path, app_id: &str, scheme: VersionScheme) -> Option<Version> {
     fs::read_dir(dir)
         .ok()?
@@ -31,13 +23,11 @@ pub(super) fn newest_for_app(dir: &Path, app_id: &str, scheme: VersionScheme) ->
         .max()
 }
 
-/// The newest release the metainfo file `xml` lists; `None` when it lists none `scheme` reads.
 pub(super) fn newest(xml: &str, scheme: VersionScheme) -> Option<Version> {
     let mut releases = Vec::new();
     let mut rest = xml;
     while let Some(at) = rest.find("<release") {
         rest = &rest[at + "<release".len()..];
-        // `<releases>` holds the list; a `<release ...>` tag is one release.
         if !rest.starts_with(|c: char| c.is_ascii_whitespace()) {
             continue;
         }
@@ -49,7 +39,6 @@ pub(super) fn newest(xml: &str, scheme: VersionScheme) -> Option<Version> {
     releases.into_iter().max()
 }
 
-/// The value of attribute `name` in the text of a tag, quoted either way.
 fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
     let mut rest = tag;
     while let Some(at) = rest.find(name) {

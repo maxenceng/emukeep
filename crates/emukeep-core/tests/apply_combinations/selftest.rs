@@ -1,5 +1,3 @@
-//! That the checks here can fail: each is shown a deliberate violation.
-
 use std::collections::BTreeMap;
 
 use crate::check::{Case, Run, workers};
@@ -62,9 +60,6 @@ fn snapshot(files: &[(&str, &str)]) -> Snapshot {
         .collect()
 }
 
-/// What the run says of the step that takes a game's layout out from beside its own entries,
-/// where the game's file held `held`, the step left `after`, and the untouched home and the
-/// smaller intent on it both hold `untouched`.
 fn removal(untouched: &str, held: &str, after: &str) -> Vec<String> {
     let table = table("ryubing");
     let set = |names: &[&str]| {
@@ -93,7 +88,6 @@ fn removal(untouched: &str, held: &str, after: &str) -> Vec<String> {
 
 #[test]
 fn a_removed_setting_that_loses_its_value_is_found() {
-    // The kind that stays owns every key of the file, and writes this one nowhere.
     let (untouched, held) = (r#"{"stick": 1}"#, r#"{"stick": 2}"#);
     assert_eq!(removal(untouched, held, held), Vec::<String>::new());
     let found = removal(untouched, held, untouched);

@@ -1,6 +1,3 @@
-//! SDL3 positional gamepad elements, by the names the intent uses.
-
-/// A place on a pad, named as SDL3 names it and not by what is printed there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Element {
     South,
@@ -39,7 +36,6 @@ pub enum Element {
 }
 
 impl Element {
-    /// Every element, in the order the intent's documentation lists them.
     pub const ALL: [Self; 33] = [
         Self::South,
         Self::East,
@@ -76,7 +72,6 @@ impl Element {
         Self::RightStickRight,
     ];
 
-    /// The name the intent writes the element as.
     pub const fn name(self) -> &'static str {
         match self {
             Self::South => "south",
@@ -115,18 +110,14 @@ impl Element {
         }
     }
 
-    /// The element the intent calls `name`.
     pub fn named(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|element| element.name() == name)
     }
 
-    /// Whether the element is a whole analog stick, which a stick control takes, and not a
-    /// button, which every other control takes.
     pub const fn is_stick(self) -> bool {
         matches!(self, Self::LeftStick | Self::RightStick)
     }
 
-    /// The name of every element, for a message that lists them.
     pub fn names() -> String {
         Self::ALL
             .iter()

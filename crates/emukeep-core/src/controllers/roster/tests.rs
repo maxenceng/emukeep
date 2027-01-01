@@ -41,7 +41,6 @@ fn a_guid_without_a_serial_names_every_connected_pad_of_its_vendor_and_product()
         &Hardware::other(),
     );
 
-    // Over Bluetooth, which the connected pads are not.
     let found = roster.candidates_for_guid(&guid(0x05, SONY, DS4));
 
     assert_eq!(orders(found.expect("an identifiable id")), [0, 2]);
@@ -131,10 +130,8 @@ fn joy_cons_pair_in_enumeration_order_and_the_odd_one_stays_alone() {
     let pairs = roster.candidates_for_guid(&guid(0x03, NINTENDO, 0x2008));
     let lefts = roster.candidates_for_guid(&guid(0x03, NINTENDO, 0x2006));
 
-    // The first left pairs with the right; the second stays alone.
     assert_eq!(orders(pairs.expect("an identifiable id")), [0, 2]);
     assert_eq!(roster.physical_pads().len(), 2);
-    // A left's id names every left, the paired one as that side alone.
     assert_eq!(orders(lefts.expect("an identifiable id")), [0, 1]);
 }
 

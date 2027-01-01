@@ -1,11 +1,5 @@
-//! Finding lines in PCSX2's INI files the way PCSX2 does. It reads them with SimpleIni, which
-//! ignores case in section and key names, merges sections that only differ in it, and keeps every
-//! line of a repeated key. The INI codec takes names as they are written, so an edit first asks
-//! here how the file spells them.
-
 use crate::adapters::content::IniDialect;
 
-/// PCSX2's reading of its INI files, for what the content adapters share.
 pub(super) struct Dialect;
 
 impl IniDialect for Dialect {
@@ -18,19 +12,16 @@ impl IniDialect for Dialect {
     }
 }
 
-/// One `key = value` line, with the names as the file spells them.
 struct Entry<'a> {
     section: &'a str,
     key: &'a str,
     value: &'a str,
 }
 
-/// The name in a `[section]` line.
 fn header(line: &str) -> Option<&str> {
     line.trim().strip_prefix('[')?.strip_suffix(']')
 }
 
-/// The entries of every section called `section`, in order.
 fn entries<'a>(text: &'a str, section: &'a str) -> impl Iterator<Item = Entry<'a>> {
     let mut current = "";
     text.lines().filter_map(move |line| {
@@ -47,7 +38,6 @@ fn entries<'a>(text: &'a str, section: &'a str) -> impl Iterator<Item = Entry<'a
     })
 }
 
-/// The values `key` of `section` has, as text: one for each line it is on.
 pub(super) fn values<'a>(
     text: &'a str,
     section: &'a str,
@@ -58,8 +48,6 @@ pub(super) fn values<'a>(
         .map(|entry| entry.value)
 }
 
-/// How the file spells the sections called `section`, each spelling once; none when it has no
-/// such section.
 pub(super) fn spellings(text: &str, section: &str) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     for name in text.lines().filter_map(header) {
@@ -70,8 +58,6 @@ pub(super) fn spellings(text: &str, section: &str) -> Vec<String> {
     found
 }
 
-/// The section and key to write `key` of `section` under: as the line PCSX2 reads it from spells
-/// them, else in the section as the file spells it, else as given.
 pub(super) fn place_of(text: &str, section: &str, key: &str) -> (String, String) {
     if let Some(entry) = entries(text, section).find(|entry| entry.key.eq_ignore_ascii_case(key)) {
         return (entry.section.to_owned(), entry.key.to_owned());
@@ -83,7 +69,6 @@ pub(super) fn place_of(text: &str, section: &str, key: &str) -> (String, String)
     (section, key.to_owned())
 }
 
-/// Whether `line` is `key = value`.
 pub(super) fn is_entry(line: &str, key: &str, value: &str) -> bool {
     line.split_once('=')
         .is_some_and(|(found, held)| found.trim().eq_ignore_ascii_case(key) && held.trim() == value)

@@ -1,6 +1,3 @@
-//! Shared by the DuckStation content tests: fixture homes, a `files/` dir and staging as `apply`
-//! would stage it.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -12,8 +9,6 @@ use emukeep_core::intent::{Content, NativeKey, Value};
 use super::homes::Home;
 
 pub const FILE: &str = "GameSettings.ini";
-/// The game of the fixture homes, whose settings file exists and which has patches and cheats
-/// bundled.
 pub const GAME: &str = "SLUS-00594";
 
 pub fn native(home: &Home) -> DuckstationAdapter {
@@ -28,7 +23,6 @@ pub fn root(home: &Home) -> PathBuf {
     home.path().join(".local/share/duckstation")
 }
 
-/// A `files/` dir holding the given files.
 pub fn files(contents: &[(&str, &str)]) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("temp dir");
     for (path, text) in contents {
@@ -47,8 +41,6 @@ pub fn enable(name: &str) -> Content {
     Content::Enable(name.into())
 }
 
-/// Stages `contents` in order into the game's files, as `apply` would, checks the run, and
-/// returns them.
 pub fn stage_all(
     adapter: &dyn Adapter,
     game: &str,
@@ -59,12 +51,8 @@ pub fn stage_all(
     Ok(games.into_iter().next().expect("one game").1)
 }
 
-/// A game of a run: its serial, the per-game native entries on its settings, and its content.
 pub type RunGame<'a> = (&'a str, &'a [(&'a str, &'a str, Value)], &'a [Content]);
 
-/// Stages a run as `apply` would: `own` is the target's own files, already staged; then each
-/// game, its native entries and then its content, seeing what was staged before it; then the
-/// adapter checks the whole run. Returns the games' files.
 pub fn stage_run(
     adapter: &dyn Adapter,
     own: &[OpenFile],
@@ -103,7 +91,6 @@ pub fn stage_run(
     Ok(staged)
 }
 
-/// What staging refused with; the files of a game are not `Debug`.
 pub fn refusal(result: Result<GameFiles, AdapterError>) -> AdapterError {
     match result {
         Ok(_) => panic!("staging was not refused"),

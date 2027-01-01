@@ -1,5 +1,3 @@
-//! `docs/user-actions.md` says how to try each command, so a new command needs a row there.
-
 use std::path::Path;
 use std::process::Command;
 

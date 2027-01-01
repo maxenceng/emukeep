@@ -1,12 +1,8 @@
-//! The real notifier, against a script that stands in for `notify-send`: what it is run with, and
-//! that a missing program is never an error of the run.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use emukeep_core::notify::{Notify as _, SystemNotifier, Urgency};
 
-/// An executable script; commands inside it are called by absolute path.
 fn script(dir: &Path, name: &str, body: &str) -> PathBuf {
     let path = dir.join(name);
     emukeep_testkit::write_executable(&path, format!("#!/bin/sh\n{body}\n"));

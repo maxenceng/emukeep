@@ -1,21 +1,14 @@
-//! Putting a title's folder in place, whole or not at all: a new one is moved to its destination,
-//! one that replaces an installed folder is first brought beside it, so what can take long is done
-//! before the installed one is touched, and the installed one is set aside, not deleted. What each
-//! step did is kept in a [`Journal`], which the caller undoes when a later step fails.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::import::place::{Moved, free_name, move_folder};
 use crate::import::undo::Journal;
 
-/// Why a folder was not put in place.
 pub(super) enum Stopped {
     Interrupted,
     Failed(String),
 }
 
-/// Moves the folder `source` to `destination`, which is not there yet, noting it in `journal`.
 pub(super) fn put_new(
     source: &Path,
     destination: &Path,
@@ -32,8 +25,6 @@ pub(super) fn put_new(
     }
 }
 
-/// Puts the folder `source` where the folder `installed` is, which is set aside as `aside_name`
-/// (made free beside it) and returned.
 pub(super) fn put_over(
     source: &Path,
     installed: &Path,
@@ -45,8 +36,6 @@ pub(super) fn put_over(
     let file = installed
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    // A staging folder left by a run that was killed may hold the only copy of a download, so a
-    // free name is taken beside it rather than clearing it.
     let staged = parent.join(free_name(parent, &format!(".{file}.emukeep-new")));
     put_new(source, &staged, interrupted, journal)?;
     let aside = parent.join(free_name(parent, aside_name));
@@ -63,7 +52,6 @@ pub(super) fn put_over(
     }
 }
 
-/// Makes `folder` and the folders above it that are not there, noting each in `journal`.
 pub(super) fn make_folders(folder: &Path, journal: &mut Journal) -> Result<(), String> {
     let mut missing = Vec::new();
     for ancestor in folder.ancestors() {
@@ -79,9 +67,6 @@ pub(super) fn make_folders(folder: &Path, journal: &mut Journal) -> Result<(), S
     Ok(())
 }
 
-/// The entry of `folder` called `name` in any case, which is how Cemu reads the names of its
-/// folders, so a title installed by another tool in capitals is found and not installed twice.
-/// An entry that cannot be listed is the reason.
 pub(super) fn entry_named(folder: &Path, name: &str) -> Result<Option<PathBuf>, String> {
     let unreadable = |err: std::io::Error| format!("{} cannot be read: {err}", folder.display());
     let exact = folder.join(name);

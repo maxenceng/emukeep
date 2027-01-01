@@ -1,24 +1,16 @@
-//! Putting a file or a folder in the library: renamed into place when the destination is on the
-//! same filesystem, else copied under a hidden name beside it and renamed once whole, so the library
-//! never holds half of one.
-
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use super::numbered::numbered;
 
-/// How a move ended.
 #[derive(Debug, PartialEq, Eq)]
 pub(in crate::import) enum Moved {
     Done,
-    /// The run was interrupted: nothing is left in the destination folder, and the source is
-    /// where it was.
     Interrupted,
     Failed(String),
 }
 
-/// The first of `name`, `name (2)`, `name (3)`... that is not taken in `folder`.
 pub(in crate::import) fn free_name(folder: &Path, name: &str) -> String {
     (1..)
         .map(|attempt| numbered(name, attempt))
@@ -26,7 +18,6 @@ pub(in crate::import) fn free_name(folder: &Path, name: &str) -> String {
         .unwrap_or_else(|| name.to_owned())
 }
 
-/// Moves `source` to `destination`, which is not there yet.
 pub(in crate::import) fn move_file(
     source: &Path,
     destination: &Path,
@@ -44,8 +35,6 @@ pub(in crate::import) fn move_file(
     }
 }
 
-/// Moves the folder `source` to `destination`, which is not there yet. A link inside it is copied
-/// as a link.
 pub(in crate::import) fn move_folder(
     source: &Path,
     destination: &Path,
@@ -99,7 +88,6 @@ fn copy_folder_then_remove(
     Moved::Done
 }
 
-/// Copies the folder `source` to `to`, which is made; whether it finished.
 fn copy_tree(source: &Path, to: &Path, interrupted: &dyn Fn() -> bool) -> std::io::Result<bool> {
     fs::create_dir(to)?;
     for entry in fs::read_dir(source)? {
@@ -121,7 +109,6 @@ fn copy_tree(source: &Path, to: &Path, interrupted: &dyn Fn() -> bool) -> std::i
     Ok(true)
 }
 
-/// The hidden name a copy is written under, in the folder it is going to.
 fn partial_of(destination: &Path) -> PathBuf {
     let name = destination
         .file_name()
@@ -153,7 +140,6 @@ fn copy_then_remove(source: &Path, destination: &Path, interrupted: &dyn Fn() ->
             destination.display()
         ));
     }
-    // Whole in the library: the source is only a copy now.
     if let Err(err) = fs::remove_file(source) {
         return Moved::Failed(format!(
             "it was copied to {} but its source cannot be removed: {err}",
@@ -163,7 +149,6 @@ fn copy_then_remove(source: &Path, destination: &Path, interrupted: &dyn Fn() ->
     Moved::Done
 }
 
-/// Copies `source` to `to` in pieces, looking at `interrupted` between them; whether it finished.
 fn copy(source: &Path, to: &Path, interrupted: &dyn Fn() -> bool) -> std::io::Result<bool> {
     let mut from = File::open(source)?;
     let mut into = File::create_new(to)?;

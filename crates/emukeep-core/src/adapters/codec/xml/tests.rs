@@ -347,7 +347,6 @@ fn a_document_counts_same_named_elements_and_reads_text_as_written() {
     assert_eq!(doc.count(Some("a"), "o").unwrap(), 1);
     assert_eq!(doc.count(Some("a"), "none").unwrap(), 0);
     assert_eq!(doc.count(Some("none/deeper"), "e").unwrap(), 0);
-    // `get` infers a number from its text, which loses how it was written.
     assert_eq!(
         doc.text(&key(Some("a/e/0"), "c")).unwrap(),
         Some("1.50".to_owned())

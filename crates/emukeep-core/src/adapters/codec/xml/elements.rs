@@ -1,19 +1,13 @@
-//! Whole repeated elements: reading one's text, removing one and adding one. ES-DE's
-//! `gamelist.xml` is a list of `<game>` elements, and a merge drops some and moves others.
-
 use super::{CodecError, Located, Plan, XmlDocument, escape, indent_unit, path, valid_name};
 use super::{eol_of, line_next, line_start, only_blank_before, splice};
 use crate::intent::NativeKey;
 
 impl XmlDocument {
-    /// The text of the element a section path names, as the file has it with entities resolved;
-    /// `None` when the path leads nowhere. An element that holds elements is refused.
     pub fn element_text(&self, section: &str) -> Result<Option<String>, CodecError> {
         let segments = path::segments(Some(section));
         let Some((last, parents)) = segments.split_last() else {
             return Ok(None);
         };
-        // The last name (and its number) is read as a key of its parent.
         let (name, parents) = match path::index(last) {
             Some(_) => match parents.split_last() {
                 Some((name, rest)) => (name, rest),
@@ -31,9 +25,6 @@ impl XmlDocument {
         self.content(element).map(Some)
     }
 
-    /// For each element called `name` inside `section`, in order, the text of its child elements
-    /// called `children` (the first of each; `None` where it has none): one pass over the file,
-    /// where reading each by its number would search the list again every time.
     pub fn elements_text(
         &self,
         section: Option<&str>,
@@ -64,13 +55,10 @@ impl XmlDocument {
             .collect()
     }
 
-    /// The attribute `name` of the element a section path names, with entities resolved.
     pub fn attribute(&self, section: &str, name: &str) -> Result<Option<String>, CodecError> {
         self.text(&NativeKey::new("", Some(section), &format!("@{name}")))
     }
 
-    /// Removes the `number`th element called `name` (from 0) inside `section`, whole lines when it
-    /// stands on lines of its own. Nothing happens when there is no such element.
     pub fn remove_element(
         &mut self,
         section: Option<&str>,
@@ -97,8 +85,6 @@ impl XmlDocument {
         self.reparse()
     }
 
-    /// Adds an element `name` holding one child element for each of `children` (name and text) as
-    /// the last element of `section`, indented like its siblings; a self-closed section is opened.
     pub fn insert_element(
         &mut self,
         section: Option<&str>,

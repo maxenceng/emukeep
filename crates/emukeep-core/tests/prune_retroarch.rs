@@ -1,6 +1,3 @@
-//! `prune` on RetroArch: the `.cfg` overrides stack and are pruned key by key; the `.opt` and
-//! `.rmp` files are read one at a time, so they go whole and only when equal to the next one.
-
 mod support;
 
 use emukeep_core::apply::Status;
@@ -50,7 +47,6 @@ fn a_cfg_key_equal_to_the_value_below_it_is_redundant_and_one_that_differs_is_ke
         &fixture,
         "video_smooth = \"true\"\nvideo_scale_integer = \"false\"",
     );
-    // Flycast.cfg holds video_vsync = "false": the core's override of retroarch.cfg.
     write(
         &fixture,
         &at("config/Flycast/Game.cfg"),
@@ -66,7 +62,6 @@ fn a_cfg_key_equal_to_the_value_below_it_is_redundant_and_one_that_differs_is_ke
 fn a_cfg_key_is_kept_when_another_file_of_the_cores_folder_holds_it_with_another_value() {
     let fixture = machine("retroarch-native", "retroarch", "");
     set_main(&fixture, "video_smooth = \"true\"");
-    // One of the two may be the content folder's file, which sits between the game's and main.
     write(
         &fixture,
         &at("config/Flycast/Game.cfg"),
@@ -144,7 +139,6 @@ fn an_opt_equal_to_the_cores_goes_only_when_every_other_file_of_the_folder_equal
     let fixture = machine("retroarch-native", "retroarch", "");
     let core = fixture.home.read(&at("config/Flycast/Flycast.opt"));
     write(&fixture, &at("config/Flycast/Same.opt"), &core);
-    // `Dreamcast Racing.opt` and `Crazy Taxi.opt` differ: one of them may be read first.
     go(&fixture, true);
     assert!(
         fixture
@@ -198,7 +192,6 @@ fn a_remap_equal_to_the_cores_goes_and_one_that_differs_by_a_key_stays() {
             .join(at("config/remaps/Flycast/Other.rmp"))
             .exists()
     );
-    // Other differs, which may be the one read first, so Same stays too.
     assert!(
         fixture
             .home
@@ -312,7 +305,6 @@ fn a_retroarch_cfg_that_cannot_be_read_refuses_the_target_rather_than_skipping_i
     let fixture = machine("retroarch-native", "retroarch", "");
     let cfg = fixture.home.path().join(at("retroarch.cfg"));
     std::fs::remove_file(&cfg).unwrap();
-    // A folder in its place cannot be read as a file, unlike one that is not there.
     std::fs::create_dir(&cfg).unwrap();
 
     let report = go(&fixture, false);

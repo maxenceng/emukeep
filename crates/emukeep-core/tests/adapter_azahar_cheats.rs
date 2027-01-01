@@ -1,5 +1,3 @@
-//! Azahar's cheat file for a game: placed from `files/` and turned on by name.
-
 mod support;
 
 use std::fs;
@@ -64,7 +62,6 @@ fn placing_what_the_game_has_changes_nothing_and_a_switch_made_in_the_window_is_
     let again = stage(&adapter, GAME, source.path(), &[place("a.txt")]).expect("staged");
     assert_eq!(again.changed().count(), 0);
 
-    // Azahar's window turns a cheat on and rewrites the file.
     fs::write(cheats(&home), enable_text(&intended, "Fly")).unwrap();
     let restored = stage(&adapter, GAME, source.path(), &[place("a.txt")]).expect("staged");
     assert_eq!(restored.changed().count(), 1);
@@ -239,7 +236,6 @@ fn a_name_the_games_file_does_not_hold_is_refused_naming_the_cheat_and_the_game(
 
     for (game, contents) in [
         (GAME, vec![enable("Teleport")]),
-        // A game with no cheat file at all.
         ("00040000001B5000", vec![enable("Fly")]),
     ] {
         let err = stage(&adapter, game, Path::new("/nonexistent"), &contents)

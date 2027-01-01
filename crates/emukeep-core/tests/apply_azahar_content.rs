@@ -1,6 +1,3 @@
-//! `apply` on Azahar's fixture homes: cheats, mods and textures placed and turned on, and what is
-//! put back when it fails.
-
 mod support;
 
 use emukeep_core::apply::{Change, Status};
@@ -104,7 +101,6 @@ fn textures_left_off_are_placed_with_a_warning_and_a_run_that_turns_them_on_has_
     assert_eq!(outcome.warnings.len(), 1, "{:?}", outcome.warnings);
     assert!(outcome.warnings[0].contains("custom_textures = true"));
 
-    // The same run turning custom textures on globally, or for the game.
     for toml in [
         format!(
             "[\"qt-config.ini\".Utility]\ncustom_textures = true\n[game.{GAME}]\nplace = [\"textures/Pack\"]\n"
@@ -195,7 +191,6 @@ fn a_placement_that_fails_after_files_were_saved_puts_the_saved_files_back() {
         "[\"qt-config.ini\".Renderer]\nframe_limit = 50\n[game.{GAME}]\nplace = [\"mods/Fresh\"]\n"
     ));
     let before = snapshot(fixture.home.path());
-    // The mods folder cannot take a new folder, so the placement fails once the config is saved.
     let folder = fixture.home.path().join(DATA).join("load/mods");
     emukeep_testkit::close_folder(&folder);
 

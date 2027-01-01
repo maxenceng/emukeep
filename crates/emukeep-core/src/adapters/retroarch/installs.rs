@@ -1,13 +1,3 @@
-//! Finding RetroArch's installs and, for each, where its config is.
-//!
-//! RetroArch reads `retroarch.cfg` from `$XDG_CONFIG_HOME/retroarch`, else `~/.config/retroarch`,
-//! and when that is not there from `~/.retroarch.cfg` (`open_default_config_file` in
-//! `configuration.c`); the Flatpak has its own folder under `~/.var/app`. An AppImage with a
-//! `<name>.AppImage.home` folder beside it runs with that folder as its home, so it reads
-//! `<name>.AppImage.home/.config/retroarch` and nothing of the user's: the variables of the
-//! user's session are not applied to it. What is under the config folder (the cores' files) is
-//! [`super::folders`]'s.
-
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -24,37 +14,25 @@ use crate::adapters::{
     appimage, flatpak, metainfo,
 };
 
-/// RetroArch's app id: the Flatpak's, and what its metainfo file is named after.
 pub(super) const FLATPAK_ID: &str = "org.libretro.RetroArch";
 
-/// The binary, which is what a native install and an AppImage hold.
 pub(super) const BINARY: &str = "retroarch";
 
-/// The binary inside an AppImage, which holds the build's text.
 const APPIMAGE_BINARY: &str = "usr/bin/retroarch";
 
-/// Where an install is, which says where its version is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Origin {
     AppImage(PathBuf),
-    /// The `files` dir of the app's active deployment: its `/app`.
     Flatpak(PathBuf),
-    /// The binary as found on `PATH`.
     Native(PathBuf),
 }
 
-/// An install as far as it can be told without reading its version, which for an AppImage means
-/// running its runtime.
 #[derive(Debug, Clone)]
 pub(super) struct Location {
     pub origin: Origin,
-    /// The `retroarch.cfg` RetroArch reads.
     pub cfg: PathBuf,
-    /// RetroArch's own folder, which what `retroarch.cfg` leaves unset is under.
     pub base: PathBuf,
-    /// What `~` is to this install.
     pub home: PathBuf,
-    /// Where the app is deployed, for a Flatpak.
     deployment: Option<Deployment>,
 }
 
@@ -113,8 +91,6 @@ impl Located for Location {
 }
 
 impl Location {
-    /// What the install ships that SDL can be loaded from: a Flatpak's `/app`. An AppImage is not
-    /// unpacked, and a native install's libraries are the system's.
     pub fn shipped(&self) -> Shipped {
         match &self.origin {
             Origin::Flatpak(files) => Shipped::Flatpak {
@@ -125,8 +101,6 @@ impl Location {
         }
     }
 
-    /// A location whose config is `base/retroarch.cfg`, or `~/.retroarch.cfg` when that is not
-    /// there and the older file is.
     fn with_legacy(origin: Origin, base: PathBuf, home: &Path) -> Self {
         let current = base.join(CONFIG);
         let legacy = home.join(".retroarch.cfg");
@@ -144,7 +118,6 @@ impl Location {
         }
     }
 
-    /// The folders `text`, as this install's `retroarch.cfg`, sets.
     pub fn folders(&self, text: &str) -> Folders {
         Folders::read(&self.cfg, text, &self.base, &self.home)
     }
@@ -157,7 +130,6 @@ impl Location {
         }
     }
 
-    /// The install, with its version read: for an AppImage that runs its own runtime.
     pub fn install(&self, runtime: &dyn AppImageRuntime) -> Install {
         Install {
             kind: self.kind(),
@@ -167,7 +139,6 @@ impl Location {
         }
     }
 
-    /// How the install is started: the AppImage itself, `flatpak run`, or the binary on `PATH`.
     pub fn start(&self) -> Option<StartCommand> {
         Some(match &self.origin {
             Origin::AppImage(image) => StartCommand::program(image),
@@ -176,18 +147,14 @@ impl Location {
         })
     }
 
-    /// The settings file every install has, by its logical name.
     pub fn settings(&self) -> (&'static str, PathBuf) {
         (CONFIG, self.cfg.clone())
     }
 
-    /// The files of the install: `retroarch.cfg` is the one file it knows by name, the others
-    /// being named after cores.
     pub fn files(&self) -> BTreeMap<String, PathBuf> {
         BTreeMap::from([(CONFIG.to_owned(), self.cfg.clone())])
     }
 
-    /// Where the libretro core info files the install ships are, if it ships any.
     pub fn shipped_info(&self) -> Option<PathBuf> {
         match &self.origin {
             Origin::Flatpak(files) => Some(files.join("share/libretro/info")),
@@ -206,7 +173,6 @@ impl Location {
     }
 }
 
-/// The version of what `origin` is: the same for an install of the user's and a build to probe.
 fn version_of(origin: &Origin, runtime: &dyn AppImageRuntime) -> Option<Version> {
     match origin {
         Origin::AppImage(image) => {
@@ -223,8 +189,6 @@ fn version_of(origin: &Origin, runtime: &dyn AppImageRuntime) -> Option<Version>
     }
 }
 
-/// The build at `path`: an AppImage, a Flatpak app folder, or an unpacked folder holding the
-/// executable, with its version read as an install's is.
 pub(super) fn read_build(
     path: &Path,
     runtime: &dyn AppImageRuntime,

@@ -1,16 +1,10 @@
-//! The report as a person reads it, and as `--json` writes it.
-//!
-//! The intent dir check comes first, on its own: every feature needs it, so it sits under none.
-
 use std::fmt::Write as _;
 
 use super::{Check, Report, Status, Usage};
 use crate::json::{optional, string};
 
-/// The version of the `--json` layout. Raised when a field changes meaning or goes away.
 pub const SCHEMA_VERSION: u32 = 1;
 
-/// One check as `doctor` prints it, and as a command prints a check that stops it or warns.
 pub fn check_text(check: &Check) -> String {
     const INDENT: &str = "         ";
     let mut out = format!(
@@ -28,7 +22,6 @@ pub fn check_text(check: &Check) -> String {
     out
 }
 
-/// The whole report, per feature, then whether every used feature is ready.
 pub fn text(report: &Report) -> String {
     let mut out = String::new();
     let section = |out: &mut String, heading: &str, checks: &[Check]| {
@@ -78,7 +71,6 @@ pub fn text(report: &Report) -> String {
     out
 }
 
-/// The whole report as one line of JSON.
 pub fn json(report: &Report) -> String {
     let features: Vec<String> = report
         .features()
@@ -107,8 +99,6 @@ pub fn json(report: &Report) -> String {
     )
 }
 
-/// Missing checks and warnings, of the intent and of the features the intent uses. A check
-/// listed under several features counts once.
 fn counts(report: &Report) -> (usize, usize) {
     let used = report.features().iter().flat_map(|(_, usage)| match usage {
         Usage::Used(checks) => checks.as_slice(),

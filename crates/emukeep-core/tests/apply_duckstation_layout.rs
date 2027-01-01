@@ -1,5 +1,3 @@
-//! `apply` of layouts and hotkeys on DuckStation's fixture home, with a DualShock 4 connected.
-
 mod support;
 
 use emukeep_core::apply::Status;
@@ -31,7 +29,6 @@ fn the_default_layout_is_the_dualshock_scripts_and_the_keyboard_binding_goes() {
     let text = fixture.home.read(CONFIG);
     assert!(!text.contains("Keyboard/X"), "{text}");
     assert!(text.contains("Cross = SDL-0/FaceSouth\n"), "{text}");
-    // PS = analog mode, as the script has it.
     assert!(text.contains("Analog = SDL-0/Guide\n"), "{text}");
     assert!(text.contains("LargeMotor = SDL-0/LargeMotor\n"), "{text}");
     let again = run(&fixture, &pads(), Flags::default());
@@ -60,7 +57,6 @@ fn the_hotkeys_are_the_emudeck_combos_and_the_pause_menu_keeps_no_other_pad_bind
             "{line} is not in\n{text}"
         );
     }
-    // The keyboard bindings of a hotkey are not a player's: they stay.
     assert!(text.contains("TogglePause = Keyboard/Space"), "{text}");
 }
 

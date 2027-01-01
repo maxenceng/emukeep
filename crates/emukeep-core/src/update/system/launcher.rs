@@ -1,10 +1,3 @@
-//! Starting a probed build under gamescope's headless backend, and closing it.
-//!
-//! The build is started by a shell that writes its own pid and the `DISPLAY` it was given to a
-//! file and then `exec`s the build, so the pid is the build's own, or the Flatpak client's, and
-//! the display is the nested one windows are closed on. A Flatpak's emulator is not that pid: it
-//! is a descendant of the `child-pid` `flatpak ps` lists, and only host pids are matched.
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::io;
@@ -20,18 +13,13 @@ use crate::procs::tree_pids;
 use crate::update::ports::{Display, Exit, Launch, Launcher, Running};
 use crate::x11::{SystemWindows, Windows as _};
 
-/// How long the shell is given to say which pid it is.
 const START_WAIT: Duration = Duration::from_secs(15);
-/// How long a helper program (`flatpak ps`, a sandbox's `printenv`) is given.
 const HELPER_WAIT: Duration = Duration::from_secs(30);
 const POLL: Duration = Duration::from_millis(50);
-/// What the shell writes, and then runs the build.
 const WRAPPER: &str = "printf '%s\\n%s\\n' \"$$\" \"${DISPLAY-}\" > \"$EMUKEEP_CONTROL\"; unset EMUKEEP_CONTROL; exec \"$@\"";
 
-/// Real processes.
 pub struct SystemLauncher {
     proc_root: PathBuf,
-    /// What it calls what it starts, in the reasons it gives.
     noun: &'static str,
 }
 
@@ -43,7 +31,6 @@ impl SystemLauncher {
         }
     }
 
-    /// The same launcher, calling what it starts `noun`.
     #[must_use]
     pub fn naming(self, noun: &'static str) -> Self {
         Self { noun, ..self }
@@ -137,8 +124,6 @@ impl Launcher for SystemLauncher {
             .iter()
             .position(|arg| arg == app)
             .ok_or("the Flatpak command names no app")?;
-        // The build runs behind `env NAME=value…` in the sandbox: the same `env`, given `printenv`
-        // in place of the app's command, says what the build would see.
         let command = launch.args[at + 1..]
             .iter()
             .position(|arg| !is_assignment(arg))
@@ -153,7 +138,6 @@ impl Launcher for SystemLauncher {
                     run_capped(Command::new(&launch.program).args(&args), HELPER_WAIT)?;
                 match code {
                     Some(0) => Ok(Some(out.trim().to_owned()).filter(|value| !value.is_empty())),
-                    // printenv's own answer for a variable that is not set.
                     Some(1) => Ok(None),
                     _ => Err(format!(
                         "the sandbox could not be asked for {name}: flatpak ended with {}",
@@ -165,7 +149,6 @@ impl Launcher for SystemLauncher {
     }
 }
 
-/// Whether `arg` is a `NAME=value` that `env` takes as a variable rather than as its command.
 fn is_assignment(arg: &str) -> bool {
     arg.split_once('=').is_some_and(|(name, _)| {
         name.chars()
@@ -175,8 +158,6 @@ fn is_assignment(arg: &str) -> bool {
     })
 }
 
-/// `command`'s exit code (`None` for a signal) and output, or the reason it gave none within
-/// `limit`.
 fn run_capped(command: &mut Command, limit: Duration) -> Result<(Option<i32>, String), String> {
     let output = capped::output(command, limit).map_err(|err| {
         let program = command.get_program();
@@ -193,18 +174,15 @@ fn run_capped(command: &mut Command, limit: Duration) -> Result<(Option<i32>, St
 
 struct Build {
     child: Child,
-    /// The shell's pid, which is the build's once the shell has `exec`ed it.
     pid: u32,
     display: String,
     flatpak_app: Option<String>,
     proc_root: PathBuf,
-    /// The `child-pid` of the Flatpak instance, once `flatpak ps` lists it.
     sandbox_child: Option<u32>,
     ended: Option<Exit>,
 }
 
 impl Build {
-    /// The host pids the build is: its own tree, or the Flatpak instance's.
     fn pids(&mut self) -> BTreeSet<u32> {
         if self.flatpak_app.is_some() {
             if self.sandbox_child.is_none() {
@@ -217,7 +195,6 @@ impl Build {
         tree_pids(&self.proc_root, self.pid)
     }
 
-    /// The `child-pid` of the instance of the app that this build started.
     fn find_instance(&self) -> Option<u32> {
         let app = self.flatpak_app.as_deref()?;
         let listing = match run_capped(
@@ -234,9 +211,6 @@ impl Build {
             .map(|(_, child)| child)
     }
 
-    /// The pids SIGTERM goes to: the emulator itself. For a Flatpak that is what runs under the
-    /// sandbox's child pid, never that pid (bwrap, the sandbox's init) nor what `flatpak run`
-    /// became; with no instance found yet, nothing, and the close ladder ends in a kill.
     fn emulator_pids(&mut self) -> BTreeSet<u32> {
         if self.flatpak_app.is_none() {
             return self.pids();
@@ -264,14 +238,12 @@ impl Build {
     }
 }
 
-/// Every process under `root`, by host pid, and not `root` itself.
 pub fn below(proc_root: &std::path::Path, root: u32) -> BTreeSet<u32> {
     let mut pids = tree_pids(proc_root, root);
     pids.remove(&root);
     pids
 }
 
-/// The `(pid, child-pid)` of each listed instance of `app`.
 pub fn parse_ps(listing: &str, app: &str) -> Vec<(u32, u32)> {
     listing
         .lines()
@@ -338,7 +310,6 @@ impl Running for Build {
 
 impl Drop for Build {
     fn drop(&mut self) {
-        // A probe that ends in any way leaves nothing of the build running.
         if self.ended.is_none() && matches!(self.child.try_wait(), Ok(None)) {
             self.signal(Signal::KILL);
             kill_group(self.child.id());

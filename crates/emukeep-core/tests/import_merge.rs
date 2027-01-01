@@ -1,6 +1,3 @@
-//! `merge-discs` on fixture homes: which systems merge, how discs group, what a merged set looks
-//! like on disk, in the game list and in the media.
-
 mod support;
 
 use emukeep_core::import::Kind;
@@ -9,7 +6,6 @@ use support::esde::{Rig, gamelist};
 const NO_INTENT: &str = "";
 const DUCKSTATION: Option<&str> = Some("DuckStation (Standalone)");
 
-/// A psx home with Chrono Cross as two discs, a game list and media, started with DuckStation.
 fn chrono() -> Rig {
     let rig = Rig::new();
     rig.rom("psx", "Chrono Cross (USA) (Disc 1).chd");
@@ -50,7 +46,6 @@ fn two_discs_become_a_folder_with_a_playlist_a_game_and_media() {
     assert!(rig.exists(&format!("{folder}/Chrono Cross (USA) (Disc 2).chd")));
     assert!(!rig.exists("roms/psx/Chrono Cross (USA) (Disc 1).chd"));
     assert_eq!(rig.read("roms/psx/Crash Bandicoot (USA).chd"), untouched);
-    // The game list: disc 1's game is the folder's, disc 2's is gone, every other byte stays.
     assert_eq!(
         rig.read("ES-DE/gamelists/psx/gamelist.xml"),
         gamelist(
@@ -65,7 +60,6 @@ fn two_discs_become_a_folder_with_a_playlist_a_game_and_media() {
             "About Chrono Cross (Disc 1)</desc>"
         )
     );
-    // The media of disc 1 take the folder's name, disc 2's is left.
     assert!(rig.exists("media/psx/covers/Chrono Cross (USA).m3u.png"));
     assert!(rig.exists("media/psx/videos/Chrono Cross (USA).m3u.mp4"));
     assert!(!rig.exists("media/psx/covers/Chrono Cross (USA) (Disc 1).png"));
@@ -488,7 +482,6 @@ fn an_intent_group_naming_a_sheets_track_is_skipped_so_the_track_stays_with_its_
             .any(|o| o.title == "G" && o.notes[0].contains("a track of G (Disc 1).cue")),
         "{report:?}"
     );
-    // The sheets are a set by their own names, so they merge, each with its track.
     for disc in 1..=2 {
         assert!(rig.exists(&format!("roms/psx/G.m3u/G (Disc {disc}).cue")));
         assert!(rig.exists(&format!("roms/psx/G.m3u/G (Disc {disc}).bin")));

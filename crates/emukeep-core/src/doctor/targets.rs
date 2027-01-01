@@ -1,7 +1,3 @@
-//! The checks of each target the intent names: its installs, the files its entries write, the
-//! translations they need, and whether it runs. `apply`, `launch` and `pads` all write the
-//! targets' configs, so each of them lists these.
-
 use std::cell::OnceCell;
 use std::collections::BTreeSet;
 
@@ -12,7 +8,6 @@ use crate::apply;
 use crate::display::Matched;
 use crate::intent::Intent;
 
-/// The checks of every target; `None` when the intent names no target.
 pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check>> {
     if intent.targets().is_empty() {
         return None;
@@ -79,10 +74,6 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check
     Some(checks)
 }
 
-/// Every file the target's entries write, in every install (but a game's own), is where `apply`
-/// will open it, or is one a first run creates; `None` when no entry writes to the target and no
-/// first run is needed. A declared install is found from the intent alone, so this is what tells
-/// it is really there.
 fn files_check(
     name: &str,
     adapter: &dyn Adapter,
@@ -91,8 +82,6 @@ fn files_check(
     display: Option<&Matched>,
     first_run: &FirstRun,
 ) -> Option<Check> {
-    // A game's own file is made when it is written, so it need not be there, and another
-    // profile's entries are not written now.
     let files: BTreeSet<&str> = apply::global_entries(intent, name, display)
         .into_iter()
         .map(|entry| entry.key.file.as_str())
@@ -102,7 +91,6 @@ fn files_check(
     }
     let check = format!("files of {name}");
     let mut gaps = Vec::new();
-    // Whether every gap is a file a first run makes.
     let mut made = !first_run.pending.is_empty();
     for install in installs {
         for file in &files {
@@ -117,7 +105,6 @@ fn files_check(
                     path.display()
                 ),
                 Ok(path) if !path.is_file() => match adapter.open(install, file) {
-                    // A file the target makes when it is written needs not be there.
                     Ok(_) => continue,
                     Err(err @ AdapterError::FileRefused { .. }) => err.to_string(),
                     Err(_) => {
@@ -148,7 +135,6 @@ fn files_check(
                 Status::Warning,
                 format!("{found}; apply will start {name} once to create its config"),
             ),
-            // `apply` knows the pads, and refuses it when one is there.
             Some(why) if first_run.only_with_a_pad => Check::new(
                 check,
                 Status::Warning,
@@ -165,9 +151,6 @@ fn files_check(
     })
 }
 
-/// What the adapter refuses of the target's entries, as `apply` would; `None` when it has nothing
-/// to say. What it only warns of is listed under a ready check: `apply` gives those warnings
-/// itself, and would give them twice if this check were a warning.
 fn entries_check(
     name: &str,
     adapter: &dyn Adapter,
@@ -183,7 +166,6 @@ fn entries_check(
             Err(err) => (vec![err.to_string()], &mut refused),
         };
         for line in said {
-            // Installs that share a config would otherwise say each line twice.
             if !to.contains(&line) {
                 to.push(line);
             }
@@ -225,8 +207,6 @@ fn installs_check(name: &str, adapter: &dyn Adapter, installs: &[Install]) -> Ch
     Check::new(check, Status::Ready, found.join("; "))
 }
 
-/// A config in a second data root, which the emulator reads when its environment differs from the
-/// one emukeep ran in. Each pair is said once, however many installs share it.
 fn other_config_check(name: &str, adapter: &dyn Adapter, installs: &[Install]) -> Option<Check> {
     let mut pairs = Vec::new();
     for install in installs {
@@ -256,7 +236,6 @@ fn other_config_check(name: &str, adapter: &dyn Adapter, installs: &[Install]) -
     )
 }
 
-/// `apply` never writes a running target's files, which it would overwrite on exit.
 fn run_state_check(name: &str, adapter: &dyn Adapter, machine: &Machine<'_>) -> Check {
     let check = format!("{name} not running");
     match adapter.is_running(machine.processes) {

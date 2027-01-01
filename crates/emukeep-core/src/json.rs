@@ -1,14 +1,9 @@
-//! Writing JSON by hand: the reports of `doctor` and `apply` are small and flat enough that a
-//! serialiser would be the larger dependency.
-
 use std::fmt::Write as _;
 
-/// `text` as a JSON string, or `null`.
 pub(crate) fn optional(text: Option<&str>) -> String {
     text.map_or_else(|| "null".to_owned(), string)
 }
 
-/// `text` as a JSON string.
 pub(crate) fn string(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
     out.push('"');

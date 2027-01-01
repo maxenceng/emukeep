@@ -1,5 +1,3 @@
-//! `apply` of layouts on Azahar's fixture home, with a DualShock 4 connected.
-
 mod support;
 
 use emukeep_core::apply::Status;
@@ -40,12 +38,10 @@ fn the_default_layout_writes_the_bindings_the_dualshock_script_writes() {
     let text = fixture.home.read(CONFIG);
     let device = format!("engine:sdl,guid:{GUID},port:0");
     let at = |key: &str| line(&text, &format!("profiles\\1\\{key}"));
-    // Nintendo positions: A is the east button (1), B the south one (0).
     assert_eq!(at("button_a"), format!("\"button:1,{device}\""));
     assert_eq!(at("button_b"), format!("\"button:0,{device}\""));
     assert_eq!(at("button_x"), format!("\"button:3,{device}\""));
     assert_eq!(at("button_y"), format!("\"button:2,{device}\""));
-    // The d-pad is buttons 11 to 14 with this SDL build.
     assert_eq!(at("button_up"), format!("\"button:11,{device}\""));
     assert_eq!(at("button_right"), format!("\"button:14,{device}\""));
     assert_eq!(at("button_start"), format!("\"button:6,{device}\""));

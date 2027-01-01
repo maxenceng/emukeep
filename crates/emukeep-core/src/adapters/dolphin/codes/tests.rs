@@ -18,7 +18,6 @@ fn a_code_from_a_content_file_is_added_to_the_end_of_its_section() {
 fn placing_a_code_already_present_by_name_changes_nothing() {
     let once = place("", CONTENT);
     assert_eq!(place(&once, CONTENT), once);
-    // Present by name, whatever its lines say.
     let other = "[Gecko]\n$60 fps\n0000 1111\n";
     assert_eq!(place(other, "[Gecko]\n$60 fps\n04000000 00000001\n"), other);
 }
@@ -63,7 +62,6 @@ fn a_gecko_codes_name_stops_at_the_author_it_credits() {
         enable(text, &SECTIONS[0], "Infinite Health"),
         "[Gecko]\n$Infinite Health [Ralf]\n0400 0001\n[Gecko_Enabled]\n$Infinite Health\n"
     );
-    // The same code credited to someone else is already there.
     assert_eq!(
         place(text, "[Gecko]\n$Infinite Health [B]\n0400 0002\n"),
         text
@@ -88,7 +86,6 @@ fn enabling_a_code_takes_it_out_of_the_disabled_section_dolphin_reads_last() {
         "[Gecko_Disabled]\n$Other\n[Core]\nCPUCore = 1\n[Gecko_Enabled]\n$Widescreen\n"
     );
     assert_eq!(enable(&on, &SECTIONS[0], "Widescreen"), on);
-    // Only the section of the code's own kind.
     let ar = "[ActionReplay_Disabled]\n$Widescreen\n";
     assert!(enable(ar, &SECTIONS[0], "Widescreen").starts_with(ar));
 }

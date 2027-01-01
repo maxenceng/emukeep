@@ -1,6 +1,3 @@
-//! Updates and DLC: told by a title id ending `800` or anything else but `000`, placed in the first
-//! external content folder of Eden's config, and kept only as the newest version unless asked.
-
 mod support;
 
 use std::path::PathBuf;

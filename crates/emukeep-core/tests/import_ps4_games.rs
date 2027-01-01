@@ -1,7 +1,3 @@
-//! Base games: a folder holding `sce_sys/param.sfo` (`CATEGORY gd`) and `eboot.bin` is moved into
-//! the first enabled install dir and given a serial file and a game list entry that ES-DE starts
-//! by serial; what is in the library already is not imported twice.
-
 mod support;
 
 use std::fs;
@@ -260,7 +256,6 @@ fn a_param_sfo_that_cannot_be_read_fails() {
 #[test]
 fn an_entry_that_cannot_be_written_puts_the_game_back() {
     let home = Ps4Home::new();
-    // A custom system without the command: the list entry cannot be written.
     home.write(
         "ES-DE/custom_systems/es_systems.xml",
         "<systemList><system><name>ps4</name><fullname>PS4</fullname><path>%ROMPATH%/ps4</path><extension>.ps4</extension><command label=\"Mine\">/bin/true %ROM%</command><platform>ps4</platform><theme>ps4</theme></system></systemList>",

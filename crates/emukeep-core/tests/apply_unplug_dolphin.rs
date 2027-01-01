@@ -1,6 +1,3 @@
-//! `apply` on Dolphin's fixture home: every player written is plugged in, and a player whose pad
-//! has gone is unplugged.
-
 mod support;
 
 use emukeep_core::apply::{self, Change, Status};
@@ -25,7 +22,6 @@ fn dolphin(intent: &str) -> Fixture {
     fixture
 }
 
-/// The value of `key` under `[section]` of `file`, when it is there.
 fn value(fixture: &Fixture, file: &str, section: &str, key: &str) -> Option<String> {
     let text = fixture.home.read(file).replace("\r\n", "\n");
     let from = text.find(&format!("[{section}]\n"))?;
@@ -110,7 +106,6 @@ fn a_special_device_in_a_port_and_a_real_wii_remote_stay_whether_their_pad_is_th
 
 #[test]
 fn a_keyboard_and_a_mixed_player_are_left_byte_for_byte() {
-    // The fixture's players 2 to 4 bind the pointer of another device beside the pad.
     for (from, to) in [
         (
             "Device = SDL/1/Steam Deck Controller",

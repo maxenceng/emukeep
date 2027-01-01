@@ -1,5 +1,3 @@
-//! `emukeep apply` run as a binary on a temp home: a clean environment, never the real one.
-
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -8,7 +6,6 @@ const GENERIC: &str = "[paths]\n\"config.yml\" = { path = \"~/.config/demo/confi
                        [process]\nname = \"emukeep-absent\"\n\
                        [\"config.yml\".Video]\nScale = 200\n";
 
-/// A home with a `demo` generic target whose config holds `Scale: 100` and an entry setting 200.
 fn home_with_intent() -> tempfile::TempDir {
     let home = tempfile::tempdir().expect("temp dir");
     write(
@@ -144,7 +141,6 @@ fn force_is_a_flag_of_apply() {
 const PROFILES: &str = "[profile.tv]\nmatch = { device = \"deck-docked\" }\n[profile.tv.demo.\"config.yml\".Video]\nMode = 2\n\
                         [profile.default]\n";
 
-/// A home whose `demo` has no global entry and holds `Mode: 1`, which the profile `tv` sets.
 fn home_with_profiles() -> tempfile::TempDir {
     let home = home_with_intent();
     write(
@@ -161,7 +157,6 @@ fn home_with_profiles() -> tempfile::TempDir {
     home
 }
 
-/// `apply` with a sysfs that holds nothing, so what the machine is never decides the profile.
 fn apply_with(home: &Path, args: &[&str], profile_variable: Option<&str>) -> Output {
     let sysfs = home.join("sysfs");
     fs::create_dir_all(&sysfs).expect("sysfs dir");

@@ -1,7 +1,3 @@
-//! Where Eden's installs are and what each holds: an AppImage in `~/Applications`, the Flatpak
-//! (user and system) and a native install, from fixture homes, an injected environment and a
-//! stand-in for the AppImage's own runtime.
-
 mod support;
 
 use std::fs;
@@ -81,8 +77,6 @@ fn an_appimage_without_a_release_list_is_told_by_the_text_of_its_binary() {
 
 #[test]
 fn a_sharun_appimage_is_told_by_the_text_of_its_shared_binary() {
-    // Eden's official AppImages (0.2.1) are sharun bundles: no `usr/`, no metainfo, `bin/eden`
-    // a launcher and the build itself at `shared/bin/eden`.
     let home = Home::from_fixture("eden-appimage");
     let runtime = StandIn::new()
         .member("bin/eden", b"\0sharun launcher\0")
@@ -131,7 +125,6 @@ fn an_appimage_is_told_by_its_name_in_any_case_and_nothing_else_in_applications_
     fs::create_dir(apps.join("eden-dir.AppImage")).expect("a folder is not an AppImage");
     let (adapter, _) = appimage_adapter(&home, StandIn::new().eden_release("v0.2.1"));
 
-    // Three added and the fixture's own `eden-0.2.1-...AppImage`.
     assert_eq!(adapter.installs().len(), 4);
 }
 

@@ -18,7 +18,6 @@ signal-hook.workspace = true
 ureq.workspace = true
 rustls.workspace = true
 sha2.workspace = true
-# A scratch folder for what an AppImage is asked to extract, removed when dropped.
 tempfile.workspace = true
 
 [dev-dependencies]

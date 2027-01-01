@@ -1,8 +1,3 @@
-//! A NUS dump (`title.tmd` and `.app` files, as the Wii U's servers hold a title): encrypted, so it
-//! cannot live in the MLC. It is moved whole into Cemu's first game path, which Cemu scans for
-//! them, with its title id and version read from the header of `title.tmd`. Cemu reads it only
-//! with its `title.tik`.
-
 use std::fs;
 use std::path::Path;
 
@@ -16,7 +11,6 @@ use crate::import::pass::Found;
 use crate::import::place::free_name;
 
 impl Job<'_> {
-    /// Reads the dump's `title.tmd`: what it is, or why it cannot be moved.
     fn describe_dump(&self, folder: &Path) -> Result<Described, Found> {
         let tmd = fs::read(folder.join("title.tmd"))
             .map_err(|err| fail(folder, format!("its title.tmd cannot be read: {err}")))?;
@@ -41,7 +35,6 @@ impl Job<'_> {
         })
     }
 
-    /// Moves a NUS dump into Cemu's first game path.
     pub(super) fn dump(&self, folder: &Path) -> Vec<Found> {
         let one = match self.describe_dump(folder) {
             Ok(one) => one,
@@ -71,8 +64,6 @@ impl Job<'_> {
     }
 }
 
-/// Where the dump of the title `id` goes under the first game path, what is installed there, and
-/// the newest copy in the MLC and the other game paths.
 fn target(
     cemu: &CemuFacts,
     game_path: &Path,
@@ -96,7 +87,6 @@ fn target(
     })
 }
 
-/// Whether `folder` holds a `.app` file.
 fn has_app_files(folder: &Path) -> bool {
     fs::read_dir(folder).is_ok_and(|entries| {
         entries.flatten().any(|entry| {

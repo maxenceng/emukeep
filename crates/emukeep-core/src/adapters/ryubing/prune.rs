@@ -1,11 +1,3 @@
-//! Ryubing's per-game files for `prune`.
-//!
-//! Ryubing loads `games/<title id>/Config.json` whole in place of the global `Config.json`, and a
-//! key it lacks reads as 0, false or null (`ConfigurationFileFormat.TryLoad`,
-//! `ConfigurationState.Load`). A key of it is therefore never removed on its own: removing one
-//! changes the game's setting to the C# default and not to the global value. The file is judged
-//! whole, and goes only when it holds exactly what the global config holds.
-
 use super::{AdapterError, CONFIG, Install, RyubingAdapter};
 use crate::adapters::codec::{self, Format};
 use crate::adapters::prune::{same_settings, text_if_there};

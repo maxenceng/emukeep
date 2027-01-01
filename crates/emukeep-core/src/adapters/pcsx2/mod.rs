@@ -1,5 +1,3 @@
-//! The PCSX2 adapter: PlayStation 2, as an AppImage, the Flatpak and a native install keep it.
-
 use crate::adapters::version::{ShippedTable, TableError};
 use crate::layout::Motion;
 use std::path::{Path, PathBuf};
@@ -24,10 +22,8 @@ use crate::display::Matched;
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 use crate::layout::LayoutPlan;
 
-/// The systems whose layouts the adapter renders.
 pub(super) const LAYOUT_SYSTEMS: &[&str] = &[layout::SYSTEM];
 
-/// The motion sources the layout writes: none, as the systems it renders have no motion.
 pub(super) const MOTION_SOURCES: &[Motion] = &[];
 
 mod content;
@@ -40,34 +36,27 @@ mod layout;
 mod pnach;
 mod prune;
 
-/// The logical file of a game's own settings.
 const GAME_FILE: &str = "GameSettings.ini";
 
-/// The logical file of the main config.
 const CONFIG: &str = installs::CONFIG;
 
-/// The native keys a semantic entry of PCSX2 writes.
 pub(super) fn owned_keys(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     keys::owned(entry)
 }
 
-/// Why `id` is not a PCSX2 game id, when it is not.
 pub(super) fn check_game_id(id: &str) -> Result<(), String> {
     game::check(id)
 }
 
-/// The adapter of the target called `name` in the intent.
 #[derive(Debug, Clone)]
 pub struct Pcsx2Adapter {
     name: String,
     host: Host,
     runtime: Arc<dyn AppImageRuntime>,
-    /// The patches PCSX2 ships, read once: reading them out of an AppImage runs its runtime.
     resources: Resources,
 }
 
 impl Pcsx2Adapter {
-    /// Where `install` is, with PCSX2's own folders.
     fn location(&self, install: &Install) -> Option<installs::Location> {
         locate::find(
             installs::locations(&self.host),
@@ -76,12 +65,10 @@ impl Pcsx2Adapter {
         )
     }
 
-    /// An adapter that reads an AppImage with the AppImage's own runtime.
     pub fn new(name: &str, host: Host) -> Self {
         Self::with_runtime(name, host, Arc::new(RunsImage))
     }
 
-    /// An adapter that reads an AppImage with `runtime`.
     pub fn with_runtime(name: &str, host: Host, runtime: Arc<dyn AppImageRuntime>) -> Self {
         Self {
             name: name.to_owned(),
@@ -209,9 +196,6 @@ impl Adapter for Pcsx2Adapter {
     }
 
     fn is_running(&self, processes: &dyn ProcessList) -> RunState {
-        // A native install goes by its binary's name, the Flatpak by its app id, and an AppImage,
-        // whose command name is `AppRun`, by the executable inside it, whatever the AppImage is
-        // called.
         [
             run_state(processes, Some(installs::BINARY), None),
             run_state(processes, None, Some(installs::FLATPAK_ID)),
@@ -230,9 +214,6 @@ impl Adapter for Pcsx2Adapter {
     }
 
     fn first_run_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
-        // PCSX2 writes its defaults only when there is no `PCSX2.ini`: with the probe's seeds in
-        // one it saves those and little else, and without `SettingsVersion` its next start waits
-        // in a message box. So it is started with no config at all, and writes at its start.
         Ok(
             ProbeRecipe::new(StartMode::NestedDisplay, CloseMethod::Sigterm, Vec::new())
                 .writing(WriteMoment::AtStart),
@@ -240,12 +221,6 @@ impl Adapter for Pcsx2Adapter {
     }
 
     fn probe_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
-        // Observed on the v2.9.219 AppImage, on a scratch config: the Qt build starts in a nested
-        // display and SIGTERM to its `pcsx2-qt` process ends it with exit 0. A config without
-        // `SettingsVersion` equal to PCSX2's (`VMManager::Internal::CheckSettingsVersion`) is
-        // started from defaults, and the setup wizard waits for an answer while
-        // `SetupWizardIncomplete` is true; `CheckAtStartup` keeps the updater from asking.
-        // Given a config, it writes at its start only when it migrates it.
         let ui = |key| NativeKey::new(CONFIG, Some("UI"), key);
         Ok(ProbeRecipe::new(
             StartMode::NestedDisplay,
@@ -310,7 +285,6 @@ impl Adapter for Pcsx2Adapter {
     }
 
     fn content_destination(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {
-        // A `.pnach` is named after its game, so there is no file name for one without a game.
         Err(Unsupported {
             what: "a .pnach without a game",
         }

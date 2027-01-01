@@ -1,9 +1,3 @@
-//! Promotion: an install's build replaced by the candidate `check-update` probed, with what it
-//! replaced kept so it can be put back. A program build takes the install's own path in one
-//! rename; the rollback store keeps one previous build per emulator, and `installed.toml` says
-//! which build each emulator has. [`update_all`] is the run, in order: the candidate, its probe,
-//! a config backup, the promotion, `apply` and the record.
-
 mod backup;
 mod flat_toml;
 mod followed;

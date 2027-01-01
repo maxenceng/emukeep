@@ -1,6 +1,3 @@
-//! Eden's mods: a folder placed whole under `load/<TITLEID>/`, and enabled by taking its name off
-//! the game's disabled add-ons in `qt-config.ini`.
-
 mod support;
 
 use std::fs;
@@ -31,7 +28,6 @@ fn config(home: &Home) -> PathBuf {
     home.path().join(".config/eden/qt-config.ini")
 }
 
-/// Stages `contents` in order for `game`, as `apply` does: placing before enabling.
 fn stage(
     adapter: &dyn Adapter,
     game: &str,
@@ -236,7 +232,6 @@ fn enabling_a_mod_that_is_not_on_the_list_changes_nothing() {
     let adapter = native(&home);
     let other = "0100000000010000";
 
-    // ModB is on the first game's list and not the second's, and the second has it on disk too.
     let on_disk = load(&home).join(other).join("ModB");
     fs::create_dir_all(&on_disk).unwrap();
     let staged = stage(&adapter, other, Path::new("/unused"), &[enable("ModB")]).expect("staged");
@@ -249,7 +244,6 @@ fn a_mod_placed_in_the_same_run_or_already_there_can_be_enabled_and_one_in_neith
     let home = Home::from_fixture("eden-native");
     let adapter = native(&home);
     let source = files(&[("Fresh/a.txt", "1")]);
-    // `ModB` is on the list and a folder of the game; `Fresh` is on neither the list nor disk.
     let both = stage(
         &adapter,
         GAME,

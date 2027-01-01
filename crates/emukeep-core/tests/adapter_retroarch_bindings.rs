@@ -1,6 +1,3 @@
-//! The pad positions RetroArch's `retroarch.cfg` holds, read with the config RetroArch wrote (the
-//! codec fixture) in the fixture home of its Flatpak.
-
 mod support;
 
 use std::fs;
@@ -23,7 +20,6 @@ fn each_player_up_to_the_users_the_config_allows_has_the_position_of_its_pad() {
 
     let found = adapter.bindings(&install).expect("bindings").found;
 
-    // The real file has 16 players and `input_max_users = "5"`.
     assert_eq!(found.len(), 5, "{found:#?}");
     assert_eq!(found[0].place, "input_player1_joypad_index");
     assert_eq!(found[0].slot, Some(0));

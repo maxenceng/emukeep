@@ -1,5 +1,3 @@
-//! Loading an intent that names PCSX2, with the adapter registry as the catalog.
-
 use std::path::Path;
 
 use emukeep_core::adapters::AdapterRegistry;
@@ -46,7 +44,6 @@ fn files(emukeep: &str, pcsx2: &str) -> Result<Intent, Vec<String>> {
         std::fs::create_dir_all(path.parent().expect("a parent")).expect("create a dir");
         std::fs::write(path, text).expect("write an intent file");
     }
-    // Dolphin renders the gamecube layout the tests set beside this emulator's own.
     std::fs::write(dir.path().join("emulators/dolphin.toml"), "").expect("write dolphin.toml");
     let registry = AdapterRegistry::new(Path::new("/path/to/home"));
     load(dir.path(), &registry)
@@ -102,7 +99,6 @@ fn a_native_entry_on_a_binding_a_layout_owns_is_refused_at_load() {
     let pad = "[\"PCSX2.ini\".Pad2]\nCross = \"SDL-0/FaceSouth\"\n";
     let refused = files(ps2, pad);
     assert!(refused.expect_err("refused")[0].contains("written by layout `ps2`"));
-    // A layout of another system does not own them.
     assert!(files("[layout.gamecube]\na = \"south\"\n", pad).is_ok());
 }
 
@@ -140,7 +136,6 @@ fn the_catalog_reports_the_keys_of_a_profile_and_a_layout_including_their_per_ga
         !pads.contains(&NativeKey::new("PCSX2.ini", Some("Pad9"), "Cross")),
         "PCSX2 has eight pad sections"
     );
-    // A system PCSX2 does not emulate owns nothing.
     let gamecube = files("[layout.gamecube]\na = \"south\"\n", "").expect("loads");
     assert!(
         registry

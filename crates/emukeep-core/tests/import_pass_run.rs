@@ -1,6 +1,3 @@
-//! What every import run does around its items: the lock, the notification, the log, what a manual
-//! run prints and what exit it asks for.
-
 mod support;
 
 use emukeep_core::import::pass::{Lock, text};
@@ -143,7 +140,6 @@ fn an_item_that_fails_still_succeeds_and_the_report_lists_it() {
 fn a_log_that_cannot_be_written_is_a_warning_and_the_run_goes_on() {
     let rig = Rig::new();
     rig.put("switch", "A.ok", "x");
-    // A folder where the log file should be.
     std::fs::create_dir_all(rig.state().join("import.log")).expect("a folder in the way");
 
     let report = rig.go().importing(&["switch"]).run();

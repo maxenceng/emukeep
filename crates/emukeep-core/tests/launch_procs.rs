@@ -1,6 +1,3 @@
-//! The host pids a window's client of the emulator may have: the emulator's process and those
-//! below it, never their pids inside a sandbox. A fixture laid out like `/proc`.
-
 use std::fs;
 use std::path::Path;
 

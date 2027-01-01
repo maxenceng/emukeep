@@ -1,9 +1,3 @@
-//! A Flatpak install's candidate: a Flathub commit of its installed ref. The commit is pulled into
-//! the installation's repo without deploying it, so the active commit and the deployed build stay
-//! as they are, and checked out whole into the cache, which gives it the `files/` and `metadata`
-//! shape of a Flatpak app folder. The checkout is deleted when the probe is done, whatever its
-//! result.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -13,24 +7,18 @@ use crate::intent::Intent;
 use crate::update::flatpak::{Flatpak, Lookup, REMOTE};
 use crate::update::report::{Builds, Report};
 
-/// What fetching a Flathub commit needs of the machine.
 pub struct Flathub<'a> {
-    /// `~/.cache/emukeep/candidates`: a checkout is at `<emulator>/<commit>` under it.
     pub cache: &'a Path,
     pub flatpak: &'a dyn Flatpak,
-    /// Whether the user asked emukeep to stop: the fetch ends at the next step, and the checkout
-    /// is deleted.
     pub interrupted: &'a dyn Fn() -> bool,
 }
 
-/// A candidate on disk, and the folder that goes with it when the probe is done.
 pub struct Obtained {
     pub candidate: Candidate,
     checkout: Option<Checkout>,
 }
 
 impl Obtained {
-    /// A candidate that stays in the cache: a release's download.
     pub fn kept(candidate: Candidate) -> Self {
         Self {
             candidate,
@@ -38,12 +26,10 @@ impl Obtained {
         }
     }
 
-    /// Deletes the checkout, if there is one; why it could not be, when it could not.
     pub fn discard(mut self) -> Result<(), String> {
         self.checkout.take().map_or(Ok(()), Checkout::delete)
     }
 
-    /// Deletes the checkout, if there is one, and says in `report` when it could not be.
     #[must_use]
     pub fn finish(mut self, report: Report) -> Report {
         match self.checkout.take().map(Checkout::delete) {
@@ -53,8 +39,6 @@ impl Obtained {
     }
 }
 
-/// A checkout that is deleted when it goes out of scope, so a probe that ends early still removes
-/// it.
 struct Checkout(PathBuf);
 
 impl Checkout {
@@ -73,7 +57,6 @@ impl Checkout {
                 ));
             }
         }
-        // The emulator's folder goes with its last checkout; a release's download keeps it.
         if let Some(parent) = self.0.parent() {
             let _ = fs::remove_dir(parent);
         }
@@ -88,8 +71,6 @@ impl Drop for Checkout {
 }
 
 impl Candidate {
-    /// The candidate of the install `launch` starts: a Flathub commit when it is a Flatpak, else
-    /// the release of the emulator's channel.
     pub fn following(
         intent: &Intent,
         adapter: &dyn Adapter,
@@ -123,7 +104,6 @@ fn from_flathub(
     let (Some(deployment), Some(app_id)) = (install.deployment(), app_id(install)) else {
         return Err(refused(format!("{emulator} is no Flatpak install")));
     };
-    // Before anything is fetched: an install that cannot be probed is no reason to download.
     if let Err(unsupported) = adapter.probe_recipe(install) {
         return Err(refused(format!(
             "{emulator} cannot be probed: {unsupported}"
@@ -182,7 +162,6 @@ fn from_flathub(
         }
     };
     let commit = remote.commit;
-    // The commit names a folder of the cache, which is emptied before the checkout.
     if !is_commit(&commit) {
         return Err(unavailable(format!(
             "Flathub named \"{commit}\" as the commit of {app_ref}, which is no commit id"
@@ -208,7 +187,6 @@ fn from_flathub(
         return Err(stopped());
     }
     let dir = flathub.cache.join(emulator).join(&commit);
-    // A checkout left by a run that was killed is not handed to the probe.
     let checkout = Checkout(dir.clone());
     checkout.remove().map_err(unavailable)?;
     if let Some(parent) = dir.parent() {
@@ -239,7 +217,6 @@ fn app_id(install: &Install) -> Option<String> {
     }
 }
 
-/// A Flathub commit id: 64 lowercase hexadecimal digits, the only case OSTree reads.
 fn is_commit(text: &str) -> bool {
     text.len() == 64
         && text
@@ -247,7 +224,6 @@ fn is_commit(text: &str) -> bool {
             .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// What the report of a refusal says of the two commits.
 fn builds(
     adapter: &dyn Adapter,
     install: &Install,

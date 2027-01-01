@@ -1,12 +1,3 @@
-//! The layouts of the intent for the pads connected now: what `controllers` plans from the
-//! pads, the intent's layouts and its hotkeys, handed to `apply` as a value.
-//!
-//! `apply` names no `controllers` type and `controllers` names no intent one, so this crate, which
-//! holds them both, joins them. It also holds what only the whole machine knows: EmuDeck's
-//! AutoMap, which rewrites an emulator's bindings at each launch and so refuses the layouts of
-//! that emulator, whether the matched display profile is docked, and
-//! the variable `EMUKEEP_PLAYER1`, which the controllers context turns into the forced order.
-
 use emukeep_core::adapters::{Adapter, AutoMapEmulator, Host, Install};
 use emukeep_core::apply::Layouts;
 use emukeep_core::controllers::{
@@ -19,21 +10,15 @@ use emukeep_core::layout::LayoutPlan;
 use crate::pads::AutoMapView;
 use crate::sdl;
 
-/// The variable that forces the family of player 1.
 pub const PLAYER1: &str = "EMUKEEP_PLAYER1";
 
-/// Everything `apply` needs from this machine to plan layouts.
 pub struct Composed<'a> {
     pub host: &'a Host,
     pub resolver: &'a Resolver<'a>,
     pub automap: &'a AutoMapView,
-    /// Whether the Switch emulators are docked, which decides the controller type: the matched
-    /// display profile's flag, else on unless the device is the Deck in handheld mode.
     pub docked: bool,
 }
 
-/// Whether an entry of the intent turns AutoMap off for `target` in the same run, by setting the
-/// toggle EmuDeck's adapter names to false.
 fn turned_off_by_intent(intent: &Intent, target: &str) -> bool {
     let Some(toggle) = AutoMapEmulator::named(target).map(AutoMapEmulator::json_toggle) else {
         return false;
@@ -49,7 +34,6 @@ fn turned_off_by_intent(intent: &Intent, target: &str) -> bool {
 }
 
 impl Composed<'_> {
-    /// The reason the layouts of `target` are refused, when AutoMap rewrites its bindings.
     fn automap_refusal(&self, intent: &Intent, target: &str) -> Option<String> {
         let AutoMapView::Known(states) = self.automap else {
             return None;
@@ -64,8 +48,6 @@ impl Composed<'_> {
         ))
     }
 
-    /// The warning that AutoMap may undo the layout of `target`, when EmuDeck's settings could not
-    /// be read to say whether it is on.
     fn automap_unknown(&self, intent: &Intent, target: &str) -> Option<String> {
         let AutoMapView::Unreadable(why) = self.automap else {
             return None;
@@ -79,7 +61,6 @@ impl Composed<'_> {
         )
     }
 
-    /// The roster of `install`, read with the SDL3 its adapter says it reads input through.
     fn roster(&self, adapter: &dyn Adapter, install: &Install) -> Result<Option<Roster>, String> {
         let Some(source) = adapter.sdl_source(install).map_err(|err| err.to_string())? else {
             return Ok(None);

@@ -1,6 +1,3 @@
-//! The `[import.watch]` table of `emukeep.toml`: the folder each system's downloads are read from.
-//! Fixture dirs and a fake catalog only.
-
 use emukeep_core::intent::{
     AdapterKind, IMPORT_SYSTEMS, Intent, NativeKey, Problem, SemanticEntry, TargetCatalog, load,
 };

@@ -1,6 +1,3 @@
-//! `apply` writing the matched display profile: its native entries, its render target and aspect
-//! through the adapter, and nothing of a profile that did not match, on Dolphin's fixture home.
-
 mod support;
 
 use emukeep_core::apply::{Change, Status};
@@ -59,7 +56,6 @@ fn the_matched_profile_writes_its_native_entries_its_target_and_its_aspect() {
     );
 
     assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
-    // 2160 / 480 is 4.5, so 5x; the display's aspect is `stretch`, the enum's 3.
     assert_eq!(
         fixture.home.read(CONFIG),
         before
@@ -87,7 +83,6 @@ fn a_key_only_a_profile_that_did_not_match_sets_is_left_as_the_file_holds_it() {
 
     applied(&fixture, &Wanted::nothing().profile("tv").height(2160));
 
-    // The `deck` profile sets SSAA, which the file holds as False.
     assert!(fixture.home.read(CONFIG).contains("SSAA = False"));
 }
 
@@ -139,7 +134,6 @@ fn a_target_of_display_with_no_output_writes_no_resolution_and_warns() {
 
     let report = applied(&fixture, &wanted);
 
-    // Only the profile's MSAA entry is written.
     assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
     assert!(fixture.home.read(CONFIG).contains("InternalResolution = 3"));
     assert!(
@@ -200,7 +194,6 @@ fn ryubing_game_files_get_the_profile_values_as_they_get_global_ones() {
     assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
     for file in ["Config.json", &format!("games/{GAME_ID}/Config.json")] {
         let text = fixture.home.read(&format!("{RYUBING}/{file}"));
-        // 720 handheld lines reach 1440 at 2x.
         assert!(text.contains("\"res_scale\": 2,"), "{file}: {text}");
         assert!(text.contains("\"docked_mode\": false"), "{file}: {text}");
         assert!(
@@ -212,8 +205,6 @@ fn ryubing_game_files_get_the_profile_values_as_they_get_global_ones() {
 
 #[test]
 fn a_key_the_matched_profile_sets_is_not_lacking_in_a_new_games_file() {
-    // A game with no file yet gets a copy of the global file as the run leaves it, which the
-    // profile's entry puts the key in.
     const NEW_GAME: &str = "01007300020fb000";
     let fixture = machine(
         "ryubing-native",

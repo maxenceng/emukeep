@@ -1,7 +1,3 @@
-//! Ryubing's controller layout: the `input_config` item of each player in `Config.json`, with
-//! the button names SDL's labels give, and the same list in the file of a game whose layout is its
-//! own.
-
 use super::{CONFIG, RyubingAdapter, unplug};
 use crate::adapters::adapter::{Adapter, AdapterError, GameFiles, GlobalFiles, Install, OpenFile};
 use crate::adapters::bindings::ControllerIdForm;
@@ -10,13 +6,10 @@ use crate::adapters::player_slot::{self, PlayerSlot, Source, Stick};
 use crate::intent::{NativeKey, Value};
 use crate::layout::{Element, FaceLabels, LayoutPlan, Motion, ResolvedLayout};
 
-/// The system Ryubing renders a layout of.
 pub(super) const SYSTEM: &str = "switch";
 
-/// The most players an emulator is given.
 const PLAYERS: usize = 4;
 
-/// Ryubing's name of the button `element` is on a pad whose face buttons are labelled `labels`.
 fn button(element: Element, labels: FaceLabels) -> &'static str {
     use crate::layout::Face;
     if let Some(face) = labels.of(element) {
@@ -57,7 +50,6 @@ fn button(element: Element, labels: FaceLabels) -> &'static str {
     }
 }
 
-/// The values of one player's pad: section inside the item, key and value.
 fn values(layout: &ResolvedLayout, labels: FaceLabels) -> Vec<(&'static str, &'static str, Value)> {
     let word = |name: &'static str| Value::String(name.to_owned());
     let mut found = Vec::new();
@@ -105,7 +97,6 @@ fn values(layout: &ResolvedLayout, labels: FaceLabels) -> Vec<(&'static str, &'s
     found
 }
 
-/// What a new item starts with, which an item the file has is not given again.
 const NEW: &[(&str, &str, NewValue)] = &[
     ("", "version", NewValue::Int(1)),
     ("", "deadzone_left", NewValue::Float(0.1)),
@@ -158,8 +149,6 @@ impl NewValue {
     }
 }
 
-/// The values of an item's `motion` that `motion` writes: none to leave them as they are. A DSU
-/// server is the one EmuDeck's `GyroDSU` serves the Deck's gyro on, slot 0 at 127.0.0.1:26760.
 fn motion_values(motion: Option<Motion>) -> Vec<(&'static str, Value)> {
     let backend = |name: &str| ("motion_backend", Value::String(name.to_owned()));
     match motion {
@@ -181,7 +170,6 @@ fn motion_values(motion: Option<Motion>) -> Vec<(&'static str, Value)> {
     }
 }
 
-/// Whether item `index` of `input_config` is a pad's: its `backend` is one of the gamepad ones.
 pub(super) fn is_gamepad(file: &OpenFile, index: usize) -> Result<bool, AdapterError> {
     let key = NativeKey::new(CONFIG, Some(&format!("input_config/{index}")), "backend");
     Ok(matches!(
@@ -190,8 +178,6 @@ pub(super) fn is_gamepad(file: &OpenFile, index: usize) -> Result<bool, AdapterE
     ))
 }
 
-/// The index of the item of `player` in `input_config`, when the list has one; `Ok(None)` when it
-/// has not.
 pub(super) fn item_of(file: &OpenFile, names: &[&str]) -> Result<Option<usize>, AdapterError> {
     for index in 0..32 {
         let key = NativeKey::new(
@@ -210,7 +196,6 @@ pub(super) fn item_of(file: &OpenFile, names: &[&str]) -> Result<Option<usize>, 
     Ok(None)
 }
 
-/// The number of items of `input_config`.
 fn items(file: &OpenFile) -> usize {
     (0..32)
         .take_while(|index| {
@@ -225,7 +210,6 @@ fn items(file: &OpenFile) -> usize {
 }
 
 impl RyubingAdapter {
-    /// One player's item of `input_config` in `file`.
     fn player(
         &self,
         install: &Install,
@@ -249,9 +233,6 @@ impl RyubingAdapter {
             vec![index_name.as_str()]
         };
         let index = match item_of(file, &names)? {
-            // A pad's item keeps the settings it has; a keyboard's has none of a pad's, which
-            // Ryubing needs (a stick with no range is dead, an item with no motion is refused),
-            // so it is given what a new one starts with.
             Some(index) if is_gamepad(file, index)? => index,
             Some(index) => {
                 for (section, key, new) in NEW {
@@ -389,7 +370,6 @@ impl RyubingAdapter {
     }
 }
 
-/// Sets `key` of `section` of item `index` of `input_config`.
 fn set(
     file: &mut OpenFile,
     index: usize,

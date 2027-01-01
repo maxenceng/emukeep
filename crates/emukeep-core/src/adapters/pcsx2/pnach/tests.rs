@@ -26,12 +26,8 @@ fn a_name_is_listed_once_and_line_endings_and_surrounding_space_are_ignored() {
 
 #[test]
 fn a_comment_starts_at_two_slashes_anywhere_in_the_line() {
-    // A line that is a comment is not a name.
     assert_eq!(names("// [hidden]\n[shown]\n"), ["shown"]);
-    // The text before a trailing comment is not trimmed again: PCSX2 sees `[x] ` and reads no
-    // name from it, where `[x]// note` is the name x.
     assert_eq!(names("[x] // note\n[y]// note\n"), ["y"]);
-    // Two slashes inside a name end the line there, so the name is not closed.
     assert_eq!(names("[a//b]\n"), Vec::<String>::new());
 }
 

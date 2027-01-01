@@ -1,5 +1,3 @@
-//! Telling which game a launch starts, and what its entries add to the emulator's own.
-
 use std::collections::BTreeMap;
 use std::path::Path;
 

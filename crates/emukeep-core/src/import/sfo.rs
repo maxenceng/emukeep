@@ -1,18 +1,12 @@
-//! A `PARAM.SFO` (PSF): the keys and values a PlayStation keeps of a game, little endian. `TITLE_ID`,
-//! `TITLE`, `CATEGORY` (PS3: `HG`, `DG`, `GD`; PS4: `gd` a game, `gp` an update, `ac` DLC), `APP_VER`
-//! and `CONTENT_ID` are what `import` reads.
-
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// The text values of a `PARAM.SFO`, by key. Numbers are not kept: nothing reads them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::import) struct Sfo {
     texts: BTreeMap<String, String>,
 }
 
 impl Sfo {
-    /// Reads `bytes`; why not when they are no `PARAM.SFO`.
     pub(in crate::import) fn parse(bytes: &[u8]) -> Result<Self, String> {
         if bytes.get(..4) != Some(b"\0PSF") {
             return Err("not a PARAM.SFO".to_owned());
@@ -38,7 +32,6 @@ impl Sfo {
             let key = bytes.get(key_at..).ok_or_else(cut)?;
             let key = key.split(|&b| b == 0).next().unwrap_or_default();
             let value = bytes.get(value_at..value_at + length).ok_or_else(cut)?;
-            // 0x0004 is text without its NUL, 0x0204 text with it, 0x0404 a number.
             if format != 0x0404 {
                 let text = value.split(|&b| b == 0).next().unwrap_or_default();
                 texts.insert(
@@ -50,14 +43,12 @@ impl Sfo {
         Ok(Self { texts })
     }
 
-    /// Reads the file at `path`.
     pub(in crate::import) fn read(path: &Path) -> Result<Self, String> {
         let bytes = std::fs::read(path)
             .map_err(|err| format!("{} cannot be read: {err}", path.display()))?;
         Self::parse(&bytes).map_err(|why| format!("{}: {why}", path.display()))
     }
 
-    /// The text of `key`, when it has one that is not empty.
     pub(in crate::import) fn text(&self, key: &str) -> Option<&str> {
         self.texts
             .get(key)

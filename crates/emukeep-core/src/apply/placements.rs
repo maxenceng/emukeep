@@ -1,5 +1,3 @@
-//! Global content: files placed where a target reads them from, which no game owns.
-
 use std::fs;
 use std::path::PathBuf;
 
@@ -7,18 +5,12 @@ use super::stage::describe;
 use crate::adapters::{Adapter, AdapterError};
 use crate::intent::{Content, Intent, Scope};
 
-/// One content file to copy, which the destination does not hold yet.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Placement {
-    /// The path under the intent's `files/`.
     pub relative: PathBuf,
     pub destination: PathBuf,
 }
 
-/// The files of global content `name` has that are not at their destination as they are in
-/// `files/`: each destination once. A destination that holds the file already is left out, so a
-/// copy that would change nothing is not made. The reason, when the adapter refuses one: it takes
-/// no content without a game, or the file is not inside `files/`.
 pub(super) fn plan(
     adapter: &dyn Adapter,
     intent: &Intent,
@@ -31,7 +23,6 @@ pub(super) fn plan(
         .iter()
         .filter(|c| c.target == name && c.scope == Scope::Global)
     {
-        // A name to turn on and a folder are staged in memory with the files, not copied here.
         if super::global::is_staged(adapter, &item.content, &files) {
             continue;
         }
@@ -54,9 +45,6 @@ pub(super) fn plan(
     Ok(planned)
 }
 
-/// Whether `destination` holds the bytes of `source`. A symlink does not hold them, whatever it
-/// points at: a placement replaces the link with the file, so the file is never written through
-/// the link.
 fn holds(source: &std::path::Path, destination: &std::path::Path) -> Result<bool, String> {
     let wanted = fs::read(source).map_err(|err| {
         describe(AdapterError::Io {

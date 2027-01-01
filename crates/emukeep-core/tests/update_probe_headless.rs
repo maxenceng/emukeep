@@ -1,7 +1,3 @@
-//! A full probe of the emulators that run with no display (RetroArch on its null drivers, Ryubing
-//! with `--no-gui`), on their fixture homes with a fake build, and RetroArch's own habit of saving
-//! every key it knows beside the ones it was given.
-
 mod support;
 
 use std::cell::RefCell;
@@ -83,7 +79,6 @@ fn the_keys_and_file_retroarch_appends_on_saving_never_show_as_changes() {
     let machine = Machine::new(|vars| {
         let config = scratch_file(vars, RETROARCH_CFG);
         let mut text = fs::read_to_string(&config).expect("staged");
-        // RetroArch saves every key it knows, appending those the file did not have.
         for key in [
             "zz_appended_key",
             "menu_show_load_content",
@@ -92,7 +87,6 @@ fn the_keys_and_file_retroarch_appends_on_saving_never_show_as_changes() {
             text.push_str(&format!("{key} = \"nul\"\n"));
         }
         fs::write(&config, text).expect("write");
-        // And a file of its own beside it.
         fs::write(
             config.with_file_name("retroarch-core-options.cfg"),
             "x = \"y\"\n",
@@ -120,8 +114,6 @@ fn the_keys_and_file_retroarch_appends_on_saving_never_show_as_changes() {
 
 #[test]
 fn an_entry_on_a_key_the_probe_seeds_is_not_judged_and_the_report_says_so() {
-    // `config_save_on_exit` is what makes RetroArch save at all, so the probe sets it true; an
-    // intent that sets it false would otherwise read as reset.
     let rig = rig(
         "retroarch-native",
         "retroarch",

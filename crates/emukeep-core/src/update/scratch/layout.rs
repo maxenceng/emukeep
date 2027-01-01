@@ -1,29 +1,15 @@
-//! Where a probe's scratch copy of each file goes, and how a path inside a copied config is
-//! pointed at the copy.
-//!
-//! The scratch holds a mirror of the user's paths: what is under the user's home is under the
-//! scratch's `home`, what is anywhere else is under its `other`, by its whole path. The build is
-//! given the mirror of its home and of each folder it keeps things in, so every path it works out
-//! for itself is a path of the mirror, and no path of the user's is.
-
 use std::path::{Path, PathBuf};
 
-/// A scratch dir and the user's paths it mirrors.
 #[derive(Debug, Clone)]
 pub struct Layout {
     root: PathBuf,
     home: PathBuf,
-    /// The folders of the user's whose paths, inside a copied config, name something the copy
-    /// must use instead: the config, data, cache and state homes, and a Flatpak app's own folder.
     roots: Vec<PathBuf>,
 }
 
 impl Layout {
-    /// A scratch at `root` for the user whose home is `home`, whose configs may name paths under
-    /// any of `roots`.
     pub fn new(root: &Path, home: &Path, roots: &[PathBuf]) -> Self {
         let mut roots = roots.to_vec();
-        // The longest first, so a folder inside another is rewritten as itself.
         roots.sort_by_key(|path| std::cmp::Reverse(path.as_os_str().len()));
         roots.dedup();
         Self {
@@ -33,17 +19,14 @@ impl Layout {
         }
     }
 
-    /// The scratch dir.
     pub fn root(&self) -> &Path {
         &self.root
     }
 
-    /// The home the build is given.
     pub fn home(&self) -> PathBuf {
         self.root.join("home")
     }
 
-    /// Where the copy of the user's `real` path is.
     pub fn of(&self, real: &Path) -> PathBuf {
         match real.strip_prefix(&self.home) {
             Ok(inside) => self.root.join("home").join(inside),
@@ -54,12 +37,9 @@ impl Layout {
         }
     }
 
-    /// `text` with each path under one of the user's folders pointed at its copy. A path is told
-    /// from a longer name by what is around it: `/x/.config` is not `/x/.config2`.
     pub fn rewrite(&self, text: &str) -> String {
         let mut out = String::with_capacity(text.len());
         let mut at = 0;
-        // `at` is always on a character boundary: only whole characters are copied.
         'scan: while let Some(c) = text[at..].chars().next() {
             let rest = &text[at..];
             let before_ok = text[..at]
@@ -90,7 +70,6 @@ impl Layout {
     }
 }
 
-/// A character a longer name or path component is made of.
 fn is_name_char(c: char) -> bool {
     c.is_alphanumeric() || matches!(c, '_' | '-' | '.')
 }

@@ -1,6 +1,3 @@
-//! `emukeep import` run as a binary on a temp home, with a fake `systemctl`: the pass over the
-//! watch folders, the paths it refuses, the lock, and the units `--install-watch` writes.
-
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
@@ -11,7 +8,6 @@ fn write(home: &Path, relative: &str, text: &str) {
     fs::write(path, text).expect("write a file");
 }
 
-/// A home with an empty intent and a `systemctl` that answers for `enabled` units.
 fn home(enabled: &[&str]) -> tempfile::TempDir {
     let home = tempfile::tempdir().expect("temp dir");
     let h = home.path();
@@ -50,7 +46,6 @@ fn out(output: &Output) -> String {
     )
 }
 
-/// ES-DE with a ROM folder for every system that has an importer, as ES-DE and EmuDeck make them.
 fn es_de(h: &Path) {
     write(
         h,
@@ -65,7 +60,6 @@ fn es_de(h: &Path) {
     }
 }
 
-/// Settled: last changed long ago.
 fn settled(path: &Path) {
     fs::File::open(path)
         .expect("open")

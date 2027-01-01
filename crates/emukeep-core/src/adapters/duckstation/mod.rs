@@ -1,5 +1,3 @@
-//! The DuckStation adapter: PlayStation, as an AppImage, the Flatpak and a native install keep it.
-
 use crate::adapters::version::{ShippedTable, TableError};
 use crate::layout::Motion;
 use std::path::{Path, PathBuf};
@@ -24,10 +22,8 @@ use crate::display::Matched;
 use crate::intent::{Content, NativeKey, SemanticEntry, Value};
 use crate::layout::LayoutPlan;
 
-/// The systems whose layouts the adapter renders.
 pub(super) const LAYOUT_SYSTEMS: &[&str] = &[layout::SYSTEM];
 
-/// The motion sources the layout writes: none, as the systems it renders have no motion.
 pub(super) const MOTION_SOURCES: &[Motion] = &[];
 
 mod binary;
@@ -43,39 +39,31 @@ mod keys;
 mod layout;
 mod prune;
 
-/// The logical file of a game's own settings.
 const GAME_FILE: &str = "GameSettings.ini";
 
-/// The logical file of the main config.
 const CONFIG: &str = "settings.ini";
 
-/// The native keys a semantic entry of DuckStation writes.
 pub(super) fn owned_keys(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     keys::owned(entry)
 }
 
-/// Why `id` is not a DuckStation game id, when it is not.
 pub(super) fn check_game_id(id: &str) -> Result<(), String> {
     game::check(id)
 }
 
-/// The adapter of the target called `name` in the intent.
 #[derive(Debug, Clone)]
 pub struct DuckstationAdapter {
     name: String,
     host: Host,
     runtime: Arc<dyn AppImageRuntime>,
-    /// What the installs ship, read once: reading it out of an AppImage runs its runtime.
     resources: Resources,
 }
 
 impl DuckstationAdapter {
-    /// An adapter that reads an AppImage with the AppImage's own runtime.
     pub fn new(name: &str, host: Host) -> Self {
         Self::with_runtime(name, host, Arc::new(RunsImage))
     }
 
-    /// An adapter that reads an AppImage with `runtime`.
     pub fn with_runtime(name: &str, host: Host, runtime: Arc<dyn AppImageRuntime>) -> Self {
         Self {
             name: name.to_owned(),
@@ -85,7 +73,6 @@ impl DuckstationAdapter {
         }
     }
 
-    /// Where `install` is, with DuckStation's own folders.
     fn location(&self, install: &Install) -> Option<installs::Location> {
         locate::find(
             installs::locations(&self.host),
@@ -94,8 +81,6 @@ impl DuckstationAdapter {
         )
     }
 
-    /// The folder of the games' settings files of `install`, for `game`'s `file`, once both are
-    /// ones DuckStation has: its `GameSettings.ini` and a serial.
     fn game_folder(
         &self,
         install: &Install,
@@ -118,8 +103,6 @@ impl DuckstationAdapter {
         Ok((location, folder))
     }
 
-    /// The settings file DuckStation reads for `game`, which is its serial, judged by `text`:
-    /// the files on disk, or as a run leaves them.
     fn settings_file(
         &self,
         install: &Install,
@@ -130,7 +113,6 @@ impl DuckstationAdapter {
         discs::settings_file(&self.name, game, &folder, &self.discsets(&location), text)
     }
 
-    /// Reads what `location` says of the disc sets.
     fn discsets<'a>(
         &'a self,
         location: &'a installs::Location,
@@ -211,8 +193,6 @@ impl Adapter for DuckstationAdapter {
         game: &str,
         file: &str,
     ) -> Result<OpenFile, AdapterError> {
-        // A later disc's own file opens like any other: whether DuckStation reads it depends on
-        // what the run leaves in the first disc's file, which `check_run` judges.
         let (location, folder) = self.game_folder(install, game, file)?;
         discs::first_disc(&self.name, game, &self.discsets(&location))?;
         let path = folder.join(format!("{game}.ini"));
@@ -275,9 +255,6 @@ impl Adapter for DuckstationAdapter {
         content::stage(&game, files, source, content)
     }
 
-    /// Refuses a run that writes the settings of a later disc of a set DuckStation reads from
-    /// its first disc's file, as the run leaves that file. A game whose settings file the run
-    /// does not change, one with only a `.cht` placed, is fine.
     fn check_run(&self, install: &Install, run: &Run<'_>) -> Result<Vec<String>, AdapterError> {
         for (game, files) in run.games {
             if files.settings_file()?.changed() {
@@ -288,9 +265,6 @@ impl Adapter for DuckstationAdapter {
     }
 
     fn is_running(&self, processes: &dyn ProcessList) -> RunState {
-        // A native install goes by its binary's name, the Flatpak by its app id, and an AppImage,
-        // whose command name is `AppRun`, by the executable inside it, whatever the AppImage is
-        // called.
         [
             run_state(processes, Some(installs::BINARY), None),
             run_state(processes, None, Some(installs::APP_ID)),
@@ -309,8 +283,6 @@ impl Adapter for DuckstationAdapter {
     }
 
     fn first_run_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
-        // DuckStation fills in its defaults, pad bindings among them, only when there is no
-        // `settings.ini`, so the probe's seeds are not written.
         Ok(ProbeRecipe::new(
             StartMode::NestedDisplay,
             CloseMethod::Sigterm,
@@ -319,11 +291,6 @@ impl Adapter for DuckstationAdapter {
     }
 
     fn probe_recipe(&self, _: &Install) -> Result<ProbeRecipe, Unsupported> {
-        // Observed on the 0.1-13119 AppImage, on a scratch config and home under a headless
-        // gamescope: SIGTERM to `duckstation-qt` ended it in about 0.1 s, and the main window's
-        // geometry was saved on exit only with `NoDesktopFile` set, which keeps it from asking
-        // whether to create a launcher shortcut. The wizard waits for an answer while
-        // `SetupWizardIncomplete` is true, and `CheckAtStartup` keeps the updater from asking.
         let seed = |section, key, value| (NativeKey::new(CONFIG, Some(section), key), value);
         Ok(ProbeRecipe::new(
             StartMode::NestedDisplay,

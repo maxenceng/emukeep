@@ -1,10 +1,7 @@
-//! The `[first_run]` table of a generic target: fixture dirs and a fake catalog only.
-
 use emukeep_core::intent::{
     AdapterKind, FirstRunStart, Intent, NativeKey, Problem, SemanticEntry, TargetCatalog, load,
 };
 
-/// Knows dolphin, which has a named adapter, and rpcs3, a named adapter that declares paths.
 struct FakeCatalog;
 
 impl TargetCatalog for FakeCatalog {

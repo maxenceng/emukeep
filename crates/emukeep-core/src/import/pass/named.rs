@@ -1,6 +1,3 @@
-//! The paths `import <path>…` names: which system each is for, and the refusals that come before
-//! anything is touched.
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -11,7 +8,6 @@ use super::names::{archive_base, is_later_volume, later_volumes_of};
 use super::settle::look;
 use crate::intent::{IMPORT_SYSTEMS, Intent, import_systems_text};
 
-/// Each path with its system, or why the run is refused. Nothing is changed.
 pub(super) fn resolve(
     intent: &Intent,
     machine: &Machine<'_>,
@@ -82,9 +78,7 @@ pub(super) fn resolve(
 }
 
 impl Run<'_> {
-    /// Imports each named item now, without waiting for it to settle.
     pub(super) fn named(&mut self, items: &[(String, PathBuf)]) {
-        // A companion named beside its item (`a.iso a.dkey`) goes with that item, never alone.
         let taken: BTreeSet<PathBuf> = items
             .iter()
             .filter_map(|(system, path)| {
@@ -93,7 +87,6 @@ impl Run<'_> {
             })
             .flatten()
             .collect();
-        // In the order the importer asks for, the order named within each rank.
         let mut items: Vec<&(String, PathBuf)> = items.iter().collect();
         items.sort_by_key(|(system, path)| {
             self.machine

@@ -1,6 +1,3 @@
-//! Which SDL an install reads input through: the copy of libSDL3 it ships, whether that lies in a
-//! Flatpak's sandbox, the SDL major version and the hints, from fixture homes.
-
 mod support;
 
 use std::fs;
@@ -157,7 +154,6 @@ fn a_target_that_reads_no_input_has_no_sdl_source() {
     }
 }
 
-/// A fixture home's Flatpak of `target`, and the adapter that finds it alone.
 fn flatpak_adapter(target: &str, home: &Home) -> Box<dyn Adapter> {
     let host = Host {
         flatpak_system: None,
@@ -177,12 +173,9 @@ fn hint(name: &str, value: &str) -> (String, String) {
     (name.to_owned(), value.to_owned())
 }
 
-/// Each emulator's Flatpak, at the version its fixture lists: the SDL it reads, its hints, and the
-/// copy of libSDL3 in its `/app`, which is enumerated inside its sandbox.
 #[test]
 fn every_emulator_flatpak_names_its_sdl_its_hints_and_the_copy_it_ships() {
     let cases = [
-        // Cemu 2.6, the last release, reads SDL2.
         (
             "cemu",
             "info.cemu.Cemu",
@@ -190,7 +183,6 @@ fn every_emulator_flatpak_names_its_sdl_its_hints_and_the_copy_it_ships() {
             hint("SDL_JOYSTICK_HIDAPI_PS4", "1"),
             8,
         ),
-        // Dolphin 2609b reads SDL3 and combines the Joy-Cons by default.
         (
             "dolphin",
             "org.DolphinEmu.dolphin-emu",
@@ -198,7 +190,6 @@ fn every_emulator_flatpak_names_its_sdl_its_hints_and_the_copy_it_ships() {
             hint("SDL_JOYSTICK_HIDAPI_COMBINE_JOY_CONS", "1"),
             3,
         ),
-        // DuckStation 0.1-12640 reads SDL3 with the Xbox HIDAPI driver on.
         (
             "duckstation",
             "org.duckstation.DuckStation",
@@ -206,7 +197,6 @@ fn every_emulator_flatpak_names_its_sdl_its_hints_and_the_copy_it_ships() {
             hint("SDL_JOYSTICK_HIDAPI_WII", "1"),
             3,
         ),
-        // Eden v0.2.1 reads SDL2 and leaves the Joy-Cons to its own driver.
         (
             "eden",
             "dev.eden_emu.eden",
@@ -214,7 +204,6 @@ fn every_emulator_flatpak_names_its_sdl_its_hints_and_the_copy_it_ships() {
             hint("SDL_JOYSTICK_HIDAPI_JOY_CONS", "0"),
             3,
         ),
-        // PCSX2 v2.9.219 reads SDL3.
         (
             "pcsx2",
             "net.pcsx2.PCSX2",
@@ -253,7 +242,6 @@ fn every_emulator_flatpak_that_ships_no_libsdl3_has_nothing_to_enumerate_inside(
     }
 }
 
-/// RetroArch's Flatpak fixture, with `line` added to its `retroarch.cfg` when there is one.
 fn retroarch_with(line: Option<&str>) -> (Home, RetroArchAdapter) {
     let home = Home::from_fixture("retroarch-flatpak");
     let cfg = home

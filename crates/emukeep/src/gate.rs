@@ -1,13 +1,8 @@
-//! Running a command only once its feature's checks pass.
-
 use std::io::Write;
 
 use emukeep_core::doctor::{self, Feature, Gate, Report, Targets};
 use emukeep_core::intent::Intent;
 
-/// Runs `command` on the intent if `feature` may run on `targets`, printing each warning to `err`
-/// first.
-/// Otherwise prints each missing check to `err`, as `doctor` prints it, and returns `None`.
 pub fn gated<T>(
     report: &Report,
     feature: Feature,
@@ -17,7 +12,6 @@ pub fn gated<T>(
 ) -> Option<T> {
     let print = |err: &mut dyn Write, checks: &[&doctor::Check]| {
         for check in checks {
-            // Nowhere left to say it: the command's own outcome still stands.
             let _ = err.write_all(doctor::check_text(check).as_bytes());
         }
     };
@@ -153,7 +147,6 @@ mod tests {
         })
     }
 
-    /// The test-only command: it records that it ran.
     fn run(report: &Report) -> (Option<&'static str>, String) {
         let mut err = Vec::new();
         let ran = gated(report, Feature::Apply, Targets::All, &mut err, |_| "ran");

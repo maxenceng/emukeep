@@ -1,6 +1,3 @@
-//! Per-game files: Azahar's `custom/<TITLEID>.ini`, which it reads for a setting only when the
-//! game's own `key\use_global` is false.
-
 mod support;
 
 use std::fs;

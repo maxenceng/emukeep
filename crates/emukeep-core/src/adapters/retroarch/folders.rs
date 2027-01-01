@@ -1,15 +1,3 @@
-//! Where RetroArch keeps its overrides, options, remaps and cheats, read from `retroarch.cfg`.
-//!
-//! `rgui_config_directory` holds the files named after a core, `input_remapping_directory` the
-//! remaps and `cheat_database_path` the cheats. When `retroarch.cfg` does not set one RetroArch
-//! uses a folder under its own (`platform_unix.c`, `config_set_defaults` in `configuration.c`):
-//! `config`, `config/remaps` and `cheats`. A config folder that is set but empty, or `default`,
-//! is the folder `retroarch.cfg` is in (`configuration.c`, `fill_pathname_application_special`),
-//! and an empty remaps or cheats folder means RetroArch loads none. A path starts with `~` for
-//! the home (`fill_pathname_expand_special`); one that starts with `:` is relative to the
-//! application, which is not somewhere emukeep can tell, and one that is relative otherwise is
-//! read against RetroArch's working directory: both are refused.
-
 use std::path::{Path, PathBuf};
 
 use super::kv;
@@ -19,28 +7,22 @@ const CONFIG_FOLDER: &str = "rgui_config_directory";
 const REMAPS_FOLDER: &str = "input_remapping_directory";
 const CHEATS_FOLDER: &str = "cheat_database_path";
 
-/// The folders RetroArch reads its per-core files from, as `retroarch.cfg` sets them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Folders {
     config: Folder,
     remaps: Folder,
     cheats: Folder,
-    /// Where core info files are: the setting when it names a folder, and RetroArch's own.
     info: Vec<PathBuf>,
 }
 
-/// A folder `retroarch.cfg` names: where it is, or why emukeep cannot say.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Folder {
     At(PathBuf),
-    /// RetroArch reads nothing from it: the setting is empty.
     None(String),
     Unresolvable(String),
 }
 
 impl Folders {
-    /// The folders `text`, the `retroarch.cfg` at `cfg`, sets. `base` is RetroArch's own folder,
-    /// which the defaults are under, and `home` is what `~` is.
     pub fn read(cfg: &Path, text: &str, base: &Path, home: &Path) -> Self {
         let held = kv::pairs(text);
         let folder = |name: &str, default: PathBuf, empty: Folder| match held.get(name) {
@@ -85,7 +67,6 @@ impl Folders {
         }
     }
 
-    /// The setting that puts files named after a core somewhere else in `other`, if one does.
     pub fn moved(&self, other: &Self) -> Option<&'static str> {
         [
             (CONFIG_FOLDER, &self.config, &other.config),
@@ -96,23 +77,18 @@ impl Folders {
         .find_map(|(setting, here, there)| (here != there).then_some(setting))
     }
 
-    /// The folder of the files named after a core: overrides, options, and shader presets.
     pub fn config(&self) -> Result<&Path, String> {
         self.config.path()
     }
 
-    /// The folders core info files may be in.
     pub fn info(&self) -> &[PathBuf] {
         &self.info
     }
 
-    /// The folder cheats are placed under.
     pub fn cheats(&self) -> Result<&Path, String> {
         self.cheats.path()
     }
 
-    /// The folder of the core `core`'s files of `kind`: remaps are in the remaps folder, the rest
-    /// in the config folder.
     pub fn of(&self, core: &str, kind: Kind) -> Result<PathBuf, String> {
         let folder = match kind {
             Kind::Rmp => &self.remaps,

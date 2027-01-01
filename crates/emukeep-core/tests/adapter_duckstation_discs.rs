@@ -1,6 +1,3 @@
-//! A later disc of a set has no settings file of its own: DuckStation reads the first disc's
-//! for the whole set, unless that file asks for a separate one.
-
 mod support;
 
 use std::fs;
@@ -12,7 +9,6 @@ use support::duckstation::{RunGame, files, stage_run};
 use support::homes::Home;
 
 const FILE: &str = "GameSettings.ini";
-/// The discs of a set of three in the fixture's `discsets.yaml`.
 const FIRST: &str = "SCUS-94163";
 const SECOND: &str = "SCUS-94164";
 const THIRD: &str = "SCUS-94165";
@@ -34,7 +30,6 @@ fn write_first_disc(home: &Home, text: &str) {
     fs::write(games(home).join(format!("{FIRST}.ini")), text).expect("write the first disc");
 }
 
-/// Writes a setting on `game` in a run, as `apply` would, and returns the file it lands in.
 fn open(home: &Home, game: &str) -> Result<PathBuf, AdapterError> {
     let games = run(
         home,
@@ -198,7 +193,6 @@ fn a_later_disc_is_judged_by_what_the_same_run_writes_in_the_first_discs_file() 
     let separate: &[(&str, &str, Value)] =
         &[("Main", "UseSeparateConfigForDiscSet", Value::Boolean(true))];
     let scale: &[(&str, &str, Value)] = &[("GPU", "ResolutionScale", Value::Integer(2))];
-    // Whichever disc the run stages first.
     for order in [[FIRST, SECOND], [SECOND, FIRST]] {
         let home = Home::from_fixture("duckstation-native");
         let run_games: Vec<RunGame<'_>> = order

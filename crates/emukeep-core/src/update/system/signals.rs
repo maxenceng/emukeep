@@ -1,16 +1,8 @@
-//! SIGINT, SIGTERM and SIGHUP caught only for a while: a first run in the middle of `apply` or `launch`,
-//! which otherwise end on them as any program does.
-//!
-//! A handler cannot be taken back to what it was, so one pair of handlers stays for the process:
-//! a flag while something is caught, and the signal's own effect afterwards.
-
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 
-/// The signals that ask emukeep to stop. A closed terminal is one, unless emukeep was started to
-/// outlive it (`nohup`): catching a signal that is ignored would undo that.
 pub(super) fn stops() -> Vec<i32> {
     let mut signals = vec![SIGINT, SIGTERM];
     if !hangup_ignored() {
@@ -31,9 +23,7 @@ fn hangup_ignored() -> bool {
 
 struct Handlers {
     came: Arc<AtomicBool>,
-    /// Whether SIGINT and SIGTERM have their own effect, which ends the process.
     ends: Arc<AtomicBool>,
-    /// The same for SIGHUP, which is never handed back: nobody passes it on.
     hangup_ends: Arc<AtomicBool>,
 }
 
@@ -45,11 +35,9 @@ fn handlers() -> std::sync::MutexGuard<'static, Option<Handlers>> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// The stop signals caught until this is dropped, after which they end the process again.
 pub struct Passing(Arc<AtomicBool>);
 
 impl Passing {
-    /// Catches them. The reason, when one cannot be caught.
     pub fn catch() -> Result<Self, String> {
         let mut held = handlers();
         if held.is_none() {
@@ -81,7 +69,6 @@ impl Passing {
         Ok(Self(Arc::clone(&handlers.came)))
     }
 
-    /// Whether one came since they were caught.
     pub fn came(&self) -> bool {
         self.0.load(Ordering::Relaxed)
     }
@@ -96,8 +83,6 @@ impl Drop for Passing {
     }
 }
 
-/// Stops SIGINT and SIGTERM ending the process, for a caller that registers handlers of its own next,
-/// such as `launch` passing them on to the emulator: they would otherwise never reach it.
 pub fn hand_back_signals() {
     if let Some(handlers) = handlers().as_ref() {
         handlers.ends.store(false, Ordering::Relaxed);

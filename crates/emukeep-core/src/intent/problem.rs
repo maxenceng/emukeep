@@ -1,9 +1,6 @@
-//! A reason the intent is refused, with the place it was found.
-
 use std::fmt;
 use std::path::PathBuf;
 
-/// A line of a file in the intent dir. The path is relative to the intent dir.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Place {
     pub file: PathBuf,
@@ -16,7 +13,6 @@ impl fmt::Display for Place {
     }
 }
 
-/// One reason the intent is refused. `also` is the other place of a conflict.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Problem {
     pub at: Place,

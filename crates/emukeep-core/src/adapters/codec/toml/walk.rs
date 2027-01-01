@@ -1,12 +1,9 @@
-//! Following a section path through a parsed TOML document.
-
 use std::ops::Range;
 
 use toml_edit::{Array, ArrayOfTables, InlineTable, Item, Table, Value as TValue};
 
 use crate::adapters::codec::path;
 
-/// What sits at a point of the document.
 #[derive(Clone, Copy)]
 pub(super) enum Node<'a> {
     Table(&'a Table),
@@ -16,7 +13,6 @@ pub(super) enum Node<'a> {
     Scalar(&'a TValue),
 }
 
-/// A refusal found while walking, with where it was found.
 pub(super) struct Refusal {
     pub(super) span: Option<Range<usize>>,
     pub(super) message: String,
@@ -24,11 +20,7 @@ pub(super) struct Refusal {
 
 pub(super) enum Walk<'a> {
     Found(Node<'a>),
-    /// The path stops at a table that lacks the next segment.
-    Missing {
-        at: Node<'a>,
-        through_array: bool,
-    },
+    Missing { at: Node<'a>, through_array: bool },
 }
 
 impl<'a> Node<'a> {
@@ -69,12 +61,10 @@ impl<'a> Node<'a> {
         }
     }
 
-    /// True when entries of this node sit inside `{ }` or `[ ]`, not on lines of their own.
     pub(super) fn in_inline(&self) -> bool {
         matches!(self, Self::Inline(_) | Self::Array(_))
     }
 
-    /// The entry called `name` (or the item numbered so), or `None` when there is none.
     pub(super) fn child(&self, name: &str) -> Result<Option<Node<'a>>, Refusal> {
         match self {
             Self::Table(t) => Ok(t.get(name).and_then(Node::of_item)),
@@ -136,7 +126,6 @@ pub(super) fn walk<'a>(root: &'a Item, segments: &'a [String]) -> Result<Walk<'a
     Ok(Walk::Found(node))
 }
 
-/// Only tables report a missing entry; the other nodes refuse a bad item themselves.
 fn unreachable_missing(node: &Node<'_>, segment: &str) -> Result<(), Refusal> {
     Err(Refusal {
         span: node.span(),

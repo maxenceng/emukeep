@@ -1,5 +1,3 @@
-//! launch.log: where it is, what a line looks like, the 1 MiB cap and an unwritable log.
-
 use std::fs;
 use std::path::Path;
 
@@ -85,7 +83,6 @@ fn the_cap_is_one_mebibyte() {
 }
 
 fn filled(path: &Path, bytes: usize) {
-    // Lines of 100 bytes with their newline, numbered, so which survive can be told.
     let mut text = String::new();
     let mut number = 0;
     while text.len() < bytes {
@@ -100,7 +97,6 @@ fn filled(path: &Path, bytes: usize) {
 fn a_log_that_ends_under_the_cap_keeps_every_line() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = dir.path().join("launch.log");
-    // 104_800 whole lines of 100 bytes are 10_480_000: far over. Keep to whole lines under the cap.
     filled(&path, 100 * 10_000);
     let before = fs::read_to_string(&path).expect("read");
     let mut log = log_at(&path);
@@ -170,7 +166,6 @@ fn a_log_exactly_at_the_cap_is_trimmed() {
 #[test]
 fn an_unwritable_log_is_reported_and_never_panics() {
     let dir = tempfile::tempdir().expect("temp dir");
-    // A file where the folder should be.
     let blocker = dir.path().join("emukeep");
     fs::write(&blocker, "not a folder").expect("write a file");
     let mut log = log_at(&blocker.join("launch.log"));

@@ -1,13 +1,3 @@
-//! Rules on the source files of a Cargo workspace whose crates are under `crates/`: no file is too
-//! long, every file is compiled, and no crate depends on `mockall`. It reads the files and
-//! `Cargo.lock` only, so it can be copied into another project as it is (dev-dependency: tempfile).
-//!
-//! Each check takes the workspace root and returns what is wrong; one that finds nothing to read,
-//! or cannot read a file, is itself wrong.
-//!
-//! It follows `mod` lines from the crate roots Cargo finds by itself. A project that builds a file
-//! another way (`include!`, a `path` in its `Cargo.toml`) has to teach [`is_crate_root`] about it.
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -17,15 +7,12 @@ use tempfile::TempDir;
 const MAX_LINES: usize = 1000;
 const BANNED_CRATE: &str = "mockall";
 
-/// The `.rs` files of one crate, `target` left out.
 struct Sources {
     crate_dir: PathBuf,
     files: Vec<PathBuf>,
 }
 
-/// Every crate under `crates/` and its sources; the problem, when there is nothing to check.
 fn sources(root: &Path) -> Result<Vec<Sources>, String> {
-    // With no `..` left in it, a file is spelled the same whether listed or named by a `#[path]`.
     let root = fs::canonicalize(root)
         .map_err(|err| format!("{} cannot be read: {err}", root.display()))?;
     let crates_dir = root.join("crates");
@@ -67,7 +54,6 @@ fn entries(dir: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(paths)
 }
 
-/// Adds `path`, or the `.rs` files under it, to `files`.
 fn collect(path: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
     if path.is_dir() {
         for entry in entries(path)? {
@@ -83,7 +69,6 @@ fn read(path: &Path) -> Result<String, String> {
     fs::read_to_string(path).map_err(|err| format!("{} cannot be read: {err}", path.display()))
 }
 
-/// The files of more than [`MAX_LINES`] lines.
 fn long_files(root: &Path) -> Vec<String> {
     let crates = match sources(root) {
         Ok(crates) => crates,
@@ -107,8 +92,6 @@ fn long_files(root: &Path) -> Vec<String> {
         .collect()
 }
 
-/// The files that no `mod` line reaches from a crate root, which the compiler drops without a
-/// word, their tests included.
 fn unbuilt_files(root: &Path) -> Vec<String> {
     let crates = match sources(root) {
         Ok(crates) => crates,
@@ -117,7 +100,6 @@ fn unbuilt_files(root: &Path) -> Vec<String> {
     let mut problems = Vec::new();
     for Sources { crate_dir, files } in &crates {
         let mut reached = BTreeSet::new();
-        // Each with whether its child modules are looked for beside it, as for `mod.rs`.
         let mut queue: Vec<(PathBuf, bool)> = files
             .iter()
             .filter(|path| is_crate_root(crate_dir, path))
@@ -142,7 +124,6 @@ fn unbuilt_files(root: &Path) -> Vec<String> {
     problems
 }
 
-/// Whether Cargo builds `path` as a crate of its own, without being told to in the manifest.
 fn is_crate_root(crate_dir: &Path, path: &Path) -> bool {
     let Ok(relative) = path.strip_prefix(crate_dir) else {
         return false;
@@ -159,7 +140,6 @@ fn is_crate_root(crate_dir: &Path, path: &Path) -> bool {
     )
 }
 
-/// The files the `mod x;` lines of `file` load, each with whether it is read as a `mod.rs`.
 fn modules(file: &Path, is_mod_rs: bool, text: &str) -> Vec<(PathBuf, bool)> {
     let beside = file.parent().unwrap_or(Path::new(""));
     let own = match file.file_stem() {
@@ -168,10 +148,7 @@ fn modules(file: &Path, is_mod_rs: bool, text: &str) -> Vec<(PathBuf, bool)> {
     };
     let tokens = tokens(text);
     let mut found = Vec::new();
-    // One entry for each open brace: the folder of the inline module it opens, if it opens one.
     let mut braces: Vec<Option<PathBuf>> = Vec::new();
-    // The `path` attributes ahead of the next module, each with whether it always holds: one in a
-    // `cfg_attr` may not, so the usual places count beside it.
     let mut path_attributes: Vec<(&str, bool)> = Vec::new();
     let mut at = 0;
     while at < tokens.len() {
@@ -191,7 +168,6 @@ fn modules(file: &Path, is_mod_rs: bool, text: &str) -> Vec<(PathBuf, bool)> {
             ] if keyword == "mod" => {
                 let inline = braces.iter().rev().flatten().next();
                 let folder = inline.unwrap_or(&own);
-                // A `#[path]` outside every inline module starts from the file's own folder.
                 let start = inline.map_or(beside, PathBuf::as_path);
                 let mut always = None;
                 for (path, holds) in path_attributes.drain(..) {
@@ -199,7 +175,6 @@ fn modules(file: &Path, is_mod_rs: bool, text: &str) -> Vec<(PathBuf, bool)> {
                     if holds {
                         always = Some(path);
                     } else if *end == ';' && path.symlink_metadata().is_ok() {
-                        // Another platform's file may be absent here.
                         found.push((path, true));
                     }
                 }
@@ -210,7 +185,6 @@ fn modules(file: &Path, is_mod_rs: bool, text: &str) -> Vec<(PathBuf, bool)> {
                 } else {
                     let plain = folder.join(format!("{name}.rs"));
                     let nested = folder.join(name).join("mod.rs");
-                    // Neither is there when the crate does not compile, or a `cfg_attr` names the file.
                     if plain.symlink_metadata().is_ok() {
                         found.push((plain, false));
                     } else if nested.symlink_metadata().is_ok() {
@@ -236,7 +210,6 @@ fn modules(file: &Path, is_mod_rs: bool, text: &str) -> Vec<(PathBuf, bool)> {
     found
 }
 
-/// `path` with its `.` and `..` resolved by name.
 fn normal(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for part in path.components() {
@@ -253,13 +226,10 @@ fn normal(path: &Path) -> PathBuf {
 
 enum Token {
     Word(String),
-    /// What a string literal holds, escapes as written.
     Text(String),
     Punct(char),
 }
 
-/// The tokens of Rust source, as far as finding modules needs: comments are gone, and nothing
-/// inside a literal is taken for code.
 fn tokens(source: &str) -> Vec<Token> {
     let chars: Vec<char> = source.chars().collect();
     let next_is = |at: usize, wanted: char| chars.get(at) == Some(&wanted);
@@ -295,7 +265,6 @@ fn tokens(source: &str) -> Vec<Token> {
             tokens.push(Token::Text(chars[start..end].iter().collect()));
             at += 1;
         } else if c == '\'' {
-            // A character literal is skipped whole; a lifetime is only its quote.
             if next_is(at, '\\') {
                 at += 2;
                 while chars.get(at).is_some_and(|&c| c != '\'') {
@@ -313,7 +282,6 @@ fn tokens(source: &str) -> Vec<Token> {
             let word: String = chars[start..at].iter().collect();
             let hashes = chars[at..].iter().take_while(|&&c| c == '#').count();
             if matches!(word.as_str(), "r" | "br" | "cr") && next_is(at + hashes, '"') {
-                // A raw string ends at a quote followed by as many hashes as it began with.
                 let start = at + hashes + 1;
                 let closes = |end: usize| {
                     chars[end] == '"' && (1..=hashes).all(|hash| next_is(end + hash, '#'))
@@ -323,7 +291,6 @@ fn tokens(source: &str) -> Vec<Token> {
                 tokens.push(Token::Text(chars[start..end].iter().collect()));
                 at = end + 1 + hashes;
             } else if word == "r" && hashes == 1 {
-                // A raw identifier: the name follows the `r#`.
                 at += 1;
             } else {
                 tokens.push(Token::Word(word));
@@ -335,9 +302,6 @@ fn tokens(source: &str) -> Vec<Token> {
     tokens
 }
 
-/// The workspace members that depend on [`BANNED_CRATE`] themselves, read from `Cargo.lock`: a
-/// package with no `source` is a member (or a local path dependency), and its `dependencies` hold
-/// its renamed, dev, build and target-specific ones too. `--locked` builds keep the file current.
 fn mockall_users(root: &Path) -> Vec<String> {
     let lock = match read(&root.join("Cargo.lock")) {
         Ok(lock) => lock,
@@ -346,7 +310,6 @@ fn mockall_users(root: &Path) -> Vec<String> {
     let mut members = 0;
     let mut problems = Vec::new();
     for package in lock.split("[[package]]").skip(1) {
-        // The last one is followed by other tables, such as `[[patch.unused]]`.
         let package = package.split("\n[").next().unwrap_or(package);
         let lines: Vec<&str> = package.lines().map(str::trim).collect();
         if lines.iter().any(|line| line.starts_with("source = ")) {
@@ -378,7 +341,6 @@ fn mockall_users(root: &Path) -> Vec<String> {
     problems
 }
 
-/// A throwaway workspace holding these `(path, contents)` files.
 fn tree(files: &[(&str, &str)]) -> TempDir {
     let root = tempfile::tempdir().expect("a temp dir");
     for (path, contents) in files {

@@ -1,6 +1,3 @@
-//! Signals caught for a while: a signal is only a flag while it is caught, and ends the process
-//! again afterwards. Each case runs in a child of its own, as it signals itself.
-
 use std::os::unix::process::ExitStatusExt as _;
 use std::process::Command;
 use std::sync::Arc;
@@ -23,12 +20,10 @@ fn send(signal: rustix::process::Signal) {
     std::thread::sleep(Duration::from_millis(300));
 }
 
-/// Runs the case `name` of this file in a child and returns how it ended.
 fn child(name: &str) -> std::process::ExitStatus {
     child_with("--default-signal=HUP", name)
 }
 
-/// The same with SIGHUP set as `hangup` says, whatever the test run was started with.
 fn child_with(hangup: &str, name: &str) -> std::process::ExitStatus {
     Command::new("env")
         .arg(hangup)

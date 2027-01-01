@@ -1,6 +1,3 @@
-//! The checks before a target is written: whether it runs, whether it is installed, and what
-//! `doctor` says of it.
-
 mod support;
 
 use emukeep_core::adapters::AdapterRegistry;
@@ -31,7 +28,6 @@ fn a_running_target_is_refused_and_nothing_of_it_is_written() {
     });
     let before = fixture.home.read(CONFIG);
 
-    // `--force` is for a list that cannot be read, not for a target known to run.
     for force in [false, true] {
         let report = apply(
             &fixture,
@@ -55,7 +51,6 @@ fn a_running_target_is_refused_and_nothing_of_it_is_written() {
     }
 }
 
-/// `ppsspp`, a generic target, with no `[process]`: nothing says it runs.
 const UNDECLARED: &str =
     "[paths]\n\"ppsspp.ini\" = { path = \"~/.config/ppsspp/ppsspp.ini\", format = \"ini\" }\n";
 const PPSSPP_SETTING: &str = "[\"ppsspp.ini\".General]\nRunCount = 6\n";
@@ -202,7 +197,6 @@ fn a_check_of_the_target_that_is_missing_refuses_it_with_the_check_doctor_prints
 fn a_file_that_exists_but_cannot_be_read_is_unreadable_and_not_not_found() {
     let fixture = Fixture::new();
     fixture.intent_file("emulators/rpcs3.toml", &rpcs3_with(ENTRY));
-    // Not UTF-8: the file is there, and reading it as text fails.
     std::fs::write(fixture.home.path().join(CONFIG), [0xff, 0xfe, 0x00]).expect("write");
 
     let report = apply(&fixture, &[], Flags::default());
@@ -215,7 +209,6 @@ fn a_file_that_exists_but_cannot_be_read_is_unreadable_and_not_not_found() {
     assert!(!reason.contains("not found"), "{reason}");
 }
 
-/// The registry's catalog, with no adapter for any target.
 struct NoAdapters(AdapterRegistry);
 
 impl emukeep_core::intent::TargetCatalog for NoAdapters {

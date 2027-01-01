@@ -1,9 +1,3 @@
-//! `emukeep update` and `emukeep rollback`: the `update` context decides the order of the steps and
-//! what a failure does; this crate is where the contexts it may not read meet it. The adapters say
-//! which install is followed and whether it runs, the doctor's checks admit each emulator, the
-//! candidate is fetched and probed as `check-update` does it, and `apply` writes the intent once
-//! the build is promoted.
-
 use std::io::Write as _;
 use std::path::Path;
 use std::process::ExitCode;
@@ -26,7 +20,6 @@ use crate::first_run::Runner;
 use crate::paths::{state_root, user_units};
 use crate::{automap, display, gate, layouts, sdl, update as check};
 
-/// What `update` was asked.
 pub struct Args<'a> {
     pub emulators: &'a [String],
     pub accept_inconclusive: bool,
@@ -42,8 +35,6 @@ fn now() -> u64 {
         .map_or(0, |since| since.as_secs())
 }
 
-/// Runs `update`. `examine` runs the doctor's checks, which ask the network: a scheduled run that
-/// is not due, and the timer's install, run none.
 pub fn run(
     host: &Host,
     registry: &AdapterRegistry,
@@ -84,8 +75,6 @@ pub fn run(
         |intent| {
             let processes = SystemProcesses::new();
             let flathub = SystemFlatpak::new(&interrupted);
-            // A deploy is not stopped by Ctrl-C: once it ends, the run puts the previous commit
-            // back, which a deploy killed halfway could not promise.
             let never = || false;
             let deployer = SystemFlatpak::new(&never);
             let steps = CliSteps {
@@ -128,7 +117,6 @@ pub fn run(
     ExitCode::from(done.exit_code())
 }
 
-/// Runs `rollback` of `emulator`.
 pub fn rollback(
     host: &Host,
     registry: &AdapterRegistry,
@@ -202,7 +190,6 @@ fn install_timer(home: &Path) -> ExitCode {
     }
 }
 
-/// The steps of a run, answered on this machine.
 struct CliSteps<'a> {
     intent: &'a Intent,
     report: &'a doctor::Report,
@@ -221,8 +208,6 @@ impl CliSteps<'_> {
         self.registry.adapter(emulator, target)
     }
 
-    /// Runs `with` on the display profile and the layouts an apply on this machine uses, so the
-    /// plan backed up and the apply run see the same intent.
     fn with_apply_inputs<T>(
         &self,
         with: impl FnOnce(&dyn apply::Layouts, Option<&emukeep_core::display::Matched>) -> T,
@@ -286,9 +271,6 @@ impl UpdateSteps for CliSteps<'_> {
         let mut followed =
             update::followed(self.intent, emulator, self.adapter(emulator).as_deref())
                 .map_err(update::Refusal::into_reason)?;
-        // What apply would write besides the logical and per-game files: content files and
-        // folders. A target that cannot be staged is no update: apply would refuse it after the
-        // promotion.
         let writes = self
             .with_apply_inputs(|layouts, matched| {
                 apply::writes(self.intent, self.registry, layouts, matched, emulator)

@@ -1,7 +1,3 @@
-//! The Wii U importer under the import pass: a watched `wiiu` folder; what is imported or already
-//! there goes to the Trash, what failed to the failed folder, and a replaced title goes to the
-//! Trash with nothing deleted.
-
 mod support;
 
 use emukeep_core::import::pass::Importers;

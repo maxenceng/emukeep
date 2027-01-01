@@ -1,5 +1,3 @@
-//! Which targets an apply run acts on: all of the intent's, or the ones named.
-
 mod support;
 
 use emukeep_core::adapters::AdapterRegistry;
@@ -10,7 +8,6 @@ use support::doctor::Fixture;
 const RPCS3_CONFIG: &str = ".config/rpcs3/config.yml";
 const DEMO_CONFIG: &str = ".config/demo/config.yml";
 
-/// A machine with two generic targets, each with one entry to write.
 fn two_targets() -> Fixture {
     let fixture = Fixture::new();
     fixture.intent_file(
@@ -115,8 +112,6 @@ fn a_failed_target_does_not_stop_the_others_and_the_run_fails() {
     let source = support::hooks::Hooking::new(
         AdapterRegistry::new(fixture.home.path()),
         move |file, open| {
-            // Only the rpcs3 config is made unsavable: the demo's is `config.yml` too, so tell
-            // them apart by what they hold.
             if file == "config.yml" && open.original.contains("PPU Threads") {
                 support::hooks::unsavable(open, &config)
             } else {

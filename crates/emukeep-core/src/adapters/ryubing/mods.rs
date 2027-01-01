@@ -1,10 +1,3 @@
-//! Placing and enabling Ryubing's mods. A mod is a folder under `mods/contents/<title id>/`, and
-//! `ModLoader` loads every one of them unless the game's `games/<title id>/mods.json` lists it as
-//! not enabled (`enabled = modData?.Enabled ?? true`, the entry told by its `path`, which is the
-//! mod's folder as Ryubing spelled it). Placing a folder of `files/` for a game makes
-//! `mods/contents/<title id>/<name>` hold exactly what the folder holds, and enabling takes the
-//! mod off the disabled ones.
-
 use std::path::{Path, PathBuf};
 
 use super::cheats;
@@ -15,15 +8,12 @@ use crate::adapters::content::{source_folder, stage_folder};
 use crate::adapters::{AdapterError, GameFiles, OpenFile};
 use crate::intent::{NativeKey, Value};
 
-/// What staging a game's mods needs of the install.
 pub(super) struct Game<'a> {
     pub target: &'a str,
     pub id: &'a str,
     pub location: &'a Location,
 }
 
-/// Stages the folder `relative` of `files/` as a mod of the game, named as the folder is. A
-/// folder the game has by that name that holds the same files is left alone.
 pub(super) fn place(
     game: &Game<'_>,
     files: &mut GameFiles,
@@ -55,12 +45,10 @@ pub(super) fn place(
     )
 }
 
-/// Whether a folder called `name` holds a game's cheats and not a mod, whatever its case.
 fn is_cheats(name: &std::ffi::OsStr) -> bool {
     name.eq_ignore_ascii_case(cheats::FOLDER)
 }
 
-/// The folder of the mod `name` of the game: one staged in this run, or one on disk.
 pub(super) fn folder_of(
     game: &Game<'_>,
     files: &GameFiles,
@@ -86,8 +74,6 @@ pub(super) fn folder_of(
     Ok(on_disk.is_dir().then_some(on_disk))
 }
 
-/// Turns the mod `name` on in the game's `mods.json`, which is staged beside the game's own
-/// file, starting from what the run leaves there. `Ok(false)` when the game has no such mod.
 pub(super) fn enable(
     game: &Game<'_>,
     files: &mut GameFiles,
@@ -126,18 +112,14 @@ pub(super) fn enable(
     Ok(true)
 }
 
-/// `text`, a `mods.json`, with every entry for the mod at `folder` (or a mod inside it) turned on.
 fn turn_on(text: &str, folder: &Path) -> Result<String, AdapterError> {
     let mut file = codec::open(Format::Json, "mods.json", text)?;
-    // A file with no list of mods turns nothing off.
     if matches!(
         file.get(&NativeKey::new("mods.json", None, "mods")),
         Ok(None)
     ) {
         return Ok(text.to_owned());
     }
-    // The codec refuses a path through an item past the end of a list, and takes one through an
-    // object as not there: the loop below would have no end in an object.
     let past_the_end = NativeKey::new("mods.json", Some("mods/4294967295"), "path");
     if matches!(file.get(&past_the_end), Ok(None)) {
         return Err(CodecError::new("mods.json", "`mods` is not a list of mods").into());
@@ -146,12 +128,10 @@ fn turn_on(text: &str, folder: &Path) -> Result<String, AdapterError> {
     loop {
         let section = format!("mods/{index}");
         let key = |name: &str| NativeKey::new("mods.json", Some(&section), name);
-        // The list ends where it has no item: the codec refuses an item past the end.
         let Ok(path) = file.get(&key("path")) else {
             break;
         };
         index += 1;
-        // An entry that does not say is off: Ryubing reads a missing `enabled` as false.
         let (Some(Value::String(path)), Ok(None | Some(Value::Boolean(false)))) =
             (path, file.get(&key("enabled")))
         else {

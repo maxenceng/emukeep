@@ -1,29 +1,18 @@
-//! ES-DE's systems: what `es_systems.xml` says of each, from the copy compiled in (ES-DE 3.5.0,
-//! the Linux file its AppImage ships) with `custom_systems/es_systems.xml` laid over it. A system
-//! of the custom file replaces the compiled-in system of the same name whole, as ES-DE does.
-
 use std::path::Path;
 
 use crate::adapters::AdapterError;
 use crate::adapters::codec::XmlDocument;
 
-/// The Linux `es_systems.xml` of ES-DE 3.5.0, unchanged.
 const SHIPPED: &str = include_str!("shipped/es_systems.xml");
 
-/// One ES-DE system, as `es_systems.xml` describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EsSystem {
-    /// The system's name, which names its folder in the ROM and media folders and its gamelist.
     pub name: String,
-    /// The `<path>` as written, where `%ROMPATH%` is the ROM folder.
     pub path: String,
-    /// The extensions ES-DE lists, lowercase, each with its dot: `.m3u`.
     pub extensions: Vec<String>,
-    /// The commands the system can start a game with, the first being the default.
     pub commands: Vec<EsCommand>,
 }
 
-/// One `<command>` of a system.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EsCommand {
     pub label: String,
@@ -31,15 +20,12 @@ pub struct EsCommand {
 }
 
 impl EsSystem {
-    /// Whether ES-DE lists `extension` (with its dot, any case) for the system.
     pub fn lists(&self, extension: &str) -> bool {
         let wanted = extension.to_lowercase();
         self.extensions.contains(&wanted)
     }
 }
 
-/// The compiled-in systems with the custom file's laid over them. `custom` is the text of
-/// `custom_systems/es_systems.xml` and where it was read from, when there is one.
 pub(super) fn systems(custom: Option<(&Path, &str)>) -> Result<Vec<EsSystem>, AdapterError> {
     let mut systems = parse("es_systems.xml", SHIPPED)?;
     if let Some((path, text)) = custom {

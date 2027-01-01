@@ -1,11 +1,3 @@
-//! The TOML codec, on `toml_edit`'s parser, which reports a byte span for every key and value.
-//! Edits splice those spans like every other codec; the document is never re-serialised.
-//!
-//! Not supported, and refused with the line rather than guessed at: adding or removing keys
-//! inside inline tables, arrays and dotted-key tables (replacing a plain value there works),
-//! removing a table, and adding a section below an array-of-tables item. A key written twice is
-//! not valid TOML, so such a file fails to parse and is refused there.
-
 mod walk;
 
 use std::ops::Range;
@@ -89,8 +81,6 @@ impl TomlFile {
         }
     }
 
-    /// Where the key-value lines of a header table end: after the last plain entry, or after
-    /// the header when it has none. `None` when the table has no header line to go under.
     fn insertion_point(&self, table: &Table, is_root: bool) -> Option<usize> {
         if let Some(end) = last_value_end(table) {
             return Some(line_next(&self.text, end - 1).max(end));
@@ -116,7 +106,6 @@ impl TomlFile {
         at
     }
 
-    /// The layout of the plain entry nearest the end of `table`, to copy.
     fn style(&self, table: &Table) -> (String, String) {
         let beside = table
             .iter()
@@ -148,7 +137,6 @@ impl TomlFile {
         self.reparse()
     }
 
-    /// A new `[a.b]` section at the end of the file holding one key.
     fn append_section(
         &mut self,
         header: &[String],
@@ -182,7 +170,6 @@ impl TomlFile {
         self.reparse()
     }
 
-    /// Whether the file separates its sections with a blank line; a file with none starts so.
     fn blank_before_headers(&self) -> bool {
         let Some(at) = self.text.rfind("\n[") else {
             return !self.text.is_empty();
@@ -201,7 +188,6 @@ impl TomlFile {
     }
 }
 
-/// The last byte any plain entry of `table` (dotted-key ones included) occupies.
 fn last_value_end(table: &Table) -> Option<usize> {
     table
         .iter()
@@ -381,7 +367,6 @@ impl TomlFile {
                     format!("{indent}{}{separator}{rendered}", bare_or_quoted(&key.key)),
                 ))
             }
-            // An implicit table, such as `a` of a lone `[a.b]`, has no header to go under.
             None => Ok(Edit::Section {
                 header: segments.to_vec(),
             }),

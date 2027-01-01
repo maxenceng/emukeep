@@ -1,10 +1,3 @@
-//! Ryubing's native id: the base title id, sixteen lower-case hex digits ending in `000`
-//! (`01007300020fa000`), which names `games/<title id>/Config.json` and
-//! `mods/contents/<title id>` (`Program.GetDirGameUserConfig` takes `IdBaseString`, `ModLoader`
-//! finds the folder by `x16`). An update (`...800`) and a DLC id name content of a game, not the
-//! game: Ryubing reads no file of that name.
-
-/// Whether `id` is a base title id. Anything else is refused with the reason, which names `id`.
 pub(super) fn check(id: &str) -> Result<(), String> {
     let refuse = |reason: &str| {
         Err(format!(

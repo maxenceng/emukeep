@@ -1,5 +1,3 @@
-//! Fails when test code sets an executable mode outside the testkit.
-
 use emukeep_testkit::executable_modes;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -20,8 +18,6 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Whether the whole file is test code: under a `tests` dir, or, in `src`, a file or folder whose
-/// name starts with `tests` or ends with `_tests` (`tests.rs`, `tests/fix.rs`, `eden_tests.rs`).
 fn is_test_file(crate_dir: &Path, path: &Path) -> bool {
     let relative = path.strip_prefix(crate_dir).expect("inside the crate");
     let parts: Vec<_> = relative.iter().map(Path::new).collect();
@@ -54,8 +50,6 @@ fn whole_file_test_modules_are_told_apart_from_production_files() {
     }
 }
 
-/// The part of the file that is test code: all of it, or what follows the first `#[cfg(test)]`.
-/// Returns the line the text starts on (0-based offset) with it.
 fn test_code<'a>(crate_dir: &Path, path: &Path, source: &'a str) -> Option<(usize, &'a str)> {
     if is_test_file(crate_dir, path) {
         return Some((0, source));
@@ -64,7 +58,6 @@ fn test_code<'a>(crate_dir: &Path, path: &Path, source: &'a str) -> Option<(usiz
     Some((source[..at].matches('\n').count(), &source[at..]))
 }
 
-/// The crates of the workspace other than the testkit itself.
 fn other_crates(workspace: &Path) -> Vec<PathBuf> {
     fs::read_dir(workspace.join("crates"))
         .expect("crates dir")
@@ -73,7 +66,6 @@ fn other_crates(workspace: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The problem of a scan that found no crate, which would otherwise pass.
 fn no_crate(workspace: &Path) -> Vec<String> {
     vec![format!(
         "no crate to scan under {}: the scan looks in the wrong place",
@@ -81,7 +73,6 @@ fn no_crate(workspace: &Path) -> Vec<String> {
     )]
 }
 
-/// The crates that name the testkit outside `[dev-dependencies]`.
 fn dev_dependency_problems(workspace: &Path) -> Vec<String> {
     let crates = other_crates(workspace);
     if crates.is_empty() {
@@ -105,7 +96,6 @@ fn dev_dependency_problems(workspace: &Path) -> Vec<String> {
     problems
 }
 
-/// The calls in test code that set a mode which may be executable.
 fn executable_mode_problems(workspace: &Path) -> Vec<String> {
     let crates = other_crates(workspace);
     if crates.is_empty() {

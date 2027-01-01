@@ -1,5 +1,3 @@
-//! Matching a display profile to what was detected.
-
 use std::path::PathBuf;
 
 use super::{Detection, Output, Reading};
@@ -7,15 +5,12 @@ use crate::intent::{
     Aspect, DEFAULT_PROFILE, Device, DisplayProfile, GpuClass, Place, ProfileMatch, RenderTarget,
 };
 
-/// A profile named on the command line or in the environment, forcing the match.
 #[derive(Debug, Clone, Copy)]
 pub struct Forced<'a> {
     pub name: &'a str,
-    /// What forced it, as the person typed it: `--profile` or `EMUKEEP_PROFILE`.
     pub by: &'a str,
 }
 
-/// The profile that applies, with what it asks for and why it matched.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Matched {
     pub profile: String,
@@ -23,15 +18,11 @@ pub struct Matched {
     pub target: Option<RenderTarget>,
     pub aspect: Option<Aspect>,
     pub docked: Option<bool>,
-    /// Where the profile is in the intent; empty for the `default` an intent with no profile has.
     pub at: Place,
     pub detection: Detection,
 }
 
 impl Matched {
-    /// Whether the Switch emulators are docked: what the profile says, else on unless the device
-    /// is the Deck in handheld mode. With neither, why the device is unknown: a guess would write
-    /// docked mode on a Deck held in hand, so the flag is not written.
     pub fn docked(&self) -> Result<bool, String> {
         if let Some(docked) = self.docked {
             return Ok(docked);
@@ -45,12 +36,10 @@ impl Matched {
         }
     }
 
-    /// The detected output, when it is known.
     pub fn output(&self) -> Option<&Output> {
         self.detection.output.value()
     }
 
-    /// Each input that is unknown, with its reason: the device, the output size, the GPU class.
     pub fn unknown_inputs(&self) -> Vec<(&'static str, String)> {
         let found = &self.detection;
         [
@@ -65,7 +54,6 @@ impl Matched {
 }
 
 impl Detection {
-    /// What was detected, one line for each input: the value, or `unknown` and why.
     pub fn lines(&self) -> Vec<String> {
         let line = |input: &str, reading: Option<String>, reason: Option<&str>| match reading {
             Some(value) => format!("{input}: {value}"),
@@ -93,20 +81,12 @@ impl Detection {
     }
 }
 
-/// How one rule of a profile fares against what was detected.
 enum Rule {
-    /// It holds, and how to say so.
     Holds(String),
     Fails,
-    /// Its input is unknown: the input, and why.
     Unknown(&'static str, String),
 }
 
-/// The profile of `profiles` that applies to `detection`: the one named by `forced`, else the
-/// first whose `match` holds in file order, else `default`, which is tried last wherever the
-/// file puts it. `None` when the intent has no profile and none is forced: there is nothing to
-/// choose, so nothing is written for the display and no profile is reported. The reason, when
-/// `forced` names a profile the intent does not have.
 pub fn match_profile(
     profiles: &[DisplayProfile],
     detection: &Detection,
@@ -116,7 +96,6 @@ pub fn match_profile(
         return Ok(None);
     }
     let named = |name: &str| profiles.iter().find(|profile| profile.name == name);
-    // With no profile at all, `default` is the one that asks for nothing.
     let implicit = || DisplayProfile {
         name: DEFAULT_PROFILE.to_owned(),
         matcher: ProfileMatch::default(),
@@ -185,7 +164,6 @@ fn unknown_name(name: &str, profiles: &[DisplayProfile]) -> String {
     )
 }
 
-/// What a profile that holds says for itself.
 fn reasons(held: &[String]) -> String {
     if held.is_empty() {
         "it has no match rule, so it matches everything".to_owned()
@@ -194,8 +172,6 @@ fn reasons(held: &[String]) -> String {
     }
 }
 
-/// What each rule of `matcher` says when all hold; else, when none fails outright, each input a
-/// rule needed that was unknown. A rule that fails settles it, whatever else is unknown.
 fn rules(
     matcher: &ProfileMatch,
     detection: &Detection,
@@ -269,8 +245,6 @@ fn unknown_output(detection: &Detection) -> Rule {
     )
 }
 
-/// Whether `width`:`height` is within 3% of the ratio `wide`:`high`, in whole numbers so the edge
-/// is exact.
 fn within_three_percent(width: u32, height: u32, wide: u32, high: u32) -> bool {
     let ours = u64::from(width) * u64::from(high);
     let theirs = u64::from(wide) * u64::from(height);
@@ -345,7 +319,6 @@ mod tests {
             profile("default", ProfileMatch::default()),
         ];
 
-        // 3% wider and 3% narrower than 1:1 are in; one pixel past either is out.
         assert_eq!(name_matched(&profiles, &sized(103, 100)), "square");
         assert_eq!(name_matched(&profiles, &sized(97, 100)), "square");
         assert_eq!(name_matched(&profiles, &sized(104, 100)), "default");
@@ -361,7 +334,6 @@ mod tests {
         ];
 
         assert_eq!(name_matched(&profiles, &sized(3440, 1440)), "ultrawide");
-        // 1280x800 is 16:10, 10% from 16:9.
         assert_eq!(name_matched(&profiles, &sized(1280, 800)), "default");
     }
 
@@ -467,9 +439,7 @@ mod tests {
         assert_eq!(asked(&handheld, Some(true)).docked(), Ok(true));
         assert_eq!(asked(&sized(1920, 1080), None).docked(), Ok(true));
         assert_eq!(asked(&sized(1920, 1080), Some(false)).docked(), Ok(false));
-        // An unknown output says nothing of the device.
         assert_eq!(asked(&unknown_output(), None).docked(), Ok(true));
-        // An unknown device is not guessed, unless the profile says.
         let unknown_device = Detection {
             device: Reading::Unknown("the atom cannot be read".to_owned()),
             ..sized(1280, 800)

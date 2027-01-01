@@ -1,7 +1,3 @@
-//! Where Cemu's installs are and what each holds: an AppImage in `~/Applications`, the Flatpak
-//! (user and system) and a native install, from fixture homes, an injected environment and a
-//! stand-in for the AppImage's own runtime.
-
 mod support;
 
 use std::fs;
@@ -38,8 +34,6 @@ fn config_of(adapter: &CemuAdapter) -> PathBuf {
         .to_owned()
 }
 
-/// What an AppImage of Cemu 2.6 holds: a binary that says 2.6 and the metainfo upstream still
-/// ships, which lists release 2.0.
 fn cemu_2_6() -> StandIn {
     StandIn::new()
         .member("usr/bin/Cemu", b"\0libfoo 9.9.9\0Cemu 2.6\0Cemu 1.25.0 or above are supported\0")
@@ -117,7 +111,6 @@ fn an_appimage_is_told_by_its_name_in_any_case_and_nothing_else_in_applications_
     fs::create_dir(apps.join("cemu-dir.AppImage")).expect("a folder is not an AppImage");
     let (adapter, _) = appimage_adapter(&home, cemu_2_6());
 
-    // Three added and the fixture's own `Cemu-2.6.AppImage`.
     assert_eq!(adapter.installs().len(), 4);
 }
 
@@ -184,7 +177,6 @@ fn a_system_flatpak_has_the_same_config_as_a_user_one_and_both_are_installs() {
 #[test]
 fn a_native_install_is_found_on_the_path_with_its_version_from_its_binary() {
     let home = Home::from_fixture("cemu-native");
-    // A package's metainfo beside it says 2.0, as the AppImage's does.
     let metainfo = home.path().join("usr/share/metainfo");
     fs::create_dir_all(&metainfo).expect("create metainfo");
     fs::write(
@@ -235,7 +227,6 @@ fn the_config_and_data_folders_follow_the_xdg_variables_when_they_are_not_empty(
     let absolute = CemuAdapter::new("cemu", host(&elsewhere.display().to_string()));
     assert_eq!(config_of(&absolute), elsewhere.join("Cemu"));
 
-    // Cemu uses the variable as long as it is not empty, as the path it says.
     let relative = CemuAdapter::new("cemu", host("elsewhere"));
     assert_eq!(config_of(&relative), PathBuf::from("elsewhere/Cemu"));
 

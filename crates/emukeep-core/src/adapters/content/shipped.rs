@@ -7,7 +7,6 @@ use std::sync::{Arc, Mutex, PoisonError};
 use crate::adapters::zip::Zip;
 use crate::adapters::{AppImageRuntime, appimage};
 
-/// Where a file an install ships is: a file, or a file inside an AppImage.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(in crate::adapters) enum Resource {
     File(PathBuf),
@@ -17,20 +16,16 @@ pub(in crate::adapters) enum Resource {
     },
 }
 
-/// Why what an install ships cannot be read, and from where.
 #[derive(Debug, Clone)]
 pub(in crate::adapters) struct Unreadable {
     pub path: PathBuf,
     pub message: String,
 }
 
-/// A zip an install ships, or why it cannot be read.
 pub(in crate::adapters) type Shipped = Result<Arc<Zip>, Unreadable>;
 
 type ShippedBytes = Result<Arc<Vec<u8>>, Unreadable>;
 
-/// What the installs of an adapter ship, each read once: reading one out of an AppImage runs its
-/// runtime.
 #[derive(Debug, Clone)]
 pub(in crate::adapters) struct Resources {
     runtime: Arc<dyn AppImageRuntime>,
@@ -47,7 +42,6 @@ impl Resources {
         }
     }
 
-    /// The zip at `resource`.
     pub fn zip(&self, resource: &Resource) -> Shipped {
         cached(&self.zips, resource, || {
             self.read(resource)
@@ -57,7 +51,6 @@ impl Resources {
         })
     }
 
-    /// The bytes of the file at `resource`.
     pub fn bytes(&self, resource: &Resource) -> ShippedBytes {
         cached(&self.bytes, resource, || {
             self.read(resource)
@@ -94,13 +87,10 @@ fn cached<T: Clone>(
     resource: &Resource,
     read: impl FnOnce() -> T,
 ) -> T {
-    // A poisoned lock still holds whole entries: each is inserted once it is read.
     let mut cache = cache.lock().unwrap_or_else(PoisonError::into_inner);
     cache.entry(resource.clone()).or_insert_with(read).clone()
 }
 
-/// The text of the entry called `entry` of `zip`, which is called `archive` in a refusal; `None`
-/// when there is no such entry. The name is looked up as it is: no case is ignored.
 pub(in crate::adapters) fn entry_text(
     zip: &Zip,
     archive: &str,

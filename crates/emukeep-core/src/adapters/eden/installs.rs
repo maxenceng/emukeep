@@ -1,11 +1,3 @@
-//! Finding Eden's installs and, for each, where its files are.
-//!
-//! Eden keeps its config in `$XDG_CONFIG_HOME/eden` when that variable is absolute, else
-//! `~/.config/eden`, and everything else (keys, mods, saves) in `$XDG_DATA_HOME/eden`, else
-//! `~/.local/share/eden` (`Common::FS::PathManagerImpl::Reinitialize`); the Flatpak has its own
-//! under `~/.var/app`. `qt-config.ini [Data%20Storage] load_directory` may move the mods folder.
-//! Portable mode (a `user` folder in the working directory) is not followed.
-
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::fs;
@@ -23,44 +15,30 @@ use crate::adapters::{
 };
 use crate::intent::{NativeKey, Value};
 
-/// Eden's app id: the Flatpak's, and what its metainfo file is named after in a Flathub build.
 pub(super) const FLATPAK_ID: &str = "dev.eden_emu.eden";
 
-/// The app ids Eden's own metainfo has had: the tags before 0.0.4 name it after `org.eden_emu`.
 const APP_IDS: [&str; 2] = [FLATPAK_ID, "org.eden_emu.eden"];
 
-/// The binary, which is what a native install and an AppImage hold.
 pub(super) const BINARY: &str = "eden";
 
-/// The logical file of the main config.
 pub(super) const CONFIG: &str = super::CONFIG;
 
-/// The metainfo of an AppImage, and the pattern that unpacks it.
 const APPIMAGE_METAINFO: &str = "usr/share/metainfo/*.xml";
 
-/// The binary inside an AppImage, which holds the build's text, in the order tried: under `usr/`
-/// as a classic AppDir lays it out, then `shared/bin`, where a sharun bundle (Eden's official
-/// AppImages, 0.2.1 among them) keeps the build behind its `bin/eden` launcher.
 const APPIMAGE_BINARIES: [&str; 2] = ["usr/bin/eden", "shared/bin/eden"];
 
-/// Where an install is, which says where its version is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Origin {
     AppImage(PathBuf),
-    /// The `files` dir of the app's active deployment: its `/app`.
     Flatpak(PathBuf),
-    /// The binary as found on `PATH`.
     Native(PathBuf),
 }
 
-/// An install as far as it can be told without reading its version, which for an AppImage means
-/// running it.
 #[derive(Debug, Clone)]
 pub(super) struct Location {
     pub origin: Origin,
     config_root: PathBuf,
     data_folder: PathBuf,
-    /// Where the app is deployed, for a Flatpak.
     deployment: Option<Deployment>,
 }
 
@@ -114,8 +92,6 @@ impl Located for Location {
 }
 
 impl Location {
-    /// What the install ships that SDL can be loaded from: a Flatpak's `/app`. An AppImage is not
-    /// unpacked, and a native install's libraries are the system's.
     pub fn shipped(&self) -> Shipped {
         match &self.origin {
             Origin::Flatpak(files) => Shipped::Flatpak {
@@ -134,7 +110,6 @@ impl Location {
         }
     }
 
-    /// The install, with its version read: for an AppImage that runs its own runtime.
     pub fn install(&self, runtime: &dyn AppImageRuntime) -> Install {
         Install {
             kind: self.kind(),
@@ -144,7 +119,6 @@ impl Location {
         }
     }
 
-    /// How the install is started: the AppImage itself, `flatpak run`, or the binary on `PATH`.
     pub fn start(&self) -> Option<StartCommand> {
         Some(match &self.origin {
             Origin::AppImage(image) => StartCommand::program(image),
@@ -153,12 +127,10 @@ impl Location {
         })
     }
 
-    /// The settings file every install has, by its logical name.
     pub fn settings(&self) -> (&'static str, PathBuf) {
         (CONFIG, self.config())
     }
 
-    /// The files of the install: `qt-config.ini` and the input profiles there are.
     pub fn files(&self) -> BTreeMap<String, PathBuf> {
         let mut files = BTreeMap::new();
         files.insert(CONFIG.to_owned(), self.config());
@@ -170,33 +142,22 @@ impl Location {
         files
     }
 
-    /// The folder Eden keeps its config in.
     pub fn config_folder(&self) -> &Path {
         &self.config_root
     }
 
-    /// The `qt-config.ini` emukeep writes.
     pub fn config(&self) -> PathBuf {
         self.config_root.join(CONFIG)
     }
 
-    /// The user's keys, which Eden asks for on every start without them: `keys` of the data
-    /// folder.
     pub fn keys(&self) -> PathBuf {
         self.data_folder.join("keys")
     }
 
-    /// Where Eden reads a game's own settings from: `custom/<TITLEID>.ini`.
     pub fn game_file(&self, id: &str) -> PathBuf {
         self.config_root.join("custom").join(format!("{id}.ini"))
     }
 
-    /// The folder that holds a folder of mods for each game: `load` of the data folder, unless
-    /// `qt-config.ini [Data%20Storage] load_directory` moves it. A key or a file that is not there
-    /// means the default, and so does an empty value or a value Eden ignores (`\default=true`).
-    /// A file that is there and cannot be read is an error: guessing the default would put mods
-    /// where Eden does not look. `staged` is the config as the run leaves it, when the run stages
-    /// it, so a run that moves the folder places its mods in the new one.
     pub fn load_folder(&self, staged: Option<&str>) -> Result<PathBuf, AdapterError> {
         let path = self.config();
         let text = match staged
@@ -225,7 +186,6 @@ impl Location {
     }
 }
 
-/// The newest release Eden's metainfo in `dir` lists, under either app id it has had.
 fn newest_in(dir: &Path) -> Option<Version> {
     APP_IDS
         .iter()
@@ -233,7 +193,6 @@ fn newest_in(dir: &Path) -> Option<Version> {
         .max()
 }
 
-/// The version of what `origin` is: the same for an install of the user's and a build to probe.
 fn version_of(origin: &Origin, runtime: &dyn AppImageRuntime) -> Option<Version> {
     match origin {
         Origin::AppImage(image) => {
@@ -249,7 +208,6 @@ fn version_of(origin: &Origin, runtime: &dyn AppImageRuntime) -> Option<Version>
         }
         Origin::Flatpak(files) => newest_in(&files.join("share/metainfo")),
         Origin::Native(binary) => {
-            // The metainfo is where a package puts it, beside `bin`, wherever a link goes.
             let packaged = binary
                 .parent()
                 .and_then(Path::parent)
@@ -259,8 +217,6 @@ fn version_of(origin: &Origin, runtime: &dyn AppImageRuntime) -> Option<Version>
     }
 }
 
-/// The build at `path`: an AppImage, a Flatpak app folder, or an unpacked folder holding the
-/// executable, with its version read as an install's is.
 pub(super) fn read_build(
     path: &Path,
     runtime: &dyn AppImageRuntime,

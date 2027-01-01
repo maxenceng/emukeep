@@ -1,7 +1,3 @@
-//! The pad ids Ryubing's `Config.json`, its per-game copies and its saved profiles hold, read and
-//! rewritten, with the configs EmuDeck's Ryubing wrote (the codec fixtures) in the fixture home
-//! of a native install.
-
 mod support;
 
 use std::fs;
@@ -12,9 +8,7 @@ use support::homes::Home;
 use support::pads::{fix_to, pad};
 use support::ryubing::{CONFIG, GAME, build_native, native};
 
-/// Steam's virtual pad, as the EmuDeck fixtures hold it.
 const STEAM_VIRTUAL: &str = "0-00000003-28de-0000-ff11-000001000000";
-/// A DualShock 4 over USB, and the id Ryubing writes for it.
 const DS4_USB: &str = "03003412 4c050000cc09000000016800";
 const DS4_USB_ID: &str = "0-00000003-054c-0000-cc09-000000016800";
 

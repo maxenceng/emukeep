@@ -1,6 +1,3 @@
-//! The pad ids Azahar's `qt-config.ini` holds, read and rewritten, with the config Azahar itself
-//! wrote (the codec fixture) in the fixture home of its Flatpak.
-
 mod support;
 
 use std::fs;
@@ -47,7 +44,6 @@ fn the_pad_of_a_profile_is_one_binding_and_a_keyboard_profile_has_none() {
 
     let found = setup.found();
 
-    // Profile 1 holds the pad; profile 2 is on the keyboard.
     assert_eq!(found.len(), 1, "{found:#?}");
     assert_eq!(found[0].place, "[Controls] profiles\\1");
     assert_eq!(found[0].written, format!("guid:{DS4_BLUETOOTH},port:0"));
@@ -58,7 +54,6 @@ fn the_pad_of_a_profile_is_one_binding_and_a_keyboard_profile_has_none() {
 #[test]
 fn the_profile_in_use_is_the_console_s_player_and_another_is_a_saved_one() {
     let setup = setup();
-    // `profile=1` is the second profile, which is on the keyboard: the pad's is saved.
     assert_eq!(setup.found()[0].slot, None);
     let in_use = setup.text().replace("\nprofile=1\n", "\nprofile=0\n");
     fs::write(&setup.install.files["qt-config.ini"], in_use).expect("write");
@@ -122,8 +117,6 @@ fn a_second_identical_pad_is_the_next_port_of_the_same_guid() {
 fn a_games_own_config_is_not_read_for_pads_as_azahar_reads_controls_from_the_global_config_only() {
     let setup = setup();
     let before = setup.found();
-    // `ConfigureInput` is not in the per-game dialog, and `QtConfig::ReadValues` reads
-    // `[Controls]` only for the global config, so a profile in a game's file is never used.
     let global = fs::read_to_string(&setup.install.files["qt-config.ini"]).expect("read");
     let game = setup.install.files["qt-config.ini"]
         .with_file_name("custom")

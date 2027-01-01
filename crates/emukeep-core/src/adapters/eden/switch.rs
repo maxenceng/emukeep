@@ -1,7 +1,3 @@
-//! What `import` needs of Eden to place Switch downloads: where updates and DLC go (the first of
-//! the external content folders in `qt-config.ini [UI]`, which Eden scans recursively), where its
-//! keys are, and whether the installed build reads `.nsz` and `.xcz` as they are.
-
 use std::fs;
 use std::path::PathBuf;
 
@@ -11,25 +7,15 @@ use crate::adapters::codec::{self, Format};
 use crate::adapters::version::{self, Version};
 use crate::intent::{NativeKey, Value};
 
-/// Eden's side of a Switch import, for the install the adapter finds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SwitchContent {
-    /// The version of the install, when it can be read.
     pub version: Option<Version>,
-    /// Whether this version reads `.nsz` and `.xcz` as they are, when their NCZ are
-    /// block-compressed: no Eden reads a solid one. A version that cannot be read does not.
     pub reads_compressed: bool,
-    /// The folder the user's keys are in, which `nsz` is given to decompress with.
     pub keys: PathBuf,
-    /// The external content folders as `qt-config.ini` lists them, in order. The first is where
-    /// updates and DLC are placed.
     pub content_folders: Vec<PathBuf>,
 }
 
 impl EdenAdapter {
-    /// Eden's folders and abilities for Switch downloads. With several installs, the first that
-    /// has a `qt-config.ini` is the one (the first at all when none has): the order is the
-    /// adapter's, AppImage, Flatpak, then native. Nothing is written.
     pub fn switch_content(&self) -> Result<SwitchContent, AdapterError> {
         let locations = installs::locations(&self.host);
         let location = locations
@@ -49,8 +35,6 @@ impl EdenAdapter {
     }
 }
 
-/// The paths of `[UI] Paths\external_content_dirs\N\path`, for N from 1 to the listed size. A file
-/// that is not there lists none: Eden has not been run.
 fn content_folders(config: &std::path::Path) -> Result<Vec<PathBuf>, AdapterError> {
     let text = match fs::read_to_string(config) {
         Ok(text) => text,

@@ -1,12 +1,3 @@
-//! The version of a RetroArch build, read from the text of its binary without starting it.
-//!
-//! RetroArch prints its capabilities, among them `[INFO] Version: <PACKAGE_VERSION>`, followed by
-//! a line of its own (`[INFO] Git:` or `[INFO] Built:`), from one format string (`retroarch.c`,
-//! the `RARCH_LOG_OUTPUT` of the capabilities), so the binary holds the version between those.
-//! The format string is inside a longer one, so what is read is not a string of its own but the
-//! text between the two markers. Another version in the binary (the Qt build's user agent, a
-//! library's) is not read: only this one.
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
@@ -16,13 +7,10 @@ use crate::adapters::version::{Version, VersionScheme};
 const BEFORE: &[u8] = b"[INFO] Version: ";
 const AFTER: &[u8] = b"\n[INFO] ";
 
-/// The release the binary at `path` is, when it holds one release's name and no other.
 pub(super) fn version_of(path: &Path) -> Option<Version> {
     scan(&fs::read(path).ok()?)
 }
 
-/// The release `bytes` hold the capabilities line of. Two different releases are not one answer,
-/// so they are none.
 pub(super) fn scan(bytes: &[u8]) -> Option<Version> {
     let mut found = BTreeSet::new();
     let mut from = 0;

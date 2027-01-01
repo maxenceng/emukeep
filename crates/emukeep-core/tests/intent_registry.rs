@@ -1,6 +1,3 @@
-//! Loading an intent dir with the adapter registry as the catalog: a target with no named adapter
-//! is generic, and what only a generic target declares is checked here.
-
 use std::path::Path;
 
 use emukeep_core::adapters::AdapterRegistry;
@@ -22,7 +19,6 @@ fn load_files(files: &[(&str, &str)]) -> (tempfile::TempDir, Result<Intent, Vec<
 const PPSSPP_PATHS: &str =
     "[paths]\n\"ppsspp.ini\" = { path = \"~/.config/ppsspp/ppsspp.ini\", format = \"ini\" }\n";
 
-/// Loads an ppsspp generic target: `top` are keys before `[paths]`, `tables` follow it.
 fn load_ppsspp(top: &str, tables: &str) -> Result<Intent, Vec<String>> {
     let text = format!("{top}{PPSSPP_PATHS}{tables}");
     load_files(&[("emulators/ppsspp.toml", &text)]).1
@@ -39,7 +35,6 @@ fn enabling_on_a_generic_target_is_refused_because_enabling_needs_a_named_adapte
     );
 }
 
-/// `load_ppsspp` with a content file `patches/x.yml` under files/.
 fn load_ppsspp_with_a_file(top: &str, tables: &str) -> Result<Intent, Vec<String>> {
     let text = format!("{top}{PPSSPP_PATHS}{tables}");
     load_files(&[

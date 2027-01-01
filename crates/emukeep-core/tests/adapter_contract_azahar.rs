@@ -1,6 +1,3 @@
-//! The Azahar adapter runs the adapter contract on its AppImage, Flatpak and native fixture homes,
-//! and says how it is probed.
-
 mod support;
 
 use std::sync::Arc;
@@ -41,8 +38,6 @@ fn case(relative_path: &'static str) -> Case {
 #[test]
 fn an_appimage_meets_the_contract() {
     let mut case = case(".config/azahar-emu/qt-config.ini");
-    // An AppImage's command name is `AppRun.wrapped`: it is told by what it runs, which the
-    // contract's process lists do not give. A native process name still counts.
     case.running = FakeProcesses {
         names: vec!["azahar"],
         flatpak: vec![],
@@ -87,7 +82,6 @@ fn a_native_install_meets_the_contract() {
     );
 }
 
-/// The executables of the processes that run, and their names.
 struct Running {
     names: Vec<&'static str>,
     executables: Vec<&'static str>,
@@ -112,8 +106,6 @@ fn an_appimage_is_running_by_the_executable_in_its_mount_whatever_the_image_is_c
     let home = Home::from_fixture("azahar-appimage");
     let adapter = AzaharAdapter::new("azahar", Host::at(home.path()));
 
-    // As observed: the executable is `usr/bin/azahar` under a mount named after the image, the
-    // command name is `AppRun.wrapped`, and the AppImage's runtime is a second process.
     for mount in ["azahar", "renamed-emulator", "Azahar-2127.1.1-x86_64"] {
         let running = Running {
             names: vec!["AppRun.wrapped", "azahar.AppImage"],

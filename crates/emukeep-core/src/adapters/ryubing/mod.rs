@@ -1,11 +1,3 @@
-//! The Ryubing adapter: the Nintendo Switch emulator (the Ryujinx fork), as the tarball EmuDeck
-//! unpacks, an AppImage, the Flatpak or a native install keeps it.
-//!
-//! Its settings are one JSON file, `Config.json`, global and per game: a game's file is a whole
-//! copy that Ryubing reads instead of the global one ([`games`]). What each key holds, and which
-//! names an enum key takes at each version, is checked before a value is written ([`entries`]).
-//! Mods and cheats are content ([`mods`], [`cheats`]).
-
 use crate::adapters::version::{ShippedTable, TableError};
 use crate::layout::Motion;
 use std::path::{Path, PathBuf};
@@ -30,11 +22,8 @@ use crate::display::Matched;
 use crate::intent::{Content, NativeEntry, NativeKey, Scope, SemanticEntry};
 use crate::layout::LayoutPlan;
 
-/// The systems whose layouts the adapter renders.
 pub(super) const LAYOUT_SYSTEMS: &[&str] = &[layout::SYSTEM];
 
-/// The motion sources Ryubing's layout writes: the pad's sensors (`GamepadDriver`), a DSU server
-/// (`CemuHook`), or none.
 pub(super) const MOTION_SOURCES: &[Motion] = &[Motion::Pad, Motion::Dsu, Motion::Off];
 
 mod binary;
@@ -53,24 +42,18 @@ mod prune;
 mod schema;
 mod unplug;
 
-/// The one logical file, which is the global config and, under a game, that game's.
 const CONFIG: &str = "Config.json";
 
-/// What `--list-input-ids` is given when a build is probed: Ryubing asks for an input argument
-/// and loads, migrates and saves its config before it looks at it.
 const PROBE_INPUT: &str = "emukeep-probe";
 
-/// The native keys a semantic entry of Ryubing writes.
 pub(super) fn owned_keys(entry: SemanticEntry<'_>) -> Vec<NativeKey> {
     keys::owned(entry)
 }
 
-/// Why `id` is not a Ryubing title id, when it is not.
 pub(super) fn check_game_id(id: &str) -> Result<(), String> {
     game::check(id)
 }
 
-/// Why `key` cannot be set for one game, when Ryubing reads it from the global file only.
 pub(super) fn game_key_problem(key: &NativeKey) -> Option<String> {
     globals::problem(key)
 }
@@ -82,7 +65,6 @@ fn game_scope(id: &str) -> Scope {
     }
 }
 
-/// The adapter of the target called `name` in the intent.
 #[derive(Debug, Clone)]
 pub struct RyubingAdapter {
     name: String,
@@ -91,12 +73,10 @@ pub struct RyubingAdapter {
 }
 
 impl RyubingAdapter {
-    /// An adapter that reads an AppImage with the AppImage's own runtime.
     pub fn new(name: &str, host: Host) -> Self {
         Self::with_runtime(name, host, Arc::new(RunsImage))
     }
 
-    /// An adapter that reads an AppImage with `runtime`.
     pub fn with_runtime(name: &str, host: Host, runtime: Arc<dyn AppImageRuntime>) -> Self {
         Self {
             name: name.to_owned(),
@@ -105,7 +85,6 @@ impl RyubingAdapter {
         }
     }
 
-    /// Where `install` is, with Ryubing's own folders.
     fn location(&self, install: &Install) -> Option<installs::Location> {
         locate::find(
             installs::locations(&self.host),
@@ -169,8 +148,6 @@ impl Adapter for RyubingAdapter {
     }
 
     fn game_settings(&self) -> GameSettings {
-        // A game has one file, but `One` would open it for a game with only content to place, and
-        // a new one would cut the game off from the global config.
         GameSettings::Several
     }
 
@@ -207,8 +184,6 @@ impl Adapter for RyubingAdapter {
                     codec,
                 })
             }
-            // Ryubing would read the global config for this game until the file exists, so the
-            // new file starts as a copy of it.
             Err(AdapterError::NotFound { .. }) => {
                 let global = read_file(&self.name, file, &self.file_path(install, file)?)?;
                 games::new_file(&path, &global)
@@ -313,7 +288,6 @@ impl Adapter for RyubingAdapter {
             return Ok(Vec::new());
         }
         let location = self.located(install)?;
-        // A game with only content has its settings left as they are, as one not named has.
         let named: Vec<&str> = run
             .games
             .iter()
@@ -324,9 +298,6 @@ impl Adapter for RyubingAdapter {
     }
 
     fn is_running(&self, processes: &dyn ProcessList) -> RunState {
-        // A native install and the tarball go by the binary's name (`Ryujinx`, or `ryujinx` as
-        // packages name it), the Flatpak by its app id, and an AppImage, whose command name is
-        // `AppRun`, by the executable inside it, whatever the AppImage is called.
         [
             run_state(processes, Some(installs::BINARY), None),
             run_state(processes, Some("ryujinx"), None),
@@ -365,11 +336,6 @@ impl Adapter for RyubingAdapter {
                 what: "probing the Flatpak: its start goes through a wrapper that is not read, so where it keeps its config is not known",
             });
         }
-        // Read from Ryubing's source and observed on Canary 1.4.15: a bare `--no-gui` prints help and exits
-        // without loading the config, so `--list-input-ids` is given, which loads, migrates and
-        // saves `Config.json` and then needs a video device. With SDL's dummy video driver it
-        // stays up and SIGTERM ends it with the config intact. Given a config, it writes at its start
-        // only when it migrates it.
         Ok(
             ProbeRecipe::new(StartMode::NoDisplay, CloseMethod::Sigterm, Vec::new())
                 .with_args(["--no-gui", "--list-input-ids", PROBE_INPUT])
@@ -447,7 +413,6 @@ impl Adapter for RyubingAdapter {
     }
 
     fn id_rules(&self, install: &Install) -> Result<IdRules, AdapterError> {
-        // A build whose version is not known, or newer than the tables, takes the newest form.
         let tables = version::ryubing()?;
         let form = install
             .version
@@ -466,7 +431,6 @@ impl Adapter for RyubingAdapter {
     }
 
     fn content_destination(&self, _: &Path, _: &Path) -> Result<PathBuf, AdapterError> {
-        // A mod and a cheat belong to a game's title id: there is none without a game.
         Err(Unsupported {
             what: "a mod or a cheat without a game",
         }

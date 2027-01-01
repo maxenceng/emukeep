@@ -1,5 +1,3 @@
-//! Shared by the RetroArch tests: adapters on fixture homes, and the paths the fixtures hold.
-
 use std::fs;
 use std::sync::Arc;
 
@@ -8,7 +6,6 @@ use emukeep_core::adapters::{Host, RetroArchAdapter};
 use super::appimage::StandIn;
 use super::homes::Home;
 
-/// The config folder of the native and AppImage fixtures, under the home.
 pub const CONFIG: &str = ".config/retroarch";
 
 pub fn native_host(home: &Home) -> Host {
@@ -33,7 +30,6 @@ pub fn appimage(home: &Home, runtime: StandIn) -> (RetroArchAdapter, Arc<StandIn
     (adapter, runtime)
 }
 
-/// Sets the native fixture's binary to a build of `version`.
 pub fn build(home: &Home, version: &str) {
     fs::write(
         home.path().join("usr/bin/retroarch"),
@@ -42,7 +38,6 @@ pub fn build(home: &Home, version: &str) {
     .expect("write the binary");
 }
 
-/// The native fixture's `retroarch.cfg`, with `extra` lines appended.
 pub fn append_to_config(home: &Home, extra: &str) {
     let path = home.path().join(CONFIG).join("retroarch.cfg");
     let mut text = fs::read_to_string(&path).expect("read the config");
@@ -50,12 +45,10 @@ pub fn append_to_config(home: &Home, extra: &str) {
     fs::write(path, text).expect("write the config");
 }
 
-/// `text` as the whole `retroarch.cfg` of the native fixture.
 pub fn replace_config(home: &Home, text: &str) {
     fs::write(home.path().join(CONFIG).join("retroarch.cfg"), text).expect("write the config");
 }
 
-/// Sets `key` to `value` in the native fixture's `retroarch.cfg`, on the line it has or a new one.
 pub fn set_in_config(home: &Home, key: &str, value: &str) {
     let path = home.path().join(CONFIG).join("retroarch.cfg");
     let text = fs::read_to_string(&path).expect("read the config");

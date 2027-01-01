@@ -1,6 +1,3 @@
-//! `doctor`'s SDL3 check: whether each emulator's own libSDL3 loads, as the command that runs
-//! `doctor` found out and handed in. A fake stands in for it, so no test loads SDL.
-
 mod support;
 
 use std::cell::RefCell;
@@ -23,7 +20,6 @@ fn install(label: &str, result: SdlResult) -> SdlInstall {
     }
 }
 
-/// The report of the Eden native fixture with `finding` as what loading its SDL3 found.
 fn examine(finding: SdlFinding) -> (Report, Vec<String>) {
     let fixture = Fixture {
         home: Home::from_fixture("eden-native"),

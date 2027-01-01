@@ -1,6 +1,3 @@
-//! Which installed Flatpak apps `update` lists as not its own, from the adapters of fixture homes
-//! and a fake `flatpak`: every one but those emukeep promotes, or may promote.
-
 mod support;
 
 use std::fs;
@@ -36,7 +33,6 @@ fn app(installation: Installation, id: &str, branch: &str) -> InstalledApp {
     }
 }
 
-/// A `flatpak` that has these apps installed.
 fn flatpak(apps: &[InstalledApp]) -> FakeFlatpak {
     FakeFlatpak {
         apps: Some(apps.to_vec()),
@@ -44,7 +40,6 @@ fn flatpak(apps: &[InstalledApp]) -> FakeFlatpak {
     }
 }
 
-/// A home with Dolphin deployed in the user installation on `stable`.
 fn dolphin_home() -> Home {
     let home = Home::empty();
     deploy(&home, DOLPHIN);
@@ -120,7 +115,6 @@ fn every_other_copy_of_an_app_emukeep_promotes_is_withheld_with_the_reason() {
     );
 }
 
-/// Eden's AppImage is the one `launch` starts, and emukeep has no release to update it from.
 #[test]
 fn the_flatpak_beside_an_appimage_emukeep_cannot_update_is_withheld_and_neither_is_said_to_be_followed()
  {
@@ -198,7 +192,6 @@ fn what_the_intent_names_but_emukeep_cannot_promote_is_listed_with_what_it_does_
 #[test]
 fn an_emulator_whose_install_cannot_be_read_now_is_withheld_in_every_ref() {
     let home = Home::empty();
-    // Deployed where the commit cannot be told from the path.
     fs::create_dir_all(
         home.path()
             .join(".local/share/flatpak/app")

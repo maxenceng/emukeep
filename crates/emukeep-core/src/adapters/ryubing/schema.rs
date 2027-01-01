@@ -1,42 +1,19 @@
-//! What each key of `Config.json` holds, read from `ConfigurationFileFormat` (the property's type)
-//! at 1.3.3, 1.4.0 and Canary 1.4.15, where no key has two types. The file is read by
-//! `System.Text.Json`, which refuses one value of another JSON type (text for a bool, a fraction
-//! for an `int`) and with it the whole file, so Ryubing renames it `.invalid` and loads defaults.
-//! A key not here (one a newer build has) is judged by what the file holds, when it holds it.
-//!
-//! A key that holds a list or an object is not here: a plain value never replaces one. The items of
-//! the pad lists are, with `*` for an item's place (`InputConfig` and the classes under it).
-//! `JsonHelper` spells a property in snake case, an upper-case run counting as one word
-//! (`GCLowLatency` is `gclow_latency`).
-
 use crate::intent::{NativeKey, Value};
 
-/// What a key holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Kind {
     Bool,
-    /// A whole number of 32 bits (`int`). One past what the type holds is refused by
-    /// `System.Text.Json` as another type is, and so are the three below.
     Int,
-    /// A whole number of 64 bits (`long`).
     Long,
-    /// A whole number of 16 bits without a sign (`ushort`).
     Port,
-    /// A whole number of 32 bits without a sign (`uint`).
     Color,
-    /// A number that may have a fraction (`float`): a whole number is one too.
     Float,
     Text,
-    /// An enum Ryubing stores as a word; which words, per version, is in the version tables, but for
-    /// the pads' (a button's depend on the device), which are written with a warning.
     Word,
-    /// An enum Ryubing stores as its number: `vsync_mode`, `hide_cursor`, `dram_size` and
-    /// `multiplayer_mode`, which have no string converter in any version.
     Number,
 }
 
 impl Kind {
-    /// What the kind takes, as a person would say it.
     fn takes(self) -> &'static str {
         match self {
             Self::Bool => "true or false",
@@ -51,7 +28,6 @@ impl Kind {
         }
     }
 
-    /// Whether `value` is of this kind.
     fn accepts(self, value: &Value) -> bool {
         match (self, value) {
             (Self::Bool, Value::Boolean(_))
@@ -65,7 +41,6 @@ impl Kind {
         }
     }
 
-    /// Whether `value` is of the JSON type the kind is written as, whatever its size.
     pub fn is_json_type_of(self, value: &Value) -> bool {
         match self {
             Self::Bool => matches!(value, Value::Boolean(_)),
@@ -77,7 +52,6 @@ impl Kind {
     }
 }
 
-/// `section` as the keys and the version tables name it: the place of an item in a list is `*`.
 pub(super) fn starred(section: &str) -> String {
     section
         .split('/')
@@ -92,7 +66,6 @@ pub(super) fn starred(section: &str) -> String {
         .join("/")
 }
 
-/// The sections and keys of the pads, an item of a list called `*`.
 pub(super) fn pad_keys() -> impl Iterator<Item = (&'static str, &'static str)> {
     KEYS.iter().filter_map(|(section, name, _)| {
         let section = (*section)?;
@@ -101,7 +74,6 @@ pub(super) fn pad_keys() -> impl Iterator<Item = (&'static str, &'static str)> {
     })
 }
 
-/// The kind of `key`, when it is a key `Config.json` is known to hold.
 pub(super) fn kind_of(key: &NativeKey) -> Option<Kind> {
     let section = key.section.as_deref().map(starred);
     KEYS.iter()
@@ -109,7 +81,6 @@ pub(super) fn kind_of(key: &NativeKey) -> Option<Kind> {
         .map(|(_, _, kind)| *kind)
 }
 
-/// Why `value` cannot be written on `key`, when it is not of the kind the key holds.
 pub(super) fn mismatch(key: &NativeKey, value: &Value) -> Option<String> {
     let kind = kind_of(key)?;
     (!kind.accepts(value)).then(|| {
@@ -121,7 +92,6 @@ pub(super) fn mismatch(key: &NativeKey, value: &Value) -> Option<String> {
     })
 }
 
-/// A value as a person would name it.
 pub(super) fn describe(value: &Value) -> String {
     match value {
         Value::String(text) => format!("the text \"{text}\""),

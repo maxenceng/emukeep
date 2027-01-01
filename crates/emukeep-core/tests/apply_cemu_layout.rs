@@ -1,5 +1,3 @@
-//! `apply` of layouts on Cemu's fixture home, with a DualShock 4 connected.
-
 mod support;
 
 use emukeep_core::apply::Status;
@@ -23,7 +21,6 @@ fn cemu(intent: &str) -> Fixture {
     fixture
 }
 
-/// The `<button>` code Cemu is given for the mapping `number`.
 fn button(text: &str, number: u8) -> String {
     let at = text
         .find(&format!("<mapping>{number}</mapping>"))
@@ -49,8 +46,6 @@ fn the_default_layout_is_the_profile_the_dualshock_script_writes_and_a_second_ru
     );
     assert!(text.contains("<motion>true</motion>"), "{text}");
     assert!(text.contains("<rumble>0</rumble>"), "{text}");
-    // Nintendo positions, as the script's table has them: A = east (1), B = south (0), X = north
-    // (3), Y = west (2), L/R = the shoulders, ZL/ZR = the triggers, + = start, - = back.
     let expected = [
         (1, "1"),
         (2, "0"),
@@ -188,8 +183,6 @@ fn four_pads_write_the_gamepad_and_a_pro_controller_for_each_other_player() {
             "{index}: {text}"
         );
     }
-    // The Pro Controller numbers its buttons after the GamePad's, with Home at 11: A is east, the
-    // d-pad is 12 to 15, the stick clicks 16 and 17 and the sticks 18 to 25.
     let pro = fixture
         .home
         .read(".config/Cemu/controllerProfiles/controller1.xml");
@@ -341,7 +334,6 @@ fn a_dsu_motion_puts_a_dsu_server_beside_the_pad_and_turns_the_pads_own_motion_o
     let again = run(&fixture, &pads(), Flags::default());
     assert_eq!(again.targets[0].status, Status::Unchanged, "{again:?}");
 
-    // Off drops the server and leaves the pad's motion off.
     fixture.intent_file("emukeep.toml", "[layout.wiiu]\nmotion = \"off\"\n");
     run(&fixture, &pads(), Flags::default());
     let text = fixture.home.read(PROFILE);
@@ -368,6 +360,5 @@ fn a_pad_with_no_sensor_keeps_the_motion_the_profile_had_with_a_warning_naming_t
             .contains("no motion sensor SDL can read: the wiiu motion of cemu is left as it is")),
         "{report:?}"
     );
-    // The rest of the layout is still written.
     assert!(text.contains("<api>SDLController</api>"), "{text}");
 }

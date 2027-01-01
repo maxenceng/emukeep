@@ -1,6 +1,3 @@
-//! `prune` on Ryubing: a game's `Config.json` replaces the global one, so it is never pruned key by
-//! key, and goes only when it holds exactly what the global config holds.
-
 mod support;
 
 use emukeep_core::apply::prune::{Report, Whole};
@@ -36,7 +33,6 @@ fn a_game_file_that_differs_in_one_value_is_left_whole_and_never_pruned_by_key()
 fn a_game_file_holding_what_the_global_config_holds_is_deleted_whatever_its_layout() {
     let fixture = machine("ryubing-native", "ryubing", "");
     let global = fixture.home.read(GLOBAL);
-    // The same settings, laid out on other lines.
     let compact: String = global.lines().map(str::trim).collect::<Vec<_>>().join("");
     write(&fixture, GAME, &compact);
     assert!(go(&fixture, false).targets[0].files.iter().any(|f| {
@@ -80,7 +76,6 @@ fn a_game_file_a_layout_for_the_game_writes_is_kept_even_when_equal_to_the_globa
 
     go(&fixture, true);
 
-    // The layout writes its bindings into this game's file, so it is the game's own.
     assert!(fixture.home.path().join(GAME).exists());
     assert!(!fixture.home.path().join(OTHER).exists());
 }

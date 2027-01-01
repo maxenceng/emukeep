@@ -1,14 +1,6 @@
-//! A PlayStation 3 or PlayStation 4 game's serial, the id RPCS3 and shadPS4 name a game by and
-//! the text of an ES-DE serial file. A PS4 serial is four capital letters and five digits
-//! (`CUSA00207`). A PS3 serial is nine capital letters or digits: the retail form (`BLES00001`)
-//! and a homebrew one (`NP0APOLLO`), both of which RPCS3 installs and patches by.
-
-/// Which console's serials an id is read as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SerialForm {
-    /// Nine capital letters or digits.
     Ps3,
-    /// Four capital letters and five digits.
     Ps4,
 }
 
@@ -34,12 +26,10 @@ impl SerialForm {
     }
 }
 
-/// A game's serial.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Serial(String);
 
 impl Serial {
-    /// `text` when it is a serial of `form`, nothing around it.
     pub fn parse(form: SerialForm, text: &str) -> Option<Self> {
         form.fits(text.as_bytes()).then(|| Self(text.to_owned()))
     }
@@ -55,8 +45,6 @@ impl std::fmt::Display for Serial {
     }
 }
 
-/// Why `id` is not a serial of `target`'s games, read as `form`, when it is not; the reason names
-/// `id` and the form expected, with `example` as one that fits.
 pub(super) fn problem(id: &str, target: &str, form: SerialForm, example: &str) -> Option<String> {
     if Serial::parse(form, id).is_some() {
         return None;

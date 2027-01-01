@@ -1,17 +1,3 @@
-//! Placing and enabling a game's patches.
-//!
-//! A patch file is `<data dir>/patches/<folder>/<file>.xml`, and shadPS4 loads it only through
-//! the folder's `files.json` (see [`index`](super::index)), which lists the serials of the file's
-//! `<TitleID>` once the file is placed. shadPS4 applies the `<Metadata>` of the file listed for the
-//! game's serial whose `isEnabled` is `true`, and none of its others.
-//!
-//! The intent decides a game's whole set: a game it enables patches for has exactly those on,
-//! in every file the folders list for it, and a game it does not name is left as it is unless it
-//! shares a file with one it names. `isEnabled` is per file, and a file lists every serial of its
-//! `<TitleID>`, so deciding a file for one serial decides it for all of them: the run warns of
-//! the serials it lists that the intent names no patches for, and refuses two games that share a
-//! file and enable different patches.
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -24,14 +10,11 @@ use crate::adapters::codec::{self, Codec, Format};
 use crate::adapters::content::{TextFile, inside, stage_text_in};
 use crate::intent::{Content, Enabling};
 
-/// The folder of shadPS4's user dir that holds the patch folders.
 pub(super) const PATCHES: &str = "patches";
 
-/// What staging a game's patches needs of the install.
 pub(super) struct Game<'a> {
     pub target: &'a str,
     pub serial: &'a Serial,
-    /// The folder of the patch folders.
     pub patches: &'a Path,
 }
 
@@ -50,8 +33,6 @@ fn io_error(path: &Path, message: impl ToString) -> AdapterError {
     }
 }
 
-/// The folder and the file name a patch file `relative` of `files/` is placed as: its parent
-/// folder and its own name, which must be an XML file.
 pub(super) fn destination_of(
     target: &str,
     files: &Path,
@@ -84,13 +65,11 @@ pub(super) fn destination_of(
     Ok((folder, name))
 }
 
-/// A patch file of `files/` that `place` names, read and found readable.
 struct PatchXml {
     folder: String,
     name: String,
     source: PathBuf,
     text: String,
-    /// The serials of its `<TitleID>` list.
     serials: Vec<String>,
 }
 
@@ -116,8 +95,6 @@ fn read_patch_xml(target: &str, source: &Path, relative: &Path) -> Result<PatchX
     })
 }
 
-/// Stages global content: a patch file is placed with its folder's index, and a patch is turned
-/// on for a game only.
 pub(super) fn stage_global(
     target: &str,
     patches: &Path,
@@ -163,9 +140,6 @@ pub(super) fn stage(
     }
 }
 
-/// Stages the patch file among `staged` as `<folder>/<file>.xml`, with its folder's index listing
-/// the serials of its `<TitleID>`, and refuses a serial the index lists for another file as well.
-/// `elsewhere` gives what the run has staged of a file that is not among `staged`.
 fn place(
     target: &str,
     game: &str,
@@ -238,8 +212,6 @@ fn ambiguous(target: &str, index: &str, serial: &str, files: &[&str]) -> Adapter
     )
 }
 
-/// What the run leaves at `path`: the game's own staged copy, else what the run staged, else the
-/// disk; `None` for a file that is not there.
 fn current(files: &GameFiles, run: &Run<'_>, path: &Path) -> Result<Option<String>, AdapterError> {
     if let Some(open) = files.beside.iter().find(|open| open.path == path) {
         return Ok(Some(open.codec.render().to_owned()));
@@ -254,7 +226,6 @@ fn current(files: &GameFiles, run: &Run<'_>, path: &Path) -> Result<Option<Strin
     }
 }
 
-/// The folders under `patches` the run reads: those on disk, and those it stages an index in.
 fn folders(game: &Game<'_>, files: &GameFiles, run: &Run<'_>) -> BTreeSet<PathBuf> {
     let mut found: BTreeSet<PathBuf> = fs::read_dir(game.patches)
         .into_iter()
@@ -282,16 +253,12 @@ fn folders(game: &Game<'_>, files: &GameFiles, run: &Run<'_>) -> BTreeSet<PathBu
     found
 }
 
-/// A patch file the game's serial is listed for.
 struct Listed {
     folder: String,
     path: PathBuf,
     text: String,
 }
 
-/// The patch file each folder's index lists for the game's serial, with its text. A folder with
-/// no index, or whose listed file is not there, has none; an index that cannot be read, or that
-/// lists the serial for two files, is an error.
 fn listed(game: &Game<'_>, files: &GameFiles, run: &Run<'_>) -> Result<Vec<Listed>, AdapterError> {
     let mut found = Vec::new();
     for folder in folders(game, files, run) {
@@ -323,11 +290,6 @@ fn listed(game: &Game<'_>, files: &GameFiles, run: &Run<'_>) -> Result<Vec<Liste
     Ok(found)
 }
 
-/// Turns the patch `name` on for the game, in the patch file the index lists for its serial, and
-/// decides every file listed for it again: the names the run turned on for the game so far and
-/// `name` are on, every other patch is off. Deciding again at each name, not at the first only,
-/// is what decides a file placed for the game in this run, which is staged as it came from
-/// `files/`.
 fn enable(
     game: &Game<'_>,
     files: &mut GameFiles,
@@ -377,7 +339,6 @@ fn enable(
             .iter_mut()
             .find(|open| open.path == candidate.path)
         {
-            // A file placed from `files/` stays content, so saving it replaces a link at its path.
             Some(open) if open.codec.is_content() => {
                 open.codec = Box::new(TextFile::new(&label, doc.render()));
             }
@@ -393,10 +354,6 @@ fn enable(
     Ok(())
 }
 
-/// Refuses a run in which two games share a patch file and want different patches on: the file
-/// holds one `isEnabled` for each patch, whichever game boots. Warns, once per file, of the
-/// serials a decided file lists that the intent names no patches for, as they get the same
-/// patches.
 pub(super) fn check_run(target: &str, run: &Run<'_>) -> Result<Vec<String>, AdapterError> {
     let deciding: BTreeSet<&str> = run
         .games

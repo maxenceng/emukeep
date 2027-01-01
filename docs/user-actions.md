@@ -10,7 +10,8 @@ A test fails when a command has no row.
 Flatpak installs too) where that home stands in place of the real one. There is no network, no pad and no
 real emulator, so any command is safe to try. The home holds PCSX2 as a stand-in, an intent of one key, a game file with a setting
 that changes nothing, ES-DE with a two-disc game, and a Wii U download. It is kept between runs;
-`FRESH=1` makes it anew.
+`FRESH=1` makes it anew. `scripts/try-emukeep.sh` exits with emukeep's own code, or 2 when it could not be
+tried. `pads` still needs this machine's libSDL3.
 
 | A user can | Try it | What shows it works |
 |---|---|---|

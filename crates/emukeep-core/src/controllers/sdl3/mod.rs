@@ -1,15 +1,8 @@
-//! SDL3 itself: loads a copy of libSDL3 and lists the pads it sees.
-//!
-//! This is the one place emukeep calls into C, so the one place allowed `unsafe`
-//! (`#[allow(unsafe_code)]` on [`ffi`] alone; the rest of the crate denies it). Nothing is linked:
-//! the library is opened at run time, because the copy that matters is the one an emulator ships.
-
 use super::{ConnectedPad, EnumerateError, Library, PadEnumerator, Setup};
 
 #[allow(unsafe_code)]
 mod ffi;
 
-/// The [`PadEnumerator`] that loads a [`Library::File`] into this process.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Sdl3;
 
@@ -58,7 +51,6 @@ mod tests {
         assert!(err.message.contains("libSDL3.so"), "{err}");
     }
 
-    /// The path of the libc this process has loaded, as `/proc/self/maps` lists it.
     fn loaded_libc() -> Option<PathBuf> {
         let maps = std::fs::read_to_string("/proc/self/maps").ok()?;
         maps.lines()
@@ -69,7 +61,6 @@ mod tests {
 
     #[test]
     fn a_library_that_is_loadable_but_is_not_sdl3_is_refused_naming_the_missing_function() {
-        // libc loads everywhere and has no `SDL_Init`.
         let libc = loaded_libc().expect("this process has a libc");
 
         let err = Sdl3
@@ -81,8 +72,6 @@ mod tests {
 
     #[test]
     fn a_bare_name_a_library_loaded_earlier_answers_to_is_refused_and_not_loaded() {
-        // libc is loaded, not found by this name through the loader's search: as an emulator's
-        // libSDL3 loaded by its path answers to `libSDL3.so.0`.
         let err = Sdl3
             .enumerate(
                 &Library::File(PathBuf::from("libc.so.6")),

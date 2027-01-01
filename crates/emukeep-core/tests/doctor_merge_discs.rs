@@ -1,6 +1,3 @@
-//! `doctor` under `merge-discs`: ES-DE found, its ROM and media folders found and writable, and
-//! each ES-DE system with its active emulator and whether that emulator reads `.m3u`.
-
 mod support;
 
 use std::fs;
@@ -9,7 +6,6 @@ use emukeep_core::doctor::{Check, Feature, Gate, Report, Status, Targets, Usage}
 use emukeep_testkit::{close_folder, reopen_folder};
 use support::doctor::Fixture;
 
-/// A home with ES-DE's folders: ROMs for psx, ps2 and 3do, media, and a game list for psx and ps2.
 fn with_esde() -> Fixture {
     let fixture = Fixture::new();
     fixture.intent_file("emukeep.toml", "");

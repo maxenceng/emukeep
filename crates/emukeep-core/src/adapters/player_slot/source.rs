@@ -1,15 +1,11 @@
-//! What an element of a pad is to SDL: a button, a trigger or half a stick.
-
 use crate::layout::Element;
 
-/// A stick of the pad.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::adapters) enum Stick {
     Left,
     Right,
 }
 
-/// One of SDL's axes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::adapters) enum Axis {
     LeftX,
@@ -21,7 +17,6 @@ pub(in crate::adapters) enum Axis {
 }
 
 impl Axis {
-    /// The axis' number in SDL's gamepad mapping.
     pub fn number(self) -> u8 {
         match self {
             Self::LeftX => 0,
@@ -34,20 +29,14 @@ impl Axis {
     }
 }
 
-/// An element as SDL reads it from a pad.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::adapters) enum Source {
-    /// A button, by the number SDL2's game controller API gives it: the face buttons 0 to 3, back,
-    /// guide, start, the stick clicks, the shoulders and the d-pad 11 to 14, then the extras.
     Button(u8),
-    /// A direction of an axis: `positive` when pushed away from the centre, as a trigger is.
     Half { axis: Axis, positive: bool },
-    /// A whole stick, for a control that is one.
     Whole(Stick),
 }
 
 impl Source {
-    /// The source `element` is.
     pub fn of(element: Element) -> Self {
         use Axis::{LeftTrigger, LeftX, LeftY, RightTrigger, RightX, RightY};
         let half = |axis, positive| Self::Half { axis, positive };
@@ -88,7 +77,6 @@ impl Source {
         }
     }
 
-    /// The axes of a whole stick, x then y.
     pub fn stick_axes(stick: Stick) -> (Axis, Axis) {
         match stick {
             Stick::Left => (Axis::LeftX, Axis::LeftY),

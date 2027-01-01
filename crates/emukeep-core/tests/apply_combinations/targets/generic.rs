@@ -1,10 +1,7 @@
-//! PPSSPP and PrimeHack, which are generic targets: their files are declared in the intent.
-
 use super::{Kind, Refusal, Tag, Target, dualshock, expected, gone, line, no_setup};
 
 const MAIN: &str = "emukeep.toml";
 
-/// The section of a file, the intent's line, and the key it writes.
 type Setting<'a> = (&'a str, &'a str, &'a str);
 
 fn generic(

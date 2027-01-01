@@ -1,7 +1,3 @@
-//! A decrypted folder (`code/app.xml` and `meta/meta.xml`): installed into the MLC at
-//! `usr/title/<first 8 hex>/<last 8 hex>`, where Cemu's own install puts it, as a base game, an
-//! update or DLC, told by the type word of the title id in `app.xml`.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -14,7 +10,6 @@ use crate::adapters::{WiiuContentType, WiiuTitleId};
 use crate::import::pass::Found;
 
 impl Job<'_> {
-    /// Reads the folder's `app.xml` and `meta.xml`: what it is, or why it cannot be installed.
     fn describe_folder(&self, folder: &Path) -> Result<Described, Found> {
         let read = |relative: &str| {
             fs::read_to_string(folder.join(relative))
@@ -46,7 +41,6 @@ impl Job<'_> {
         })
     }
 
-    /// Installs a decrypted folder into the MLC.
     pub(super) fn folder(&self, folder: &Path) -> Vec<Found> {
         let one = match self.describe_folder(folder) {
             Ok(one) => one,
@@ -73,8 +67,6 @@ impl Job<'_> {
     }
 }
 
-/// Where the title with `id` goes in the MLC, what is installed there, and the newest copy in
-/// Cemu's game paths.
 fn target(mlc: &Path, game_paths: &[PathBuf], id: &WiiuTitleId) -> Result<Target, String> {
     let titles = mlc.join("usr/title");
     let parent = entry_named(&titles, id.high())?.unwrap_or_else(|| titles.join(id.high()));
@@ -86,7 +78,6 @@ fn target(mlc: &Path, game_paths: &[PathBuf], id: &WiiuTitleId) -> Result<Target
     })
 }
 
-/// Whether `code` holds a `.rpx`.
 fn has_rpx(code: &Path) -> bool {
     fs::read_dir(code).is_ok_and(|entries| {
         entries.flatten().any(|entry| {

@@ -1,7 +1,3 @@
-//! `emukeep update` and `emukeep rollback` run as a binary on a temp home, with no network: what
-//! is left alone and listed, what refuses and changes nothing, the timer it installs through a
-//! stand-in `systemctl`, and a scheduled run that waits for its week.
-
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -179,7 +175,6 @@ fn an_emulator_never_run_is_left_alone_until_apply_has_run() {
             .env_clear()
             .env("HOME", home.path())
             .env("PATH", home.path().join("usr/bin"))
-            // Nothing listens there, so no test asks the real network.
             .env("HTTPS_PROXY", "http://127.0.0.1:9")
             .args(flags)
             .output()

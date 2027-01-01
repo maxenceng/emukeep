@@ -44,7 +44,6 @@ fn every_shipped_table_parses_and_has_no_overlap() {
 
 #[test]
 fn eden_resolution_five_is_2x_before_the_5_4x_option_and_3_2x_after() {
-    // 5/4x was inserted in the 0.0.4 release candidates: rc1 is the first tag to hold it.
     assert_eq!(
         eden_value("resolution_setup", "0.0.3", "2x"),
         Value::Integer(5)
@@ -95,7 +94,6 @@ fn eden_resolution_starts_at_the_first_tag_with_a_quarter_scale() {
 
 #[test]
 fn eden_gpu_accuracy_is_renamed_between_the_last_candidate_and_the_release() {
-    // 0.0.4-rc3 still says normal, high, extreme; 0.0.4 says low, medium, high.
     assert_eq!(
         eden_value("gpu_accuracy", "0.0.3", "normal"),
         Value::Integer(0)
@@ -145,7 +143,6 @@ fn eden_versions_newer_than_the_ones_checked_are_unknown_not_guessed() {
 #[test]
 fn eden_versions_are_read_the_way_its_tables_were() {
     assert_eq!(eden().unwrap().scheme(), VersionScheme::DottedRc);
-    // Read as plain dotted numbers, 0.0.4 would sort before 0.0.4-rc1 and get the old table.
     assert!(eden_version("0.0.4-rc1") < eden_version("0.0.4"));
 }
 

@@ -1,20 +1,14 @@
-//! First runs through the binary on a temp home: the real runner and launcher, a fake `gamescope`
-//! on the fixture `PATH` and fake emulator scripts. Nothing real is started.
-
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
-/// Skips gamescope's own options and runs what follows `--`, on no display.
 const GAMESCOPE: &str = "#!/bin/sh\n\
     if [ \"$1\" = --help ]; then echo '--backend headless'; exit 0; fi\n\
     while [ \"$1\" != -- ]; do shift; done\n\
     shift\n\
     exec \"$@\"\n";
 
-/// A build that writes its own config, as a real one does on a first run, and records how it was
-/// started.
 const WRITES: &str = "printf '%s|%s|%s|%s' \"$HOME\" \"${WAYLAND_DISPLAY-unset}\" \"$QT_QPA_PLATFORM\" \"${XDG_CONFIG_HOME-unset}\" > \"$HOME/started\"\n\
     printf '[Own]\\nown = 1\\n' > \"$HOME/.config/demo/a.ini\"\n";
 
@@ -30,7 +24,6 @@ fn script(home: &Path, relative: &str, body: &str) {
     emukeep_testkit::write_executable(&path, body);
 }
 
-/// A process name no other home has: the process list is the machine's.
 fn process_name(home: &Path, tag: &str) -> String {
     let name = home.file_name().expect("a name").to_string_lossy();
     let tail: String = name.chars().filter(char::is_ascii_alphanumeric).collect();
@@ -51,8 +44,6 @@ fn target(home: &Path, name: &str, file: &str, first_run: &str) {
     );
 }
 
-/// A home with a `demo` generic target that was never run, whose build is `body`, and a `z` one
-/// with a config, applied after it.
 fn home(body: &str) -> tempfile::TempDir {
     let home = tempfile::tempdir().expect("temp dir");
     script(home.path(), "bin/gamescope", GAMESCOPE);
@@ -273,7 +264,6 @@ fn launch_does_not_repeat_a_failed_first_run_until_apply_has_made_it() {
     let output = run(home.path(), &["apply"]);
     assert_eq!(output.status.code(), Some(0), "{}", said(&output));
 
-    // The failure is forgotten: a config removed later gets a first run at launch again.
     fs::remove_dir_all(home.path().join(".config/demo")).expect("remove the config");
     launch();
     assert!(read(home.path(), ".config/demo/a.ini").contains("Scale = 200"));

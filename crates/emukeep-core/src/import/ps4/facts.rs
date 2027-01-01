@@ -1,36 +1,25 @@
-//! What the importer and `doctor` ask the adapters about the machine before anything is placed:
-//! ES-DE's `ps4` system and shadPS4's install, install dirs and addon dir.
-
 use std::path::PathBuf;
 
 use crate::adapters::{AdapterError, CUSTOM_SYSTEMS_FILE, EsDeAdapter, Shadps4, Shadps4Install};
 use crate::import::library::{RomFacts, rom_facts};
 
-/// The system ES-DE keeps PS4 games under, and the watch folder system they import from.
 pub const SYSTEM: &str = "ps4";
 
-/// The command ES-DE starts a game with: by the serial its file holds.
 pub const BY_SERIAL: &str = "shadPS4 Game Serial (Standalone)";
 
-/// shadPS4's side of it. Each part is the reason it is missing when it is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Shadps4Facts {
     pub install: Shadps4Install,
-    /// The install dirs the settings enable, in their order, or why there are none.
     pub install_dirs: Result<Vec<PathBuf>, String>,
-    /// The addon dir, or why there is none.
     pub addon_dir: Result<PathBuf, String>,
 }
 
-/// What the machine says about where PS4 games go.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Facts {
-    /// ES-DE's `ps4` system: its folder, game list and commands.
     pub rom: RomFacts,
     pub shadps4: Result<Shadps4Facts, String>,
 }
 
-/// Asks these adapters, `None` meaning the machine has no way to tell.
 pub fn facts_of(esde: Option<&EsDeAdapter>, shadps4: Option<&Shadps4>) -> Facts {
     let shadps4 = match shadps4.map(Shadps4::install) {
         Some(Ok(install)) => Ok(from_config(install)),
@@ -81,8 +70,6 @@ fn from_config(install: Shadps4Install) -> Shadps4Facts {
 }
 
 impl Facts {
-    /// Why no PS4 item can be imported right now, when something about the machine says so: a
-    /// reason that is no item's fault, which leaves every item in the watch folder.
     pub fn problem(&self) -> Option<String> {
         if let Some(why) = self.missing_command() {
             return Some(why);
@@ -107,8 +94,6 @@ impl Facts {
             .cloned()
     }
 
-    /// Why ES-DE cannot start a PS4 game by its serial, when it cannot: it has no `ps4` system,
-    /// or the system has no such command.
     pub fn missing_command(&self) -> Option<String> {
         if let Err(why) = &self.rom.roms {
             return Some(why.clone());

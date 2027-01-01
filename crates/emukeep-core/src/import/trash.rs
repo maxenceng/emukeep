@@ -1,11 +1,3 @@
-//! The freedesktop Trash, written by emukeep itself (the Trash specification's `files/` and
-//! `info/<name>.trashinfo`), so a consumed file can be put back from a file manager and nothing
-//! depends on GLib's tools being installed.
-//!
-//! A file on the filesystem of the home trash goes there; a file on another one goes to the
-//! `.Trash-<uid>` folder at the top of its own. When neither can be written the file stays where it
-//! is and the reason is given back: nothing is ever deleted outright.
-
 use std::fs;
 use std::io::Write as _;
 use std::os::unix::fs::DirBuilderExt as _;
@@ -15,10 +7,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use super::numbered::numbered;
 use crate::civil::Civil;
 
-/// Which device a path is on; `None` when it cannot be told.
 pub type DeviceOf<'a> = dyn Fn(&Path) -> Option<u64> + 'a;
 
-/// A Trash to move files into.
 pub struct Trash<'a> {
     home: PathBuf,
     uid: u32,
@@ -27,8 +17,6 @@ pub struct Trash<'a> {
 }
 
 impl<'a> Trash<'a> {
-    /// The home trash at `home` (`$XDG_DATA_HOME/Trash`) of user `uid`. `device_of` says which
-    /// filesystem a path is on, and `now` stamps the deletion.
     pub fn at(
         home: &Path,
         uid: u32,
@@ -43,8 +31,6 @@ impl<'a> Trash<'a> {
         }
     }
 
-    /// Moves `path` (a file, a folder or a link, which goes as the link) into the Trash and says
-    /// where it is now. `Err` with the reason when no Trash can take it, and then it is where it was.
     pub fn trash(&self, path: &Path) -> Result<PathBuf, String> {
         let at = absolute(path)?;
         let device = (self.device_of)(&at)
@@ -71,7 +57,6 @@ impl<'a> Trash<'a> {
         })
     }
 
-    /// The top of the filesystem `at` is on: the highest folder above it still on `device`.
     fn topdir(&self, at: &Path, device: u64) -> PathBuf {
         let mut top = at.parent().unwrap_or(at);
         while let Some(above) = top.parent() {
@@ -89,7 +74,6 @@ impl<'a> Trash<'a> {
             .map(Path::to_path_buf)
     }
 
-    /// Moves `at` into `trash`, recording `recorded` as the path it came from.
     fn place(&self, trash: &Path, at: &Path, recorded: &str) -> Result<PathBuf, String> {
         let (files, info) = (trash.join("files"), trash.join("info"));
         for folder in [trash, &files, &info] {
@@ -108,11 +92,9 @@ impl<'a> Trash<'a> {
         let (kept, info_file) = (1..)
             .map(|attempt| numbered(&name, attempt))
             .find_map(|candidate| {
-                // A file with no trashinfo (left by another tool) takes its name too.
                 if files.join(&candidate).symlink_metadata().is_ok() {
                     return None;
                 }
-                // The trashinfo is made first, and only if it is new: it is what claims the name.
                 let claim = info.join(format!("{candidate}.trashinfo"));
                 let made = fs::OpenOptions::new()
                     .write(true)
@@ -123,7 +105,6 @@ impl<'a> Trash<'a> {
                         file.write_all(text.as_bytes())
                             .map(|()| (files.join(&candidate), claim.clone()))
                             .map_err(|err| {
-                                // A claim that could not be written claims nothing.
                                 let _ = fs::remove_file(&claim);
                                 format!("{}: {err}", claim.display())
                             }),
@@ -141,8 +122,6 @@ impl<'a> Trash<'a> {
     }
 }
 
-/// `path` with its folder made absolute and canonical: the file itself is not followed, so a link
-/// is trashed as a link.
 fn absolute(path: &Path) -> Result<PathBuf, String> {
     let name = path
         .file_name()
@@ -158,7 +137,6 @@ fn absolute(path: &Path) -> Result<PathBuf, String> {
     Ok(at)
 }
 
-/// A folder only its owner reads, as the specification asks of a trash; one that is there is kept.
 fn make_private(folder: &Path) -> std::io::Result<()> {
     match fs::DirBuilder::new()
         .recursive(true)
@@ -170,7 +148,6 @@ fn make_private(folder: &Path) -> std::io::Result<()> {
     }
 }
 
-/// `path` percent-encoded as a URL path is: everything but unreserved characters and `/`.
 fn encoded(path: &str) -> String {
     let mut out = String::new();
     for byte in path.bytes() {
@@ -183,7 +160,6 @@ fn encoded(path: &str) -> String {
     out
 }
 
-/// `2026-12-24T10:00:00`: the time in UTC, which is the one clock the standard library has.
 fn stamp(time: SystemTime) -> String {
     Civil::of(
         time.duration_since(UNIX_EPOCH)
@@ -192,12 +168,10 @@ fn stamp(time: SystemTime) -> String {
     .iso()
 }
 
-/// The user id of this process, which names a mount's `.Trash-<uid>`.
 pub fn current_uid() -> u32 {
     rustix::process::getuid().as_raw()
 }
 
-/// The filesystem `path` is on, by its device number (the file itself, not what a link points at).
 pub fn device_of_path(path: &Path) -> Option<u64> {
     use std::os::unix::fs::MetadataExt as _;
     path.symlink_metadata().ok().map(|meta| meta.dev())

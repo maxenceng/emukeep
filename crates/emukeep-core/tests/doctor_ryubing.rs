@@ -1,6 +1,3 @@
-//! `doctor` on Ryubing's fixture homes: its installs with their versions and the files its
-//! entries need.
-
 mod support;
 
 use std::sync::Arc;
@@ -102,7 +99,6 @@ fn an_entry_apply_would_refuse_is_missing_with_the_reason_apply_gives() {
             format!("[game.01007300020fa000.\"Config.json\"]\n{entry}\n"),
         ] {
             if toml.starts_with("[game") && entry.starts_with("gdb") {
-                // Read from the global file only, so refused when the intent loads.
                 continue;
             }
             let report = examine("ryubing-tarball", &toml);

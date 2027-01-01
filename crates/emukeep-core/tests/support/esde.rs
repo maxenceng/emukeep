@@ -1,6 +1,3 @@
-//! A fixture home with ES-DE's folders in it: ROMs, media and game lists under a fake `$HOME`,
-//! and a `merge-discs` run on it. Nothing here reads or writes a real ES-DE.
-
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -13,7 +10,6 @@ pub struct Rig {
     dir: tempfile::TempDir,
 }
 
-/// What the machine runs, or that it cannot say.
 pub struct Running(pub Option<Vec<&'static str>>);
 
 impl ProcessList for Running {
@@ -37,7 +33,6 @@ impl ProcessList for Running {
 }
 
 impl Rig {
-    /// A home whose ES-DE keeps its ROMs in `roms/` and its media in `media/` of it.
     pub fn new() -> Self {
         let rig = Self {
             dir: tempfile::tempdir().expect("temp dir"),
@@ -75,7 +70,6 @@ impl Rig {
         self.path(relative).symlink_metadata().is_ok()
     }
 
-    /// A ROM file, holding its own name.
     pub fn rom(&self, system: &str, file: &str) {
         self.write(&format!("roms/{system}/{file}"), file);
     }
@@ -84,7 +78,6 @@ impl Rig {
         self.write(&format!("media/{system}/{kind}/{file}"), file);
     }
 
-    /// The system's game list, with its alternative emulator when `emulator` is given.
     pub fn gamelist(&self, system: &str, emulator: Option<&str>, games: &[(&str, &str)]) {
         self.write(
             &format!("ES-DE/gamelists/{system}/gamelist.xml"),
@@ -115,7 +108,6 @@ impl Rig {
         )
     }
 
-    /// A run with an intent dir of these files.
     pub fn run_files(
         &self,
         files: &[(&str, &str)],
@@ -157,7 +149,6 @@ impl Rig {
     }
 }
 
-/// A `gamelist.xml` as ES-DE writes one: tab-indented, with its alternative emulator before the list.
 pub fn gamelist(emulator: Option<&str>, games: &[(&str, &str)]) -> String {
     let mut text = String::from("<?xml version=\"1.0\"?>\n");
     if let Some(label) = emulator {
@@ -179,8 +170,6 @@ pub fn gamelist(emulator: Option<&str>, games: &[(&str, &str)]) -> String {
     text
 }
 
-/// RetroArch as a native install with the Beetle PSX core, its saves in `saves/` of the home and
-/// `extra` appended to its `retroarch.cfg`.
 pub fn retroarch(rig: &Rig, extra: &str) {
     let home = rig.home().display();
     rig.write(

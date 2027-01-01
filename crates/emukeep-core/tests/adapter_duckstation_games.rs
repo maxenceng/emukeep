@@ -1,6 +1,3 @@
-//! Per-game files: DuckStation's `gamesettings/<SERIAL>.ini`, in the folder `settings.ini
-//! [Folders]` names or the default one.
-
 mod support;
 
 use std::fs;
@@ -11,7 +8,6 @@ use emukeep_core::intent::{NativeKey, Value};
 use support::homes::Home;
 
 const FILE: &str = "GameSettings.ini";
-/// The game of the fixture homes, whose settings file exists.
 const GAME: &str = "SLUS-00594";
 
 fn native(home: &Home) -> DuckstationAdapter {
@@ -27,7 +23,6 @@ fn game_path(adapter: &DuckstationAdapter, game: &str) -> PathBuf {
     adapter.game_file(install, game, FILE).expect("a game file")
 }
 
-/// Replaces the line `GameSettings = gamesettings` of the fixture's `[Folders]`.
 fn with_game_folder(home: &Home, line: &str) {
     let ini = home.path().join(".local/share/duckstation/settings.ini");
     let text = fs::read_to_string(&ini).expect("read the ini");
@@ -97,7 +92,6 @@ fn folder_names_are_read_as_duckstation_reads_them_with_their_case_quotes_and_co
     let home = Home::from_fixture("duckstation-native");
     let root = home.path().join(".local/share/duckstation");
 
-    // DuckStation compares section and key names as they are written.
     with_game_folder(&home, "gamesettings = lower\n");
     assert_eq!(
         game_path(&native(&home), GAME),

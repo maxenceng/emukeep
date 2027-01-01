@@ -256,8 +256,6 @@ fn flow_style_is_refused_with_the_line_at_open() {
     );
 }
 
-/// An empty list or mapping on the line below its key, in the middle of the file and on its last
-/// line, which has no line end.
 const EMPTY_BELOW: &str = "Core:\n  Libs:\n    []\n  Lock: false\nLog:\n  {}";
 
 #[test]

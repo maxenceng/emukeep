@@ -1,5 +1,4 @@
 <?xml version="1.0"?>
-<!-- This is the ES-DE Frontend game systems configuration file for Linux -->
 <systemList>
     <system>
         <name>3do</name>

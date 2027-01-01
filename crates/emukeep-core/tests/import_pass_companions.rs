@@ -1,6 +1,3 @@
-//! Files that belong beside an item, as a disc key belongs beside its disc image: never handed over
-//! alone, handed over with the item, and consumed or failed with it.
-
 mod support;
 
 use std::path::{Path, PathBuf};
@@ -9,9 +6,6 @@ use std::time::Duration;
 use emukeep_core::import::pass::{Found, Importer, Importers, Limits};
 use support::pass::Rig;
 
-/// An importer of `.img` files, each with the `.key` of its stem beside it. `Good.img` is
-/// imported, `Bad.img` fails naming its key, anything else is not recognised. What it was handed
-/// is noted.
 struct Images {
     seen: std::rc::Rc<std::cell::RefCell<Vec<String>>>,
 }
@@ -103,7 +97,6 @@ fn an_item_waits_while_its_companion_is_not_settled() {
         },
     );
 
-    // A run given no time to wait makes one pass and stops.
     let report = rig
         .go()
         .importers(importers)

@@ -1,7 +1,3 @@
-//! What a name in a watch folder says: a download that is not finished, and the volumes of an
-//! archive.
-
-/// Suffixes a downloader gives a file until it is whole.
 pub(super) const PARTIAL: [&str; 7] = [
     ".part",
     ".crdownload",
@@ -12,51 +8,35 @@ pub(super) const PARTIAL: [&str; 7] = [
     ".opdownload",
 ];
 
-/// Whether `name` is a download that is not finished.
 pub(super) fn is_partial(name: &str) -> bool {
     let lower = name.to_lowercase();
     PARTIAL.iter().any(|suffix| lower.ends_with(suffix))
 }
 
-/// The digits that end `text` after `prefix_end`, as a number, when `text[prefix_end..]` is all
-/// digits and at least `least` of them.
 fn number(text: &str, least: usize) -> Option<u64> {
     (text.len() >= least && !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit()))
         .then(|| text.parse().ok())
         .flatten()
 }
 
-/// What an archive name is cut into: the name of the set it belongs to, and which volume it is.
-/// `number` is 1 for the first volume.
 struct Volume {
     base: String,
     number: u64,
-    /// Which kind of set it is: only volumes of the same kind belong together, so `Game.rar` does
-    /// not claim `Game.zip.002`.
     kind: Kind,
 }
 
-/// The kinds of volume sets, told apart by their names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
-    /// `.rar`, `.partN.rar`, `.rNN`.
     Rar,
-    /// `.zip` and the old split volumes `.zNN` that follow it.
     Zip,
-    /// `.7z`, which has no later volumes.
     SevenZip,
-    /// `.7z.NNN`.
     SevenZipVolumes,
-    /// `.zip.NNN`.
     ZipVolumes,
-    /// A bare `.NNN`.
     Numbered,
 }
 
-/// Cuts `name` into the set it belongs to and its volume, `None` when it is no archive file.
 fn volume_of(name: &str) -> Option<Volume> {
     let lower = name.to_lowercase();
-    // `.partN.rar`, then plain `.rar`, then the `.7z`, `.zip` and bare numbered volumes.
     if let Some(stem) = lower.strip_suffix(".rar") {
         if let Some((base, digits)) = stem.rsplit_once(".part")
             && let Some(n) = number(digits, 1)
@@ -83,7 +63,6 @@ fn volume_of(name: &str) -> Option<Volume> {
         }
     }
     let (stem, extension) = lower.rsplit_once('.')?;
-    // `.r00` and `.z01`: the old RAR and split zip volumes, which follow `.rar` and `.zip`.
     let old_style = extension
         .strip_prefix('r')
         .map(|digits| (digits, Kind::Rar))
@@ -102,7 +81,6 @@ fn volume_of(name: &str) -> Option<Volume> {
             kind,
         });
     }
-    // `.001`, `.002`: volumes of a split archive, whose name may keep `.7z` or `.zip` before them.
     let n = number(extension, 3)?;
     let (base, kind) = if let Some(base) = stem.strip_suffix(".7z") {
         (base, Kind::SevenZipVolumes)
@@ -118,23 +96,16 @@ fn volume_of(name: &str) -> Option<Volume> {
     })
 }
 
-/// The name of the set when `name` is the first volume of an archive, or a whole one:
-/// `Game.zip`, `Game.7z`, `Game.rar`, `Game.part1.rar`, `Game.7z.001`, `Game.zip.001`, `Game.001`.
 pub(super) fn archive_base(name: &str) -> Option<String> {
     volume_of(name)
         .filter(|volume| volume.number == 1)
         .map(|volume| volume.base)
 }
 
-/// Whether `name` is a volume after the first, which is never opened on its own: `Game.part2.rar`,
-/// `Game.r00`, `Game.z01`, `Game.002`, `Game.7z.002`.
 pub(super) fn is_later_volume(name: &str) -> bool {
     volume_of(name).is_some_and(|volume| volume.number > 1)
 }
 
-/// The names among `names` that are later volumes of the set the first volume `first` belongs to,
-/// of the same kind. A volume still being downloaded (`Game.7z.002.crdownload`) is one of them, so
-/// the set waits for it.
 pub(super) fn later_volumes_of<'a>(
     first: &str,
     names: impl IntoIterator<Item = &'a str>,
@@ -152,7 +123,6 @@ pub(super) fn later_volumes_of<'a>(
         .collect()
 }
 
-/// `name` without the suffix a downloader gives a file until it is whole.
 fn without_partial(name: &str) -> &str {
     let lower = name.to_lowercase();
     PARTIAL
@@ -162,8 +132,6 @@ fn without_partial(name: &str) -> &str {
         .unwrap_or(name)
 }
 
-/// The name a download goes by, from the name of its file or folder: the extension and the volume
-/// suffix off, underscores as spaces, and nothing a file name cannot hold.
 pub(super) fn clean_title(name: &str, folder: bool) -> String {
     let mut title = name;
     if !folder && let Some((stem, _)) = name.rsplit_once('.') {
@@ -183,7 +151,6 @@ pub(super) fn clean_title(name: &str, folder: bool) -> String {
     safe_name(&title.replace('_', " "))
 }
 
-/// `text` as a file name: marks and characters a file name cannot hold gone, spaces collapsed.
 pub(in crate::import) fn safe_name(text: &str) -> String {
     let cleaned: String = text
         .chars()

@@ -63,10 +63,18 @@ A generic target cannot read either, and cannot refuse a name no patch file list
 - **A YAML reading mode.** The YAML codec stays an editor that refuses flow lists, anchors and
   aliases it cannot edit byte for byte. A second parser mode reads them (`read_yaml`) so patch files
   can be read; it never edits.
+- **Reading mode still refuses** flow mappings with entries, tags and several documents. A repeated key is
+  kept, as RPCS3's patch file repeats `Anchors:`. `read_yaml` can skip the values under named keys, so a
+  reader of a few keys of a megabytes-long file does not hold the rest.
+- **A declared `start` wins over the install found.** The install is then the declared one: its kind says
+  what is started, not where the patches were found.
 - **No probing.** `check-update` and `update` stay refused for both, `prune` skips both, and
   `doctor` leaves them out of the update checks (`Adapter::can_probe`). The loader refuses an
   `[update.<emulator>]` channel for them through `TargetCatalog::probes`, its own question, not
   through `declares_paths`, so built-in files and a probe can each come later on their own.
+- **The process the intent declares counts as the emulator running, beside the ones the adapter knows,** as
+  a portable build has a name of its own (`is_running` in `adapters/rpcs3/adapter.rs` and
+  `adapters/shadps4/adapter.rs`).
 
 ## Consequences
 

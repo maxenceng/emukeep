@@ -1,11 +1,3 @@
-//! The pad ids of Cemu's controller profiles.
-//!
-//! A profile is `controllerProfiles/controller<N>.xml`, the controller of player N+1, or a saved
-//! one with any other name. Each `<controller>` in it names an `<api>` and, for SDL's, a `<uuid>`
-//! of the form `<index>_<GUID>`: the GUID is SDL's own text (`SDL_GUIDToString`, CRC included)
-//! and the index counts the connected pads of that GUID before it. Cemu compares the text, so
-//! it is compared here the same way.
-
 use std::ops::Range;
 use std::path::PathBuf;
 
@@ -13,7 +5,6 @@ use super::installs::PROFILES;
 use crate::adapters::bindings::{Occurrence, guid_from_hex, read_all, stage};
 use crate::adapters::{AdapterError, BindingFix, Bindings, Install, StagedFile, StoredId};
 
-/// The profiles of `install`, with the slot each is of.
 fn files(install: &Install) -> Vec<(PathBuf, Option<usize>)> {
     install
         .files
@@ -25,7 +16,6 @@ fn files(install: &Install) -> Vec<(PathBuf, Option<usize>)> {
         .collect()
 }
 
-/// The player a profile file is of: `controller0.xml` is slot 0.
 fn slot_of(file: &str) -> Option<usize> {
     file.strip_prefix("controller")?
         .strip_suffix(".xml")?
@@ -97,7 +87,6 @@ fn scan(bytes: &[u8], slot: Option<usize>) -> Vec<Occurrence> {
     found
 }
 
-/// What a `<uuid>`'s text names: `<index>_<32 hexadecimal digits>`.
 fn id_of(text: &str) -> StoredId {
     text.split_once('_')
         .filter(|(index, _)| !index.is_empty() && index.bytes().all(|b| b.is_ascii_digit()))
@@ -108,7 +97,6 @@ fn id_of(text: &str) -> StoredId {
         )
 }
 
-/// The text between `<name>` and `</name>`, the first from `from` on.
 fn element(bytes: &[u8], from: usize, name: &[u8]) -> Option<Range<usize>> {
     let open = [b"<", name, b">"].concat();
     let close = [b"</", name, b">"].concat();

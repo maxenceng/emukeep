@@ -1,14 +1,8 @@
-//! The keys the intent pins: every key it sets, which prune never removes, including the keys a
-//! layout writes into a game's file.
-
 use crate::adapters::{GameFile, Reach};
 use crate::intent::{Intent, NativeEntry, NativeKey, Scope, SemanticEntry, TargetCatalog};
 
-/// What the intent sets for one target.
 pub(super) struct Pins<'a> {
     entries: Vec<&'a NativeEntry>,
-    /// The keys of each semantic entry, with the games of a layout it is for: `None` for an entry
-    /// that is not a layout, which is for every game.
     semantic: Vec<(Vec<NativeKey>, Option<Vec<String>>)>,
 }
 
@@ -43,7 +37,6 @@ impl<'a> Pins<'a> {
         }
     }
 
-    /// Whether the intent sets `key` of `file`.
     pub fn pinned(&self, file: &GameFile, key: &NativeKey) -> bool {
         let same_key = |other: &NativeKey| {
             names(&other.section, &key.section) && other.key.eq_ignore_ascii_case(&key.key)
@@ -58,7 +51,6 @@ impl<'a> Pins<'a> {
             })
     }
 
-    /// Whether the intent sets anything of `file`.
     pub fn reaches(&self, file: &GameFile) -> bool {
         self.entries
             .iter()
@@ -70,10 +62,6 @@ impl<'a> Pins<'a> {
     }
 }
 
-/// Whether a semantic entry's key `other` lands in `file`. A layout written for a game puts its
-/// keys in that game's file, whichever logical file the adapter names them in for the global
-/// layout (RetroArch writes `retroarch.cfg`'s keys into a game's override), so any file of the
-/// game holds them. An entry for every game lands only in the logical file it names.
 fn semantic_in(file: &GameFile, other: &NativeKey, games: Option<&[String]>) -> bool {
     match games {
         Some(games) => file
@@ -93,7 +81,6 @@ fn names(a: &Option<String>, b: &Option<String>) -> bool {
     }
 }
 
-/// Whether an entry for logical file `file` in `scope` reaches a file named by `reach`.
 fn reaches(reach: &[Reach], file: &str, scope: &Scope) -> bool {
     reach.iter().any(|reach| {
         reach.file == file

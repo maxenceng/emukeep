@@ -120,7 +120,6 @@ pub fn target() -> Target {
             expected(&["layout"], config, "Pad2/Type", "None").with_pads(1),
             expected(&["layout"], config, "Pad2/Type", "DualShock2").with_pads(2),
             expected(&["layout"], config, "Pad2/Cross", "SDL-1/FaceSouth").with_pads(2),
-            // The native entry wins on a plug key, whatever pads are connected.
             expected(&["global native"], config, "Pad2/Type", "DualShock2"),
             expected(
                 &["hotkeys"],
@@ -135,14 +134,12 @@ pub fn target() -> Target {
                 "emukeep-ps2-SLUS-21269_28703748",
             ),
             expected(&["game layout"], profile, "Pad1/Cross", "SDL-0/FaceEast"),
-            // A plug key's entry goes into a game's input profile too.
             expected(
                 &["game layout", "global native"],
                 profile,
                 "Pad2/Type",
                 "DualShock2",
             ),
-            // A game's input profile holds the hotkeys too, which it is read with.
             expected(&["game layout", "hotkeys"], profile, "Hotkeys/", "[]"),
             expected(
                 &["game layout", "hotkeys"],

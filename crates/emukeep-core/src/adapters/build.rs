@@ -1,54 +1,34 @@
-//! A build on disk that `check-update` may probe: an AppImage, an unpacked folder (a tarball's, or
-//! a native prefix's), or a Flatpak app folder, as `flatpak build-export` and `ostree checkout`
-//! leave it. Which of the three a path is, and how it is started, is the same for every adapter;
-//! only reading the version of each is the adapter's, as it reads an install's.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::adapter::{AdapterError, InstallKind};
 use super::version::Version;
 
-/// How a build is started.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BuildRun {
-    /// A program of its own: an AppImage, or the executable of an unpacked folder.
     Program(PathBuf),
-    /// A Flatpak app folder, which `flatpak run --app-path=<app_path> <app_id>` runs: `app_path` is
-    /// its `files` folder, which the sandbox mounts on `/app`, and `command` what its metadata
-    /// says the app runs (`dolphin-emu-wrapper`), which a probe runs itself behind `env`.
     Flatpak {
         app_id: String,
         app_path: PathBuf,
         command: String,
-        /// The runtime its metadata names (`org.kde.Platform/x86_64/6.11`), which a probe runs
-        /// the app on when it is not the installed app's.
         runtime: Option<String>,
     },
 }
 
-/// A build at a path, as its adapter reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Build {
     pub kind: InstallKind,
-    /// `None` when the build's version cannot be read: neither the downgrade guard nor the
-    /// build's version tables can be applied then.
     pub version: Option<Version>,
     pub run: BuildRun,
 }
 
-/// What a path is, before its version is read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Shape {
     AppImage(PathBuf),
-    /// An unpacked folder: its executable, and the folder the executable is installed under
-    /// (`bin` is not part of it).
     Folder {
         executable: PathBuf,
         prefix: PathBuf,
     },
-    /// A Flatpak app folder: its `files` (the app's `/app`), and the app id and the command its
-    /// `metadata` names.
     Flatpak {
         files: PathBuf,
         app_id: String,
@@ -57,9 +37,6 @@ pub(super) enum Shape {
     },
 }
 
-/// What the build at `path` is: an executable file is an AppImage, a folder with a `metadata` file
-/// and `files` is a Flatpak app of one of `app_ids`, and any other folder holds one of `binaries`,
-/// in itself, in its `bin` or in `usr/bin`.
 pub(super) fn shape(
     path: &Path,
     binaries: &[&str],
@@ -117,8 +94,6 @@ pub(super) fn shape(
     )))
 }
 
-/// The value of `key` in the `[Application]` group of a Flatpak's `metadata` file: its `name`, the
-/// app id, or its `command`.
 pub(super) fn application(metadata: &str, key: &str) -> Option<String> {
     let mut in_application = false;
     for line in metadata.lines().map(str::trim) {
@@ -167,7 +142,6 @@ impl Shape {
         }
     }
 
-    /// The build, with the version `read` finds in this shape.
     pub(super) fn build(
         &self,
         folder: InstallKind,

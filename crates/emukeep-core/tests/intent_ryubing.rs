@@ -1,5 +1,3 @@
-//! Loading an intent that names Ryubing, with the adapter registry as the catalog.
-
 use std::path::Path;
 
 use emukeep_core::adapters::AdapterRegistry;
@@ -15,7 +13,6 @@ fn files(emukeep: &str, ryubing: &str) -> Result<Intent, Vec<String>> {
         std::fs::create_dir_all(path.parent().expect("a parent")).expect("create a dir");
         std::fs::write(path, text).expect("write an intent file");
     }
-    // Dolphin renders the gamecube layout the tests set beside this emulator's own.
     std::fs::write(dir.path().join("emulators/dolphin.toml"), "").expect("write dolphin.toml");
     let registry = AdapterRegistry::new(Path::new("/path/to/home"));
     load(dir.path(), &registry)

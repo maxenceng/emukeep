@@ -1,6 +1,3 @@
-//! A name that is taken, tried again with ` (2)`, ` (3)` before its extension.
-
-/// `name` for the first try, then `name (2)`, `name (3)` with the number before the last extension.
 pub fn numbered(name: &str, attempt: u32) -> String {
     if attempt <= 1 {
         return name.to_owned();

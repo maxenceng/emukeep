@@ -1,6 +1,3 @@
-//! `doctor` under `import` when `ps3` has an importer: RPCS3 and its version, the drive it installs
-//! into, and PS3Dec, which only an RPCS3 that does not boot encrypted disc images needs.
-
 mod support;
 
 use emukeep_core::doctor::{Check, Feature, Gate, Report, Status, Targets, Usage};

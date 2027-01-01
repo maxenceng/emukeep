@@ -1,6 +1,3 @@
-//! The candidate a probe runs: a build the user has is taken as it is, and a channel's candidate
-//! that cannot be fetched is already the probe's verdict, refused or inconclusive.
-
 use std::fs;
 use std::path::Path;
 
@@ -8,7 +5,6 @@ use emukeep_core::adapters::{AdapterRegistry, Host};
 use emukeep_core::intent;
 use emukeep_core::update::{Candidate, Fetcher, Http, Reply, Verdict};
 
-/// A network that answers nothing.
 struct Offline;
 
 impl Http for Offline {

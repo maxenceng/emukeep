@@ -1,7 +1,3 @@
-//! A candidate build, fetched: the channel the intent names resolved to a release, its AppImage
-//! downloaded into a cache, and the download verified against what the release publishes. A build
-//! that does not verify is deleted and refused. Nothing here starts the build.
-
 mod budget;
 mod chosen;
 mod fetch;

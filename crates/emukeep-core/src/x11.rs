@@ -1,10 +1,3 @@
-//! Closing an emulator's window the way its close button does: `WM_DELETE_WINDOW`, sent over
-//! x11rb. No tool such as `xdotool` is run: under gamescope `xdotool windowquit` sends a message
-//! gamescope does not handle, and `windowclose` destroys the window instead of closing it.
-//!
-//! No context owns this: `launch` closes the emulator it started on the user's display, and
-//! `update` closes the build it probes on gamescope's.
-
 use std::collections::BTreeSet;
 
 use x11rb::connection::{Connection, RequestConnection as _};
@@ -14,28 +7,20 @@ use x11rb::protocol::xproto::{
 };
 use x11rb::rust_connection::RustConnection;
 
-/// The windows of the emulator, as the ladder that closes it reaches them. A seam, so no test
-/// needs an X server.
 pub trait Windows {
-    /// Sends `WM_DELETE_WINDOW` to the main window of a process whose host pid is one of `pids`;
-    /// whether it found one to send to.
     fn close(&self, pids: &BTreeSet<u32>) -> bool;
 
-    /// Whether a window of such a process is up, without sending it anything. A server that has
-    /// none to ask says no.
     fn has_window(&self, _pids: &BTreeSet<u32>) -> bool {
         false
     }
 }
 
-/// An X server: the one `$DISPLAY` names, or another one, such as the nested display of a probe.
 #[derive(Debug, Default, Clone)]
 pub struct SystemWindows {
     display: Option<String>,
 }
 
 impl SystemWindows {
-    /// The X server `display` names (`:1`), whatever `$DISPLAY` is.
     pub fn on_display(display: impl Into<String>) -> Self {
         Self {
             display: Some(display.into()),
@@ -43,10 +28,8 @@ impl SystemWindows {
     }
 }
 
-/// How deep below the root a client's window may be: a window manager's frames sit between.
 const DEPTH: usize = 4;
 
-/// A window that may be the one to close.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Candidate {
     pub window: Window,
@@ -55,8 +38,6 @@ pub(super) struct Candidate {
     pub area: u64,
 }
 
-/// The window to close: of those the emulator owns, the visible ones that take
-/// `WM_DELETE_WINDOW`, the largest. The others are helpers, such as GTK's hidden ones, or dialogs.
 pub(super) fn choose(candidates: &[Candidate]) -> Option<Window> {
     candidates
         .iter()
@@ -65,10 +46,6 @@ pub(super) fn choose(candidates: &[Candidate]) -> Option<Window> {
         .map(|candidate| candidate.window)
 }
 
-/// Whether a window is the emulator's, `pids` being the host pids of its processes. The host pid
-/// of the client that owns the window, as the X server knows it (X-Resource), decides when there
-/// is one. Else the `_NET_WM_PID` the window reports, which is a host pid only outside a sandbox:
-/// a Flatpak app reports its sandbox pid, the same small number as every other Flatpak app's.
 pub(super) fn owned(
     client_pid: Option<u32>,
     reported_pid: Option<u32>,
@@ -118,7 +95,6 @@ fn close_on_server(
             };
             for child in tree.children {
                 next.push(child);
-                // A window gone since it was listed is no candidate.
                 let Some(candidate) = candidate(
                     &connection,
                     child,
@@ -147,14 +123,10 @@ fn close_on_server(
         [delete, x11rb::CURRENT_TIME, 0, 0, 0],
     );
     connection.send_event(false, window, EventMask::NO_EVENT, event)?;
-    // A request only written is lost when the connection closes before the server reads it: a
-    // release build drops it right after the write, and Azahar never got the close. A request
-    // with a reply is answered only once the server has handled every request before it.
     connection.get_input_focus()?.reply()?;
     Ok(true)
 }
 
-/// `window`, when it is the emulator's (see [`owned`]).
 fn candidate(
     connection: &RustConnection,
     window: Window,
@@ -172,7 +144,6 @@ fn candidate(
         .reply()
     {
         Ok(property) => property.value32().and_then(|mut values| values.next()),
-        // A window gone since it was listed is no candidate.
         Err(_) => return Ok(None),
     };
     if !owned(client_pid, reported_pid, pids) {
@@ -197,8 +168,6 @@ fn candidate(
     }))
 }
 
-/// The host pid of the client that owns `window`, which the X server reads from its socket: `None`
-/// when the client is not local or the window is gone.
 fn client_pid(
     connection: &RustConnection,
     window: Window,

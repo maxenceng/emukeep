@@ -1,7 +1,3 @@
-//! Running a target's combinations and single steps, and judging each apply. What is expected of
-//! a combination is composed from what each of its kinds writes alone, in the order the table lists
-//! them, and the expected values say which value wins where two kinds meet.
-
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -12,8 +8,6 @@ use crate::model::{Set, Target};
 use crate::state::{self, Doc, Snapshot};
 use crate::world::{Ended, World};
 
-/// One apply the run judged: a combination applied to the untouched home (`from` is `None`), a
-/// step from the state one combination left, or a forbidden combination.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Case {
     pub pads: usize,
@@ -38,12 +32,10 @@ impl std::fmt::Display for Case {
 
 #[derive(Debug, Default)]
 pub struct Run {
-    /// Every case judged, with what is wrong with it.
     pub cases: BTreeMap<Case, Vec<String>>,
     pub applies: usize,
 }
 
-/// A combination applied to the untouched home.
 struct Fresh {
     state: Snapshot,
     doc: Doc,
@@ -51,14 +43,12 @@ struct Fresh {
     ok: bool,
 }
 
-/// A combination and the pads connected: 2 only for one the second pad is run for.
 type Key = (Set, usize);
 
 fn key(target: &Target, set: Set, pads: usize) -> Key {
     (set, if target.takes_pads(set) { pads } else { 1 })
 }
 
-/// `work` on each of `items`, spread over `worlds`, each worker with a home of its own.
 fn spread<'a, T: Sync, R: Send>(
     worlds: &mut [World<'a>],
     items: &[T],
@@ -106,8 +96,6 @@ fn increments(target: &Target, fresh: &BTreeMap<Key, Fresh>) -> Increments {
         .collect()
 }
 
-/// How many workers to start: what `RUST_TEST_THREADS` asks for, as libtest does, and the
-/// available parallelism when it is unset or no positive number.
 pub fn workers(limit: Option<&str>, available: usize) -> usize {
     limit
         .and_then(|limit| limit.parse().ok())
@@ -127,8 +115,6 @@ pub fn run(target: &Target) -> Run {
                 .map(move |set| (set, pads))
         })
         .collect();
-    // libtest runs the targets beside each other, and each would start workers of its own: one
-    // target at a time has them all. A target that panicked leaves nothing half done for the next.
     static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
     let limit = std::env::var("RUST_TEST_THREADS").ok();
@@ -205,7 +191,6 @@ pub fn run(target: &Target) -> Run {
             if clashes || !refusal.needs.iter().all(|name| target.has(from, name)) {
                 continue;
             }
-            // Refused on a home an apply has written, and on the untouched one.
             let mut problems = Vec::new();
             let original = world.original.clone();
             for state in [&start.state, &original] {
@@ -237,10 +222,6 @@ pub fn run(target: &Target) -> Run {
     }
 }
 
-/// Applies `set` to the home as it is, then again: it must succeed, and the second time report
-/// unchanged and change no byte. The home is left as the first apply left it. `false` when the
-/// first did not succeed. A home the first apply leaves as `verified`, which this intent has been
-/// applied to again already, is not applied to a second time.
 fn applied(
     world: &mut World<'_>,
     set: Set,

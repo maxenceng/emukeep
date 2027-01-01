@@ -1,8 +1,3 @@
-//! Placing and enabling Eden's mods. A mod is a folder under `load/<TITLEID>/`, and Eden loads
-//! every one of them unless `qt-config.ini [DisabledAddOns]` lists it for the game
-//! (`PatchManager`). Placing a folder of `files/` for a game makes `load/<TITLEID>/<name>` hold
-//! exactly what the folder holds, and enabling takes the name off the game's disabled list.
-
 use std::path::{Component, Path, PathBuf};
 
 use super::{CONFIG, addons, game};
@@ -12,13 +7,10 @@ use crate::adapters::content::{source_folder, stage_folder};
 use crate::adapters::{AdapterError, GameFiles, OpenFile, Run, Unsupported};
 use crate::intent::{Content, Enabling};
 
-/// What staging a game's mods needs of the install.
 pub(super) struct Game<'a> {
     pub target: &'a str,
     pub id: &'a str,
-    /// The folder that holds a folder of mods for each game.
     pub load: PathBuf,
-    /// `qt-config.ini`, which holds the disabled add-ons.
     pub config: PathBuf,
 }
 
@@ -41,8 +33,6 @@ pub(super) fn stage(
     }
 }
 
-/// Stages the folder `relative` of `files/` as a mod of the game, named as the folder is. A
-/// folder the game has by that name that holds the same files is left alone.
 fn place(
     game: &Game<'_>,
     files: &mut GameFiles,
@@ -60,7 +50,6 @@ fn place(
     stage_folder(game.target, game.id, files, from, destination, &game.load)
 }
 
-/// Whether the game has a mod called `name`: one staged in this run, or a folder of that name.
 fn has(game: &Game<'_>, files: &GameFiles, name: &str) -> bool {
     let plain = Path::new(name)
         .components()
@@ -74,8 +63,6 @@ fn has(game: &Game<'_>, files: &GameFiles, name: &str) -> bool {
             || game.folder().join(name).is_dir())
 }
 
-/// Takes `name` off the game's disabled list in `qt-config.ini`, which is staged beside the
-/// game's own file, starting from what the run leaves there.
 fn enable(
     game: &Game<'_>,
     files: &mut GameFiles,

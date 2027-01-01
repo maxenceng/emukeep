@@ -1,8 +1,3 @@
-//! Golden edits on real files: each edit changes the bytes of the edited entry and no others.
-//!
-//! A case names the fixture, the key and the edit, and one piece of the file as it stands before
-//! and after; every byte outside that piece must be unchanged.
-
 mod support;
 
 use emukeep_core::intent::{NativeKey, Value};
@@ -147,7 +142,6 @@ fn a_changed_value_changes_only_its_bytes() {
 
 #[test]
 fn a_qt_edit_also_writes_the_default_line_false() {
-    // The default line follows the value in these files.
     run(&set(
         "emudeck/eden/qt-config.ini",
         Some("Renderer"),
@@ -156,7 +150,6 @@ fn a_qt_edit_also_writes_the_default_line_false() {
         "anti_aliasing=0\nanti_aliasing\\default=true\n",
         "anti_aliasing=2\nanti_aliasing\\default=false\n",
     ));
-    // A matching variant keeps its bytes; only the default flag changes.
     run(&set(
         "machine/azahar/qt-config.ini",
         Some("Core"),
@@ -165,7 +158,6 @@ fn a_qt_edit_also_writes_the_default_line_false() {
         "cpu_clock_percentage\\default=true",
         "cpu_clock_percentage\\default=false",
     ));
-    // A different number replaces the variant with a plain number.
     run(&set(
         "machine/azahar/qt-config.ini",
         Some("Core"),

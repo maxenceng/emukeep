@@ -1,7 +1,3 @@
-//! The pad positions PCSX2's and DuckStation's configs hold (`SDL-<index>/<button>`), read with the
-//! configs the emulators wrote (the codec fixtures) in the fixture homes of their Flatpaks. They
-//! are listed to be checked, and nothing can be rewritten.
-
 mod support;
 
 use std::fs;
@@ -29,7 +25,6 @@ fn duckstation() -> (Home, DuckstationAdapter, Install) {
     (home, adapter, install)
 }
 
-/// The bindings of the active config at `place`.
 fn by_place<'a>(found: &'a [StoredBinding], place: &str) -> Vec<&'a StoredBinding> {
     found
         .iter()
@@ -48,7 +43,6 @@ fn pcsx2_names_the_pad_of_a_player_by_its_position_in_the_players_section() {
     assert_eq!(first[0].slot, Some(0));
     assert_eq!(first[0].id, StoredId::Index(0));
     assert!(first[0].uses > 10, "{}", first[0].uses);
-    // Pad 3 to 8 are empty in the real file.
     assert!(by_place(&found, "[Pad3]").is_empty());
 }
 

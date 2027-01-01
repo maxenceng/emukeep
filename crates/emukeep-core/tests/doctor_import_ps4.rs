@@ -1,6 +1,3 @@
-//! `doctor` under `import` when `ps4` has an importer: shadPS4, its install and addon dirs, the
-//! `shadPS4 Game Serial` command of ES-DE's `ps4` system, and `ps4-pkg-tool`.
-
 mod support;
 
 use emukeep_core::doctor::{Check, Feature, Gate, Report, Status, Targets, Usage};
@@ -115,7 +112,6 @@ fn an_install_dir_that_is_unset_missing_or_not_writable_is_a_warning() {
 fn an_install_dir_that_cannot_be_written_is_a_warning() {
     let (fixture, home) = setup();
     emukeep_testkit::close_folder(&home.path("games"));
-    // A superuser writes anywhere: the check cannot fail there.
     if rustix::process::geteuid().is_root() {
         return;
     }

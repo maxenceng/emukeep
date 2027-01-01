@@ -1,5 +1,3 @@
-//! `apply` of layouts and hotkeys on Eden's fixture home, with a DualShock 4 connected.
-
 mod support;
 
 use emukeep_core::apply::Status;
@@ -10,7 +8,6 @@ use support::layouts::{Pads, ds4, run};
 const CONFIG: &str = ".config/eden/qt-config.ini";
 const GUID: &str = "050000004c050000cc09000000006800";
 
-/// The pad as Eden's own SDL lists it: over Bluetooth, under SDL3's bus number.
 fn eden_ds4(order: usize) -> emukeep_core::controllers::ConnectedPad {
     let mut pad = ds4(order);
     pad.guid = emukeep_core::controllers::SdlGuid::parse("05008fe54c050000cc09000000006800")
@@ -47,7 +44,6 @@ fn the_default_layout_writes_the_bindings_the_dualshock_script_writes_with_the_p
     assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
     let text = fixture.home.read(CONFIG);
     let device = format!("engine:sdl,port:0,guid:{GUID}");
-    // Nintendo positions: A is the east button (1), B the south one (0), X north (3), Y west (2).
     assert_eq!(
         line(&text, "player_0_button_a"),
         format!("\"{device},button:1\"")
@@ -99,7 +95,6 @@ fn the_default_layout_writes_the_bindings_the_dualshock_script_writes_with_the_p
         format!("\"{device},motion:0\"")
     );
     assert_eq!(line(&text, "mouse_panning"), "false");
-    // Docked, so the Pro Controller.
     assert_eq!(line(&text, "player_0_type"), "0");
     assert!(text.contains("player_0_button_a\\default=false"), "{text}");
     let again = run(&fixture, &pads(), Flags::default());
@@ -230,6 +225,5 @@ fn a_dsu_motion_reads_emudecks_gyro_server_and_off_removes_the_motion_keys() {
         !text.lines().any(|l| l.starts_with("player_0_motionright")),
         "{text}"
     );
-    // The other bindings stay.
     assert!(text.contains("player_0_button_a="), "{text}");
 }

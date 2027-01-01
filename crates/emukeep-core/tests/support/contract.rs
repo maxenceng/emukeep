@@ -1,9 +1,3 @@
-//! The contract every adapter runs against its own fixture homes: an untouched file stays
-//! byte-identical, a set or unset changes only its own key, a missing file is not found (or, when
-//! the file is what finds the target, the target is gone) and nothing is written, and the running check tells running from not running.
-//!
-//! An adapter's test builds a [`Case`] for each fixture home and calls [`run`].
-
 use std::fs;
 use std::io;
 
@@ -12,7 +6,6 @@ use emukeep_core::intent::{NativeKey, Value};
 
 use super::homes::{Home, apply, changed_lines, set, unset};
 
-/// What a process list holds. A fake: no test depends on a real running process.
 #[derive(Default)]
 pub struct FakeProcesses {
     pub names: Vec<&'static str>,
@@ -28,33 +21,23 @@ impl ProcessList for FakeProcesses {
         Ok(self.flatpak.iter().map(|n| (*n).to_owned()).collect())
     }
 
-    /// Nothing runs an executable the names do not already say.
     fn executables(&self) -> io::Result<Vec<std::path::PathBuf>> {
         Ok(Vec::new())
     }
 }
 
-/// One fixture home of an adapter, and the keys to try against it.
 pub struct Case {
     pub target: &'static str,
-    /// The logical file the keys are in.
     pub file: &'static str,
-    /// Where that file is under the home.
     pub relative_path: &'static str,
-    /// A key the file holds, and a value it does not.
     pub change: (NativeKey, Value),
-    /// A key the file lacks, in a section it has, and a value to give it.
     pub add: (NativeKey, Value),
-    /// A key the file holds that is not the last of its section.
     pub remove: NativeKey,
-    /// A key the file lacks.
     pub absent: NativeKey,
-    /// Processes that mean the target runs, and processes that do not.
     pub running: FakeProcesses,
     pub idle: FakeProcesses,
 }
 
-/// Runs the contract. `adapter` builds the adapter of a fresh copy of the case's home.
 pub fn run(fixture: &str, case: &Case, adapter: impl Fn(&Home) -> Box<dyn Adapter>) {
     let fresh = || {
         let home = Home::from_fixture(fixture);
@@ -122,7 +105,6 @@ fn a_new_key_is_added_and_nothing_else_changes(case: &Case, (home, adapter): Fre
     apply(adapter.as_ref(), &[set(case.target, key, value.clone())]).expect("applied");
 
     let (removed, added) = changed_lines(&before, &home.read(case.relative_path));
-    // JSON needs a comma after the line the new key follows; that is the only line that may change.
     assert!(
         removed.is_empty()
             || (removed.len() == 1 && added.iter().any(|a| a.starts_with(&removed[0]))),
@@ -162,7 +144,6 @@ fn an_unset_of_an_absent_key_changes_nothing(case: &Case, (home, adapter): Fresh
 fn a_missing_file_is_not_found_and_nothing_is_written(case: &Case, (home, adapter): Fresh) {
     let path = home.path().join(case.relative_path);
     fs::remove_file(&path).expect("remove the file");
-    // An adapter that finds its target by this very file has no install left to open it in.
     if adapter.installs().is_empty() {
         assert!(!path.exists(), "{}: a file was created", case.target);
         return;

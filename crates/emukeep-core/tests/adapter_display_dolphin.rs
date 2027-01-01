@@ -1,6 +1,3 @@
-//! What Dolphin writes for a display profile: the internal resolution from the base height of
-//! the GameCube and the Wii, and the aspect ratio, from fixture homes.
-
 mod support;
 
 use emukeep_core::adapters::{Adapter, DolphinAdapter, Host};
@@ -72,7 +69,6 @@ fn a_profile_that_asks_for_nothing_writes_nothing() {
 
 #[test]
 fn a_target_past_the_twelve_times_dolphin_offers_is_capped_and_says_so() {
-    // 8640 / 480 = 18x; Dolphin's MaxInternalResolution is 12.
     let found = shown(&Wanted::nothing().height(8640));
 
     assert_eq!(

@@ -1,9 +1,3 @@
-//! Turning an intent dir into an [`Intent`], or into every problem found.
-//!
-//! Each file is parsed with spans, walked into entries, and problems are collected rather than
-//! returned early, so one run reports everything. A file with a TOML syntax error contributes its
-//! syntax errors and nothing else, so the checks across files never report a ghost of it.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -32,7 +26,6 @@ const SHARED_FILE: &str = "emukeep.toml";
 const EMULATORS_DIR: &str = "emulators";
 const FILES_DIR: &str = "files";
 
-/// Loads the intent dir at `dir`. Either the whole intent, or every problem found in it.
 pub fn load(dir: &Path, catalog: &dyn TargetCatalog) -> Result<Intent, Vec<Problem>> {
     let mut loader = Loader {
         dir,
@@ -55,7 +48,6 @@ pub fn load(dir: &Path, catalog: &dyn TargetCatalog) -> Result<Intent, Vec<Probl
         nsz: None,
         ps4_pkg_tool: None,
     };
-    // Emulator files first: they declare the generic targets profiles may name.
     loader.load_emulators();
     loader.load_shared();
     loader.check_generic_files();
@@ -94,7 +86,6 @@ pub fn load(dir: &Path, catalog: &dyn TargetCatalog) -> Result<Intent, Vec<Probl
     }
 }
 
-/// One file's text, to turn byte spans into line numbers.
 struct Source {
     file: PathBuf,
     text: String,
@@ -131,10 +122,7 @@ struct Loader<'a> {
     catalog: &'a dyn TargetCatalog,
     problems: Vec<Problem>,
     targets: BTreeMap<String, Target>,
-    /// Emulator files that did not parse or were refused: other files naming them are not refused
-    /// for it.
     broken_targets: BTreeSet<String>,
-    /// Generic files declared in a refused [paths] entry: entries naming them are not refused for it.
     broken_paths: BTreeSet<(String, String)>,
     entries: Vec<NativeEntry>,
     profiles: Vec<DisplayProfile>,
@@ -160,8 +148,6 @@ impl Loader<'_> {
         });
     }
 
-    /// Reads and parses one file. `None` if it could not be read or did not parse, with the
-    /// problems already recorded.
     fn read(&mut self, file: PathBuf) -> Option<Source> {
         let source = match std::fs::read_to_string(self.dir.join(&file)) {
             Ok(text) => Source { file, text },

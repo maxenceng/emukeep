@@ -1,5 +1,3 @@
-//! Loading an intent that names RetroArch, with the adapter registry as the catalog.
-
 use std::path::Path;
 
 use emukeep_core::adapters::AdapterRegistry;
@@ -65,7 +63,6 @@ fn a_global_or_profile_scoped_entry_on_what_a_profile_owns_is_refused_and_a_per_
 
     let per_game = "[game.\"Jet Set\".\"Flycast.cfg\"]\naspect_ratio_index = \"4_3\"\n";
     assert!(files(PROFILE, per_game).is_ok());
-    // Another key of the same file is not owned.
     assert!(files(PROFILE, "[\"retroarch.cfg\"]\nvideo_driver = \"gl\"\n").is_ok());
 }
 
@@ -90,10 +87,8 @@ fn a_resolution_option_of_each_core_is_owned_by_a_profile_with_a_target() {
         );
         let per_game = format!("[game.\"Jet Set\".\"{core}.opt\"]\n{option} = \"2\"\n");
         assert!(files(PROFILE, &per_game).is_ok(), "{core}");
-        // Without a profile that has a target there is nothing to collide with.
         assert!(files("", &toml).is_ok(), "{core}");
     }
-    // Another option of a core with a resolution option is not owned.
     assert!(files(PROFILE, "[\"Flycast.opt\"]\nreicast_texupscale = \"2\"\n").is_ok());
 }
 

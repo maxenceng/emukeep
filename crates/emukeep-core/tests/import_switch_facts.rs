@@ -1,6 +1,3 @@
-//! What the Switch importer asks the adapters before it places anything: ES-DE's `switch` folder and
-//! extensions, and Eden's content folder, keys and abilities. Fixture homes only.
-
 mod support;
 
 use std::path::PathBuf;

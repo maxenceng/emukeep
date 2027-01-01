@@ -1,15 +1,9 @@
-//! The checks of `import` that are about Switch files: `nsz` and whether Eden still needs it, Eden's
-//! keys, and Eden's external content folder, which is where updates and DLC go.
-
 use std::path::Path;
 
 use super::{Check, Machine, Status};
 use crate::import::switch::{Facts, facts_of};
 use crate::intent::Intent;
 
-/// The Switch checks. The checks about Eden are about the target `eden`, and are warnings: an Eden
-/// with no content folder fails each update and DLC, and does not stop the import of base games or
-/// of another system.
 pub(super) fn checks(machine: &Machine<'_>, intent: &Intent, home: &Path) -> Vec<Check> {
     let facts = facts_of(
         machine.adapters.esde().as_ref(),
@@ -23,7 +17,6 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent, home: &Path) -> Vec
     ]
 }
 
-/// Whether compressed files still need `nsz`, as a sentence that goes in the check.
 fn needed(facts: &Facts) -> String {
     let Ok(eden) = &facts.eden else {
         return "compressed files need it: Eden was not found, so what it reads is not known"

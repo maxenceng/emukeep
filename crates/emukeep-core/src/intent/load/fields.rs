@@ -1,5 +1,3 @@
-//! Typed readers for TOML values: each records a problem naming what was expected.
-
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
@@ -105,7 +103,6 @@ impl Loader<'_> {
     }
 }
 
-/// `{ unset = true }`, and nothing else in the table.
 pub(super) fn is_unset_marker(table: &DeTable<'_>) -> bool {
     table.len() == 1
         && table
@@ -113,7 +110,6 @@ pub(super) fn is_unset_marker(table: &DeTable<'_>) -> bool {
             .all(|(k, v)| k.get_ref() == "unset" && matches!(v.get_ref(), DeValue::Boolean(true)))
 }
 
-/// A scalar TOML value, or what it was instead.
 pub(super) fn scalar(value: &DeValue<'_>) -> Result<Value, &'static str> {
     match value {
         DeValue::String(text) => Ok(Value::String(text.to_string())),

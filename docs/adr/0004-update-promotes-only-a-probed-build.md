@@ -33,6 +33,8 @@ not.
   on. The previous build is hard-linked into the rollback store (or copied, across filesystems)
   before the rename. An install that is a symlink is refused: the link is the user's, and its
   target may belong to another install.
+- **The copied build is synced to disk and made executable before the rename,** so the install's path
+  never names a half-written or unrunnable file.
 - **The candidate is the installed build when its sha256 (or commit) is the installed one's.** That
   is no update, and no probe runs. A rolling tag republished with new bytes (DuckStation's
   `latest`) is a new build even under the same tag.
@@ -91,6 +93,11 @@ not.
 - **The polkit check asks polkit itself.** `doctor` runs `pkcheck` on its own process rather than
   guessing from session types, which is exactly the question `flatpak update --system` puts to the
   helper. The check appears only when a system-installation Flatpak target is installed.
+- **What a run that was killed left is removed first,** and never mixed into the new one: a config backup
+  folder of the same name (`promote/backup.rs`), the copied build `.<name>.emukeep-new`
+  (`promote/program.rs`) and the staging folder (`promote/run.rs` `keep_previous`).
+- **A link of the config that leads nowhere, and still does, is as it was,** so restoring leaves it
+  (`promote/backup.rs` `put_file_back`).
 
 ## Consequences
 

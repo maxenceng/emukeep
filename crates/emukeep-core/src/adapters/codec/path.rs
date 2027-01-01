@@ -1,6 +1,3 @@
-//! Section paths of the nested formats: `/`-separated names, `~1` for `/`, `~0` for `~`.
-
-/// The names of a section path; `None` and the empty path are the top level.
 pub(super) fn segments(section: Option<&str>) -> Vec<String> {
     match section {
         None | Some("") => Vec::new(),
@@ -11,8 +8,6 @@ pub(super) fn segments(section: Option<&str>) -> Vec<String> {
     }
 }
 
-/// The section path that names `names` one inside the next: each name escaped, `/` and `~`
-/// included, so a patch called `HD 16/9` is one segment.
 pub(in crate::adapters) fn join(names: &[&str]) -> String {
     names
         .iter()
@@ -21,7 +16,6 @@ pub(in crate::adapters) fn join(names: &[&str]) -> String {
         .join("/")
 }
 
-/// The array position a segment names, when it is all digits.
 pub(super) fn index(segment: &str) -> Option<usize> {
     if segment.is_empty() || !segment.bytes().all(|b| b.is_ascii_digit()) {
         return None;

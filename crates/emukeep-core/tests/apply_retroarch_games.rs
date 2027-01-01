@@ -1,6 +1,3 @@
-//! `apply` of RetroArch's per-game entries: several files for one game in one run, new files
-//! that start as a copy, the core's entries following, and what is put back when a save fails.
-
 mod support;
 
 use emukeep_core::adapters::{AdapterRegistry, OpenFile};
@@ -189,7 +186,6 @@ fn a_save_that_fails_restores_the_games_other_files_and_deletes_the_ones_the_run
             ..emukeep_core::adapters::Host::at(fixture.home.path())
         }),
         move |file, open| {
-            // `Jet Set`'s options file is the last of the games' files to be saved.
             if file == "Flycast.opt" && open.path.ends_with("Jet Set.opt") {
                 unsavable(open, &blocked)
             } else {

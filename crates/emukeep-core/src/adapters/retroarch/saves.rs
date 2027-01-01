@@ -1,16 +1,3 @@
-//! Where RetroArch keeps what it names after the content it loaded: saves, states, and the
-//! per-content overrides, options and remaps. A merge changes the content from `Game (Disc 1).chd`
-//! in the system's folder to `Game.m3u/Game.m3u`, so each of these moves to the name and folder
-//! the new content gives it.
-//!
-//! RetroArch (`runloop_path_set_redirect`) starts from `savefile_directory`, or the content's
-//! folder when that is empty or `savefiles_in_content_dir` is on, adds the name of the content's
-//! folder when `sort_savefiles_by_content_enable` is on, then the core's library name when
-//! `sort_savefiles_enable` is on; states are the same with the `savestate` settings. Overrides
-//! and options are `<config folder>/<library name>/<content name>.cfg` and `.opt`, remaps are in
-//! the remaps folder. The names are read from that source, not observed on an install that had
-//! disc-named saves.
-
 use std::path::{Path, PathBuf};
 
 use super::folders;
@@ -19,7 +6,6 @@ use super::{RetroArchAdapter, cores, kv};
 use crate::adapters::adapter::{AdapterError, read_file};
 use crate::adapters::locate;
 
-/// What a folder holds of the content's files.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContentKind {
     Saves,
@@ -39,21 +25,14 @@ impl ContentKind {
     }
 }
 
-/// A folder RetroArch keeps files named after content in, before and after the content moves.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContentFolder {
     pub kind: ContentKind,
-    /// Where the files of the content in the system's folder are.
     pub from: PathBuf,
-    /// Where RetroArch will look for those of the content in the set's folder.
     pub to: PathBuf,
 }
 
 impl RetroArchAdapter {
-    /// The folders of the files RetroArch names after content, for the core `core` (its file
-    /// without `.so`) loading content in `old_dir` today and in `new_dir` after a merge. An error
-    /// says why they cannot be told: no RetroArch config, a path that is relative, a core with no
-    /// info file.
     pub fn content_folders(
         &self,
         core: &str,
@@ -126,7 +105,6 @@ impl RetroArchAdapter {
             (ContentKind::Overrides, Kind::Cfg),
             (ContentKind::Remaps, Kind::Rmp),
         ] {
-            // An empty remaps folder means RetroArch loads none: nothing to move there.
             if let Ok(dir) = setup.folders.of(&library, file) {
                 found.push(ContentFolder {
                     kind,
@@ -138,7 +116,6 @@ impl RetroArchAdapter {
         Ok(found)
     }
 
-    /// Installs whose `retroarch.cfg` is there: RetroArch has run, so it has folders to look in.
     fn installs_with_config(&self) -> Vec<crate::adapters::Install> {
         use crate::adapters::Adapter;
         self.installs()

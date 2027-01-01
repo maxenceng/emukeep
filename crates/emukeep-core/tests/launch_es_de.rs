@@ -1,6 +1,3 @@
-//! The worked ES-DE pair shipped in the docs: `apply` places it as content files, it is well
-//! formed, and it points every v1 emulator at `emukeep launch`.
-
 mod support;
 
 use std::fs;
@@ -102,7 +99,6 @@ fn no_command_goes_through_emudecks_launchers_and_every_one_goes_through_emukeep
     assert!(example("files/es_find_rules.xml").contains("<emulator name=\"EMUKEEP\">"));
 }
 
-/// The `<system>` of `name` in the example, as text.
 fn system(name: &str) -> String {
     let systems = example("files/es_systems.xml");
     let from = systems

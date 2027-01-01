@@ -1,13 +1,3 @@
-//! The per-game files of an emulator that keeps a game's settings in a Qt INI of its own (Eden and
-//! Azahar, `custom/<TITLEID>.ini`).
-//!
-//! A setting a game can switch is three entries, `key\use_global`, `key\default` and `key`. The
-//! emulator reads the value only when `use_global` is `false` and `default` is not `true`
-//! (`ReadSettingGeneric`, `ReadGlobalSetting`); otherwise the game follows the global config.
-//! Removing the override turns `use_global` back on. The global value is read as the emulator
-//! reads it: a global key marked `\default` stands for the emulator's own default, which is not
-//! known, so the override is kept.
-
 use std::path::PathBuf;
 
 use super::{files_named, text_if_there};
@@ -18,17 +8,13 @@ use crate::adapters::{
 };
 use crate::intent::NativeKey;
 
-/// What `prune` needs to know of such an emulator.
 pub(crate) struct QtGames<'a> {
     pub target: &'a str,
-    /// The logical file of a game's settings.
     pub logical: &'a str,
-    /// The global config: its logical name and where it is.
     pub global: (&'a str, PathBuf),
     pub games: PathBuf,
 }
 
-/// The per-game files of `games`, each judged against the global config.
 pub(crate) fn qt_games(games: &QtGames<'_>) -> Result<PerGame, AdapterError> {
     let (name, path) = &games.global;
     let global = match text_if_there(games.target, name, path)? {
@@ -82,7 +68,6 @@ fn keys_of(
             continue;
         };
         let key = NativeKey::new(logical, held.section.as_deref(), base);
-        // Only a setting the game really overrides has a value the emulator reads.
         let Some(value) = file.get(&key)? else {
             continue;
         };

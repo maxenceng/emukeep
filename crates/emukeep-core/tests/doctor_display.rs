@@ -1,7 +1,3 @@
-//! `doctor`'s display check: what was detected, the profile that matched and why, listed under
-//! `apply / prune` and `launch`. The command that runs `doctor` detects and matches, and a fake
-//! stands in for it here, so no test reads a display.
-
 mod support;
 
 use emukeep_core::doctor::{Check, Feature, Gate, Report, Status, Targets, Usage};

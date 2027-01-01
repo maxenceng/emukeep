@@ -1,17 +1,3 @@
-//! RetroArch's per-core and per-game files for `prune`.
-//!
-//! The `.cfg` overrides stack over `retroarch.cfg`: the core's, then the content folder's, then the
-//! game's (`config_load_override`), so they are pruned key by key. The files of options (`.opt`)
-//! and remaps (`.rmp`) are not: RetroArch reads one of them, the game's, else the folder's, else
-//! the core's (`runloop_init_core_options_path`, `config_load_remap`), so what a key of it reads
-//! as without the file is not what the next file holds for it. They go whole, and only when they
-//! equal the file RetroArch would read instead.
-//!
-//! A game's file and a content folder's are named alike (`<Core>/<name>.cfg`), so the adapter
-//! cannot tell them apart. Each is judged as if the other files of the core's folder could be the
-//! one above it or below it: a key stays when another of them holds it with another value, and
-//! a file goes whole only when all of them equal what comes next.
-
 use std::path::{Path, PathBuf};
 
 use super::names::{CONFIG, Kind};
@@ -23,8 +9,6 @@ use crate::adapters::{
 };
 use crate::intent::{NativeKey, Value};
 
-/// The one `.opt` of a core that RetroArch reads when no file of a narrower level is there and
-/// the core has none of its own.
 const GLOBAL_OPTIONS: &str = "retroarch-core-options.cfg";
 
 impl RetroArchAdapter {
@@ -32,9 +16,6 @@ impl RetroArchAdapter {
         let Some(location) = self.location(install) else {
             return Ok(None);
         };
-        // A retroarch.cfg that is not there is RetroArch's defaults, whose folders still hold
-        // what it wrote; one that cannot be read refuses the target, since its folders and flags
-        // decide what is read.
         let main_text = text_if_there(&self.name, CONFIG, &location.cfg)?;
         let folders = location.folders(main_text.as_deref().unwrap_or_default());
         let config = folders
@@ -59,7 +40,6 @@ impl RetroArchAdapter {
             global_options: location.cfg.with_file_name(GLOBAL_OPTIONS),
         };
         let mut found = PerGame::default();
-        // A core can have only remaps, in a folder of the remaps folder.
         let remaps_root = folders
             .of("x", Kind::Rmp)
             .ok()
@@ -119,13 +99,11 @@ fn folders_of(dir: &Path) -> Result<Vec<PathBuf>, AdapterError> {
 struct World<'a> {
     adapter: &'a RetroArchAdapter,
     main: Option<&'a dyn Codec>,
-    /// Whether RetroArch reads per-game options at all.
     options_read: bool,
     remaps_by_controller: bool,
     global_options: PathBuf,
 }
 
-/// A file of a core's folder, read.
 struct Read {
     path: PathBuf,
     stem: String,
@@ -165,7 +143,6 @@ impl World<'_> {
         Ok(files)
     }
 
-    /// The `.cfg` files of a core's folder, each key by key.
     fn overrides(
         &self,
         core: &str,
@@ -270,7 +247,6 @@ impl World<'_> {
         })
     }
 
-    /// The `.opt` or `.rmp` files of a core that are not the core's own, each whole.
     fn whole(
         &self,
         core: &str,
@@ -280,7 +256,6 @@ impl World<'_> {
     ) -> Result<(), AdapterError> {
         let files = self.read_all(folder, kind, found)?;
         let core_file = files.iter().find(|file| file.stem == core);
-        // What RetroArch reads when none of the narrower files is there.
         let (next, why_not): (Option<PathBuf>, &str) = match (kind, core_file) {
             (_, Some(core)) => (Some(core.path.clone()), ""),
             (Kind::Opt, None) => (
@@ -317,7 +292,6 @@ impl World<'_> {
                 (None, None) => Whole::Differs(why_not.to_owned()),
                 (None, Some((path, next))) => {
                     let mut same = same_settings(file.codec.as_ref(), next.as_ref())?;
-                    // Another file of the folder may be the one a game reads first.
                     for other in files
                         .iter()
                         .filter(|o| o.stem != core && o.stem != file.stem)

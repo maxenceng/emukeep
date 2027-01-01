@@ -1,6 +1,3 @@
-//! The `[[ability]]` rows: from which version an emulator does something that makes an import
-//! step needless, such as booting a disc image as it is.
-
 use super::*;
 
 const SCHEME: VersionScheme = VersionScheme::Dotted;

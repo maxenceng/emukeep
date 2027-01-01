@@ -1,21 +1,15 @@
-//! The schedule: a systemd user timer starts `emukeep update --scheduled` every day, and that run
-//! acts only when the last good run is a week old or more, as emu-update.sh's timer did. A run is
-//! good when no emulator failed; one held back by `check-update` is no failure.
-
 use std::fs;
 use std::path::Path;
 
 use super::store::{Store, write_file};
 use crate::systemd::{Answer, enable_now, exec_start, write_units};
 
-/// How old the last good run is before a scheduled run acts.
 pub const SCHEDULE_DAYS: u64 = 7;
 const DAY: u64 = 86_400;
 const STAMP: &str = "last-good-run";
 const SERVICE: &str = "emukeep-update.service";
 const TIMER: &str = "emukeep-update.timer";
 
-/// When the last good run was.
 pub struct Schedule<'a> {
     store: &'a Store,
 }
@@ -25,8 +19,6 @@ impl<'a> Schedule<'a> {
         Self { store }
     }
 
-    /// Seconds since the Unix epoch of the last good run; `None` when there was none, or the stamp
-    /// cannot be read.
     pub fn last_good(&self) -> Option<u64> {
         fs::read_to_string(self.store.root().join(STAMP))
             .ok()?
@@ -35,8 +27,6 @@ impl<'a> Schedule<'a> {
             .ok()
     }
 
-    /// Whether a scheduled run at `now` acts: with no good run known, or the last one
-    /// [`SCHEDULE_DAYS`] old or more.
     pub fn due(&self, now: u64) -> bool {
         self.last_good()
             .is_none_or(|last| now.saturating_sub(last) >= SCHEDULE_DAYS * DAY)
@@ -50,8 +40,6 @@ impl<'a> Schedule<'a> {
     }
 }
 
-/// Writes the timer and its service into `units` (`~/.config/systemd/user`), the service starting
-/// `exe`, then enables the timer through `systemctl` (given the arguments after `systemctl`).
 pub fn install_timer(
     units: &Path,
     exe: &Path,

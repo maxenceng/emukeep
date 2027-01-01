@@ -1,6 +1,3 @@
-//! The checks of `merge-discs`: ES-DE found, its ROM and media folders found and writable, and for
-//! each system with a ROM folder the emulator ES-DE starts it with and whether sets merge.
-
 use std::path::Path;
 
 use rustix::fs::{Access, access};
@@ -11,8 +8,6 @@ use crate::intent::Intent;
 
 const NAME: &str = "ES-DE";
 
-/// `None` when nothing says the feature is used: no ES-DE on the machine and no `[multidisc]` in
-/// the intent. The command refuses on its own then, as ES-DE is not found.
 pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check>> {
     let esde = machine.adapters.esde()?;
     let library = esde.library();
@@ -66,8 +61,6 @@ pub(super) fn checks(machine: &Machine<'_>, intent: &Intent) -> Option<Vec<Check
     Some(checks)
 }
 
-/// A folder that must be there and writable. The media folder may be missing (ES-DE makes it when
-/// it first saves media, and there is nothing to carry over before): a warning, not a stop.
 fn folder(name: &str, path: &Path, required: bool) -> Check {
     if !path.is_dir() {
         let (status, fix) = if required {

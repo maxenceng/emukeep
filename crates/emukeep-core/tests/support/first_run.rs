@@ -1,6 +1,3 @@
-//! A fake emulator behind `apply`'s first-run port: it records what it was started with and writes
-//! what a real one would, so nothing is ever started.
-
 use std::cell::{Cell, RefCell};
 use std::fs;
 use std::path::PathBuf;
@@ -13,38 +10,27 @@ use super::apply::{Flags, NoLayouts};
 use super::doctor::Fixture;
 use super::homes::Home;
 
-/// What the fake emulator does when it is started.
 pub enum Emulator {
-    /// Writes each watched file, keeping what it already held (the seeds), as a real one does.
     Writes,
-    /// Ends having written nothing, which the port says.
     WritesNothing,
-    /// Writes the first watched file only, and is closed.
     WritesOnlyTheFirst,
-    /// Writes, then the wait reaches its cap.
     NeverEnds,
-    /// Writes, then the user presses Ctrl-C.
     Interrupted,
 }
 
-/// One start the port was asked for.
 #[derive(Debug, Clone)]
 pub struct Started {
     pub command: StartCommand,
     pub written: Vec<PathBuf>,
-    /// Each watched file as it was when the emulator started.
     pub seen: Vec<Option<String>>,
-    /// Whether the stop was being caught.
     pub guarded: bool,
 }
 
 pub struct Fake {
     pub emulator: Emulator,
-    /// Besides the watched files, what the emulator leaves behind.
     pub also: Vec<PathBuf>,
     pub started: RefCell<Vec<Started>>,
     interrupted: Cell<bool>,
-    /// A file to look for as the guard begins and ends.
     pub watched_around: Option<PathBuf>,
     pub around: RefCell<Vec<bool>>,
     guarded: Cell<bool>,
@@ -68,7 +54,6 @@ impl Fake {
     }
 }
 
-/// `held` with a setting of the emulator's own added, in the format the file name says.
 fn written(path: &std::path::Path, held: Option<&str>) -> String {
     match path.extension().and_then(|e| e.to_str()) {
         Some("xml") => held
@@ -138,8 +123,6 @@ impl FirstRun for Fake {
     }
 }
 
-/// A machine on the fixture home `home` (an emulator installed and never run), with `toml` as the
-/// intent of `name`.
 pub fn never_run(home: &str, name: &str, toml: &str) -> Fixture {
     let fixture = Fixture {
         home: Home::from_fixture(home),
@@ -157,7 +140,6 @@ pub fn registry(fixture: &Fixture) -> AdapterRegistry {
     })
 }
 
-/// `apply` with `fake` as the first run, every target admitted.
 pub fn apply(fixture: &Fixture, fake: &Fake, flags: Flags, names: &[&str]) -> Report {
     let registry = registry(fixture);
     let report = fixture.examine_with(&registry);

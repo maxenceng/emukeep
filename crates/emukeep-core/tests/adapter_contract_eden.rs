@@ -1,6 +1,3 @@
-//! The Eden adapter runs the adapter contract on its AppImage, Flatpak and native fixture homes,
-//! and says how it is probed.
-
 mod support;
 
 use std::sync::Arc;
@@ -39,8 +36,6 @@ fn case(relative_path: &'static str) -> Case {
 #[test]
 fn an_appimage_meets_the_contract() {
     let mut case = case(".config/eden/qt-config.ini");
-    // An AppImage's command name is AppRun: it is told by what it runs, which the contract's
-    // process lists do not give. A native process name still counts.
     case.running = FakeProcesses {
         names: vec!["eden"],
         flatpak: vec![],
@@ -77,7 +72,6 @@ fn a_native_install_meets_the_contract() {
     });
 }
 
-/// A process list with names and the executables the processes run.
 struct Running {
     names: Vec<&'static str>,
     executables: Vec<&'static str>,
@@ -102,7 +96,6 @@ fn a_renamed_appimage_is_running_by_the_executable_its_process_runs() {
     let home = Home::from_fixture("eden-appimage");
     let adapter = EdenAdapter::new("eden", Host::at(home.path()));
 
-    // The command name is AppRun and the first argument is the AppImage, called anything.
     let running = Running {
         names: vec!["AppRun", "renamed-emulator.AppImage"],
         executables: vec!["/usr/bin/bash", "/tmp/.mount_renamedAbC123/usr/bin/eden"],
@@ -130,8 +123,6 @@ fn a_system_that_will_not_list_processes_leaves_it_not_known() {
 #[test]
 fn the_probe_recipe_is_the_nested_display_the_config_folder_the_seed_and_the_keys_link() {
     use emukeep_core::adapters::{CloseMethod, ProbeLink, StartMode};
-    // The keys are linked from where the probed install keeps them: the Flatpak's sandbox, or
-    // the host's data folder.
     for (fixture, keys, config) in [
         (
             "eden-flatpak",

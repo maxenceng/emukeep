@@ -1,5 +1,3 @@
-//! `apply` writes the keys the intent names into a target's files, and nothing else.
-
 mod support;
 
 use emukeep_core::adapters::AdapterRegistry;

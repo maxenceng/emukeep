@@ -112,7 +112,6 @@ pub fn target() -> Target {
             expected(&["layout"], config, "Pad2/Type", "None").with_pads(1),
             expected(&["layout"], config, "Pad2/Type", "AnalogController").with_pads(2),
             expected(&["layout"], config, "Pad2/Cross", "SDL-1/FaceSouth").with_pads(2),
-            // The native entry wins on a plug key, whatever pads are connected.
             expected(&["global native"], config, "Pad2/Type", "AnalogController"),
             expected(
                 &["hotkeys"],
@@ -133,7 +132,6 @@ pub fn target() -> Target {
                 "Pad2/Type",
                 "AnalogController",
             ),
-            // A game's input profile holds the hotkeys too, which it is read with.
             expected(&["game layout", "hotkeys"], profile, "Hotkeys/", "[]"),
             expected(
                 &["game layout", "hotkeys"],
@@ -179,7 +177,6 @@ pub fn target() -> Target {
             ),
             expected(&["game layout", "global native"], profile, "Pad2/", "[]"),
             expected(&["game native"], game, "GPU/ResolutionScale", "2"),
-            // A game's own native entry wins over its layout.
             expected(
                 &["game native"],
                 game,

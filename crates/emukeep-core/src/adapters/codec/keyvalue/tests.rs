@@ -190,8 +190,6 @@ fn a_dolphin_code_line_is_not_an_entry() {
     assert_eq!(ini(text).render(), text);
 }
 
-// RetroArch cfg
-
 #[test]
 fn retroarch_values_keep_their_quotes() {
     let mut f = retro("video_vsync = \"true\"\naudio_driver = \"pulse\"\n");
@@ -226,8 +224,6 @@ fn retroarch_has_no_sections() {
     let mut f = retro("a = \"1\"\n");
     assert!(f.set(&key(Some("S"), "b"), &Value::Integer(2)).is_err());
 }
-
-// Qt-INI
 
 #[test]
 fn setting_a_qt_key_writes_its_default_line_false() {

@@ -1,16 +1,8 @@
-//! What enumeration is asked to do, and the port it goes through.
-
 use std::fmt;
 use std::path::PathBuf;
 
 use super::ConnectedPad;
 
-/// The hints and environment SDL starts with, so the pads it lists are the emulator's.
-///
-/// The hints are the emulator's own, set before SDL starts. The environment is the launch
-/// environment: SDL reads only the variables that start with `SDL_` (such as EmuDeck's
-/// `SDL_GAMECONTROLLER_IGNORE_DEVICES`), so those are all that is kept, in name order, which
-/// makes two environments that differ in nothing SDL reads the same.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Setup {
     hints: Vec<(String, String)>,
@@ -31,17 +23,14 @@ impl Setup {
         Self { hints, env }
     }
 
-    /// The hints the emulator sets, in order.
     pub fn hints(&self) -> &[(String, String)] {
         &self.hints
     }
 
-    /// The `SDL_` variables of the launch environment, by name.
     pub fn env(&self) -> &[(String, String)] {
         &self.env
     }
 
-    /// The setup as one text, which says whether two setups are the same.
     pub(super) fn fingerprint(&self) -> String {
         let pairs = |pairs: &[(String, String)]| {
             pairs
@@ -54,20 +43,15 @@ impl Setup {
     }
 }
 
-/// A copy of libSDL3 to enumerate with, and where it runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Library {
-    /// A file on the host, loaded into emukeep's own process.
     File(PathBuf),
-    /// The copy a Flatpak ships, loaded by emukeep's enumeration mode inside its sandbox. Each of
-    /// `libraries` is tried in turn, as the sandbox sees the path.
     Sandbox {
         app_id: String,
         libraries: Vec<PathBuf>,
     },
 }
 
-/// Why enumerating failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EnumerateError {
     pub message: String,
@@ -89,12 +73,7 @@ impl fmt::Display for EnumerateError {
 
 impl std::error::Error for EnumerateError {}
 
-/// What lists the pads a copy of libSDL3 sees. Implemented by the SDL3 FFI, which loads a
-/// [`Library::File`], and by the runner that asks a Flatpak's sandbox, which takes a
-/// [`Library::Sandbox`]; a test hands in a fake.
 pub trait PadEnumerator {
-    /// The pads `library` lists with `setup`, in the order it lists them. An error says why the
-    /// library could not be used: it did not load, SDL would not start, or the sandbox failed.
     fn enumerate(
         &self,
         library: &Library,
