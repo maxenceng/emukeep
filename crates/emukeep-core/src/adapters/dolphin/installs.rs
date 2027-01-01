@@ -8,7 +8,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::adapters::appimage::AppImageRuntime;
 use crate::adapters::build::{self, Shape};
+use crate::adapters::locate::Located;
 use crate::adapters::version::{Version, VersionScheme};
 use crate::adapters::{AdapterError, Build, Host, Install, InstallKind, Shipped, StartCommand};
 use crate::adapters::{flatpak, metainfo};
@@ -39,6 +41,22 @@ pub(super) struct Found {
     /// What the install ships that SDL can be loaded from: a Flatpak's `/app`; a native install's
     /// libraries are the system's.
     pub sdl: Shipped,
+}
+
+impl Located for Found {
+    fn kind(&self) -> InstallKind {
+        self.install.kind
+    }
+
+    fn settings(&self) -> (&'static str, PathBuf) {
+        let [name, ..] = CONFIGS;
+        let path = self.install.files.get(name).cloned().unwrap_or_default();
+        (name, path)
+    }
+
+    fn install(&self, _runtime: &dyn AppImageRuntime) -> Install {
+        self.install.clone()
+    }
 }
 
 /// Where Dolphin keeps what the user changed. Both may not exist yet, when Dolphin never ran.

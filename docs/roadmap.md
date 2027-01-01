@@ -29,8 +29,9 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
   RPCS3 writes, #142, the Dolphin version tables up to 2612, and #154, the Azahar and Ryubing ones up
   to 2128.0-alpha1 and Canary 1.4.18. So are #145, player 2 when only one pad is connected, and #170,
   the rules of the Rust skill that `make verify` now holds. The rest are drafts, so nothing is ready
-  to start: the known bugs come first, and the next to refine is #181, the first `apply` that fails
-  for an Eden game with both a layout and a native entry.
+  to start. #181, the first `apply` that failed for a game with both a layout and a native entry, is
+  fixed, and #186 runs `apply` over every combination of settings. The known bugs come first, and the
+  next to refine is #180.
 - Next: phase 10, releases. All its tickets are drafts.
 
 **v1 is done when** every supported emulator is feature complete and several pads are managed (#165).
@@ -125,11 +126,14 @@ Fixes (done):
 Rules for the code (done):
 
 - [x] #170 enforce rules of the `ddd-backend-rust` skill with checks, and remove them from it
+- [x] #186 test `apply` across combinations and orders of settings for every emulator
 
 Bugs, next, in this order:
 
-- [ ] #181 the first `apply` fails and is undone for an Eden game with both a layout and a native entry
+- [x] #181 the first `apply` fails and is undone for an Eden game with both a layout and a native entry
 - [ ] #180 a controller layout for one game probably gives that game Eden's keyboard controls
+- [ ] #187 a game's own native entry loses to that game's controller layout
+- [ ] #188 a native entry on a key the hotkeys write is replaced without a refusal
 - [ ] #184 a helper command's output that could not be read to its end is taken as complete
 - [ ] #146 swapped face buttons on Nintendo-type pads in emulators that read SDL2
 - [ ] #176 `apply` reports Azahar's default `graphics_api` as written again after each run of Azahar

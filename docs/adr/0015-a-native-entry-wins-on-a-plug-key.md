@@ -18,6 +18,9 @@ Dolphin's config would lose it.
   report names no such player. It still writes the player's bindings.
 - **Only plug keys are excepted.** Every other key a layout writes is refused beside a native entry,
   as #8 says: two hand-written answers for one button have no winner a reader could guess.
+- **The refusal is for global and profile entries.** A native entry of a game loads beside a layout on
+  any key, and wins in that game's files, since per game beats global. #187 tracks where the layout
+  of the same game still overwrites it.
 - **The entry's value goes into a game's input profile too,** in PCSX2 and DuckStation. A game with a
   layout of its own reads `Type` there alone, so the entry would not hold for it otherwise.
 - **Eden's `player_N_connected` stays refused as a global entry,** since it is not one of the keys

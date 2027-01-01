@@ -8,11 +8,13 @@ use super::adapter::{
     Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, GlobalFiles, IdRules, Install,
     OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, new_document, read_file,
 };
+use super::appimage::RunsImage;
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
 use super::build::Build;
 use super::codec::{self, Format};
 use super::display::ProfileEntries;
 use super::host::Host;
+use super::locate;
 use super::process::{ProcessList, run_state, worse};
 use super::sdl::SdlSource;
 use super::version;
@@ -64,9 +66,8 @@ pub struct DolphinAdapter {
 impl DolphinAdapter {
     /// What the install `install` is, with Dolphin's own dirs.
     fn found(&self, install: &Install) -> Option<installs::Found> {
-        installs::detect(&self.host)
-            .into_iter()
-            .find(|found| found.install == *install)
+        // No Dolphin install is an AppImage, so no version is ever read to tell two apart.
+        locate::find(installs::detect(&self.host), install, &RunsImage)
     }
 
     pub fn new(name: &str, host: Host) -> Self {

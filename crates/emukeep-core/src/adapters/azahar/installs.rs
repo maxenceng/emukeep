@@ -93,8 +93,8 @@ impl Located for Location {
         Location::kind(self)
     }
 
-    fn files(&self) -> BTreeMap<String, PathBuf> {
-        Location::files(self)
+    fn settings(&self) -> (&'static str, PathBuf) {
+        Location::settings(self)
     }
 
     fn install(&self, runtime: &dyn AppImageRuntime) -> Install {
@@ -147,8 +147,12 @@ impl Location {
         })
     }
 
-    /// The install as far as the files go, which is what tells one location's install from
-    /// another's without reading versions: `qt-config.ini` is the only file Azahar has.
+    /// The settings file every install has, by its logical name.
+    pub fn settings(&self) -> (&'static str, PathBuf) {
+        (CONFIG, self.config())
+    }
+
+    /// The files of the install: `qt-config.ini` is the only one Azahar has.
     pub fn files(&self) -> BTreeMap<String, PathBuf> {
         BTreeMap::from([(CONFIG.to_owned(), self.config())])
     }
