@@ -163,6 +163,21 @@ wait for it. `emukeep pads` can then fail on the missing pad, as for any player 
 In PCSX2 and DuckStation the value is used in the input profile of a game with a layout of its own too. In
 Eden, a game's own `player_N_connected` in the intent wins in that game.
 
+`apply --dry-run` names each player it would unplug, and `apply` each one it did. With `--json`
+this is a change of kind `unplugged`, with `player`, `system` and `game`.
+
+`emukeep pads` marks an unplugged player `unplugged` where the emulator keeps the old pad's
+bindings, and does not count that pad as a failure. Cemu's emptied profile and Ryubing's removed
+item hold no pad, so there is nothing to list there.
+
+In Eden a player whose A or B has no input of a pad is left too, such as one whose layout puts A on
+an element the pad does not have. 
+A player `apply` cannot judge, such as one with a key twice in the file, is left as it is with a
+warning, and the rest of the layout is written.
+
+Dolphin's ports and remotes are the same for every game: a player on a pad is unplugged in a game
+that gives them a keyboard profile too.
+
 ### A game's own entry wins
 
 A native entry of one game, under `[game.<id>...]`, wins over a layout: the intent loads beside it,
@@ -186,18 +201,3 @@ One case does not follow this yet. For a game that also has a layout of its own,
 layout's value is still written over yours on some keys of the game's files: the name of its input
 profile (Cemu, Dolphin, DuckStation, Eden and PCSX2), RetroArch's bindings and Ryubing's
 `use_input_global_config`. Eden's `player_N_connected` is yours.
-
-`apply --dry-run` names each player it would unplug, and `apply` each one it did. With `--json`
-this is a change of kind `unplugged`, with `player`, `system` and `game`.
-
-`emukeep pads` marks an unplugged player `unplugged` where the emulator keeps the old pad's
-bindings, and does not count that pad as a failure. Cemu's emptied profile and Ryubing's removed
-item hold no pad, so there is nothing to list there.
-
-In Eden a player whose A or B has no input of a pad is left too, such as one whose layout puts A on
-an element the pad does not have. 
-A player `apply` cannot judge, such as one with a key twice in the file, is left as it is with a
-warning, and the rest of the layout is written.
-
-Dolphin's ports and remotes are the same for every game: a player on a pad is unplugged in a game
-that gives them a keyboard profile too.
