@@ -15,6 +15,8 @@ pub(super) struct Run<'a> {
     pub(super) report: Report,
     pub(super) handled: BTreeSet<PathBuf>,
     pub(super) held: BTreeSet<String>,
+    pub(super) recovered: BTreeSet<String>,
+    pub(super) waiting: BTreeSet<String>,
 }
 
 pub(super) enum Handled {

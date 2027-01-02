@@ -94,6 +94,7 @@ impl Run<'_> {
                 .get(system)
                 .map_or(0, |importer| importer.order(path))
         });
+        self.recover_all();
         for (system, path) in items {
             if self.interrupted() {
                 return;
@@ -107,6 +108,7 @@ impl Run<'_> {
             if self.holds(system, importer) {
                 continue;
             }
+            self.recover(system, importer);
             let name = path
                 .file_name()
                 .map_or_else(String::new, |name| name.to_string_lossy().into_owned());

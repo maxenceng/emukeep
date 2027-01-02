@@ -2,13 +2,14 @@ use std::path::PathBuf;
 
 use super::entry;
 use super::facts::BY_TITLE_ID;
-use super::put::{Stopped, make_folders, put_new, put_over};
+use super::put::make_folders;
 use super::title::Title;
 use super::version::{Against, against};
 use super::{Job, fail, name_of};
 use crate::adapters::WiiuContentType;
 use crate::import::library::Library;
 use crate::import::pass::{Found, safe_name};
+use crate::import::swap::{Stopped, put_new, put_over};
 use crate::import::undo::Journal;
 
 pub(super) struct Described {
@@ -112,20 +113,21 @@ impl Job<'_> {
                         (format!("v{newer} was installed already"), None)
                     }
                     Against::Newer(old) => {
-                        let aside = format!(
-                            "{} (replaced v{old})",
-                            path.file_name()
-                                .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
-                        );
-                        match put_over(&one.folder, path, &aside, self.interrupted, &mut journal) {
-                            Ok((aside, left)) => {
-                                self.left.borrow_mut().extend(left);
+                        match put_over(
+                            &one.folder,
+                            path,
+                            &format!("v{old}"),
+                            self.interrupted,
+                            &mut journal,
+                        ) {
+                            Ok(swapped) => {
+                                self.left.borrow_mut().extend(swapped.left);
                                 (
                                     format!(
                                         "v{version} replaced v{old} in {}",
                                         target.parent.display()
                                     ),
-                                    Some((aside, format!("v{version}"))),
+                                    Some((swapped.aside, format!("v{version}"))),
                                 )
                             }
                             Err(stopped) => return self.stopped(one, journal, stopped),

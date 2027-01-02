@@ -1,6 +1,6 @@
 use std::cmp::Ordering;
 
-fn parts(text: &str) -> Result<Vec<u64>, String> {
+pub(super) fn parts(text: &str) -> Result<Vec<u64>, String> {
     let unreadable = || format!("`{text}` is not a version (numbers joined by dots)");
     text.trim()
         .split('.')

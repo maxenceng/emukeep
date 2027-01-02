@@ -16,6 +16,7 @@ mod set;
 mod sfo;
 mod sheets;
 mod steps;
+mod swap;
 pub mod switch;
 mod system;
 mod tool;

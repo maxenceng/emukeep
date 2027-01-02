@@ -7,8 +7,9 @@ use super::library::{entry_for_installed, serial_holding};
 use super::version::compare;
 use super::{Job, fail, name_of};
 use crate::import::pass::Found;
-use crate::import::place::{Moved, free_name, move_folder};
+use crate::import::place::{Moved, move_folder};
 use crate::import::sfo::Sfo;
+use crate::import::swap::{Stopped, put_over};
 use crate::import::undo::Journal;
 
 pub(super) struct Unit {
@@ -255,23 +256,20 @@ impl Job<'_> {
                 dir.display()
             ))];
         };
-        let staged = dir.join(format!(".{update}.emukeep-new"));
-        let _ = fs::remove_dir_all(&staged);
-        if let Err(found) = self.move_into(one, &staged, &mut journal) {
-            return found;
-        }
-        let aside = dir.join(free_name(dir, &format!("{update} (replaced {old})")));
-        let swapped = fs::rename(&destination, &aside)
-            .map(|()| journal.moved(destination.clone(), aside.clone()))
-            .and_then(|()| fs::rename(&staged, &destination))
-            .map(|()| journal.moved(staged.clone(), destination.clone()));
-        if let Err(err) = swapped {
-            return self.undone(
-                one,
-                journal,
-                format!("it cannot replace {}: {err}", destination.display()),
-            );
-        }
+        let aside = match put_over(
+            &one.unit.folder,
+            &destination,
+            &old,
+            self.interrupted,
+            &mut journal,
+        ) {
+            Ok(swapped) => {
+                self.left.borrow_mut().extend(swapped.left);
+                swapped.aside
+            }
+            Err(Stopped::Interrupted) => return self.stopped(journal),
+            Err(Stopped::Failed(why)) => return self.undone(one, journal, why),
+        };
         if (self.interrupted)() {
             return self.stopped(journal);
         }

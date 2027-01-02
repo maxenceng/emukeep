@@ -13,10 +13,19 @@ pub enum Found {
     Interrupted,
 }
 
+pub struct Recovery<'a> {
+    pub waiting: bool,
+    pub finish: Box<dyn FnOnce() -> Vec<Found> + 'a>,
+}
+
 pub trait Importer {
     fn import(&self, tree: &Path, title: &str, interrupted: &dyn Fn() -> bool) -> Vec<Found>;
 
     fn held(&self) -> Option<String> {
+        None
+    }
+
+    fn recovery(&self) -> Option<Recovery<'_>> {
         None
     }
 
