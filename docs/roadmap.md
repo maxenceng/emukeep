@@ -31,7 +31,8 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
   the rules of the Rust skill that `make verify` now holds. The rest are drafts, so nothing is ready
   to start. #181, the first `apply` that failed for a game with both a layout and a native entry, is
   fixed, and #186 runs `apply` over every combination of settings. #190 removed every code comment, and
-  `make verify` now fails on a new one. The known bugs come first, and the next to refine is #180.
+  `make verify` now fails on a new one. #192 has `import` finish an update that a killed run left halfway.
+  The known bugs come first, and the next to refine is #180.
 - Next: phase 10, releases. All its tickets are drafts.
 
 **v1 is done when** every supported emulator is feature complete and several pads are managed (#165).
@@ -139,10 +140,10 @@ Bugs, next, in this order:
 - [ ] #146 swapped face buttons on Nintendo-type pads in emulators that read SDL2
 - [ ] #176 `apply` reports Azahar's default `graphics_api` as written again after each run of Azahar
 
-Found while removing the comments. The bugs were read in the code, and none was seen happening. Their
-place in the order above is not decided:
+Found while removing the comments. #192 was reproduced and is fixed. The other bugs were read
+in the code, and none was seen happening. Their place in the order above is not decided:
 
-- [ ] #192 a PS4 update import can delete the only copy of a download left by a killed run
+- [x] #192 a PS4 update import can delete the only copy of a download left by a killed run
 - [ ] #193 with identical pads, the `pads` fix may pick another player's pad
 - [ ] #194 the Azahar layout may write button numbers that Azahar reads as raw joystick numbers
 - [ ] #195 restoring after a failed scratch redirect replaces a symlinked config with a regular file
@@ -150,6 +151,12 @@ place in the order above is not decided:
 - [ ] #197 two RetroArch readers disagree on which of a repeated key counts
 - [ ] #198 `apply` asks for a RetroArch resolution to be set by hand that is then refused at load
 - [ ] #199 four docs are out of date: layouts, glossary, launch and research page 52
+
+Found or asked for while fixing #192, all in `import`. Their place is not decided either:
+
+- [ ] #201 a game import killed before its ES-DE entry is written leaves the game unlisted
+- [ ] #204 two leftovers of a killed run still end in a failure message
+- [ ] #202 `emukeep import --dry-run`, a preview of what an import would do
 
 Several pads (done):
 
