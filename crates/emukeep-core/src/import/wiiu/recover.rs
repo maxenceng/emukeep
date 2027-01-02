@@ -93,6 +93,8 @@ pub(super) fn folders(cemu: &CemuFacts) -> (Vec<PathBuf>, Vec<String>) {
         }
         found.push(folder);
     }
+    found.sort();
+    found.dedup();
     (found, problems)
 }
 

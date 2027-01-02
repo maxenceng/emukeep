@@ -201,7 +201,10 @@ fn a_wii_u_update_still_set_aside_after_its_replacement_goes_to_the_trash() {
 fn a_staged_dump_in_a_folder_below_a_game_path_is_put_in_place() {
     let rig = Rig::new();
     let home = WiiuHome::in_home(&rig.home());
-    home.cemu_settings(Some("mlc01"), &["wiiu-games", "more-games"]);
+    home.cemu_settings(
+        Some("mlc01"),
+        &["wiiu-games", "more-games", "wiiu-games/Sorted"],
+    );
     home.installed_dump("Sorted/Patch (replaced v16)", UPDATE, 16);
     home.installed_dump("Sorted/.Patch.emukeep-new", UPDATE, 32);
     home.installed_dump("Sorted/.Patch (2).emukeep-new", UPDATE, 24);
@@ -213,6 +216,7 @@ fn a_staged_dump_in_a_folder_below_a_game_path_is_put_in_place() {
 
     assert_eq!(home.names("wiiu-games/Sorted"), ["Patch"], "{report:?}");
     assert_eq!(home.names("more-games"), ["Other"], "{report:?}");
+    assert!(report.warnings.is_empty(), "{report:?}");
     assert_eq!(
         rig.trashed(),
         [
