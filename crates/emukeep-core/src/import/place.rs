@@ -3,10 +3,11 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use super::numbered::numbered;
+use super::pass::SCRATCH_PREFIX;
 
 #[derive(Debug, PartialEq, Eq)]
 pub(in crate::import) enum Moved {
-    Done,
+    Done(Option<String>),
     Interrupted,
     Failed(String),
 }
@@ -24,7 +25,7 @@ pub(in crate::import) fn move_file(
     interrupted: &dyn Fn() -> bool,
 ) -> Moved {
     match fs::rename(source, destination) {
-        Ok(()) => Moved::Done,
+        Ok(()) => Moved::Done(None),
         Err(err) if err.kind() == std::io::ErrorKind::CrossesDevices => {
             copy_then_remove(source, destination, interrupted)
         }
@@ -35,13 +36,37 @@ pub(in crate::import) fn move_file(
     }
 }
 
+pub(in crate::import) fn move_back(now: &Path, was: &Path) -> Result<Option<String>, String> {
+    match fs::rename(now, was) {
+        Ok(()) => Ok(None),
+        Err(err) if err.kind() == std::io::ErrorKind::CrossesDevices => copy_back(now, was),
+        Err(err) => Err(format!("it cannot be moved to {}: {err}", was.display())),
+    }
+}
+
+fn copy_back(now: &Path, was: &Path) -> Result<Option<String>, String> {
+    let partial = was.with_file_name(format!("{SCRATCH_PREFIX}{}.partial", file_name(was)));
+    let copied = clear(&partial).and_then(|()| {
+        if now.symlink_metadata()?.is_dir() {
+            copy_tree(now, &partial, &|| false)
+        } else {
+            copy(now, &partial, &|| false)
+        }
+    });
+    if let Err(err) = copied.and_then(|_| fs::rename(&partial, was)) {
+        let _ = clear(&partial);
+        return Err(format!("it cannot be copied to {}: {err}", was.display()));
+    }
+    remove_under(now, &partial_of(now), was)
+}
+
 pub(in crate::import) fn move_folder(
     source: &Path,
     destination: &Path,
     interrupted: &dyn Fn() -> bool,
 ) -> Moved {
     match fs::rename(source, destination) {
-        Ok(()) => Moved::Done,
+        Ok(()) => Moved::Done(None),
         Err(err) if err.kind() == std::io::ErrorKind::CrossesDevices => {
             copy_folder_then_remove(source, destination, interrupted)
         }
@@ -57,15 +82,31 @@ fn copy_folder_then_remove(
     destination: &Path,
     interrupted: &dyn Fn() -> bool,
 ) -> Moved {
+    through_partial(source, destination, |partial| {
+        copy_tree(source, partial, interrupted)
+    })
+}
+
+fn through_partial(
+    source: &Path,
+    destination: &Path,
+    copy_to: impl FnOnce(&Path) -> std::io::Result<bool>,
+) -> Moved {
     let partial = partial_of(destination);
-    match copy_tree(source, &partial, interrupted) {
+    if let Err(err) = clear(&partial) {
+        return Moved::Failed(format!(
+            "the partial copy {} an earlier run left cannot be removed: {err}",
+            partial.display()
+        ));
+    }
+    match copy_to(&partial) {
         Ok(true) => {}
         Ok(false) => {
-            let _ = fs::remove_dir_all(&partial);
+            let _ = clear(&partial);
             return Moved::Interrupted;
         }
         Err(err) => {
-            let _ = fs::remove_dir_all(&partial);
+            let _ = clear(&partial);
             return Moved::Failed(format!(
                 "it cannot be copied to {}: {err}",
                 destination.display()
@@ -73,19 +114,67 @@ fn copy_folder_then_remove(
         }
     }
     if let Err(err) = fs::rename(&partial, destination) {
-        let _ = fs::remove_dir_all(&partial);
+        let _ = clear(&partial);
         return Moved::Failed(format!(
             "it cannot be moved to {}: {err}",
             destination.display()
         ));
     }
-    if let Err(err) = fs::remove_dir_all(source) {
-        return Moved::Failed(format!(
-            "it was copied to {} but its source cannot be removed: {err}",
-            destination.display()
-        ));
+    match remove_copied(source, destination) {
+        Ok(left) => Moved::Done(left),
+        Err(why) => Moved::Failed(why),
     }
-    Moved::Done
+}
+
+pub(in crate::import) fn remove_copied(
+    source: &Path,
+    copy: &Path,
+) -> Result<Option<String>, String> {
+    let aside = source.with_file_name(free_name(
+        source.parent().unwrap_or(Path::new(".")),
+        &format!("{SCRATCH_PREFIX}{}", file_name(source)),
+    ));
+    remove_under(source, &aside, copy)
+}
+
+fn remove_under(source: &Path, aside: &Path, copy: &Path) -> Result<Option<String>, String> {
+    if let Err(err) = fs::rename(source, aside) {
+        let mut why = format!(
+            "it was copied to {} but its source cannot be removed: {err}",
+            copy.display()
+        );
+        if let Err(err) = take_away(copy) {
+            why = format!("{why}; the copy cannot be removed either: {err}");
+        }
+        return Err(why);
+    }
+    Ok(clear(aside).err().map(|err| {
+        format!(
+            "{} was moved to {}, but what is left of it cannot be removed: {}: {err}",
+            source.display(),
+            copy.display(),
+            aside.display()
+        )
+    }))
+}
+
+fn take_away(copy: &Path) -> std::io::Result<()> {
+    let partial = partial_of(copy);
+    clear(&partial)?;
+    fs::rename(copy, &partial)?;
+    clear(&partial)
+}
+
+fn clear(path: &Path) -> std::io::Result<()> {
+    let cleared = match path.symlink_metadata() {
+        Ok(meta) if meta.is_dir() => fs::remove_dir_all(path),
+        Ok(_) => fs::remove_file(path),
+        Err(err) => Err(err),
+    };
+    match cleared {
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        cleared => cleared,
+    }
 }
 
 fn copy_tree(source: &Path, to: &Path, interrupted: &dyn Fn() -> bool) -> std::io::Result<bool> {
@@ -109,44 +198,19 @@ fn copy_tree(source: &Path, to: &Path, interrupted: &dyn Fn() -> bool) -> std::i
     Ok(true)
 }
 
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
+}
+
 fn partial_of(destination: &Path) -> PathBuf {
-    let name = destination
-        .file_name()
-        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
-    destination.with_file_name(format!(".emukeep-{name}.partial"))
+    destination.with_file_name(format!(".emukeep-{}.partial", file_name(destination)))
 }
 
 fn copy_then_remove(source: &Path, destination: &Path, interrupted: &dyn Fn() -> bool) -> Moved {
-    let partial = partial_of(destination);
-    let copied = copy(source, &partial, interrupted);
-    match copied {
-        Ok(true) => {}
-        Ok(false) => {
-            let _ = fs::remove_file(&partial);
-            return Moved::Interrupted;
-        }
-        Err(err) => {
-            let _ = fs::remove_file(&partial);
-            return Moved::Failed(format!(
-                "it cannot be copied to {}: {err}",
-                destination.display()
-            ));
-        }
-    }
-    if let Err(err) = fs::rename(&partial, destination) {
-        let _ = fs::remove_file(&partial);
-        return Moved::Failed(format!(
-            "it cannot be moved to {}: {err}",
-            destination.display()
-        ));
-    }
-    if let Err(err) = fs::remove_file(source) {
-        return Moved::Failed(format!(
-            "it was copied to {} but its source cannot be removed: {err}",
-            destination.display()
-        ));
-    }
-    Moved::Done
+    through_partial(source, destination, |partial| {
+        copy(source, partial, interrupted)
+    })
 }
 
 fn copy(source: &Path, to: &Path, interrupted: &dyn Fn() -> bool) -> std::io::Result<bool> {
@@ -167,123 +231,4 @@ fn copy(source: &Path, to: &Path, interrupted: &dyn Fn() -> bool) -> std::io::Re
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_taken_name_gets_the_first_free_number() {
-        let dir = tempfile::tempdir().expect("dir");
-        assert_eq!(free_name(dir.path(), "a.nsp"), "a.nsp");
-        fs::write(dir.path().join("a.nsp"), "").expect("write");
-        assert_eq!(free_name(dir.path(), "a.nsp"), "a (2).nsp");
-        fs::write(dir.path().join("a (2).nsp"), "").expect("write");
-        assert_eq!(free_name(dir.path(), "a.nsp"), "a (3).nsp");
-    }
-
-    #[test]
-    fn a_copy_is_whole_before_it_is_in_place_and_the_source_is_gone() {
-        let dir = tempfile::tempdir().expect("dir");
-        let (source, destination) = (dir.path().join("s.nsp"), dir.path().join("d.nsp"));
-        fs::write(&source, vec![7u8; 20 << 20]).expect("write");
-
-        let moved = copy_then_remove(&source, &destination, &|| false);
-
-        assert_eq!(moved, Moved::Done);
-        assert_eq!(fs::metadata(&destination).expect("there").len(), 20 << 20);
-        assert!(!source.exists());
-        assert!(!partial_of(&destination).exists());
-    }
-
-    #[test]
-    fn an_interrupted_copy_leaves_nothing_in_the_destination_and_the_source_whole() {
-        let dir = tempfile::tempdir().expect("dir");
-        let (source, destination) = (dir.path().join("s.nsp"), dir.path().join("d.nsp"));
-        fs::write(&source, vec![7u8; 20 << 20]).expect("write");
-        let asked = std::cell::Cell::new(0);
-        let interrupted = || {
-            asked.set(asked.get() + 1);
-            asked.get() > 1
-        };
-
-        let moved = copy_then_remove(&source, &destination, &interrupted);
-
-        assert_eq!(moved, Moved::Interrupted);
-        assert!(!destination.exists());
-        assert!(
-            !partial_of(&destination).exists(),
-            "the partial copy is removed"
-        );
-        assert_eq!(fs::metadata(&source).expect("there").len(), 20 << 20);
-    }
-
-    #[test]
-    fn a_folder_copy_is_whole_before_it_is_in_place_links_stay_links_and_the_source_is_gone() {
-        let dir = tempfile::tempdir().expect("dir");
-        let (source, destination) = (dir.path().join("Game"), dir.path().join("Game.ps3"));
-        fs::create_dir_all(source.join("PS3_GAME/USRDIR")).expect("dirs");
-        fs::write(source.join("PS3_GAME/USRDIR/EBOOT.BIN"), "SCE\0").expect("write");
-        std::os::unix::fs::symlink("USRDIR/EBOOT.BIN", source.join("PS3_GAME/link")).expect("link");
-
-        let moved = copy_folder_then_remove(&source, &destination, &|| false);
-
-        assert_eq!(moved, Moved::Done);
-        assert_eq!(
-            fs::read(destination.join("PS3_GAME/USRDIR/EBOOT.BIN")).expect("there"),
-            b"SCE\0"
-        );
-        assert_eq!(
-            fs::read_link(destination.join("PS3_GAME/link")).expect("a link"),
-            Path::new("USRDIR/EBOOT.BIN")
-        );
-        assert!(!source.exists());
-        assert!(!partial_of(&destination).exists());
-    }
-
-    #[test]
-    fn an_interrupted_folder_copy_leaves_nothing_in_the_destination_and_the_source_whole() {
-        let dir = tempfile::tempdir().expect("dir");
-        let (source, destination) = (dir.path().join("Game"), dir.path().join("Game.ps3"));
-        fs::create_dir_all(source.join("PS3_GAME")).expect("dirs");
-        fs::write(source.join("PS3_GAME/A"), vec![1u8; 20 << 20]).expect("write");
-        let asked = std::cell::Cell::new(0);
-        let interrupted = || {
-            asked.set(asked.get() + 1);
-            asked.get() > 1
-        };
-
-        let moved = copy_folder_then_remove(&source, &destination, &interrupted);
-
-        assert_eq!(moved, Moved::Interrupted);
-        assert!(!destination.exists());
-        assert!(!partial_of(&destination).exists());
-        assert_eq!(
-            fs::metadata(source.join("PS3_GAME/A"))
-                .expect("there")
-                .len(),
-            20 << 20
-        );
-    }
-
-    #[test]
-    fn a_folder_is_renamed_into_place_on_the_same_filesystem() {
-        let dir = tempfile::tempdir().expect("dir");
-        let (source, destination) = (dir.path().join("Game"), dir.path().join("Game.ps3"));
-        fs::create_dir_all(source.join("PS3_GAME")).expect("dirs");
-
-        assert_eq!(move_folder(&source, &destination, &|| false), Moved::Done);
-        assert!(destination.join("PS3_GAME").is_dir());
-        assert!(!source.exists());
-    }
-
-    #[test]
-    fn a_copy_that_cannot_be_written_is_removed_and_reported() {
-        let dir = tempfile::tempdir().expect("dir");
-        let source = dir.path().join("s.nsp");
-        fs::write(&source, "bytes").expect("write");
-
-        let moved = copy_then_remove(&source, &dir.path().join("missing/d.nsp"), &|| false);
-
-        assert!(matches!(moved, Moved::Failed(_)), "{moved:?}");
-        assert!(source.exists());
-    }
-}
+mod tests;

@@ -58,6 +58,8 @@ pub fn run(intent: &Intent, machine: &Machine<'_>, request: &Request<'_>) -> Rep
         report: Report::default(),
         handled: BTreeSet::new(),
         held: BTreeSet::new(),
+        recovered: BTreeSet::new(),
+        waiting: BTreeSet::new(),
     };
     match named {
         None => {
@@ -116,6 +118,7 @@ impl Run<'_> {
 
     fn pass(&mut self, watched: &[Watched]) -> bool {
         let mut did = false;
+        self.recover_all();
         for watch in watched {
             let Some(importer) = self.machine.importers.get(&watch.system) else {
                 continue;
@@ -155,6 +158,7 @@ impl Run<'_> {
             if !has_work || self.holds(&watch.system, importer) {
                 continue;
             }
+            self.recover(&watch.system, importer);
             for (name, companions) in names {
                 if self.interrupted() {
                     return did;

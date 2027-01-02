@@ -1,14 +1,15 @@
-use std::cmp::Ordering;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::facts::BY_SERIAL;
 use super::library::{entry_for_installed, serial_holding};
-use super::version::compare;
+use super::recover::UPDATE_SUFFIX;
+use super::version::version;
 use super::{Job, fail, name_of};
 use crate::import::pass::Found;
-use crate::import::place::{Moved, free_name, move_folder};
+use crate::import::place::{Moved, move_folder};
 use crate::import::sfo::Sfo;
+use crate::import::swap::{Stopped, put_over};
 use crate::import::undo::Journal;
 
 pub(super) struct Unit {
@@ -108,7 +109,8 @@ impl Job<'_> {
         journal: &mut Journal,
     ) -> Result<(), Vec<Found>> {
         match move_folder(&one.unit.folder, destination, self.interrupted) {
-            Moved::Done => {
+            Moved::Done(left) => {
+                self.left.borrow_mut().extend(left);
                 journal.moved(one.unit.folder.clone(), destination.to_owned());
                 Ok(())
             }
@@ -127,7 +129,7 @@ impl Job<'_> {
     }
 
     fn stopped(&self, journal: Journal) -> Vec<Found> {
-        let _ = journal.undo();
+        self.left.borrow_mut().extend(journal.undo());
         vec![Found::Interrupted]
     }
 
@@ -210,7 +212,7 @@ impl Job<'_> {
             Err(found) => return vec![found],
         };
         let id = &one.id;
-        let update = format!("{id}-UPDATE");
+        let update = format!("{id}{UPDATE_SUFFIX}");
         let holds = |name: &str| {
             dirs.iter()
                 .find(|dir| dir.join(name).symlink_metadata().is_ok())
@@ -254,23 +256,20 @@ impl Job<'_> {
                 dir.display()
             ))];
         };
-        let staged = dir.join(format!(".{update}.emukeep-new"));
-        let _ = fs::remove_dir_all(&staged);
-        if let Err(found) = self.move_into(one, &staged, &mut journal) {
-            return found;
-        }
-        let aside = dir.join(free_name(dir, &format!("{update} (replaced {old})")));
-        let swapped = fs::rename(&destination, &aside)
-            .map(|()| journal.moved(destination.clone(), aside.clone()))
-            .and_then(|()| fs::rename(&staged, &destination))
-            .map(|()| journal.moved(staged.clone(), destination.clone()));
-        if let Err(err) = swapped {
-            return self.undone(
-                one,
-                journal,
-                format!("it cannot replace {}: {err}", destination.display()),
-            );
-        }
+        let aside = match put_over(
+            &one.unit.folder,
+            &destination,
+            &old,
+            self.interrupted,
+            &mut journal,
+        ) {
+            Ok(swapped) => {
+                self.left.borrow_mut().extend(swapped.left);
+                swapped.aside
+            }
+            Err(Stopped::Interrupted) => return self.stopped(journal),
+            Err(Stopped::Failed(why)) => return self.undone(one, journal, why),
+        };
         if (self.interrupted)() {
             return self.stopped(journal);
         }
@@ -302,9 +301,11 @@ impl Job<'_> {
             };
             return Err(format!("{side}: the installed one is kept"));
         };
-        match compare(ours, theirs) {
-            Ok(Ordering::Greater) => Ok(Newer::Yes(theirs.to_owned())),
-            Ok(_) => Ok(Newer::No(theirs.to_owned())),
+        let newer = version(ours)
+            .and_then(|ours| version(theirs).map(|theirs| ours.is_newer_than(&theirs)));
+        match newer {
+            Ok(true) => Ok(Newer::Yes(theirs.to_owned())),
+            Ok(false) => Ok(Newer::No(theirs.to_owned())),
             Err(why) => Err(format!("{why}: the installed update {theirs} is kept")),
         }
     }
@@ -347,7 +348,7 @@ impl Job<'_> {
             journal.made_dir(folder.clone());
         }
         if let Err(found) = self.move_into(one, &destination, &mut journal) {
-            let _ = journal.undo();
+            self.left.borrow_mut().extend(journal.undo());
             return found;
         }
         vec![Found::Imported(format!(

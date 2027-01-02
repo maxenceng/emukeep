@@ -6,7 +6,7 @@ use super::importer::{Found, Importer};
 use super::log::{Level, Log};
 use super::names::clean_title;
 use super::report::{Failure, Report};
-use super::{Machine, Paths};
+use super::{Machine, Paths, SCRATCH_PREFIX};
 
 pub(super) struct Run<'a> {
     pub(super) machine: &'a Machine<'a>,
@@ -15,6 +15,8 @@ pub(super) struct Run<'a> {
     pub(super) report: Report,
     pub(super) handled: BTreeSet<PathBuf>,
     pub(super) held: BTreeSet<String>,
+    pub(super) recovered: BTreeSet<String>,
+    pub(super) waiting: BTreeSet<String>,
 }
 
 pub(super) enum Handled {
@@ -63,6 +65,16 @@ impl Run<'_> {
         let title = clean_title(&name, path.is_dir());
         let found = importer.import(path, &title, self.machine.interrupted);
         match self.apply(system, path, companions, &found) {
+            Handled::Nothing if holds_a_copied_source(path) => {
+                self.warn(format!(
+                    "{name}: an earlier run moved what it held and was cut short, so it goes to the Trash; check that the game is in ES-DE, or look in {}",
+                    failed::root(self.paths.home).display()
+                ));
+                self.consume(path);
+                for companion in companions {
+                    self.consume(companion);
+                }
+            }
             Handled::Nothing => {
                 self.fail(
                     system,
@@ -172,8 +184,10 @@ impl Run<'_> {
             return;
         }
         let root = failed::root(self.paths.home);
-        if let Err(why) = failed::move_in(&root, system, path) {
-            self.warn(format!("{} stays where it is: {why}", path.display()));
+        match failed::move_in(&root, system, path) {
+            Ok((_, Some(left))) => self.warn(left),
+            Ok((_, None)) => {}
+            Err(why) => self.warn(format!("{} stays where it is: {why}", path.display())),
         }
     }
 
@@ -192,6 +206,20 @@ pub(super) fn display_name(path: &Path) -> String {
         || path.display().to_string(),
         |name| name.to_string_lossy().into_owned(),
     )
+}
+
+fn holds_a_copied_source(folder: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return false;
+    };
+    entries.filter_map(Result::ok).any(|entry| {
+        entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with(SCRATCH_PREFIX)
+            || (entry.file_type().is_ok_and(|kind| kind.is_dir())
+                && holds_a_copied_source(&entry.path()))
+    })
 }
 
 fn within(path: &Path, tree: &Path) -> bool {

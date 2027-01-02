@@ -1,25 +1,14 @@
 mod support;
 
 use std::fs;
-use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 
 use emukeep_core::import::pass::{Found, Importer};
 use emukeep_testkit::ps4::{DLC, GAME, UPDATE, param_sfo, pkg};
 use support::ps4::{Ps4Home, Tool};
+use support::two_drives;
 
 const ID: &str = "CUSA03173";
-
-fn elsewhere(home: &Ps4Home) -> tempfile::TempDir {
-    let dir = tempfile::tempdir_in("/dev/shm").expect("a folder in /dev/shm");
-    let device = |path: &Path| fs::metadata(path).expect("there").dev();
-    assert_ne!(
-        device(dir.path()),
-        device(home.home()),
-        "/dev/shm and the temporary folder must be two drives for a move to be a copy"
-    );
-    dir
-}
 
 fn interrupted_after(after: usize) -> impl Fn() -> bool {
     let asked = std::cell::Cell::new(0);
@@ -80,7 +69,7 @@ fn nothing_in_es_de(home: &Ps4Home) {
 #[test]
 fn a_game_stopped_while_copied_across_drives_is_left_whole_with_nothing_of_it_in_the_library() {
     let home = Ps4Home::new();
-    let downloads = elsewhere(&home);
+    let downloads = two_drives(home.home());
     let game = downloads.path().join("Game");
     game_at(&game);
     let before = contents(&game);
@@ -115,7 +104,7 @@ fn a_game_stopped_after_it_was_moved_goes_back_and_leaves_no_serial_file_or_entr
 #[test]
 fn a_game_whose_entry_cannot_be_written_goes_back_across_drives_whole() {
     let home = Ps4Home::new();
-    let downloads = elsewhere(&home);
+    let downloads = two_drives(home.home());
     let game = downloads.path().join("Game");
     game_at(&game);
     let before = contents(&game);
@@ -136,7 +125,7 @@ fn a_game_whose_entry_cannot_be_written_goes_back_across_drives_whole() {
 #[test]
 fn a_dlc_stopped_while_copied_leaves_no_folder_of_its_title_id_in_the_addon_dir() {
     let home = Ps4Home::new();
-    let downloads = elsewhere(&home);
+    let downloads = two_drives(home.home());
     let dlc = downloads.path().join("Jacket");
     write(
         &dlc.join("sce_sys/param.sfo"),
@@ -211,7 +200,7 @@ fn a_package_stopped_while_the_tool_runs_leaves_the_package_and_no_scratch_folde
 #[test]
 fn a_package_stopped_while_its_game_is_copied_across_drives_leaves_nothing_but_the_package() {
     let home = Ps4Home::new();
-    let downloads = elsewhere(&home);
+    let downloads = two_drives(home.home());
     let files = [
         (
             "sce_sys/param.sfo",

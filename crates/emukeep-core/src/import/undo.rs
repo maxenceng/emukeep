@@ -1,7 +1,7 @@
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use crate::import::place::{Moved, move_file, move_folder};
+use crate::import::place::move_back;
 
 enum Step {
     Made(PathBuf),
@@ -38,7 +38,12 @@ impl Journal {
             let (done, what) = match &step {
                 Step::Made(path) => (fs::remove_file(path), path),
                 Step::MadeDir(path) => (fs::remove_dir(path), path),
-                Step::Moved { now, was } => (move_back(now, was), now),
+                Step::Moved { now, was } => (
+                    move_back(now, was)
+                        .map(|left| problems.extend(left))
+                        .map_err(std::io::Error::other),
+                    now,
+                ),
                 Step::Rewrote {
                     path,
                     was: Some(bytes),
@@ -55,22 +60,10 @@ impl Journal {
     }
 }
 
-fn move_back(now: &Path, was: &Path) -> std::io::Result<()> {
-    let back = match now.symlink_metadata() {
-        Ok(meta) if meta.is_dir() => move_folder(now, was, &|| false),
-        Ok(_) => move_file(now, was, &|| false),
-        Err(err) => return Err(err),
-    };
-    match back {
-        Moved::Done => Ok(()),
-        Moved::Failed(why) => Err(std::io::Error::other(why)),
-        Moved::Interrupted => Err(std::io::Error::other("it was interrupted")),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::import::place::{Moved, move_file, move_folder};
 
     #[test]
     fn every_change_is_put_back_the_last_first() {
@@ -136,7 +129,7 @@ mod tests {
             } else {
                 move_file(from, &to, &|| false)
             };
-            assert_eq!(moved, Moved::Done);
+            assert_eq!(moved, Moved::Done(None));
             journal.moved(from.clone(), to);
         }
 

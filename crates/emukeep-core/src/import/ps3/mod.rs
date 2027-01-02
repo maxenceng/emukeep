@@ -10,7 +10,7 @@ mod pkg;
 
 pub use facts::{Facts, Rpcs3Facts, SYSTEM, facts_of, read_version};
 
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -93,8 +93,11 @@ impl Importer for Ps3Importer {
             title,
             single: contents.games() == 1,
             interrupted,
+            left: RefCell::default(),
         };
-        job.run(&contents)
+        let mut found = job.run(&contents);
+        found.extend(job.left.into_inner().into_iter().map(Found::Warning));
+        found
     }
 
     fn held(&self) -> Option<String> {
@@ -130,6 +133,7 @@ struct Job<'a> {
     title: &'a str,
     single: bool,
     interrupted: &'a dyn Fn() -> bool,
+    left: RefCell<Vec<String>>,
 }
 
 impl Job<'_> {

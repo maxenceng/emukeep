@@ -14,24 +14,28 @@ impl Run<'_> {
             return;
         };
         for entry in entries.filter_map(Result::ok) {
-            let stale = entry
+            if !entry
                 .file_name()
                 .to_string_lossy()
                 .starts_with(SCRATCH_PREFIX)
-                && entry.file_type().is_ok_and(|kind| kind.is_dir());
-            if stale && let Err(why) = std::fs::remove_dir_all(entry.path()) {
-                self.warn(format!(
-                    "the scratch folder {} cannot be removed: {why}",
-                    entry.path().display()
-                ));
-            } else if stale {
-                self.note(
+            {
+                continue;
+            }
+            let path = entry.path();
+            let removed = if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                std::fs::remove_dir_all(&path)
+            } else {
+                std::fs::remove_file(&path)
+            };
+            match removed {
+                Err(why) => self.warn(format!(
+                    "{}, left by an earlier run, cannot be removed: {why}",
+                    path.display()
+                )),
+                Ok(()) => self.note(
                     Level::Info,
-                    &format!(
-                        "removed the scratch folder an earlier run left: {}",
-                        entry.path().display()
-                    ),
-                );
+                    &format!("removed what an earlier run left: {}", path.display()),
+                ),
             }
         }
     }

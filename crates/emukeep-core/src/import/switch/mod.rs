@@ -159,7 +159,7 @@ impl Job<'_> {
         }
         let placed = free_name(&plan.folder, &prepared.name);
         match move_file(&prepared.path, &plan.folder.join(&placed), self.interrupted) {
-            Moved::Done => {
+            Moved::Done(left) => {
                 let mut found = vec![Found::Imported(format!(
                     "imported {} ({}) to {}",
                     prepared.name,
@@ -170,7 +170,7 @@ impl Job<'_> {
                     path,
                     by: placed.clone(),
                 }));
-                found.extend(plan.warning.map(Found::Warning));
+                found.extend(plan.warning.into_iter().chain(left).map(Found::Warning));
                 found
             }
             Moved::Interrupted => vec![Found::Interrupted],

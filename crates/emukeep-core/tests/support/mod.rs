@@ -35,6 +35,18 @@ pub fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
 }
 
+pub fn two_drives(beside: &Path) -> tempfile::TempDir {
+    use std::os::unix::fs::MetadataExt as _;
+    let dir = tempfile::tempdir_in("/dev/shm").expect("a folder in /dev/shm");
+    let device = |path: &Path| fs::metadata(path).expect("there").dev();
+    assert_ne!(
+        device(dir.path()),
+        device(beside),
+        "/dev/shm and the temporary folder must be two drives for a move to be a copy"
+    );
+    dir
+}
+
 pub fn files_under(dir: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let mut pending = vec![dir.to_path_buf()];

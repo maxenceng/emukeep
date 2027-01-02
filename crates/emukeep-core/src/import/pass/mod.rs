@@ -10,12 +10,13 @@ mod lock;
 mod log;
 mod named;
 mod names;
+mod recover;
 mod report;
 mod run;
 mod settle;
 
 pub use clock::{Clock, SystemClock};
-pub use importer::{Found, Importer, Importers};
+pub use importer::{Found, Importer, Importers, Recovered, Recovery};
 pub use lock::Lock;
 pub use report::{Failure, Report, text};
 pub use run::run;

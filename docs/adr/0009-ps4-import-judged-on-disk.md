@@ -38,8 +38,16 @@ importer has returned.
   brought beside the old (a copy when the library is on another drive), the old is renamed
   `<TITLE_ID>-UPDATE (replaced <version>)` and the new one renamed into place (both on one drive),
   and the old one is returned as `Superseded`, so the pass trashes it once the item is done. An
-  interruption before that puts the old one back and trashes nothing, so no interruption can leave
-  an install with no update, and no window is longer than two renames.
+  interruption the run sees puts the old one back and trashes nothing. A killed run can leave the
+  title between the two renames; the next `import` finishes the swap before any item, so no
+  interruption leaves an install with no update for longer than until that run. The swap and its
+  recovery are shared with the Wii U importer (`import/swap`), which supplies only where updates
+  are and how a version is read.
+- **A staged update needs no completeness check,** as `.<name>.emukeep-new` only appears through a
+  rename, on one drive or after a whole copy. Rejected: taking only a free name beside a leftover
+  (it leaves full-size hidden copies and titles with no update), sending every leftover to the
+  Trash (the same gap), and `RENAME_EXCHANGE` (it needs a fallback where the file system lacks it,
+  and does not help with what is already left).
 - **An importer says in what order its items go** (`Importer::order`), so that an item holding
   only updates goes after the games, whatever their names, in a watched folder and on the command
   line. An extracted folder's category is read from its `param.sfo`; a package's from the

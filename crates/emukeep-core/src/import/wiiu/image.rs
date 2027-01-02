@@ -29,10 +29,13 @@ impl Job<'_> {
         }
         let placed = free_name(&folder, &name);
         match move_file(path, &folder.join(&placed), self.interrupted) {
-            Moved::Done => vec![Found::Imported(format!(
-                "imported {placed} to {}",
-                folder.display()
-            ))],
+            Moved::Done(left) => {
+                self.left.borrow_mut().extend(left);
+                vec![Found::Imported(format!(
+                    "imported {placed} to {}",
+                    folder.display()
+                ))]
+            }
             Moved::Interrupted => vec![Found::Interrupted],
             Moved::Failed(why) => vec![fail(path, why)],
         }

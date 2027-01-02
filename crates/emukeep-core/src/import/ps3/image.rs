@@ -295,14 +295,20 @@ impl Job<'_> {
         if let Some(key) = key {
             let placed = library.roms.join(format!("{stem}.dkey"));
             match move_file(key, &placed, &|| false) {
-                Moved::Done => journal.moved(key.to_owned(), placed),
+                Moved::Done(left) => {
+                    self.left.borrow_mut().extend(left);
+                    journal.moved(key.to_owned(), placed);
+                }
                 Moved::Interrupted => return vec![Found::Interrupted],
                 Moved::Failed(why) => return vec![fail(key, why)],
             }
         }
         let destination = library.roms.join(&file);
         match move_file(image, &destination, self.interrupted) {
-            Moved::Done => journal.moved(image.to_owned(), destination),
+            Moved::Done(left) => {
+                self.left.borrow_mut().extend(left);
+                journal.moved(image.to_owned(), destination);
+            }
             Moved::Interrupted => {
                 let problems = journal.undo();
                 if problems.is_empty() {
