@@ -96,6 +96,11 @@ skipped with a warning, and an `EMUKEEP_PLAYER1` that names no family is left ou
 - A per-game layout is a named profile `emukeep-<system>-<id>` that the game's own file selects.
   Azahar has no per-game input, so it warns and the system's layout applies. RetroArch writes a
   game's layout into the game's existing override file of each core.
+- Eden does not open a game's profile when the game starts: it reads the buttons from the game's
+  own file, `custom/<id>.ini`. So `apply` writes each connected player's buttons there too, as well
+  as in the profile, which keeps the layout selectable in Eden. A native entry of yours on one of
+  those keys stays yours. [Taking the layout out of the intent](#a-games-layout-you-take-out) undoes
+  it.
 - Eden's joystick numbers come from the pad's SDL mapping, and a pad SDL has no mapping for is
   refused. Ryubing's face buttons use SDL's labels. Cemu writes player 1 as the GamePad (`controller0.xml`) and players 2 to 4 as Wii U Pro
   Controllers (`controller1.xml` to `controller3.xml`), each file whole, so every setting in them
@@ -174,6 +179,31 @@ In Eden a player whose A or B has no input of a pad is left too, such as one who
 an element the pad does not have. 
 A player `apply` cannot judge, such as one with a key twice in the file, is left as it is with a
 warning, and the rest of the layout is written.
+
+## A game's layout you take out
+
+This is for Eden only. A game's file keeps the buttons of its layout, so the game would not go back
+to your general controls by itself. The next `apply`, and `launch` through it, removes them.
+
+- It looks at every `custom/<id>.ini` whose game has no `[layout.switch.game.<id>]` in the intent,
+  with or without pads, and with no `[layout.switch]` at all.
+- A player is emukeep's when `player_N_profile_name` holds the exact name emukeep gives that game
+  and player (`emukeep-switch-<id>`, `emukeep-switch-<id>-2` and so on). All its `player_N_*` lines
+  are removed, also a button you changed by hand under that name. To keep your change, save it in
+  Eden under a profile name of your own.
+- A player under another name, or none, is left byte for byte. So are the keys the intent sets for
+  that game.
+- The profile in `input/` is kept, and so is the game's file, even when only its section headers
+  are left.
+- A file or a player that cannot be read is a warning, and the rest is undone.
+
+Eden must be a target of your intent: keep `emulators/eden.toml`, empty if need be. Without it
+emukeep does not touch Eden at all.
+
+`apply --dry-run` says which players it would remove, and `apply` which it did. With `--json` this
+is a change of kind `layout_removed`, with `player`, `system` and `game`.
+
+## What is shared between games
 
 Dolphin's ports and remotes are the same for every game: a player on a pad is unplugged in a game
 that gives them a keyboard profile too.

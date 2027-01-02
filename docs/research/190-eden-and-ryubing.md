@@ -48,7 +48,12 @@ Keyboard defaults (`QtConfig::default_buttons`), Qt key codes, 0 is no key (`ada
 
 A stick on the keyboard is `engine:analog_from_button` with `up:engine$0keyboard$1code$0<code>$1` and so on. Eden saves these defaults as the player's own values (`\default=false`).
 - A player's keys carry no `use_global` line in a game's file, unlike the settings Eden can switch per game
-  (`adapters/eden/unplug.rs`, `held_in_game`).
+  (`adapters/eden/plain.rs`).
+- With a profile named, the bindings are read from the game's file too, and the profile of that name is not opened.
+  Seen on Eden 0.2.1: starting a game rewrites its file, keeps valid bindings, and turns each missing one, or one
+  without `\default=false`, into a keyboard key. Opening and closing Eden without a game changes nothing.
+- Seen on Eden 0.2.1: input stopped in one run with the separate handheld player, `player_8`, so emukeep never writes
+  it. Handheld is `player_0_type=4`.
 
 ## Ryubing: version (`adapters/ryubing/binary.rs`)
 
