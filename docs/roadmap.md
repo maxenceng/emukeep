@@ -33,7 +33,7 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
   fixed, and #186 runs `apply` over every combination of settings. #190 removed every code comment, and
   `make verify` now fails on a new one. #192 has `import` finish an update that a killed run left halfway.
   #180, a game's Eden layout that gave that game keyboard controls,
-  is fixed. The known bugs come first, and the next to refine is #187.
+  is fixed. The known bugs come first, and the next to refine is #146.
 - Next: phase 10, releases. All its tickets are drafts.
 
 **v1 is done when** every supported emulator is feature complete and several pads are managed (#165).
@@ -135,29 +135,25 @@ Bugs, next, in this order:
 
 - [x] #181 the first `apply` fails and is undone for an Eden game with both a layout and a native entry
 - [x] #180 a controller layout for one game probably gives that game Eden's keyboard controls
-- [ ] #187 a game's own native entry loses to that game's controller layout
-- [ ] #188 a native entry on a key the hotkeys write is replaced without a refusal
-- [ ] #184 a helper command's output that could not be read to its end is taken as complete
-- [ ] #146 swapped face buttons on Nintendo-type pads in emulators that read SDL2
+- [ ] #146 swapped face buttons on Nintendo-type pads in emulators that read SDL2, and the button
+      numbers of the Azahar layout (#194 is folded into it)
+- [ ] #187 a game's own native entry loses to that game's controller layout, and a hotkey replaces
+      a native entry without a refusal (#188 is folded into it)
 - [ ] #176 `apply` reports Azahar's default `graphics_api` as written again after each run of Azahar
 
-Found while removing the comments. #192 was reproduced and is fixed. The other bugs were read
-in the code, and none was seen happening. Their place in the order above is not decided:
+Found while removing the comments. #192 was reproduced and is fixed. #193 and #195 to #198, read in
+the code and never seen happening, are closed as not planned, as is #184. The place of #199, out of
+date docs, is not decided:
 
 - [x] #192 a PS4 update import can delete the only copy of a download left by a killed run
-- [ ] #193 with identical pads, the `pads` fix may pick another player's pad
-- [ ] #194 the Azahar layout may write button numbers that Azahar reads as raw joystick numbers
-- [ ] #195 restoring after a failed scratch redirect replaces a symlinked config with a regular file
-- [ ] #196 `SteamVirtualGamepadInfo` is not in the pad cache key, although SDL reads it
-- [ ] #197 two RetroArch readers disagree on which of a repeated key counts
-- [ ] #198 `apply` asks for a RetroArch resolution to be set by hand that is then refused at load
 - [ ] #199 four docs are out of date: layouts, glossary, launch and research page 52
 
-Found or asked for while fixing #192, all in `import`. Their place is not decided either:
+Found or asked for while fixing #192, all in `import`. Their place is not decided:
 
-- [ ] #201 a game import killed before its ES-DE entry is written leaves the game unlisted
-- [ ] #204 two leftovers of a killed run still end in a failure message
+- [ ] #204 what a killed run can still leave behind: two failure messages, and a game with no ES-DE
+      entry (#201 is folded into it)
 - [ ] #202 `emukeep import --dry-run`, a preview of what an import would do
+- [ ] #206 a make command that kills a real import at every step and checks nothing is lost
 
 Several pads (done):
 
