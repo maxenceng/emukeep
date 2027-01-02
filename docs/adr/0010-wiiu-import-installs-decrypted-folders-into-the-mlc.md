@@ -30,7 +30,7 @@ was taken from the published TMD layout and was not run against a real dump.
   MLC and a game path would turn one shape into another. A dump replaces only a dump, so a decrypted
   title in an MLC kept inside a game path (EmuDeck's `roms/wiiu/mlc01`) is never replaced by one.
 - **The same version rules in the storage it goes to:** a newer title replaces the installed one through a rename
-  (the old one is set aside as `<last 8 hex> (replaced v<N>)` and returned as `Superseded`, so the
+  (the old one is set aside as `<name> (replaced v<N>)` and returned as `Superseded`, so the
   pass trashes it once the item is done); the same version is already in the library; an older one
   is also reported as already in the library, saying which version is installed, as the Switch
   importer reports an older update. Nothing is deleted. A title whose installed version cannot be

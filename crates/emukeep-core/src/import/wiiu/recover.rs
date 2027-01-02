@@ -1,3 +1,4 @@
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -6,23 +7,16 @@ use super::facts::CemuFacts;
 use super::installed::{Folder, title_of};
 use super::title::installable;
 use crate::adapters::WiiuTitleId;
-use crate::import::swap::{Held, Updates, Version};
+use crate::import::swap::{Identity, Updates, Version};
 
-#[derive(Default)]
 pub(super) struct WiiuUpdates {
-    mlc_titles: Option<PathBuf>,
+    mlc_titles: PathBuf,
+    named_beside: BTreeMap<PathBuf, BTreeSet<String>>,
 }
 
 impl WiiuUpdates {
-    pub(super) fn of(cemu: &CemuFacts) -> Self {
-        Self {
-            mlc_titles: Some(cemu.mlc.join("usr/title")),
-        }
-    }
-
     fn mlc_high<'a>(&self, folder: &'a Path) -> Option<&'a str> {
-        let titles = self.mlc_titles.as_ref()?;
-        (folder.parent() == Some(titles))
+        (folder.parent() == Some(&self.mlc_titles))
             .then(|| folder.file_name()?.to_str())
             .flatten()
     }
@@ -33,69 +27,97 @@ impl WiiuUpdates {
 }
 
 impl Updates for WiiuUpdates {
-    fn holds(&self, folder: &Path, name: &str) -> bool {
-        self.mlc_high(folder).is_none() || self.mlc_id(folder, name).is_some()
+    fn is_update_name(&self, folder: &Path, name: &str) -> bool {
+        match self.named_beside.get(folder) {
+            Some(names) => names.contains(name),
+            None => self.mlc_high(folder).is_none() || self.mlc_id(folder, name).is_some(),
+        }
     }
 
     fn title_named(&self, folder: &Path, name: &str) -> Option<String> {
         self.mlc_id(folder, name).map(|id| id.as_str().to_owned())
     }
 
-    fn read(&self, update: &Path) -> Result<Held, String> {
-        match title_of(update)? {
-            Folder::Title(id, version, _) => Ok(Held {
-                title: id.as_str().to_owned(),
-                version: Ok(Version::new(
-                    vec![u64::from(version)],
-                    format!("v{version}"),
-                )),
-            }),
-            Folder::NoTitle | Folder::Other => Err("it holds no title that can be read".to_owned()),
-        }
+    fn read(&self, update: &Path) -> Result<Identity, String> {
+        identity(update)
     }
 }
 
-pub(super) fn folders(cemu: &CemuFacts) -> (Vec<PathBuf>, Vec<String>) {
-    let mut found = Vec::new();
+pub(super) fn identity(update: &Path) -> Result<Identity, String> {
+    match title_of(update)? {
+        Folder::Title(id, version, _) => Ok(Identity {
+            title: id.as_str().to_owned(),
+            version: Ok(Version::new(
+                vec![u64::from(version)],
+                format!("v{version}"),
+            )),
+        }),
+        Folder::NoTitle | Folder::Other => Err("it holds no title that can be read".to_owned()),
+    }
+}
+
+pub(super) struct Places {
+    pub folders: Vec<PathBuf>,
+    pub problems: Vec<String>,
+    pub updates: WiiuUpdates,
+}
+
+pub(super) fn places(cemu: &CemuFacts) -> Places {
+    let mlc_titles = cemu.mlc.join("usr/title");
+    let mut folders = Vec::new();
     let mut problems = Vec::new();
-    let mut problem = |folder: &Path, why: String| {
+    let mut problem = |folder: &Path, err: io::Error| {
         problems.push(format!(
-            "{} cannot be read, so an interrupted swap there is not seen: {why}",
+            "{} cannot be read, so an interrupted swap there is not seen: {err}",
             folder.display()
         ));
     };
-    let titles = cemu.mlc.join("usr/title");
-    match subfolders(&titles) {
-        Ok(highs) => found.extend(highs.into_iter().filter(|high| is_installable(high))),
-        Err(err) => problem(&titles, err.to_string()),
+    match subfolders(&mlc_titles, Links::Followed) {
+        Ok(highs) => folders.extend(highs.into_iter().filter(|high| is_installable(high))),
+        Err(err) => problem(&mlc_titles, err),
     }
-    let mut pending = cemu.game_paths.clone();
-    while let Some(folder) = pending.pop() {
-        let children = match subfolders(&folder) {
-            Ok(children) => children,
-            Err(err) => {
-                problem(&folder, err.to_string());
-                continue;
-            }
-        };
-        for child in children {
-            let hidden = child
-                .file_name()
-                .is_some_and(|name| name.to_string_lossy().starts_with('.'));
-            if hidden {
-                continue;
-            }
-            match title_of(&child) {
-                Ok(Folder::Other) => pending.push(child),
-                Ok(_) => {}
-                Err(why) => problem(&child, why),
-            }
+    let mut pending = Vec::new();
+    let mut named_beside: BTreeMap<PathBuf, BTreeSet<String>> = BTreeMap::new();
+    for path in &cemu.game_paths {
+        let is_title = !matches!(title_of(path), Ok(Folder::Other));
+        if !is_title {
+            pending.push(path.clone());
         }
-        found.push(folder);
+        if (is_title || !path.exists())
+            && let (Some(parent), Some(name)) = (path.parent(), path.file_name())
+        {
+            let names = named_beside.entry(parent.to_owned()).or_default();
+            names.insert(name.to_string_lossy().into_owned());
+        }
     }
-    found.sort();
-    found.dedup();
-    (found, problems)
+    while let Some(folder) = pending.pop() {
+        match subfolders(&folder, Links::Left) {
+            Ok(children) => pending.extend(children.into_iter().filter(|child| {
+                let hidden = child
+                    .file_name()
+                    .is_some_and(|name| name.to_string_lossy().starts_with('.'));
+                !hidden && matches!(title_of(child), Ok(Folder::Other))
+            })),
+            Err(err) => problem(&folder, err),
+        }
+        folders.push(folder);
+    }
+    named_beside.retain(|parent, _| !folders.contains(parent));
+    folders.extend(named_beside.keys().cloned());
+    Places {
+        folders,
+        problems,
+        updates: WiiuUpdates {
+            mlc_titles,
+            named_beside,
+        },
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Links {
+    Followed,
+    Left,
 }
 
 fn is_installable(high: &Path) -> bool {
@@ -104,7 +126,7 @@ fn is_installable(high: &Path) -> bool {
         .is_some_and(|id| installable(&id).is_some())
 }
 
-fn subfolders(folder: &Path) -> io::Result<Vec<PathBuf>> {
+fn subfolders(folder: &Path, links: Links) -> io::Result<Vec<PathBuf>> {
     let listing = match fs::read_dir(folder) {
         Ok(listing) => listing,
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -113,7 +135,9 @@ fn subfolders(folder: &Path) -> io::Result<Vec<PathBuf>> {
     let mut found = Vec::new();
     for entry in listing {
         let entry = entry?;
-        if entry.file_type()?.is_dir() {
+        let kind = entry.file_type()?;
+        let followed = kind.is_symlink() && links == Links::Followed;
+        if kind.is_dir() || (followed && entry.path().is_dir()) {
             found.push(entry.path());
         }
     }

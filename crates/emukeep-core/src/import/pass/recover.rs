@@ -1,4 +1,4 @@
-use super::importer::{Found, Importer};
+use super::importer::{Importer, Recovered};
 use super::item::{Run, display_name};
 use super::log::Level;
 
@@ -37,24 +37,16 @@ impl Run<'_> {
         };
         for one in (recovery.finish)() {
             match one {
-                Found::Imported(what) => {
+                Recovered::PutInPlace(what) => {
                     self.log.note(Level::Ok, &what);
                     self.report.done.push(what);
                 }
-                Found::Warning(what) => self.warn(what),
-                Found::Superseded { path, by } => {
-                    self.log.note(
-                        Level::Info,
-                        &format!("{} was replaced by {by}", display_name(&path)),
-                    );
+                Recovered::Unneeded { path, why } => {
+                    self.log
+                        .note(Level::Info, &format!("{} {why}", display_name(&path)));
                     self.consume(&path);
                 }
-                Found::AlreadyInLibrary(what) => {
-                    self.log.note(Level::Skip, &what);
-                    self.report.skipped.push(what);
-                }
-                Found::Failed { path, reason } => self.record_failure(&path, &reason),
-                Found::Interrupted => self.report.interrupted = true,
+                Recovered::Warning(what) => self.warn(what),
             }
         }
     }

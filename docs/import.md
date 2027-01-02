@@ -94,21 +94,24 @@ back to it until the next run. Nothing is deleted.
 
 - **An update swap that was cut short** (PS4 and Wii U) is finished before any item, whether the run
   goes over the watch folders or takes paths named on the command line. A staged update
-  (`.<name>.emukeep-new`, the whole new one) newer than the installed one, or with none installed,
-  is put in place and the log says so; the old one goes to the Trash. A staged update that is not
-  newer goes to the Trash. An old update still set aside (`<name> (replaced <version>)`) after its
+  (`.<name>.emukeep-new`, the whole new one) newer than the installed one, or with none installed, is
+  put in place and the log says so; the old one goes to the Trash. A staged update that is not newer
+  goes to the Trash. An old update still set aside (`<name> (replaced <version>)`) after its
   replacement was put in place goes to the Trash. With none installed, the set-aside one is put back
-  when the staged one cannot take its place. When a version cannot be read, on either side, neither
-  folder is changed and the log names the staged one. A folder of your own that only looks set aside
-  is left: it must hold the same title at the version its name says. While the emulator or ES-DE
-  runs, the swap waits for a later run, as items do, and the log says so.
-- **A copy to another drive** is written beside its destination as `.emukeep-<name>.partial`; one a
-  killed run left is cleared when that item is next imported.
+  when the staged one cannot take its place, or when there is no staged one; a dump alone under a Cemu
+  game path is left, as its name does not say which title it is. When a version cannot be read, on
+  either side, neither folder is changed and the log names the staged one. A folder of your own that
+  only looks set aside is left: it must hold the same title at the version its name says. While the
+  emulator or ES-DE runs, the swap waits for a later run, as items do, and the log says so. A folder
+  that cannot be searched for such swaps, Cemu's game paths included, is named in the log.
+- **A copy to another drive** into the library is written beside its destination as
+  `.emukeep-<name>.partial`; one a killed run left is cleared when that item is next imported.
 - **A copied download** is renamed `.emukeep-import-<name>` before it is removed, so what is left of
   it is never imported. A watch run removes what has that prefix at the top of each watch folder. A
-  download that cannot be removed (it holds a read-only folder) still counts as imported, and the
-  log names what is left. One that cannot even be renamed (it is in a read-only folder) fails, with
-  the library as it was and the download whole.
+  folder left with nothing else to import in it goes to the Trash. A download that cannot be removed
+  (it holds a read-only folder) still counts as imported, and the log names what is left. One that
+  cannot even be renamed (it is in a read-only folder) fails, with the library as it was and the
+  download whole.
 
 ## --install-watch
 

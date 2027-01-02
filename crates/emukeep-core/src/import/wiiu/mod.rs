@@ -78,8 +78,8 @@ impl Importer for WiiuImporter {
 
     fn recovery(&self) -> Option<Recovery<'_>> {
         let cemu = self.facts().cemu.as_ref().ok()?;
-        let (folders, problems) = recover::folders(cemu);
-        survey(folders, problems, &recover::WiiuUpdates::of(cemu))
+        let places = recover::places(cemu);
+        survey(places.folders, places.problems, &places.updates)
     }
 
     fn held(&self) -> Option<String> {

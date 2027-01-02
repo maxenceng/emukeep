@@ -16,7 +16,7 @@ mod run;
 mod settle;
 
 pub use clock::{Clock, SystemClock};
-pub use importer::{Found, Importer, Importers, Recovery};
+pub use importer::{Found, Importer, Importers, Recovered, Recovery};
 pub use lock::Lock;
 pub use report::{Failure, Report, text};
 pub use run::run;

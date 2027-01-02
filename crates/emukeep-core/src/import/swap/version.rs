@@ -16,7 +16,7 @@ impl Version {
         &self.label
     }
 
-    pub(super) fn is_newer_than(&self, other: &Self) -> bool {
+    pub(in crate::import) fn is_newer_than(&self, other: &Self) -> bool {
         let length = self.numbers.len().max(other.numbers.len());
         let padded = |version: &Self| {
             let mut numbers = version.numbers.clone();
@@ -27,7 +27,15 @@ impl Version {
     }
 }
 
-pub(in crate::import) struct Held {
+pub(in crate::import) struct Identity {
     pub title: String,
     pub version: Result<Version, String>,
+}
+
+impl Identity {
+    pub(super) fn is_at(&self, label: &str) -> bool {
+        self.version
+            .as_ref()
+            .is_ok_and(|version| version.label() == label)
+    }
 }

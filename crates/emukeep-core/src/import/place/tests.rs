@@ -119,3 +119,18 @@ fn a_copy_that_cannot_be_written_is_removed_and_reported() {
     assert!(matches!(moved, Moved::Failed(_)), "{moved:?}");
     assert!(source.exists());
 }
+
+#[test]
+fn a_copy_back_is_written_under_a_name_the_next_watch_run_clears() {
+    let dir = tempfile::tempdir().expect("dir");
+    let (now, was) = (dir.path().join("library"), dir.path().join("Game"));
+    fs::create_dir(&now).expect("dir");
+    fs::write(now.join("eboot.bin"), "x").expect("write");
+    let killed = dir.path().join(".emukeep-import-Game.partial");
+    fs::create_dir(&killed).expect("dir");
+
+    assert_eq!(copy_back(&now, &was), Ok(None));
+
+    assert!(was.join("eboot.bin").is_file());
+    assert!(!killed.exists() && !now.exists());
+}

@@ -1,6 +1,10 @@
-use std::cmp::Ordering;
+use crate::import::swap::Version;
 
-pub(super) fn parts(text: &str) -> Result<Vec<u64>, String> {
+pub(super) fn version(text: &str) -> Result<Version, String> {
+    Ok(Version::new(parts(text)?, text))
+}
+
+fn parts(text: &str) -> Result<Vec<u64>, String> {
     let unreadable = || format!("`{text}` is not a version (numbers joined by dots)");
     text.trim()
         .split('.')
@@ -13,44 +17,35 @@ pub(super) fn parts(text: &str) -> Result<Vec<u64>, String> {
         .collect()
 }
 
-pub(super) fn compare(incoming: &str, installed: &str) -> Result<Ordering, String> {
-    let (incoming, installed) = (parts(incoming)?, parts(installed)?);
-    for at in 0..incoming.len().max(installed.len()) {
-        let order = incoming
-            .get(at)
-            .unwrap_or(&0)
-            .cmp(installed.get(at).unwrap_or(&0));
-        if order != Ordering::Equal {
-            return Ok(order);
-        }
-    }
-    Ok(Ordering::Equal)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn newer(one: &str, other: &str) -> bool {
+        let read = |text| version(text).expect("a version");
+        read(one).is_newer_than(&read(other))
+    }
+
     #[test]
     fn parts_are_compared_as_numbers_so_01_10_is_newer_than_01_09() {
-        assert_eq!(compare("01.10", "01.09"), Ok(Ordering::Greater));
-        assert_eq!(compare("01.09", "01.10"), Ok(Ordering::Less));
-        assert_eq!(compare("02.00", "01.99"), Ok(Ordering::Greater));
+        assert!(newer("01.10", "01.09"));
+        assert!(!newer("01.09", "01.10"));
+        assert!(newer("02.00", "01.99"));
     }
 
     #[test]
-    fn the_same_version_written_differently_is_equal() {
-        assert_eq!(compare("01.09", "1.9"), Ok(Ordering::Equal));
-        assert_eq!(compare("01", "01.00"), Ok(Ordering::Equal));
-        assert_eq!(compare("01.00.01", "01"), Ok(Ordering::Greater));
+    fn the_same_version_written_differently_is_newer_on_neither_side() {
+        for (one, other) in [("01.09", "1.9"), ("01", "01.00")] {
+            assert!(!newer(one, other) && !newer(other, one), "{one} {other}");
+        }
+        assert!(newer("01.00.01", "01"));
     }
 
     #[test]
-    fn what_is_not_numbers_joined_by_dots_cannot_be_compared() {
+    fn what_is_not_numbers_joined_by_dots_is_no_version() {
         for text in ["", "1..2", "v1.0", "1.0a", "-1", "."] {
-            let why = compare(text, "01.00").unwrap_err();
+            let why = version(text).expect_err("refused");
             assert!(why.contains("is not a version"), "{text}: {why}");
-            assert!(compare("01.00", text).is_err(), "{text}");
         }
     }
 }

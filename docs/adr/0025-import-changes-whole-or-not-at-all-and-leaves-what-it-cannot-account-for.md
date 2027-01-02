@@ -20,13 +20,17 @@ comments (#190).
   copy. A partial copy a killed run left there is cleared before the next one. A link inside a
   folder is copied as a link (`import/place.rs` `move_file`, `move_folder`).
   These moves do not refuse a taken destination, so a caller picks a free name first.
-- **A copied source is renamed out of the way before it is removed.** The copy is renamed into
-  place first, then the source is renamed beside itself to `.emukeep-import-<name>`, which no run
-  imports, then removed. A source that cannot be renamed fails the item and the copy is taken away.
-  One that cannot be removed counts as moved, and the log names what is left. The same rule holds
-  for the move to the failed folder. Nothing is removed piece by piece under a name that reads as
-  whole: an undo or a withdrawn copy is renamed to the partial name first (`import/place.rs`
-  `remove_copied`, `move_back`).
+- **A copied source is renamed out of the way before it is removed.** The copy is renamed into place
+  first, then the source is renamed beside itself to `.emukeep-import-<name>`, which no run imports,
+  then removed. A source that cannot be renamed fails the item and the copy is taken away. One that
+  cannot be removed counts as moved, and the log names what is left. The same rule holds for the move
+  to the failed folder. What these moves take out of the library, an undo or a withdrawn copy, is
+  renamed to the partial name before it is removed. An undo writes its copy back as
+  `.emukeep-import-<name>.partial`, which the next watch run clears. An item that holds nothing but
+  such leftovers, as when the download was a folder inside it, was imported, so it goes to the Trash
+  and not to the failed folder (`import/place.rs` `remove_copied`, `move_back`; `import/pass/item.rs`
+  `loose`). A copy to the failed folder is written under its final name: a kill there can leave half
+  of one, with the download whole.
 - **An importer journals every change outside the watch folder and undoes it last first.** A move
   is moved back the way it came, copied across drives where it was copied there
   (`import/undo.rs` `Journal`).
@@ -50,16 +54,19 @@ comments (#190).
   solid, and `nsz` judges the rest (`import/switch/container.rs` `xci`).
 - **The pass moves nothing it did not hand over.** A path an importer names as failed that is outside
   the item, a `..` included, is reported and left (`import/pass/item.rs` `apply`, `within`).
-- **Only what is a copy is cleared after a killed run.** What is named `.emukeep-import-*` at the
-  top of a watch folder is a scratch folder or a copied source, both duplicates of what is kept
-  elsewhere, and the next watch run removes it (`import/pass/archive.rs` `remove_stale_scratch`).
-  A `.<name>.emukeep-new` staged update may be the only copy of a download, so no import deletes
-  it: it is put in place, or sent to the Trash when what is installed is the same or newer, and
-  left as it is when a version cannot be read (`import/swap`).
+- **Only what is a copy is cleared after a killed run.** What is named `.emukeep-import-*` at the top
+  of a watch folder is a scratch folder, a copied source or an unfinished copy back, all duplicates of
+  what is kept elsewhere, and the next watch run removes it (`import/pass/archive.rs`
+  `remove_stale_scratch`). A `.<name>.emukeep-new` staged update may be the only copy of a download,
+  so no import deletes it: it is put in place, or sent to the Trash when what is installed is the same
+  or newer, and left as it is when a version cannot be read (`import/swap`).
 - **An interrupted update swap is finished before any item.** It runs once per system in each run,
   for a watched folder and for named paths, under the conditions that hold that system's items. A
-  set-aside update is only taken for one when its title and version match its name; a title that
-  had an update never ends the run without one.
+  set-aside update is only taken for one when its title and version match its name. A title left with
+  none installed gets the staged update or, failing that, the set-aside one; where neither can be put
+  in place, or the set-aside one cannot be read, the log says why. Under a Cemu game path a folder's
+  name does not tell its title, so a lone folder there that looks set aside is left without a word:
+  it may be the user's own (`import/swap/find.rs`).
 - **The run lock is unlocked, not only closed.** A child forked while the lock was held keeps a copy
   of the descriptor until it execs, and the `flock` lasts as long as any copy
   (`import/pass/lock.rs` `Lock`).

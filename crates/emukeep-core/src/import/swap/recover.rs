@@ -1,40 +1,23 @@
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use super::names::{self, set_aside, staged_for, without_number};
-use super::version::{Held, Version};
-use crate::import::pass::{Found, Recovery};
-
-pub(in crate::import) trait Updates {
-    fn holds(&self, folder: &Path, name: &str) -> bool;
-
-    fn title_named(&self, folder: &Path, name: &str) -> Option<String>;
-
-    fn read(&self, update: &Path) -> Result<Held, String>;
-}
+use super::find::{Swap, Updates, swaps_in};
+use super::names;
+use super::version::{Identity, Version};
+use crate::import::pass::{Recovered, Recovery};
 
 type Rename = fn(&Path, &Path) -> io::Result<()>;
 
-#[derive(Default)]
-struct Names {
-    staged: Vec<PathBuf>,
-    set_aside: Vec<(PathBuf, String)>,
-}
-
-struct Swap {
-    installed: PathBuf,
-    title: Option<String>,
-    staged: Vec<PathBuf>,
-    set_aside: Vec<(PathBuf, Version)>,
-}
-
 pub(in crate::import) fn survey<'a>(
-    folders: Vec<PathBuf>,
+    mut folders: Vec<PathBuf>,
     mut problems: Vec<String>,
     updates: &(impl Updates + ?Sized),
 ) -> Option<Recovery<'a>> {
+    let mut seen = BTreeSet::new();
+    folders
+        .retain(|folder| seen.insert(fs::canonicalize(folder).unwrap_or_else(|_| folder.clone())));
     let mut swaps = Vec::new();
     for folder in folders {
         match swaps_in(&folder, updates) {
@@ -59,7 +42,7 @@ pub(in crate::import) fn survey<'a>(
     Some(Recovery {
         waiting,
         finish: Box::new(move || {
-            let mut found: Vec<Found> = problems.into_iter().map(Found::Warning).collect();
+            let mut found: Vec<Recovered> = problems.into_iter().map(Recovered::Warning).collect();
             for (swap, judged) in read {
                 finish(swap, judged, |from, to| fs::rename(from, to), &mut found);
             }
@@ -68,108 +51,9 @@ pub(in crate::import) fn survey<'a>(
     })
 }
 
-pub(in crate::import) fn superseded_beside(
-    folder: &Path,
-    updates: &(impl Updates + ?Sized),
-) -> bool {
-    let (Some(parent), Some(entry)) = (folder.parent(), folder.file_name()) else {
-        return false;
-    };
-    let entry = entry.to_string_lossy();
-    let Some((name, label)) = set_aside(&entry) else {
-        return false;
-    };
-    let (Ok(beside), Ok(aside)) = (updates.read(&parent.join(name)), updates.read(folder)) else {
-        return false;
-    };
-    let (Ok(newer), Ok(older)) = (beside.version, aside.version) else {
-        return false;
-    };
-    beside.title == aside.title && older.label() == label && newer.is_newer_than(&older)
-}
-
-fn swaps_in(folder: &Path, updates: &(impl Updates + ?Sized)) -> io::Result<Vec<Swap>> {
-    let listing = match fs::read_dir(folder) {
-        Ok(listing) => listing,
-        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(err) => return Err(err),
-    };
-    let mut entries = Vec::new();
-    for entry in listing {
-        let entry = entry?;
-        if entry.file_type()?.is_dir() {
-            entries.push(entry.file_name().to_string_lossy().into_owned());
-        }
-    }
-    entries.sort();
-    let mut by_name: BTreeMap<String, Names> = BTreeMap::new();
-    for entry in &entries {
-        if let Some((name, label)) = set_aside(entry) {
-            let names = by_name.entry(name.to_owned()).or_default();
-            names.set_aside.push((folder.join(entry), label.to_owned()));
-        }
-    }
-    for entry in &entries {
-        let Some(mut name) = staged_for(entry) else {
-            continue;
-        };
-        let anchored = |name: &str| {
-            folder.join(name).exists()
-                || by_name
-                    .get(name)
-                    .is_some_and(|names| !names.set_aside.is_empty())
-        };
-        let first = without_number(name);
-        if !anchored(name) && (anchored(first) || entries.contains(&names::staged(first))) {
-            name = first;
-        }
-        let names = by_name.entry(name.to_owned()).or_default();
-        names.staged.push(folder.join(entry));
-    }
-    Ok(by_name
-        .into_iter()
-        .filter(|(name, _)| updates.holds(folder, name))
-        .filter_map(|(name, names)| swap_of(folder, &name, names, updates))
-        .collect())
-}
-
-fn swap_of(
-    folder: &Path,
-    name: &str,
-    names: Names,
-    updates: &(impl Updates + ?Sized),
-) -> Option<Swap> {
-    let installed = folder.join(name);
-    let title = updates
-        .title_named(folder, name)
-        .or_else(|| updates.read(&installed).ok().map(|held| held.title))
-        .or_else(|| {
-            names
-                .staged
-                .iter()
-                .find_map(|staged| updates.read(staged).ok().map(|held| held.title))
-        });
-    let set_aside: Vec<(PathBuf, Version)> = names
-        .set_aside
-        .into_iter()
-        .filter_map(|(path, label)| {
-            let held = updates.read(&path).ok()?;
-            let version = held.version.ok()?;
-            let ours = title.as_ref().is_some_and(|title| *title == held.title);
-            (ours && version.label() == label).then_some((path, version))
-        })
-        .collect();
-    (!names.staged.is_empty() || !set_aside.is_empty()).then_some(Swap {
-        installed,
-        title,
-        staged: names.staged,
-        set_aside,
-    })
-}
-
 struct Judged {
-    installed: Option<Result<Held, String>>,
-    staged: Vec<(PathBuf, Result<Held, String>)>,
+    installed: Option<Result<Identity, String>>,
+    staged: Vec<(PathBuf, Result<Identity, String>)>,
 }
 
 impl Judged {
@@ -189,14 +73,20 @@ impl Judged {
     }
 }
 
-fn finish(swap: Swap, judged: Judged, rename: Rename, found: &mut Vec<Found>) {
+fn finish(swap: Swap, judged: Judged, rename: Rename, found: &mut Vec<Recovered>) {
+    for (path, why) in &swap.unread {
+        found.push(Recovered::Warning(format!(
+            "{} is left as it is: the old update set aside there cannot be read ({why})",
+            path.display()
+        )));
+    }
     let installed = match judged.installed {
         None => None,
-        Some(held) => match held.and_then(|held| held.version) {
+        Some(held) => match held.and_then(|one| one.version) {
             Ok(installed) => Some(installed),
             Err(why) => {
                 for (staged, _) in judged.staged {
-                    found.push(Found::Warning(format!(
+                    found.push(Recovered::Warning(format!(
                         "{} is left as it is: the installed update {} cannot be read ({why})",
                         staged.display(),
                         swap.installed.display()
@@ -208,13 +98,13 @@ fn finish(swap: Swap, judged: Judged, rename: Rename, found: &mut Vec<Found>) {
     };
     let mut staged = Vec::new();
     for (path, held) in judged.staged {
-        let version = held.and_then(|held| match &swap.title {
-            Some(title) if *title != held.title => Err("it holds another title".to_owned()),
-            _ => held.version,
+        let version = held.and_then(|one| match &swap.title {
+            Some(title) if *title != one.title => Err("it holds another title".to_owned()),
+            _ => one.version,
         });
         match version {
             Ok(version) => staged.push((path, version)),
-            Err(why) => found.push(Found::Warning(format!(
+            Err(why) => found.push(Recovered::Warning(format!(
                 "{} is left as it is: its version cannot be read ({why})",
                 path.display()
             ))),
@@ -236,18 +126,23 @@ fn finish(swap: Swap, judged: Judged, rename: Rename, found: &mut Vec<Found>) {
     let Some(current) = current else {
         return;
     };
-    let by = format!("update {}", current.label());
-    let older = set_aside
-        .into_iter()
-        .filter(|(_, version)| current.is_newer_than(version));
     found.extend(
         staged
             .into_iter()
-            .chain(older)
-            .map(|(path, _)| Found::Superseded {
+            .map(|(path, version)| Recovered::Unneeded {
                 path,
-                by: by.clone(),
+                why: format!(
+                    "holds update {}, not newer than the installed {}",
+                    version.label(),
+                    current.label()
+                ),
             }),
+    );
+    found.extend(
+        set_aside
+            .into_iter()
+            .filter(|(_, version)| current.is_newer_than(version))
+            .map(|(path, _)| replaced_by(path, &current)),
     );
 }
 
@@ -262,12 +157,19 @@ fn take_newest(updates: &mut Vec<(PathBuf, Version)>) -> Option<(PathBuf, Versio
     Some(updates.remove(newest))
 }
 
-fn put_in_place(installed: &Path, version: &Version) -> Found {
-    Found::Imported(format!(
+fn put_in_place(installed: &Path, version: &Version) -> Recovered {
+    Recovered::PutInPlace(format!(
         "update {} left by an interrupted run was put in place as {}",
         version.label(),
         installed.display()
     ))
+}
+
+fn replaced_by(path: PathBuf, current: &Version) -> Recovered {
+    Recovered::Unneeded {
+        path,
+        why: format!("was replaced by update {}", current.label()),
+    }
 }
 
 fn replace(
@@ -276,7 +178,7 @@ fn replace(
     newest: Option<(PathBuf, Version)>,
     rename: Rename,
     staged: &mut Vec<(PathBuf, Version)>,
-    found: &mut Vec<Found>,
+    found: &mut Vec<Recovered>,
 ) -> Option<Version> {
     let Some((path, version)) = newest else {
         return Some(current);
@@ -290,7 +192,7 @@ fn replace(
     };
     let aside = names::free_set_aside(folder, &name.to_string_lossy(), current.label());
     if let Err(err) = rename(installed, &aside) {
-        found.push(Found::Warning(format!(
+        found.push(Recovered::Warning(format!(
             "{} cannot be put in place of {}: {err}",
             path.display(),
             installed.display()
@@ -309,14 +211,11 @@ fn replace(
                 aside.display()
             );
         }
-        found.push(Found::Warning(why));
+        found.push(Recovered::Warning(why));
         return None;
     }
     found.push(put_in_place(installed, &version));
-    found.push(Found::Superseded {
-        path: aside,
-        by: format!("update {}", version.label()),
-    });
+    found.push(replaced_by(aside, &version));
     Some(version)
 }
 
@@ -326,7 +225,7 @@ fn fill(
     set_aside: &mut Vec<(PathBuf, Version)>,
     rename: Rename,
     staged: &mut Vec<(PathBuf, Version)>,
-    found: &mut Vec<Found>,
+    found: &mut Vec<Recovered>,
 ) -> Option<Version> {
     let old = take_newest(set_aside);
     let mut reason = "no staged update can take its place".to_owned();
@@ -346,7 +245,7 @@ fn fill(
                 Err(err) => {
                     reason = format!("{} cannot be put in place: {err}", path.display());
                     if old.is_none() {
-                        found.push(Found::Warning(reason));
+                        found.push(Recovered::Warning(reason));
                         return None;
                     }
                     staged.clear();
@@ -356,13 +255,13 @@ fn fill(
     }
     let (aside, version) = old?;
     if let Err(err) = rename(&aside, installed) {
-        found.push(Found::Warning(format!(
+        found.push(Recovered::Warning(format!(
             "{reason}; the old update {} cannot be put back: {err}",
             aside.display()
         )));
         return None;
     }
-    found.push(Found::Warning(format!(
+    found.push(Recovered::Warning(format!(
         "the old update {} was put back as {}: {reason}",
         version.label(),
         installed.display()

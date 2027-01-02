@@ -45,7 +45,7 @@ pub(in crate::import) fn move_back(now: &Path, was: &Path) -> Result<Option<Stri
 }
 
 fn copy_back(now: &Path, was: &Path) -> Result<Option<String>, String> {
-    let partial = partial_of(was);
+    let partial = was.with_file_name(format!("{SCRATCH_PREFIX}{}.partial", file_name(was)));
     let copied = clear(&partial).and_then(|()| {
         if now.symlink_metadata()?.is_dir() {
             copy_tree(now, &partial, &|| false)

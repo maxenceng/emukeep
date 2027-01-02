@@ -7,7 +7,7 @@ use super::*;
 struct Named;
 
 impl Updates for Named {
-    fn holds(&self, _: &Path, _: &str) -> bool {
+    fn is_update_name(&self, _: &Path, _: &str) -> bool {
         true
     }
 
@@ -15,12 +15,12 @@ impl Updates for Named {
         None
     }
 
-    fn read(&self, update: &Path) -> Result<Held, String> {
+    fn read(&self, update: &Path) -> Result<Identity, String> {
         let number: u64 = fs::read_to_string(update.join("version"))
             .map_err(|err| err.to_string())?
             .parse()
             .map_err(|_| "not a number".to_owned())?;
-        Ok(Held {
+        Ok(Identity {
             title: "t".to_owned(),
             version: Ok(Version::new(vec![number], format!("v{number}"))),
         })
@@ -43,7 +43,7 @@ fn version_at(folder: &Path) -> String {
     fs::read_to_string(folder.join("version")).unwrap_or_default()
 }
 
-fn finished_with(folder: &Path, rename: Rename) -> Vec<Found> {
+fn finished_with(folder: &Path, rename: Rename) -> Vec<Recovered> {
     let mut found = Vec::new();
     for swap in swaps_in(folder, &Named).expect("listed") {
         let judged = Judged::of(&swap, &Named);
@@ -52,11 +52,11 @@ fn finished_with(folder: &Path, rename: Rename) -> Vec<Found> {
     found
 }
 
-fn old_is_back_and_the_reason_said(dir: &Path, found: &[Found]) {
+fn old_is_back_and_the_reason_said(dir: &Path, found: &[Recovered]) {
     assert_eq!(version_at(&dir.join("t")), "1", "{found:?}");
     assert_eq!(version_at(&dir.join(".t.emukeep-new")), "2");
     assert!(
-        matches!(found, [Found::Warning(why)] if why.contains("refused")),
+        matches!(found, [Recovered::Warning(why)] if why.contains("refused")),
         "{found:?}"
     );
 }

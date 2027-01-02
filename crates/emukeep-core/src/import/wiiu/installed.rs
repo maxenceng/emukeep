@@ -3,7 +3,7 @@ use std::path::Path;
 
 use super::place::Installed;
 use super::put::entry_named;
-use super::recover::WiiuUpdates;
+use super::recover::identity;
 use super::title::{from_app_xml, from_tmd};
 use crate::adapters::WiiuTitleId;
 use crate::import::swap::superseded_beside;
@@ -82,7 +82,7 @@ pub(super) fn in_game_path(
             Folder::Title(found, version, found_shape)
                 if found == *id
                     && (shape == Shape::Any || found_shape == Shape::Dump)
-                    && !superseded_beside(&folder, &WiiuUpdates::default()) =>
+                    && !superseded_beside(&folder, identity) =>
             {
                 return Ok(Some(Installed {
                     path: folder,

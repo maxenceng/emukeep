@@ -6,7 +6,7 @@ use super::importer::{Found, Importer};
 use super::log::{Level, Log};
 use super::names::clean_title;
 use super::report::{Failure, Report};
-use super::{Machine, Paths};
+use super::{Machine, Paths, SCRATCH_PREFIX};
 
 pub(super) struct Run<'a> {
     pub(super) machine: &'a Machine<'a>,
@@ -65,6 +65,15 @@ impl Run<'_> {
         let title = clean_title(&name, path.is_dir());
         let found = importer.import(path, &title, self.machine.interrupted);
         match self.apply(system, path, companions, &found) {
+            Handled::Nothing if holds_a_copied_source(path) => {
+                let what = format!("{name} (an earlier run imported it and was cut short)");
+                self.log.note(Level::Skip, &what);
+                self.report.skipped.push(what);
+                self.consume(path);
+                for companion in companions {
+                    self.consume(companion);
+                }
+            }
             Handled::Nothing => {
                 self.fail(
                     system,
@@ -196,6 +205,20 @@ pub(super) fn display_name(path: &Path) -> String {
         || path.display().to_string(),
         |name| name.to_string_lossy().into_owned(),
     )
+}
+
+fn holds_a_copied_source(folder: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return false;
+    };
+    entries.filter_map(Result::ok).any(|entry| {
+        entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with(SCRATCH_PREFIX)
+            || (entry.file_type().is_ok_and(|kind| kind.is_dir())
+                && holds_a_copied_source(&entry.path()))
+    })
 }
 
 fn within(path: &Path, tree: &Path) -> bool {

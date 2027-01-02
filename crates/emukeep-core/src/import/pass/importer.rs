@@ -13,9 +13,16 @@ pub enum Found {
     Interrupted,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Recovered {
+    PutInPlace(String),
+    Unneeded { path: PathBuf, why: String },
+    Warning(String),
+}
+
 pub struct Recovery<'a> {
     pub waiting: bool,
-    pub finish: Box<dyn FnOnce() -> Vec<Found> + 'a>,
+    pub finish: Box<dyn FnOnce() -> Vec<Recovered> + 'a>,
 }
 
 pub trait Importer {

@@ -1,10 +1,10 @@
-use std::cmp::Ordering;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::facts::BY_SERIAL;
 use super::library::{entry_for_installed, serial_holding};
-use super::version::compare;
+use super::recover::UPDATE_SUFFIX;
+use super::version::version;
 use super::{Job, fail, name_of};
 use crate::import::pass::Found;
 use crate::import::place::{Moved, move_folder};
@@ -212,7 +212,7 @@ impl Job<'_> {
             Err(found) => return vec![found],
         };
         let id = &one.id;
-        let update = format!("{id}-UPDATE");
+        let update = format!("{id}{UPDATE_SUFFIX}");
         let holds = |name: &str| {
             dirs.iter()
                 .find(|dir| dir.join(name).symlink_metadata().is_ok())
@@ -301,9 +301,11 @@ impl Job<'_> {
             };
             return Err(format!("{side}: the installed one is kept"));
         };
-        match compare(ours, theirs) {
-            Ok(Ordering::Greater) => Ok(Newer::Yes(theirs.to_owned())),
-            Ok(_) => Ok(Newer::No(theirs.to_owned())),
+        let newer = version(ours)
+            .and_then(|ours| version(theirs).map(|theirs| ours.is_newer_than(&theirs)));
+        match newer {
+            Ok(true) => Ok(Newer::Yes(theirs.to_owned())),
+            Ok(false) => Ok(Newer::No(theirs.to_owned())),
             Err(why) => Err(format!("{why}: the installed update {theirs} is kept")),
         }
     }
