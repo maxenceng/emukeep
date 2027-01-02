@@ -13,6 +13,7 @@ pub(crate) struct QtGames<'a> {
     pub logical: &'a str,
     pub global: (&'a str, PathBuf),
     pub games: PathBuf,
+    pub never_judged: fn(&NativeKey) -> bool,
 }
 
 pub(crate) fn qt_games(games: &QtGames<'_>) -> Result<PerGame, AdapterError> {
@@ -39,7 +40,7 @@ pub(crate) fn qt_games(games: &QtGames<'_>) -> Result<PerGame, AdapterError> {
                 continue;
             }
         };
-        let keys = keys_of(games.logical, codec.as_ref(), global.as_deref())?;
+        let keys = keys_of(games, codec.as_ref(), global.as_deref())?;
         found.files.push(GameFile {
             game: id.clone(),
             reach: vec![Reach {
@@ -58,7 +59,7 @@ pub(crate) fn qt_games(games: &QtGames<'_>) -> Result<PerGame, AdapterError> {
 }
 
 fn keys_of(
-    logical: &str,
+    games: &QtGames<'_>,
     file: &dyn Codec,
     global: Option<&dyn Codec>,
 ) -> Result<Keys, AdapterError> {
@@ -67,7 +68,10 @@ fn keys_of(
         let Some(base) = held.key.strip_suffix("\\use_global") else {
             continue;
         };
-        let key = NativeKey::new(logical, held.section.as_deref(), base);
+        let key = NativeKey::new(games.logical, held.section.as_deref(), base);
+        if (games.never_judged)(&key) {
+            continue;
+        }
         let Some(value) = file.get(&key)? else {
             continue;
         };

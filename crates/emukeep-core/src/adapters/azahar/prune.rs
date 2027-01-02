@@ -19,6 +19,7 @@ impl AzaharAdapter {
             logical: GAME_FILE,
             global: (CONFIG, location.config()),
             games,
+            never_judged: |_| false,
         })
         .map(Some)
     }
