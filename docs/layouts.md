@@ -99,7 +99,9 @@ skipped with a warning, and an `EMUKEEP_PLAYER1` that names no family is left ou
 - Eden does not open a game's profile when the game starts: it reads the buttons from the game's
   own file, `custom/<id>.ini`. So `apply` writes each connected player's buttons there too, as well
   as in the profile, which keeps the layout selectable in Eden. A native entry of yours on one of
-  those keys stays yours. [Taking the layout out of the intent](#a-games-layout-you-take-out) undoes
+  those keys stays yours, and a player you switched off by hand in Eden's window for that game is
+  switched on again when their pad is there, unless you set `player_N_connected = false` for the
+  game. [Taking the layout out of the intent](#a-games-layout-you-take-out) undoes
   it.
 - Eden's joystick numbers come from the pad's SDL mapping, and a pad SDL has no mapping for is
   refused. Ryubing's face buttons use SDL's labels. Cemu writes player 1 as the GamePad (`controller0.xml`) and players 2 to 4 as Wii U Pro
@@ -193,6 +195,9 @@ to your general controls by itself. The next `apply`, and `launch` through it, r
   Eden under a profile name of your own.
 - A player under another name, or none, is left byte for byte. So are the keys the intent sets for
   that game.
+- An entry of yours that sets only `player_N_profile_name` for that game stays too. Eden does not open
+  the profile it names, so that player gets Eden's keyboard keys, as with any intent that sets the name
+  without the buttons. Take the entry out to go back to your general controls.
 - The profile in `input/` is kept, and so is the game's file, even when only its section headers
   are left.
 - A file or a player that cannot be read is a warning, and the rest is undone.

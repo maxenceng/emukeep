@@ -192,3 +192,32 @@ fn a_motion_the_layout_turns_off_leaves_the_games_file_too() {
     let game = fixture.home.read(GAME);
     assert!(lines_of(&game, "player_1_motion").is_empty(), "{game}");
 }
+
+#[test]
+fn a_player_with_a_key_twice_in_the_games_file_is_a_warning_and_the_other_is_written() {
+    for twice in ["player_1_type=0\n", "player_1_connected=true\n"] {
+        let fixture = eden(GAME_LAYOUT);
+        run(&fixture, &pads_of(2), Flags::default());
+        let held = fixture
+            .home
+            .read(GAME)
+            .replacen("[Controls]\n", &format!("[Controls]\n{twice}"), 1)
+            .replace("button:0", "button:9");
+        write(&fixture, GAME, &held);
+
+        let report = run(&fixture, &pads_of(2), Flags::default());
+
+        assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
+        let warnings = &report.targets[0].warnings;
+        assert!(
+            warnings.iter().any(|warning| warning
+                .starts_with("the layout of player 2 in game 01007300020FA000 is not written for eden: custom.ini:")),
+            "{warnings:?}"
+        );
+        holds_the_layout_of(&fixture, 0);
+        assert_eq!(
+            lines_of(&fixture.home.read(GAME), "player_1_"),
+            lines_of(&held, "player_1_")
+        );
+    }
+}

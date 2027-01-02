@@ -1,12 +1,12 @@
 use std::path::Path;
 
 use super::layout::BUTTONS;
-use super::{CONFIG, GAME_FILE, plain};
+use super::{GAME_FILE, plain};
 use crate::adapters::AdapterError;
 use crate::adapters::adapter::{GameFiles, OpenFile, Pins};
 use crate::adapters::codec::{self, Format};
 use crate::adapters::player_slot;
-use crate::intent::{NativeKey, Value};
+use crate::intent::Value;
 
 pub(super) fn config(file: &mut OpenFile, slot: usize) -> Result<bool, AdapterError> {
     let connected = held(file, &format!("player_{slot}_connected"))?;
@@ -28,8 +28,8 @@ pub(super) fn unplug_in_game(file: &mut OpenFile, slot: usize) -> Result<(), Ada
 }
 
 fn held_in_game(file: &OpenFile, key: &str) -> Result<Option<Value>, AdapterError> {
-    let codec = codec::open(Format::QtIni, CONFIG, file.codec.render())?;
-    Ok(codec.get(&NativeKey::new(CONFIG, Some("Controls"), key))?)
+    let codec = codec::open(Format::QtIni, GAME_FILE, file.codec.render())?;
+    Ok(codec.get(&plain::key(key))?)
 }
 
 pub(super) fn game_profile(file: &OpenFile, slot: usize) -> Result<Option<String>, AdapterError> {

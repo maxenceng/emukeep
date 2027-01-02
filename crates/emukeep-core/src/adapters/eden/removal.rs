@@ -1,5 +1,5 @@
 use super::layout::{SYSTEM, profile_name};
-use super::{CONFIG, EdenAdapter, GAME_FILE, game, plain};
+use super::{EdenAdapter, GAME_FILE, game, plain};
 use crate::adapters::adapter::{AdapterError, GameFiles, Install, OpenFile, Pins, RemovedLayout};
 use crate::adapters::codec::{self, Codec, Format};
 use crate::adapters::prune::files_named;
@@ -35,7 +35,7 @@ impl EdenAdapter {
     ) -> Result<Vec<RemovedLayout>, AdapterError> {
         let pins = files.own_pins.clone();
         let settings = self.game_settings_of(install, id, files)?;
-        let found = codec::open(Format::QtIni, CONFIG, &settings.original)?;
+        let found = codec::open(Format::QtIni, GAME_FILE, &settings.original)?;
         let mut removed = Vec::new();
         let mut warnings = Vec::new();
         for slot in 0..PLAYERS {

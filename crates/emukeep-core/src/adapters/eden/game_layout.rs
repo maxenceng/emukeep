@@ -88,7 +88,19 @@ impl EdenAdapter {
             return Ok(());
         }
         let pins = files.own_pins.clone();
-        write_players(self.game_settings_of(install, id, files)?, &selected, &pins)
+        let settings = self.game_settings_of(install, id, files)?;
+        let mut not_written = Vec::new();
+        for player in &selected {
+            if let Err(err) = write_player(settings, player, &pins) {
+                not_written.push(format!(
+                    "the layout of player {} in game {id} is not written for {}: {err}",
+                    player.slot + 1,
+                    self.name
+                ));
+            }
+        }
+        files.warnings.extend(not_written);
+        Ok(())
     }
 
     pub(super) fn game_settings_of<'a>(
@@ -102,26 +114,24 @@ impl EdenAdapter {
     }
 }
 
-fn write_players(
+fn write_player(
     settings: &mut OpenFile,
-    selected: &[Selected],
+    player: &Selected,
     own: &Pins,
 ) -> Result<(), AdapterError> {
     plain::edit(settings, |file| {
-        for player in selected {
-            let prefix = format!("player_{}_", player.slot);
-            let profile = Value::String(player.profile.clone());
-            let named = format!("{prefix}profile_name");
-            if own.has(GAME_FILE, plain::SECTION, &named) {
-                file.set(&plain::key(&named), &profile)?;
-            } else {
-                plain::write(file, &named, Some(&profile))?;
-            }
-            for (key, value) in &player.bindings {
-                let key = format!("{prefix}{key}");
-                if !own.has(GAME_FILE, plain::SECTION, &key) {
-                    plain::write(file, &key, value.as_ref())?;
-                }
+        let prefix = format!("player_{}_", player.slot);
+        let profile = Value::String(player.profile.clone());
+        let named = format!("{prefix}profile_name");
+        if own.has(GAME_FILE, plain::SECTION, &named) {
+            file.set(&plain::key(&named), &profile)?;
+        } else {
+            plain::write(file, &named, Some(&profile))?;
+        }
+        for (key, value) in &player.bindings {
+            let key = format!("{prefix}{key}");
+            if !own.has(GAME_FILE, plain::SECTION, &key) {
+                plain::write(file, &key, value.as_ref())?;
             }
         }
         Ok(())
