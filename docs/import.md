@@ -85,9 +85,30 @@ back to it until the next run. Nothing is deleted.
   is logged and the import does not fail.
 - Ctrl-C or SIGTERM (a stopped service) leaves each item either fully imported or in its watch
   folder, and removes the scratch folder.
+- What a killed run left is dealt with first: see [After a killed run](#after-a-killed-run).
 - An item that fails still exits 0, as it is reported and recoverable from the failed folder. A
   refusal (a doctor check missing, a path in no watch folder, a system with no importer, old units)
   exits 1.
+
+## After a killed run
+
+- **An update swap that was cut short** (PS4 and Wii U) is finished before any item, whether the run
+  goes over the watch folders or takes paths named on the command line. A staged update
+  (`.<name>.emukeep-new`, the whole new one) newer than the installed one, or with none installed,
+  is put in place and the log says so; the old one goes to the Trash. A staged update that is not
+  newer goes to the Trash. An old update still set aside (`<name> (replaced <version>)`) after its
+  replacement was put in place goes to the Trash. With none installed, the set-aside one is put back
+  when the staged one cannot take its place. When a version cannot be read, on either side, neither
+  folder is changed and the log names the staged one. A folder of your own that only looks set aside
+  is left: it must hold the same title at the version its name says. While the emulator or ES-DE
+  runs, the swap waits for a later run, as items do, and the log says so.
+- **A copy to another drive** is written beside its destination as `.emukeep-<name>.partial`; one a
+  killed run left is cleared when that item is next imported.
+- **A copied download** is renamed `.emukeep-import-<name>` before it is removed, so what is left of
+  it is never imported. A watch run removes what has that prefix at the top of each watch folder. A
+  download that cannot be removed (it holds a read-only folder) still counts as imported, and the
+  log names what is left. One that cannot even be renamed (it is in a read-only folder) fails, with
+  the library as it was and the download whole.
 
 ## --install-watch
 
@@ -246,7 +267,8 @@ installed but has a serial file holding its id is installed without a second ent
 folder for the same `TITLE_ID` and label exists is already in the library. An update newer than the
 installed one (`APP_VER`, compared as numbers part by part, so `01.10` is newer than `01.09`)
 replaces it: the new one is brought beside the old, the old is renamed
-`<TITLE_ID>-UPDATE (replaced <version>)` and sent to the Trash once the item is done; the same or an
+`<TITLE_ID>-UPDATE (replaced <version>)` and sent to the Trash once the item is done (a run killed
+in between is finished by the next one, see [After a killed run](#after-a-killed-run)); the same or an
 older version is already in the library. An `APP_VER` that cannot be read on either side keeps the
 installed update, fails the incoming one with the reason, and the log says why. An entry of the
 `ps4` folder that is there but cannot be read fails the item rather than risk listing the game
@@ -315,7 +337,7 @@ searched below for NUS dumps and decrypted folders. A title no newer than a copy
 already in the library, the log naming where it is installed. Otherwise it goes where it belongs
 and a copy in another storage is left alone. Where it goes, the title installed there (in the MLC,
 or a dump under the first game path; a dump replaces only a dump) is replaced by a newer version, the new folder
-brought beside the old, the old renamed `<last 8 hex> (replaced v<N>)` and sent to the Trash once
+brought beside the old, the old renamed `<name> (replaced v<N>)` and sent to the Trash once
 the item is done (for a dump, in the folder it was in); the same version is already in the library,
 and so is an older one, the log saying `v<N> is installed`. Both send their source to the Trash.
 Nothing is deleted. An installed title whose version cannot be read keeps it, and the incoming one
