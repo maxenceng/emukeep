@@ -85,13 +85,14 @@ impl Job<'_> {
                     if let Err(why) = make_folders(&target.parent, &mut journal) {
                         return self.undone(one, journal, why);
                     }
-                    if let Err(stopped) = put_new(
+                    match put_new(
                         &one.folder,
                         &target.destination,
                         self.interrupted,
                         &mut journal,
                     ) {
-                        return self.stopped(one, journal, stopped);
+                        Ok(left) => self.left.borrow_mut().extend(left),
+                        Err(stopped) => return self.stopped(one, journal, stopped),
                     }
                     (format!("installed in {}", target.parent.display()), None)
                 }
@@ -117,13 +118,16 @@ impl Job<'_> {
                                 .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
                         );
                         match put_over(&one.folder, path, &aside, self.interrupted, &mut journal) {
-                            Ok(aside) => (
-                                format!(
-                                    "v{version} replaced v{old} in {}",
-                                    target.parent.display()
-                                ),
-                                Some((aside, format!("v{version}"))),
-                            ),
+                            Ok((aside, left)) => {
+                                self.left.borrow_mut().extend(left);
+                                (
+                                    format!(
+                                        "v{version} replaced v{old} in {}",
+                                        target.parent.display()
+                                    ),
+                                    Some((aside, format!("v{version}"))),
+                                )
+                            }
                             Err(stopped) => return self.stopped(one, journal, stopped),
                         }
                     }
@@ -192,7 +196,7 @@ impl Job<'_> {
         match stopped {
             Stopped::Failed(why) => self.undone(one, journal, why),
             Stopped::Interrupted => {
-                let _ = journal.undo();
+                self.left.borrow_mut().extend(journal.undo());
                 vec![Found::Interrupted]
             }
         }

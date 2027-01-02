@@ -172,8 +172,10 @@ impl Run<'_> {
             return;
         }
         let root = failed::root(self.paths.home);
-        if let Err(why) = failed::move_in(&root, system, path) {
-            self.warn(format!("{} stays where it is: {why}", path.display()));
+        match failed::move_in(&root, system, path) {
+            Ok((_, Some(left))) => self.warn(left),
+            Ok((_, None)) => {}
+            Err(why) => self.warn(format!("{} stays where it is: {why}", path.display())),
         }
     }
 

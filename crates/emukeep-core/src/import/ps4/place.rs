@@ -108,7 +108,8 @@ impl Job<'_> {
         journal: &mut Journal,
     ) -> Result<(), Vec<Found>> {
         match move_folder(&one.unit.folder, destination, self.interrupted) {
-            Moved::Done => {
+            Moved::Done(left) => {
+                self.left.borrow_mut().extend(left);
                 journal.moved(one.unit.folder.clone(), destination.to_owned());
                 Ok(())
             }
@@ -127,7 +128,7 @@ impl Job<'_> {
     }
 
     fn stopped(&self, journal: Journal) -> Vec<Found> {
-        let _ = journal.undo();
+        self.left.borrow_mut().extend(journal.undo());
         vec![Found::Interrupted]
     }
 
@@ -347,7 +348,7 @@ impl Job<'_> {
             journal.made_dir(folder.clone());
         }
         if let Err(found) = self.move_into(one, &destination, &mut journal) {
-            let _ = journal.undo();
+            self.left.borrow_mut().extend(journal.undo());
             return found;
         }
         vec![Found::Imported(format!(

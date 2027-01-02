@@ -14,11 +14,11 @@ pub(super) fn put_new(
     destination: &Path,
     interrupted: &dyn Fn() -> bool,
     journal: &mut Journal,
-) -> Result<(), Stopped> {
+) -> Result<Option<String>, Stopped> {
     match move_folder(source, destination, interrupted) {
-        Moved::Done => {
+        Moved::Done(left) => {
             journal.moved(source.to_owned(), destination.to_owned());
-            Ok(())
+            Ok(left)
         }
         Moved::Interrupted => Err(Stopped::Interrupted),
         Moved::Failed(why) => Err(Stopped::Failed(why)),
@@ -31,20 +31,20 @@ pub(super) fn put_over(
     aside_name: &str,
     interrupted: &dyn Fn() -> bool,
     journal: &mut Journal,
-) -> Result<PathBuf, Stopped> {
+) -> Result<(PathBuf, Option<String>), Stopped> {
     let parent = installed.parent().unwrap_or(Path::new("."));
     let file = installed
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
     let staged = parent.join(free_name(parent, &format!(".{file}.emukeep-new")));
-    put_new(source, &staged, interrupted, journal)?;
+    let left = put_new(source, &staged, interrupted, journal)?;
     let aside = parent.join(free_name(parent, aside_name));
     let swapped = fs::rename(installed, &aside)
         .map(|()| journal.moved(installed.to_owned(), aside.clone()))
         .and_then(|()| fs::rename(&staged, installed))
         .map(|()| journal.moved(staged.clone(), installed.to_owned()));
     match swapped {
-        Ok(()) => Ok(aside),
+        Ok(()) => Ok((aside, left)),
         Err(err) => Err(Stopped::Failed(format!(
             "it cannot replace {}: {err}",
             installed.display()

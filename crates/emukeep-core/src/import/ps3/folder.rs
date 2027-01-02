@@ -4,7 +4,7 @@ use super::library::BY_FOLDER;
 use super::{Job, fail, name_of};
 use crate::adapters::{Serial, SerialForm};
 use crate::import::pass::Found;
-use crate::import::place::{Moved, move_folder};
+use crate::import::place::{Moved, move_back, move_folder};
 use crate::import::sfo::Sfo;
 use crate::import::undo::Journal;
 
@@ -57,23 +57,22 @@ impl Job<'_> {
             )];
         }
         match move_folder(folder, &game, self.interrupted) {
-            Moved::Done => {}
+            Moved::Done(left) => self.left.borrow_mut().extend(left),
             Moved::Interrupted => return vec![Found::Interrupted],
             Moved::Failed(why) => return vec![fail(folder, why)],
         }
         if base {
             let found = self.serial_entry(&game, &id, Some(&sfo), "moved into RPCS3");
             if matches!(found.first(), Some(Found::Failed { .. })) {
-                let back = move_folder(&game, folder, &|| false);
+                let back = move_back(&game, folder).map(|left| self.left.borrow_mut().extend(left));
                 return found
                     .into_iter()
                     .map(|one| match one {
                         Found::Failed { reason, .. } => fail(
                             folder,
                             match &back {
-                                Moved::Done => reason,
-                                Moved::Failed(why) => format!("{reason}; and {why}"),
-                                Moved::Interrupted => reason,
+                                Ok(()) => reason,
+                                Err(why) => format!("{reason}; and {why}"),
                             },
                         ),
                         other => other,
@@ -140,7 +139,7 @@ impl Job<'_> {
         let file = format!("{stem}.ps3");
         let destination = library.roms.join(&file);
         match move_folder(folder, &destination, self.interrupted) {
-            Moved::Done => {}
+            Moved::Done(left) => self.left.borrow_mut().extend(left),
             Moved::Interrupted => return Err(vec![Found::Interrupted]),
             Moved::Failed(why) => return Err(vec![fail(blamed, why)]),
         }
