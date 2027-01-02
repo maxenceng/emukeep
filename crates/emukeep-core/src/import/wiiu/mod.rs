@@ -7,6 +7,7 @@ mod image;
 mod installed;
 mod place;
 mod put;
+mod recover;
 mod title;
 mod version;
 
@@ -15,7 +16,8 @@ pub use facts::{BY_TITLE_ID, CemuFacts, ENTRY_EXTENSION, Facts, SYSTEM, facts_of
 use std::cell::{OnceCell, RefCell};
 use std::path::Path;
 
-use super::pass::{Found, Importer};
+use super::pass::{Found, Importer, Recovery};
+use super::swap::survey;
 use crate::adapters::{Adapter, AdapterRegistry, ProcessList, RunState};
 
 pub struct WiiuImporter {
@@ -72,6 +74,12 @@ impl Importer for WiiuImporter {
         }
         found.extend(job.left.into_inner().into_iter().map(Found::Warning));
         found
+    }
+
+    fn recovery(&self) -> Option<Recovery<'_>> {
+        let cemu = self.facts().cemu.as_ref().ok()?;
+        let (folders, problems) = recover::folders(cemu);
+        survey(folders, problems, &recover::WiiuUpdates::of(cemu))
     }
 
     fn held(&self) -> Option<String> {

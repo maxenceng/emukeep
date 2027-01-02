@@ -3,8 +3,10 @@ use std::path::Path;
 
 use super::place::Installed;
 use super::put::entry_named;
+use super::recover::WiiuUpdates;
 use super::title::{from_app_xml, from_tmd};
 use crate::adapters::WiiuTitleId;
+use crate::import::swap::superseded_beside;
 
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Storage<'a> {
@@ -78,7 +80,9 @@ pub(super) fn in_game_path(
     while let Some(folder) = pending.pop() {
         match title_of(&folder)? {
             Folder::Title(found, version, found_shape)
-                if found == *id && (shape == Shape::Any || found_shape == Shape::Dump) =>
+                if found == *id
+                    && (shape == Shape::Any || found_shape == Shape::Dump)
+                    && !superseded_beside(&folder, &WiiuUpdates::default()) =>
             {
                 return Ok(Some(Installed {
                     path: folder,
@@ -103,13 +107,13 @@ pub(super) fn in_game_path(
     Ok(None)
 }
 
-enum Folder {
+pub(super) enum Folder {
     Title(WiiuTitleId, u32, Shape),
     NoTitle,
     Other,
 }
 
-fn title_of(folder: &Path) -> Result<Folder, String> {
+pub(super) fn title_of(folder: &Path) -> Result<Folder, String> {
     let unreadable =
         |path: &Path, err: std::io::Error| format!("{} cannot be read: {err}", path.display());
     let found = |title: Result<super::title::Title, String>, shape: Shape| {
