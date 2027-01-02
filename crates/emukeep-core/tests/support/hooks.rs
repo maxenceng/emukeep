@@ -5,7 +5,7 @@ use emukeep_core::adapters::codec::{Codec, CodecError};
 use emukeep_core::adapters::version::ShippedTable;
 use emukeep_core::adapters::{
     AdapterError, AdapterRegistry, GameFiles, GameSettings, GlobalFiles, IdRules, Install,
-    Mirrored, OpenFile, ProbeRecipe, ProcessList, Run, RunState, Unsupported,
+    Mirrored, OpenFile, ProbeRecipe, ProcessList, RemovedLayout, Run, RunState, Unsupported,
 };
 use emukeep_core::apply::Adapters;
 use emukeep_core::doctor::AdapterSource;
@@ -113,6 +113,30 @@ impl Codec for Drifting {
 }
 
 impl Adapter for Hooked {
+    fn games_to_check_for_a_layout(&self, install: &Install) -> Result<Vec<String>, AdapterError> {
+        self.inner.games_to_check_for_a_layout(install)
+    }
+
+    fn stage_layout_removal(
+        &self,
+        install: &Install,
+        game: &str,
+        files: &mut GameFiles,
+    ) -> Result<Vec<RemovedLayout>, AdapterError> {
+        let removed = self.inner.stage_layout_removal(install, game, files)?;
+        files.settings = std::mem::take(&mut files.settings)
+            .into_iter()
+            .map(|file| {
+                let name = file
+                    .path
+                    .file_name()
+                    .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+                (self.on_open)(&name, file)
+            })
+            .collect();
+        Ok(removed)
+    }
+
     fn layout_systems(&self) -> &'static [&'static str] {
         self.inner.layout_systems()
     }

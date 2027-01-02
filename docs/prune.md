@@ -40,11 +40,14 @@ multitap, input sources and hotkeys from one file alone (the profile, the game's
 `settings.ini`), so a game's own controller key is always kept. PCSX2 reads hotkeys from the game's
 file over `PCSX2.ini`, leaving the profile out unless the profile sets `UseProfileHotkeyBindings`.
 
-### Eden's profile name
+### Eden's players
 
 In a game's own config Eden does not load the profile a `player_N_profile_name` names: the name is
-a label and the bindings are read from the same file. Removing the name would make the game read
-the global input config. So Eden's names are never listed.
+a label and the bindings are read from the same file. Eden gives a player's keys no `use_global`
+line, and puts a missing button on the keyboard, so removing one is never without effect. No
+`player_N_*` key of an Eden game's file is listed or removed, also when an older file has a
+`use_global` line on it, and also when the game's layout has left the intent (`apply` removes that,
+[not `prune`](layouts.md#a-games-layout-you-take-out)).
 
 ### Files read one at a time
 

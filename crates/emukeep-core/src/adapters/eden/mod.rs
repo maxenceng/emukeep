@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use super::adapter::{
     Adapter, AdapterError, CloseMethod, GameFiles, GameSettings, GlobalFiles, IdRules, Install,
-    OpenFile, ProbeRecipe, Run, RunState, StartMode, Unsupported, WriteMoment, new_document,
-    read_file,
+    OpenFile, ProbeRecipe, RemovedLayout, Run, RunState, StartMode, Unsupported, WriteMoment,
+    new_document, read_file,
 };
 use super::appimage::{AppImageRuntime, RunsImage};
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, StagedFile};
@@ -31,12 +31,15 @@ mod binary;
 mod bindings;
 mod display;
 mod game;
+mod game_layout;
 mod installs;
 mod keys;
 mod layout;
 mod mapping;
 mod mods;
+mod plain;
 mod prune;
+mod removal;
 mod sections;
 mod switch;
 mod unplug;
@@ -308,6 +311,19 @@ impl Adapter for EdenAdapter {
         files: &mut GameFiles,
     ) -> Result<(), AdapterError> {
         EdenAdapter::stage_layout_game(self, install, game, plan, files)
+    }
+
+    fn games_to_check_for_a_layout(&self, install: &Install) -> Result<Vec<String>, AdapterError> {
+        self.games_that_may_hold_a_layout(install)
+    }
+
+    fn stage_layout_removal(
+        &self,
+        install: &Install,
+        game: &str,
+        files: &mut GameFiles,
+    ) -> Result<Vec<RemovedLayout>, AdapterError> {
+        self.stage_removal(install, game, files)
     }
 
     fn id_rules(&self, _: &Install) -> Result<IdRules, AdapterError> {

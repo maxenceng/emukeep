@@ -26,6 +26,21 @@ impl Unplugged {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemovedLayout {
+    pub player: usize,
+    pub system: String,
+}
+
+impl RemovedLayout {
+    pub fn new(slot: usize, system: &str) -> Self {
+        Self {
+            player: slot + 1,
+            system: system.to_owned(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Pins(Vec<(NativeKey, Option<Value>)>);
 

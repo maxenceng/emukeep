@@ -32,7 +32,8 @@ ticket's "blocked by" list is the source of truth; this page is the reading orde
   to start. #181, the first `apply` that failed for a game with both a layout and a native entry, is
   fixed, and #186 runs `apply` over every combination of settings. #190 removed every code comment, and
   `make verify` now fails on a new one. #192 has `import` finish an update that a killed run left halfway.
-  The known bugs come first, and the next to refine is #180.
+  #180, a game's Eden layout that gave that game keyboard controls,
+  is fixed. The known bugs come first, and the next to refine is #187.
 - Next: phase 10, releases. All its tickets are drafts.
 
 **v1 is done when** every supported emulator is feature complete and several pads are managed (#165).
@@ -133,7 +134,7 @@ Rules for the code (done):
 Bugs, next, in this order:
 
 - [x] #181 the first `apply` fails and is undone for an Eden game with both a layout and a native entry
-- [ ] #180 a controller layout for one game probably gives that game Eden's keyboard controls
+- [x] #180 a controller layout for one game probably gives that game Eden's keyboard controls
 - [ ] #187 a game's own native entry loses to that game's controller layout
 - [ ] #188 a native entry on a key the hotkeys write is replaced without a refusal
 - [ ] #184 a helper command's output that could not be read to its end is taken as complete

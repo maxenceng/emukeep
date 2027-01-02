@@ -99,7 +99,7 @@ fn read_back(adapter: &dyn Adapter, install: &StagedInstall) -> Result<(), Strin
             }
         }
     }
-    for path in &install.layout_files {
+    for path in install.layout_files.iter().chain(&install.undone_files) {
         let Some(staged) = install.changed().filter(|file| file.path == *path).last() else {
             continue;
         };

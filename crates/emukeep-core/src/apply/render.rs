@@ -106,6 +106,14 @@ fn change_text(change: &Change, dry_run: bool) -> String {
                 .map_or_else(String::new, |game| format!(" for game {game}"));
             format!("{done} player {player} ({system}){game}")
         }
+        Change::LayoutRemoved {
+            player,
+            system,
+            game,
+        } => {
+            let done = if dry_run { "would remove" } else { "removed" };
+            format!("{done} the layout of player {player} ({system}) for game {game}")
+        }
         Change::EnabledGlobally { name } => format!("enabled `{name}`"),
     }
 }
@@ -175,6 +183,15 @@ fn change_json(change: &Change) -> String {
             r#"{{"kind":"unplugged","player":{player},"system":{},"game":{}}}"#,
             string(system),
             optional(game.as_deref())
+        ),
+        Change::LayoutRemoved {
+            player,
+            system,
+            game,
+        } => format!(
+            r#"{{"kind":"layout_removed","player":{player},"system":{},"game":{}}}"#,
+            string(system),
+            string(game)
         ),
         Change::EnabledGlobally { name } => {
             format!(r#"{{"kind":"enabled","name":{}}}"#, string(name))

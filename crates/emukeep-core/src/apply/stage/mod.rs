@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use super::layouts::{self, Layouts, Planned};
 use super::placements::{self, Placement};
-use super::{Change, games, global};
+use super::{Change, games, global, removed};
 use crate::adapters::display::ProfileEntries;
 use crate::adapters::{Adapter, GameFiles, Install, OpenFile, Pins, PlacedFolder, stage_global};
 use crate::display::Matched;
@@ -23,6 +23,7 @@ pub(super) struct StagedInstall {
     pub global_folders: Vec<PlacedFolder>,
     pub content: Vec<Change>,
     pub layout_files: Vec<PathBuf>,
+    pub undone_files: Vec<PathBuf>,
 }
 
 pub(super) enum Reopen {
@@ -215,10 +216,7 @@ pub(super) fn stage(
                     }
                 };
                 games[at].1.pins = Pins::of(&entries);
-                games[at].1.own_pins = Pins::of(intent.entries().iter().filter(|entry| {
-                    entry.target == name
-                        && matches!(&entry.scope, Scope::Game { id: game, .. } if *game == id)
-                }));
+                games[at].1.own_pins = removed::own_pins(intent, name, &id);
                 let before = layouts::texts(games[at].1.changed());
                 layouts::stage_game(adapter, &install, &id, plan, &mut games[at].1)?;
                 for path in layouts::written(&before, games[at].1.changed()) {
@@ -237,10 +235,20 @@ pub(super) fn stage(
                 }
             }
         }
+        let before = layouts::texts(games.iter().flat_map(|(_, files)| files.changed()));
+        let removed = removed::stage(adapter, intent, name, &install, &mut games);
+        let undone_files =
+            layouts::written(&before, games.iter().flat_map(|(_, files)| files.changed()));
+        for warning in removed.warnings {
+            if !warnings.contains(&warning) {
+                warnings.push(warning);
+            }
+        }
         expected.extend(staged_games.expected);
         let mut content = global.changes;
         content.extend(staged_games.content);
         content.extend(unplugged);
+        content.extend(removed.changes);
         staged.push(StagedInstall {
             install,
             own,
@@ -250,6 +258,7 @@ pub(super) fn stage(
             global_folders,
             content,
             layout_files,
+            undone_files,
         });
     }
     shared_files(&staged)?;

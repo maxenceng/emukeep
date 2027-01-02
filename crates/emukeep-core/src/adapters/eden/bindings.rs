@@ -81,7 +81,7 @@ pub(super) fn stage_fixes(
     Ok(staged)
 }
 
-fn player_of(key: &str) -> Option<usize> {
+pub(super) fn player_of(key: &str) -> Option<usize> {
     let rest = key.strip_prefix("player_")?;
     let (number, _) = rest.split_once('_')?;
     number.parse().ok()

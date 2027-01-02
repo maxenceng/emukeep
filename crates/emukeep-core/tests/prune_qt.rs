@@ -104,3 +104,43 @@ fn azahar_compares_each_override_with_the_global_config() {
     );
     assert_eq!(redundant(&dry(&fixture, "azahar")), ["resolution_factor"]);
 }
+
+const PLAYERS: &str = "[Controls]\n\
+player_0_profile_name\\use_global=false\n\
+player_0_profile_name\\default=false\n\
+player_0_profile_name=emukeep-switch-01007300020FA000\n\
+player_0_button_a\\use_global=false\n\
+player_0_button_a\\default=false\n\
+player_0_button_a=1\n\
+player_1_connected\\use_global=false\n\
+player_1_connected\\default=false\n\
+player_1_connected=true\n\
+player_10_type\\use_global=false\n\
+player_10_type\\default=false\n\
+player_10_type=0\n";
+
+#[test]
+fn a_player_key_of_an_eden_game_is_never_listed_or_removed_even_with_a_use_global_line() {
+    let fixture = machine("eden-native", "eden", "");
+    write(
+        &fixture,
+        ".config/eden/qt-config.ini",
+        "[Controls]\nplayer_0_profile_name=emukeep-switch-01007300020FA000\n\
+         player_0_button_a=1\nplayer_1_connected=true\nplayer_10_type=0\n\
+         [Renderer]\nresolution_setup=3\n",
+    );
+    write(
+        &fixture,
+        EDEN,
+        &format!(
+            "{PLAYERS}[Renderer]\nresolution_setup\\use_global=false\n\
+             resolution_setup\\default=false\nresolution_setup=3\n"
+        ),
+    );
+
+    assert_eq!(redundant(&dry(&fixture, "eden")), ["resolution_setup"]);
+
+    let backups = Kept::in_dir(&fixture.home.path().join("backups"));
+    run(&fixture, &registry(&fixture), &["eden"], true, &backups);
+    assert!(fixture.home.read(EDEN).starts_with(PLAYERS));
+}

@@ -133,7 +133,7 @@ pub fn judge_step(target: &Target, step: &Step<'_>, problems: &mut Vec<String>) 
         let found = state::value(&after, at);
         let want = state::value(&wanted, at);
         let was = state::value(&held, at);
-        let right = if added {
+        let right = if added || target.undoes(step.from & !step.to, at) {
             found == want
         } else if want != state::value(step.before, at) {
             found == want || (found == was && target.keeps(at, found))

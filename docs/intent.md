@@ -3,6 +3,10 @@
 The intent dir holds the settings you want kept, and nothing else. emukeep writes them into each
 emulator's own files and leaves every key you do not name as it finds it.
 
+There is one exception. When you take a game's controller layout out of the intent, `apply` removes
+the Eden player lines that carry emukeep's own profile name for that game
+([a game's layout you take out](layouts.md#a-games-layout-you-take-out)).
+
 ```text
 ~/.config/emukeep/
 ├── emukeep.toml            shared: frontends, display profiles, layouts, updates, import

@@ -55,6 +55,7 @@ impl Kind {
             requires: Vec::new(),
             lines: Vec::new(),
             owns: Vec::new(),
+            undone: Vec::new(),
         }
     }
 
@@ -69,6 +70,12 @@ impl Kind {
 
     pub fn requires(mut self, name: &'static str) -> Self {
         self.requires.push(name);
+        self
+    }
+
+    pub fn undoes(mut self, file: &str, keys: &[&str]) -> Self {
+        self.undone
+            .extend(keys.iter().map(|key| (file.to_owned(), (*key).to_owned())));
         self
     }
 

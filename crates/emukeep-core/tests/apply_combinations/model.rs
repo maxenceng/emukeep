@@ -1,3 +1,4 @@
+use crate::judge::matches;
 use std::path::Path;
 
 use emukeep_core::controllers::ConnectedPad;
@@ -53,6 +54,7 @@ pub struct Kind {
     pub requires: Vec<&'static str>,
     pub lines: Vec<Line>,
     pub owns: Vec<(String, String)>,
+    pub undone: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone)]
@@ -117,6 +119,15 @@ impl Target {
         (0..1_u32 << self.kinds.len())
             .filter(|set| self.closure(*set) == *set)
             .collect()
+    }
+
+    pub fn undoes(&self, taken_out: Set, at: &(String, String)) -> bool {
+        self.kinds
+            .iter()
+            .enumerate()
+            .filter(|(bit, _)| taken_out & (1 << bit) != 0)
+            .flat_map(|(_, kind)| &kind.undone)
+            .any(|(file, key)| matches(file, &at.0) && matches(key, &at.1))
     }
 
     pub fn names(&self, set: Set) -> Vec<&'static str> {
