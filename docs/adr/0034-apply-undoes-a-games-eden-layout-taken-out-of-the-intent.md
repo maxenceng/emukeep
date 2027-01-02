@@ -26,14 +26,20 @@ back to the general controls.
   other would leave old bindings in the file.
 - **Whether a layout is gone is read from the intent, not from the run's plan.** With no pad, or a pad
   that gives no device, the plan has no bindings for a layout the user still wants.
-- **`prune` skips every `player_N_*` key of an Eden game's file by name**, as older files carry a
-  `use_global` line on them.
+- **`prune` skips every `player_N_*` key of an Eden game's file by name**, as older files, and a game's
+  own native entry on such a key, carry a `use_global` line.
+- **A layout writes every key of a player, `connected` too, unless the game's own entries set it.** A
+  player switched off in Eden's window is switched on again when the pad is there, as in the general
+  config.
 
 ## Consequences
 
 - A binding changed by hand under emukeep's profile name is replaced while the layout is in the
   intent, and removed with it.
-- The profile and the game's file are kept after the undo. No rule deletes either.
+- `apply` keeps the profile and the game's file after the undo. Nothing deletes the profile; `prune`
+  may still delete a game's file it empties.
+- A native entry that sets only a player's profile name for a game leaves that player on Eden's
+  keyboard keys, with or without a layout before it: Eden does not open the profile it names.
 - The undo needs Eden to be a target of the intent.
 - A player whose pad is gone is still judged from the profile file, as a game file written before
   this decision holds keyboard keys.

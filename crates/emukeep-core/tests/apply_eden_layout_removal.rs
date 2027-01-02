@@ -9,6 +9,7 @@ use support::eden::{
 use support::layouts::{Pads, run};
 
 const OTHER: &str = "0100000000010000";
+const NEVER_LAID_OUT: &str = "0100000000020000";
 const NO_GAME_LAYOUT: &str = "[layout.switch]\n";
 
 fn game_of(id: &str) -> String {
@@ -266,13 +267,28 @@ fn a_game_file_that_cannot_be_read_or_a_player_that_cannot_is_a_warning() {
     let game = fixture.home.read(GAME);
     let twice = game.replacen("[Controls]\n", "[Controls]\nplayer_1_type=0\n", 1);
     write(&fixture, GAME, &twice);
-    write(&fixture, &game_of(OTHER), "not a line of an ini file\n");
+    write(
+        &fixture,
+        &game_of(OTHER),
+        &format!("not a line of an ini file\nplayer_0_profile_name=emukeep-switch-{OTHER}\n"),
+    );
+    write(
+        &fixture,
+        &game_of(NEVER_LAID_OUT),
+        "not a line of an ini file\n",
+    );
 
     let report = run(&fixture, &pads_of(2), Flags::default());
 
     assert_eq!(report.targets[0].status, Status::Written, "{report:?}");
     assert_eq!(removals(&report.targets[0]), [removed(1)]);
     let warnings = &report.targets[0].warnings;
+    assert!(
+        !warnings
+            .iter()
+            .any(|warning| warning.contains(NEVER_LAID_OUT)),
+        "{warnings:?}"
+    );
     for start in [
         format!("the removed layout of player 2 in game {ID} is not undone for eden: "),
         format!("the removed layout of game {OTHER} is not undone for eden: "),

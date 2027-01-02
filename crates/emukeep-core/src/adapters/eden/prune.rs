@@ -1,4 +1,4 @@
-use super::{AdapterError, CONFIG, EdenAdapter, GAME_FILE, Install, plain};
+use super::{AdapterError, CONFIG, EdenAdapter, GAME_FILE, Install, bindings, plain};
 use crate::adapters::PerGame;
 use crate::adapters::prune::{QtGames, qt_games};
 use crate::intent::NativeKey;
@@ -27,10 +27,5 @@ impl EdenAdapter {
 }
 
 fn is_a_players(key: &NativeKey) -> bool {
-    key.section.as_deref() == Some(plain::SECTION)
-        && key
-            .key
-            .strip_prefix("player_")
-            .and_then(|rest| rest.split_once('_'))
-            .is_some_and(|(number, _)| number.parse::<u8>().is_ok())
+    key.section.as_deref() == Some(plain::SECTION) && bindings::player_of(&key.key).is_some()
 }

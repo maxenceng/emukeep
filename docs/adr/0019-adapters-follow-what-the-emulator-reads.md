@@ -45,7 +45,8 @@ on [RetroArch](../research/190-retroarch.md), [Cemu](../research/190-cemu.md) an
 - **A Ryubing game is treated as having several files to open, not one.** With one, a game that only
   has content to place would get a new `Config.json` and lose the global settings.
 - **An Eden player is unplugged in a game's file by removing `connected`, not by writing `false`.** A
-  `false` found there is then the user's or the intent's, and plugging in leaves it.
+  layout writes `connected` with the player's other keys, over a `false` set in Eden's window too; only
+  the intent's own entry keeps its value ([ADR 34](0034-apply-undoes-a-games-eden-layout-taken-out-of-the-intent.md)).
 - **An Eden player counts as a pad's when A and B are on a pad and no layout key is on another
   device.** A key on Eden's own keyboard default does not count: the layout leaves it there when the
   pad lacks the element, and Eden saves it as the user's value.

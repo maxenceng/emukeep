@@ -1,6 +1,8 @@
 use super::layout::{SYSTEM, profile_name};
 use super::{EdenAdapter, GAME_FILE, game, plain};
-use crate::adapters::adapter::{AdapterError, GameFiles, Install, OpenFile, Pins, RemovedLayout};
+use crate::adapters::adapter::{
+    AdapterError, GameFiles, Install, OpenFile, Pins, RemovedLayout, read_file,
+};
 use crate::adapters::codec::{self, Codec, Format};
 use crate::adapters::prune::files_named;
 use crate::intent::Value;
@@ -8,7 +10,10 @@ use crate::intent::Value;
 const PLAYERS: usize = 4;
 
 impl EdenAdapter {
-    pub(super) fn games_with_files(&self, install: &Install) -> Result<Vec<String>, AdapterError> {
+    pub(super) fn games_that_may_hold_a_layout(
+        &self,
+        install: &Install,
+    ) -> Result<Vec<String>, AdapterError> {
         let Some(location) = self.location(install) else {
             return Ok(Vec::new());
         };
@@ -21,9 +26,13 @@ impl EdenAdapter {
         };
         Ok(files_named(&folder, "ini")?
             .iter()
-            .filter_map(|path| path.file_stem().and_then(|stem| stem.to_str()))
-            .filter(|id| game::check(id).is_ok())
-            .map(str::to_owned)
+            .filter_map(|path| Some((path, path.file_stem()?.to_str()?)))
+            .filter(|(_, id)| game::check(id).is_ok())
+            .filter(|(path, id)| {
+                read_file(&self.name, GAME_FILE, path)
+                    .map_or(true, |text| text.contains(&profile_name(id, 0)))
+            })
+            .map(|(_, id)| id.to_owned())
             .collect())
     }
 
@@ -62,12 +71,8 @@ impl EdenAdapter {
 }
 
 fn carries_the_name(file: &dyn Codec, id: &str, slot: usize) -> Result<bool, AdapterError> {
-    let name = match slot {
-        0 => profile_name(id),
-        _ => format!("{}-{}", profile_name(id), slot + 1),
-    };
     let (held, _) = file.get_saved(&plain::key(&format!("player_{slot}_profile_name")))?;
-    Ok(held == Some(Value::String(name)))
+    Ok(held == Some(Value::String(profile_name(id, slot))))
 }
 
 fn remove_player(file: &mut OpenFile, slot: usize, own: &Pins) -> Result<bool, AdapterError> {

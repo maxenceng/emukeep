@@ -50,8 +50,11 @@ fn shortcut_name(control: &str) -> Option<&'static str> {
     })
 }
 
-pub(super) fn profile_name(id: &str) -> String {
-    format!("emukeep-{SYSTEM}-{id}")
+pub(super) fn profile_name(id: &str, slot: usize) -> String {
+    match slot {
+        0 => format!("emukeep-{SYSTEM}-{id}"),
+        _ => format!("emukeep-{SYSTEM}-{id}-{}", slot + 1),
+    }
 }
 
 pub(super) struct Device(String);

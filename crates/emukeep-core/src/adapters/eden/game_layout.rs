@@ -20,14 +20,13 @@ impl EdenAdapter {
         plan: &LayoutPlan,
         files: &mut GameFiles,
     ) -> Result<(), AdapterError> {
-        let name = profile_name(id);
         let location = self.location(install).ok_or(crate::adapters::Unsupported {
             what: "per-game files of an install that is gone",
         })?;
-        let profile_path = location
+        let profiles = location
             .config()
             .parent()
-            .map(|dir| dir.join("input").join(format!("{name}.ini")))
+            .map(|dir| dir.join("input"))
             .ok_or(crate::adapters::Unsupported {
                 what: "an input profile of an install with no config folder",
             })?;
@@ -40,11 +39,8 @@ impl EdenAdapter {
             let Some((device, mapping)) = self.device_of(install, plan, player)? else {
                 continue;
             };
-            let path = if player.slot == 0 {
-                profile_path.clone()
-            } else {
-                profile_path.with_file_name(format!("{name}-{}.ini", player.slot + 1))
-            };
+            let name = profile_name(id, player.slot);
+            let path = profiles.join(format!("{name}.ini"));
             let bindings: Vec<(String, Option<Value>)> = self
                 .bindings(player, &device, &mapping, layout)
                 .into_iter()
@@ -60,9 +56,7 @@ impl EdenAdapter {
             }
             selected.push(Selected {
                 slot: player.slot,
-                profile: path
-                    .file_stem()
-                    .map_or_else(String::new, |s| s.to_string_lossy().into_owned()),
+                profile: name,
                 bindings,
             });
         }
@@ -75,7 +69,7 @@ impl EdenAdapter {
             let Some(name) = unplug::game_profile(settings, slot)? else {
                 return Ok(false);
             };
-            let path = profile_path.with_file_name(format!("{name}.ini"));
+            let path = profiles.join(format!("{name}.ini"));
             if !unplug::binds_a_pad_in(&self.name, files, &path)? {
                 return Ok(false);
             }

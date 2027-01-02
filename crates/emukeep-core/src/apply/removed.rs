@@ -36,10 +36,7 @@ pub(super) fn stage(
             (None, Some(at)) => &mut games[at].1,
             (None, None) => continue,
         };
-        files.own_pins = Pins::of(intent.entries().iter().filter(|entry| {
-            entry.target == name
-                && matches!(&entry.scope, Scope::Game { id: game, .. } if *game == id)
-        }));
+        files.own_pins = own_pins(intent, name, &id);
         match adapter.stage_layout_removal(install, &id, files) {
             Ok(players) => {
                 removed
@@ -62,6 +59,12 @@ pub(super) fn stage(
         }
     }
     removed
+}
+
+pub(super) fn own_pins(intent: &Intent, name: &str, id: &str) -> Pins {
+    Pins::of(intent.entries().iter().filter(|entry| {
+        entry.target == name && matches!(&entry.scope, Scope::Game { id: game, .. } if game == id)
+    }))
 }
 
 fn has_a_layout(adapter: &dyn Adapter, intent: &Intent, id: &str) -> bool {

@@ -38,7 +38,9 @@ would not keep them. The real files use a narrow subset of each format.
   its own default there and so holds that value, which `check-update` reads back.
 - **Eden's per-game file is a format of its own** (`Format::QtIniGame`, `codec/keyvalue/game.rs`). A
   set writes `key\use_global=false`, `key\default=false` and the key. An unset writes
-  `use_global=true`, as Eden's unticked box does, so the game follows the global value again.
+  `use_global=true`, as Eden's unticked box does, so the game follows the global value again. The
+  player keys a layout writes are the exception: they are written in the plain form
+  ([ADR 34](0034-apply-undoes-a-games-eden-layout-taken-out-of-the-intent.md)).
 - **An XML path number is honoured only when it names a sibling or the next free one** (`element_names`
   in `codec/xml/mod.rs`). Dropping another number would write to an element the path does not name.
 - **A codec works on text in memory and ignores the `file` of a key.** Opening the right file, which

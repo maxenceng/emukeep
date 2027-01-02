@@ -314,7 +314,7 @@ impl Adapter for EdenAdapter {
     }
 
     fn games_to_check_for_a_layout(&self, install: &Install) -> Result<Vec<String>, AdapterError> {
-        self.games_with_files(install)
+        self.games_that_may_hold_a_layout(install)
     }
 
     fn stage_layout_removal(
