@@ -86,6 +86,7 @@ pub fn target() -> Target {
                     &["a = \"south\""],
                 )
                 .owns(game, &["Controls/*"])
+                .undoes(game, &["Controls/player_*"])
                 .owns(
                     ".config/eden/input/emukeep-switch-01007300020FA000*.ini",
                     &["*"],
@@ -166,7 +167,34 @@ pub fn target() -> Target {
                 "emukeep-switch-01007300020FA000",
             )
             .to_vec(),
+            vec![
+                gone(
+                    &["game layout"],
+                    game,
+                    "Controls/player_0_profile_name\\use_global",
+                ),
+                gone(
+                    &["game layout"],
+                    game,
+                    "Controls/player_1_connected\\use_global",
+                ),
+            ],
             qt(&["game layout"], input, "Controls/button_a", &button(0, 0)).to_vec(),
+            qt(
+                &["game layout"],
+                game,
+                "Controls/player_0_button_a",
+                &button(0, 0),
+            )
+            .to_vec(),
+            qt(
+                &["game layout"],
+                game,
+                "Controls/player_1_button_a",
+                &button(1, 0),
+            )
+            .map(|expected| expected.with_pads(2))
+            .to_vec(),
             qt(&["game native"], game, "Renderer/gpu_accuracy", "0").to_vec(),
             qt(
                 &["game native"],
@@ -182,6 +210,20 @@ pub fn target() -> Target {
                 "Handheld",
             )
             .to_vec(),
+            vec![
+                expected(
+                    &["game layout", "game native"],
+                    game,
+                    "Controls/player_0_profile_name\\use_global",
+                    "false",
+                ),
+                expected(
+                    &["game layout", "game native"],
+                    game,
+                    "Controls/player_1_connected\\use_global",
+                    "false",
+                ),
+            ],
         ]
         .concat(),
         refusals: vec![

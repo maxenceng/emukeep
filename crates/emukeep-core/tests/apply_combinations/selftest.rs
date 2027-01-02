@@ -87,6 +87,30 @@ fn removal(untouched: &str, held: &str, after: &str) -> Vec<String> {
 }
 
 #[test]
+fn a_removed_kind_that_undoes_its_lines_may_not_leave_them() {
+    let table = table("eden");
+    let with = table.closure(1 << table.index("game layout"));
+    let game = |text: &str| snapshot(&[(".config/eden/custom/01007300020FA000.ini", text)]);
+    let [untouched, held] = ["[Controls]\n", "[Controls]\nplayer_0_button_a=1\n"].map(game);
+    let left = |after: &Snapshot| {
+        let step = Step {
+            from: with,
+            to: table.closure(1 << table.index("layout")),
+            pads: 1,
+            before: &state::read(&untouched),
+            held: &held,
+            wanted: &untouched,
+            after,
+        };
+        let mut problems = Vec::new();
+        judge::judge_step(&table, &step, &mut problems);
+        problems.len()
+    };
+
+    assert_eq!([left(&untouched), left(&held)], [0, 1]);
+}
+
+#[test]
 fn a_removed_setting_that_loses_its_value_is_found() {
     let (untouched, held) = (r#"{"stick": 1}"#, r#"{"stick": 2}"#);
     assert_eq!(removal(untouched, held, held), Vec::<String>::new());

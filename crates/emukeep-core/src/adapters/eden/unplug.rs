@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use super::layout::BUTTONS;
-use super::{CONFIG, GAME_FILE};
+use super::{CONFIG, GAME_FILE, plain};
 use crate::adapters::AdapterError;
 use crate::adapters::adapter::{GameFiles, OpenFile, Pins};
 use crate::adapters::codec::{self, Format};
@@ -23,15 +23,8 @@ pub(super) fn is_pinned_in_game(pins: &Pins, slot: usize) -> bool {
 }
 
 pub(super) fn unplug_in_game(file: &mut OpenFile, slot: usize) -> Result<(), AdapterError> {
-    player_slot::remove(file, "Controls", &format!("player_{slot}_connected"))
-}
-
-pub(super) fn plug_in_game(file: &mut OpenFile, slot: usize) -> Result<(), AdapterError> {
     let key = format!("player_{slot}_connected");
-    if slot == 0 || held_in_game(file, &key)?.is_some() {
-        return Ok(());
-    }
-    player_slot::put(file, "Controls", &key, Value::Boolean(true))
+    plain::edit(file, |file| plain::write(file, &key, None))
 }
 
 fn held_in_game(file: &OpenFile, key: &str) -> Result<Option<Value>, AdapterError> {

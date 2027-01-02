@@ -227,3 +227,24 @@ fn a_dsu_motion_reads_emudecks_gyro_server_and_off_removes_the_motion_keys() {
     );
     assert!(text.contains("player_0_button_a="), "{text}");
 }
+
+#[test]
+fn a_game_layout_is_written_to_the_games_own_file_where_eden_reads_it() {
+    let fixture = eden("[layout.switch]\n[layout.switch.game.01007300020FA000]\na = \"south\"\n");
+    let two = Pads {
+        pads: Some(vec![eden_ds4(0), eden_ds4(1)]),
+        docked: true,
+    };
+
+    run(&fixture, &two, Flags::default());
+
+    let game = fixture
+        .home
+        .read(".config/eden/custom/01007300020FA000.ini");
+    for (player, port) in [(0, 0), (1, 1)] {
+        assert_eq!(
+            line(&game, &format!("player_{player}_button_a")),
+            format!("\"engine:sdl,port:{port},guid:{GUID},button:0\"")
+        );
+    }
+}

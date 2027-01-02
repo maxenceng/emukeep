@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use super::layouts::{self, Layouts, Planned};
 use super::placements::{self, Placement};
-use super::{Change, games, global};
+use super::{Change, games, global, removed};
 use crate::adapters::display::ProfileEntries;
 use crate::adapters::{Adapter, GameFiles, Install, OpenFile, Pins, PlacedFolder, stage_global};
 use crate::display::Matched;
@@ -237,10 +237,17 @@ pub(super) fn stage(
                 }
             }
         }
+        let removed = removed::stage(adapter, intent, name, &install, &mut games);
+        for warning in removed.warnings {
+            if !warnings.contains(&warning) {
+                warnings.push(warning);
+            }
+        }
         expected.extend(staged_games.expected);
         let mut content = global.changes;
         content.extend(staged_games.content);
         content.extend(unplugged);
+        content.extend(removed.changes);
         staged.push(StagedInstall {
             install,
             own,

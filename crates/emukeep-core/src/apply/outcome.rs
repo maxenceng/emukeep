@@ -29,6 +29,11 @@ pub enum Change {
         system: String,
         game: Option<String>,
     },
+    LayoutRemoved {
+        player: usize,
+        system: String,
+        game: String,
+    },
     Enabled {
         game: String,
         name: String,

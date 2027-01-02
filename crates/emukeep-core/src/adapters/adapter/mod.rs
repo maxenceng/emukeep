@@ -7,7 +7,7 @@ mod error;
 mod staged;
 
 pub use error::AdapterError;
-pub use staged::{GameFiles, GlobalFiles, Mirrored, OpenFile, Pins, Run, Unplugged};
+pub use staged::{GameFiles, GlobalFiles, Mirrored, OpenFile, Pins, RemovedLayout, Run, Unplugged};
 
 use super::bindings::{BindingFix, Bindings, ControllerIdForm, PadFacts, StagedFile};
 use super::codec::{self, Format};
@@ -440,6 +440,19 @@ pub trait Adapter {
         _files: &mut GameFiles,
     ) -> Result<(), AdapterError> {
         Ok(())
+    }
+
+    fn games_to_check_for_a_layout(&self, _install: &Install) -> Result<Vec<String>, AdapterError> {
+        Ok(Vec::new())
+    }
+
+    fn stage_layout_removal(
+        &self,
+        _install: &Install,
+        _game: &str,
+        _files: &mut GameFiles,
+    ) -> Result<Vec<RemovedLayout>, AdapterError> {
+        Ok(Vec::new())
     }
 
     fn has_quit_hotkey(&self) -> bool {
