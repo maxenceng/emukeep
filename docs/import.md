@@ -108,7 +108,8 @@ back to it until the next run. Nothing is deleted.
   `.emukeep-<name>.partial`; one a killed run left is cleared when that item is next imported.
 - **A copied download** is renamed `.emukeep-import-<name>` before it is removed, so what is left of
   it is never imported. A watch run removes what has that prefix at the top of each watch folder. A
-  folder left with nothing else to import in it goes to the Trash. A download that cannot be removed
+  folder left with nothing else to import in it goes to the Trash, and the log
+  asks to check that the game is in ES-DE, as its entry is written last. A download that cannot be removed
   (it holds a read-only folder) still counts as imported, and the log names what is left. One that
   cannot even be renamed (it is in a read-only folder) fails, with the library as it was and the
   download whole.

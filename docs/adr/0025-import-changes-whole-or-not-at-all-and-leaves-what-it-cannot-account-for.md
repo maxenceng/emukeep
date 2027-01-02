@@ -27,8 +27,9 @@ comments (#190).
   to the failed folder. What these moves take out of the library, an undo or a withdrawn copy, is
   renamed to the partial name before it is removed. An undo writes its copy back as
   `.emukeep-import-<name>.partial`, which the next watch run clears. An item that holds nothing but
-  such leftovers, as when the download was a folder inside it, was imported, so it goes to the Trash
-  and not to the failed folder (`import/place.rs` `remove_copied`, `move_back`; `import/pass/item.rs`
+  such leftovers, as when the download was a
+  folder inside it, was moved, so it goes to the Trash and not to the failed folder, with a warning, as
+  its ES-DE entry may be missing (`import/place.rs` `remove_copied`, `move_back`; `import/pass/item.rs`
   `loose`). A copy to the failed folder is written under its final name: a kill there can leave half
   of one, with the download whole.
 - **An importer journals every change outside the watch folder and undoes it last first.** A move

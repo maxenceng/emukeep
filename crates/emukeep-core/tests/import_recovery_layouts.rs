@@ -7,6 +7,7 @@ use emukeep_core::import::pass::{Importers, Report};
 use emukeep_testkit::ps4::{UPDATE as PS4_UPDATE, param_sfo};
 use emukeep_testkit::wiiu::app_xml;
 use support::pass::Rig;
+use support::ps3::Running;
 use support::ps4::{Ps4Home, settled};
 use support::wiiu::{UPDATE, WiiuHome};
 
@@ -187,4 +188,27 @@ fn a_folder_whose_download_was_imported_before_the_kill_goes_to_the_trash_and_no
     assert!(report.failed.is_empty(), "{report:?}");
     assert_eq!(rig.failed("ps4"), Vec::<String>::new());
     assert_eq!(rig.trashed(), ["Pack"]);
+    assert!(
+        matches!(report.warnings.as_slice(), [why] if why.contains("check that the game is in ES-DE")),
+        "{report:?}"
+    );
+}
+
+#[test]
+fn a_set_aside_update_that_cannot_be_read_is_not_announced_as_waiting_while_held() {
+    let rig = Rig::new();
+    let home = Ps4Home::in_home(&rig.home());
+    ps4_update_at(&home, "games/CUSA03173-UPDATE", "01.11");
+    home.write(
+        "games/CUSA03173-UPDATE (replaced 01.09)/sce_sys/param.sfo",
+        "damaged",
+    );
+    let importer = home.importer_with(home.options(), Box::new(Running(vec!["es-de"])));
+
+    let report = rig
+        .go()
+        .importers(Importers::none().with("ps4", importer))
+        .run();
+
+    assert!(report.held.is_empty(), "{report:?}");
 }

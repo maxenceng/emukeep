@@ -31,7 +31,9 @@ pub(in crate::import) fn survey<'a>(
     if swaps.is_empty() && problems.is_empty() {
         return None;
     }
-    let waiting = !swaps.is_empty();
+    let waiting = swaps
+        .iter()
+        .any(|swap| !swap.staged.is_empty() || !swap.set_aside.is_empty());
     let read: Vec<(Swap, Judged)> = swaps
         .into_iter()
         .map(|swap| {

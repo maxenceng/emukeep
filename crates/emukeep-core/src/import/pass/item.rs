@@ -66,9 +66,10 @@ impl Run<'_> {
         let found = importer.import(path, &title, self.machine.interrupted);
         match self.apply(system, path, companions, &found) {
             Handled::Nothing if holds_a_copied_source(path) => {
-                let what = format!("{name} (an earlier run imported it and was cut short)");
-                self.log.note(Level::Skip, &what);
-                self.report.skipped.push(what);
+                self.warn(format!(
+                    "{name}: an earlier run moved what it held and was cut short, so it goes to the Trash; check that the game is in ES-DE, or look in {}",
+                    failed::root(self.paths.home).display()
+                ));
                 self.consume(path);
                 for companion in companions {
                     self.consume(companion);
